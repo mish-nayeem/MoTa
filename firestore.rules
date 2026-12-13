@@ -1,0 +1,48 @@
+rules_version = '2';
+// MoTa: each signed-in user can only read and write their own entries,
+// and every write must look like a real MoTa entry (checked on the server, not just in the browser).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function isDate(v) {
+      return v is string && (v == '' || v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
+    }
+    function isAmount(v) {
+      return (v is int || v is float) && v > 0 && v < 100000000000;
+    }
+    function isText(d, k) {
+      return !(k in d) || (d[k] is string && d[k].size() <= 500);
+    }
+    // entries written by the agent carry an audit stamp that must name the writer
+    function validAudit(d, uid) {
+      return !('source' in d) || (d.source == 'ai_agent' && d.createdBy == uid
+        && d.operationId is string && d.operationId.matches('^ag_[0-9a-f]{24}$'));
+    }
+    function validEntry(d, uid) {
+      return d.keys().hasOnly(['type', 'createdAt', 'date', 'amount', 'desc', 'party', 'expr', 'returnDate',
+          'settled', 'name', 'members', 'items', 'projectId', 'repayments', 'source', 'operationId', 'createdBy'])
+        && d.type in ['earning', 'micro', 'macro', 'loanIn', 'loanOut', 'project']
+        && (d.type == 'project' || isAmount(d.amount))
+        && (!('date' in d) || isDate(d.date))
+        && (!('returnDate' in d) || isDate(d.returnDate))
+        && (!('settled' in d) || d.settled is bool)
+        && (!('createdAt' in d) || d.createdAt is number)
+        && isText(d, 'desc') && isText(d, 'party') && isText(d, 'expr') && isText(d, 'name')
+        && (!('projectId' in d) || (d.type == 'earning' && d.projectId is string && d.projectId.size() <= 128))
+        && (!('items' in d) || (d.type == 'project' && d.items is list && d.items.size() <= 1000))
+        && (!('members' in d) || (d.type == 'project' && d.members is list && d.members.size() <= 100))
+        && (!('repayments' in d) || ((d.type == 'loanIn' || d.type == 'loanOut') && d.repayments is list && d.repayments.size() <= 500))
+        && validAudit(d, uid);
+    }
+
+    match /users/{uid}/entries/{entryId} {
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && validEntry(request.resource.data, uid)
+        && (!('operationId' in request.resource.data) || request.resource.data.operationId == entryId);
+      allow update: if isOwner(uid) && validEntry(request.resource.data, uid)
+        && request.resource.data.type == resource.data.type;
+    }
+  }
+}

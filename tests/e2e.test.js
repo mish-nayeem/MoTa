@@ -1,0 +1,191 @@
+// End-to-end: real page in Chromium + Firebase Auth/Firestore emulators + the real agent service + a scripted fake Ollama.
+// Run with: npm run test:firebase  (needs Playwright's Chromium)
+"use strict";
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const http=require("http");
+const fs=require("fs");
+const path=require("path");
+const{chromium}=require("playwright");
+const{createServer}=require("../agent-service/server.js");
+const{FIELDS}=require("../agent/core.js");
+
+const ROOT=path.join(__dirname,"..");
+const PID="money-ledger-fdda7";
+const blank=o=>Object.assign(Object.fromEntries(Object.keys(FIELDS).map(k=>[k,null])),o);
+// what the "model" answers, by the user's latest message
+const SCRIPT={
+  "aj lunch e 250 taka khoroch":blank({action:"add_expense",amount:250,date:"today",description:"Lunch",expense_kind:"micro"}),
+  "rickshaw e khoroch holo":blank({action:"add_expense",description:"Rickshaw",expense_kind:"micro"}),
+  "60":blank({action:"add_expense",amount:60}),
+  "ei mashe koto khoroch holo?":blank({action:"query",query_kind:"summary",period:"this_month"}),
+  "Got salary 45000 today":blank({action:"add_earning",amount:45000,date:"today",description:"Salary"}),
+  "bKash theke bank e 5000 pathalam":blank({action:"unsupported",unsupported_kind:"transfer",amount:5000}),
+  "aj 900 taka pelam":blank({action:"add_earning",amount:900,date:"today"}),
+  "aj kichu taka khoroch holo":blank({action:"add_expense",amount:777,date:"today",expense_kind:"micro"})
+};
+let ollamaUp=true;
+const ollama=http.createServer((req,res)=>{
+  let b="";req.on("data",c=>b+=c);req.on("end",()=>{
+    if(!ollamaUp){req.socket.destroy();return}
+    if(req.url==="/api/tags"){res.writeHead(200);return res.end(JSON.stringify({models:[{name:"qwen2.5:3b"}]}))}
+    const msgs=JSON.parse(b).messages,last=msgs[msgs.length-1].content;
+    const reply=SCRIPT[last]||blank({action:"unsupported",unsupported_kind:"other"});
+    res.writeHead(200,{"Content-Type":"application/json"});res.end(JSON.stringify({message:{content:JSON.stringify(reply)}}));
+  });
+});
+const TYPES={".html":"text/html",".js":"text/javascript"};
+const web=http.createServer((req,res)=>{
+  const p=new URL(req.url,"http://x").pathname,f=path.join(ROOT,p==="/"?"index.html":p);
+  if(!f.startsWith(ROOT)||!fs.existsSync(f)){res.writeHead(404);return res.end()}
+  res.writeHead(200,{"Content-Type":TYPES[path.extname(f)]||"text/plain"});fs.createReadStream(f).pipe(res);
+});
+
+let browser,page,agent,origin;
+async function firestoreDocs(uid){
+  const r=await fetch(`http://127.0.0.1:8080/v1/projects/${PID}/databases/(default)/documents/users/${uid}/entries`,{headers:{Authorization:"Bearer owner"}});
+  return((await r.json()).documents||[]).map(d=>({id:d.name.split("/").pop(),f:d.fields}));
+}
+const lastAgentMsg=()=>page.locator(".msg.agent").last().innerText();
+
+test.before(async()=>{
+  await fetch(`http://127.0.0.1:8080/emulator/v1/projects/${PID}/databases/(default)/documents`,{method:"DELETE"});
+  await new Promise(r=>ollama.listen(0,"127.0.0.1",r));
+  await new Promise(r=>web.listen(0,"127.0.0.1",r));
+  origin="http://localhost:"+web.address().port;
+  agent=createServer({host:"127.0.0.1",port:0,ollamaUrl:"http://127.0.0.1:"+ollama.address().port,model:"qwen2.5:3b",projectId:PID,
+    origins:[origin],extraHosts:[],emulator:true,timeoutMs:5000,sessionDays:1,ratePerMin:100,pairPerMin:100},{log:()=>{}});
+  await new Promise(r=>agent.server.listen(0,"127.0.0.1",r));
+  browser=await chromium.launch();
+  page=await browser.newPage({viewport:{width:390,height:844}}); // phone size: MoTa is mostly used on mobile
+  page.on("pageerror",e=>{throw e});
+  // the Firebase SDK files come from node_modules instead of gstatic (no internet in CI)
+  await page.route("https://www.gstatic.com/firebasejs/**",r=>r.fulfill({contentType:"text/javascript",body:fs.readFileSync(path.join(ROOT,"node_modules/firebase",r.request().url().split("/").pop()))}));
+  await page.route("https://fonts.googleapis.com/**",r=>r.fulfill({contentType:"text/css",body:""}));
+  await page.goto(origin+"/?emulators");
+  await page.waitForFunction(()=>window.firebase&&firebase.apps.length);
+  await page.evaluate(()=>firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({sub:"alice",email:"alice@example.com",email_verified:true}))));
+  await page.waitForSelector("#acct:has-text('Sign out')");
+});
+test.after(async()=>{await browser?.close();agent?.server.close();ollama.close();web.close()});
+
+test("connect: pairing code links this browser to the local agent",async()=>{
+  await page.click("nav button[data-tab=agent]");
+  // nothing runs at the default address yet
+  await page.waitForSelector("#agStatus:has-text('running on this computer')");
+  await page.click("#agConnect");
+  await page.fill("#f-url","http://127.0.0.1:"+agent.server.address().port);
+  await page.fill("#f-code",agent.pairingCode);
+  await page.click("#frm button[type=submit]");
+  await page.waitForSelector("#agStatus:has-text('Ready')");
+});
+test("expense: chat → preview → confirm → saved in Firestore and shown on Home",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  await page.fill("#agInput","aj lunch e 250 taka khoroch");await page.press("#agInput","Enter");
+  await page.waitForSelector(".preview");
+  const prev=await page.locator(".preview").innerText();
+  assert.match(prev,/Micro expense/);assert.match(prev,/৳250/);assert.match(prev,/Lunch/);
+  assert.equal((await firestoreDocs(uid)).length,0,"nothing is saved before confirming");
+  await page.click("#agOk");
+  await page.waitForFunction(()=>[...document.querySelectorAll(".msg.agent")].some(m=>m.textContent.startsWith("Saved ✓")));
+  const docs=await firestoreDocs(uid);
+  assert.equal(docs.length,1);
+  assert.equal(docs[0].f.type.stringValue,"micro");assert.equal(Number(docs[0].f.amount.integerValue??docs[0].f.amount.doubleValue),250);
+  assert.equal(docs[0].f.source.stringValue,"ai_agent");assert.equal(docs[0].f.createdBy.stringValue,uid);assert.equal(docs[0].f.operationId.stringValue,docs[0].id);
+  await page.click("nav button[data-tab=home]");
+  assert.match(await page.locator(".hero").innerText(),/Spent ৳250/);
+  await page.click("nav button[data-tab=agent]");
+});
+test("clarification: missing amount and date are asked for, then edit and cancel write nothing",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  await page.fill("#agInput","rickshaw e khoroch holo");await page.press("#agInput","Enter");
+  await page.waitForFunction(()=>document.querySelector(".msg.agent:last-of-type")?.textContent.includes("How much"));
+  await page.fill("#agInput","60");await page.press("#agInput","Enter");
+  await page.waitForSelector(".chip[data-choice]");
+  assert.match(await lastAgentMsg(),/Which date/);
+  await page.click(".chip[data-choice]:has-text('Today')");
+  await page.waitForSelector(".preview");
+  assert.match(await page.locator(".preview").innerText(),/৳60[\s\S]*Rickshaw/);
+  await page.click("#agEditBtn");
+  await page.fill("#f-amount","40+30");
+  await page.click("#frm button[type=submit]");
+  await page.waitForFunction(()=>document.querySelector(".preview")?.innerText.includes("৳70"));
+  assert.match(await page.locator(".preview").innerText(),/40\+30/);
+  await page.click("#agNo");
+  await page.waitForFunction(()=>!document.querySelector(".preview"));
+  assert.match(await lastAgentMsg(),/Nothing was saved/);
+  assert.equal((await firestoreDocs(uid)).length,1);
+});
+test("guard: an amount the user never wrote is not accepted from the model",async()=>{
+  await page.fill("#agInput","aj kichu taka khoroch holo");await page.press("#agInput","Enter");
+  await page.waitForFunction(()=>document.querySelector(".msg.agent:last-of-type")?.textContent.includes("How much"));
+  assert.equal(await page.locator(".preview").count(),0);
+  await page.fill("#agInput","cancel");await page.press("#agInput","Enter"); // fake model: unsupported → draft dropped
+  await page.waitForFunction(()=>!document.querySelector(".chip[data-choice]"));
+});
+test("query: totals come from the ledger with the calculation basis",async()=>{
+  await page.fill("#agInput","ei mashe koto khoroch holo?");await page.press("#agInput","Enter");
+  await page.waitForFunction(()=>document.querySelector(".msg.agent:last-of-type .basis"));
+  const t=await lastAgentMsg();
+  assert.match(t,/Spent ৳250 \(micro ৳250, macro ৳0\)/);assert.match(t,/Cash-flow totals by entry date/);
+});
+test("unsupported: transfer is explained, not saved",async()=>{
+  await page.fill("#agInput","bKash theke bank e 5000 pathalam");await page.press("#agInput","Enter");
+  await page.waitForFunction(()=>document.querySelector(".msg.agent:last-of-type")?.textContent.includes("transfer"));
+  assert.equal(await page.locator(".preview").count(),0);
+});
+test("double click on Confirm saves once",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  await page.fill("#agInput","Got salary 45000 today");await page.press("#agInput","Enter");
+  await page.waitForSelector("#agOk");
+  await page.evaluate(()=>{const b=document.querySelector("#agOk");b.click();b.click()});
+  await page.waitForFunction(()=>[...document.querySelectorAll(".msg.agent")].filter(m=>m.textContent.startsWith("Saved ✓")).length===2);
+  const earnings=(await firestoreDocs(uid)).filter(d=>d.f.type.stringValue==="earning");
+  assert.equal(earnings.length,1);
+});
+test("Ollama offline: clear error, message kept, Retry works once it's back",async()=>{
+  ollamaUp=false;
+  await page.fill("#agInput","aj 900 taka pelam");await page.press("#agInput","Enter");
+  await page.waitForSelector("#agRetry");
+  assert.match(await lastAgentMsg(),/Ollama isn't running|Can't reach/);
+  assert.match(await page.locator(".msg.user").last().innerText(),/aj 900 taka pelam/);
+  assert.match(await page.locator("#agStatus").innerText(),/Ollama isn't running/);
+  ollamaUp=true;
+  await page.click("#agRetry");
+  await page.waitForSelector(".preview");
+  assert.match(await page.locator(".preview").innerText(),/৳900/);
+  await page.click("#agNo");
+});
+test("existing forms still work alongside the agent",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  await page.click("nav button[data-tab=earning]");
+  await page.click("#fab");
+  await page.fill("#f-amount","1000+500");await page.fill("#f-desc","Freelance");
+  await page.click("#frm button[type=submit]");
+  await page.waitForSelector(".item:has-text('Freelance')");
+  let e;for(let i=0;i<50&&!e;i++){e=(await firestoreDocs(uid)).find(d=>d.f.desc&&d.f.desc.stringValue==="Freelance");if(!e)await page.waitForTimeout(100)}
+  assert.equal(Number(e.f.amount.integerValue??e.f.amount.doubleValue),1500);assert.equal(e.f.source,undefined);
+});
+test("loan with a repayment shows what's left, and editing it keeps the repayment",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  await page.evaluate(()=>firebase.firestore().collection("users/"+firebase.auth().currentUser.uid+"/entries").doc("loan1").set(
+    {type:"loanOut",createdAt:1,date:"2026-12-01",amount:2000,desc:"",party:"Rahim",returnDate:"",settled:false,repayments:[{date:"2026-12-05",amount:500}]}));
+  await page.click("nav button[data-tab=loan]");
+  await page.click(".seg button[data-lseg=loanOut]");
+  await page.waitForSelector(".item:has-text('To Rahim')");
+  assert.match(await page.locator(".item:has-text('To Rahim')").innerText(),/৳1,500 left of ৳2,000/);
+  await page.click(".item:has-text('To Rahim')");
+  await page.fill("#f-desc","For books");
+  await page.click("#frm button[type=submit]");
+  await page.waitForSelector(".item:has-text('For books')");
+  let l;for(let i=0;i<50;i++){l=(await firestoreDocs(uid)).find(d=>d.id==="loan1");if(l&&l.f.desc.stringValue==="For books")break;await page.waitForTimeout(100)}
+  assert.equal(l.f.repayments.arrayValue.values.length,1);assert.equal(l.f.desc.stringValue,"For books");
+  await page.click("nav button[data-tab=home]");
+  assert.match(await page.locator(".stat:has-text('Owed to you')").innerText(),/৳1,500/);
+});
+test("signed out: agent is disabled",async()=>{
+  await page.click("#acct");
+  await page.waitForSelector("#acct:has-text('Sign in')");
+  await page.click("nav button[data-tab=agent]");
+  assert.match(await page.locator("#view").innerText(),/Sign in to use the agent/);
+});

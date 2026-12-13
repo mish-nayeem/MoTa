@@ -1,0 +1,191 @@
+# MoTa Finance Agent
+
+The Agent tab lets you add entries and ask questions in Bangla, Banglish or English, for example
+"aj lunch e 250 taka khoroch", "Rahim ke 2000 dhar dilam" or "ei mashe koto khoroch holo?".
+It runs on a free local AI model (Ollama + Qwen2.5). No paid AI API or key is used.
+
+**It never saves anything by itself.** Every add shows a preview first. You confirm, edit or cancel it.
+
+## How it fits together
+
+```
+MoTa in your browser ──► agent service on your PC (127.0.0.1:8787) ──► Ollama on your PC (127.0.0.1:11434)
+      │                    checks site, Google sign-in, pairing             turns the message into a fixed JSON shape
+      │
+      └──► Firestore (your account only). The browser writes after you confirm; the model never touches the database.
+```
+
+- **The model only reads your message.** It returns a fixed JSON "intent" (action, amount, date…). It never sees your ledger and never gets a database path or a tool name.
+- **The app checks everything the model says** (`agent/core.js`):
+  - An amount you didn't type is thrown away.
+  - A date is kept only if you said "today/aj/আজ", "yesterday/gotokal/গতকাল" or the day number.
+  - People and projects are matched against your own data.
+  - Anything missing or unclear becomes one short question.
+- **Totals in answers come from your saved entries.** The model never estimates them, and each answer says how it was calculated.
+
+## Setup
+
+You need a Windows, macOS or Linux PC with at least 8 GB RAM (16 GB is better), [Node.js](https://nodejs.org) 18 or newer, and the MoTa code (`git clone https://github.com/mish-nayeem/MoTa`).
+
+### 1. Install Ollama
+
+Follow the official instructions at https://ollama.com/download.
+
+| OS | Install | Start |
+|---|---|---|
+| Windows | Run the installer from https://ollama.com/download/windows | It starts by itself (icon in the tray) |
+| macOS | Download the app from https://ollama.com/download/mac, move it to Applications, open it | Opens in the menu bar |
+| Linux | `curl -fsSL https://ollama.com/install.sh \| sh` | Runs as a service; otherwise `ollama serve` |
+
+Check it works:
+
+```bash
+ollama --version
+curl http://127.0.0.1:11434/api/tags      # should print {"models":[...]}
+```
+
+### 2. Download the model
+
+```bash
+ollama pull qwen2.5:3b     # about 1.9 GB
+ollama list                # qwen2.5:3b should be listed
+```
+
+Picking a model for your PC:
+
+| Model | Download | Free RAM needed (roughly) | Notes |
+|---|---|---|---|
+| `qwen2.5:1.5b` | ~1 GB | ~3 GB | Fast on weak PCs; understands Bangla less well |
+| `qwen2.5:3b` (default) | ~1.9 GB | ~4–5 GB | Good balance |
+| `qwen2.5:7b` | ~4.7 GB | ~8 GB | Best understanding; slow without a GPU |
+
+On a PC without a graphics card, each message takes a few seconds with 3b and can take longer with 7b. The first message after a pause is slower because the model has to load.
+
+### 3. Start the agent service
+
+```bash
+cd MoTa/agent-service
+cp .env.example .env         # Windows: copy .env.example .env
+npm start
+```
+
+It prints:
+
+```
+MoTa agent service on http://127.0.0.1:8787
+Model qwen2.5:3b is ready.
+
+  Pairing code: K7Q2MX9A
+```
+
+Keep this window open while you use the agent.
+
+### 4. Connect MoTa
+
+1. Open MoTa (https://mish-nayeem.github.io/MoTa/) **on the same PC** and sign in with Google.
+2. Go to **Agent** → **Connect**.
+3. Leave the address as `http://127.0.0.1:8787`, type the pairing code, then press **Connect**.
+4. The status changes to **Ready · qwen2.5:3b**.
+
+Chrome or Edge may ask to let the site "access other apps and services on this device". Allow it, because that's the agent service. Safari may block a secure site from calling a local address, so use Chrome, Edge or Firefox.
+
+To check your model, run `npm run eval` in `agent-service`. It sends 17 sample Bangla, Banglish and English messages to your Ollama and shows which ones it understood.
+
+### Environment variables (`agent-service/.env`)
+
+| Variable | Default | What it does |
+|---|---|---|
+| `OLLAMA_MODEL` | `qwen2.5:3b` | Model to use; must be installed with `ollama pull` |
+| `OLLAMA_URL` | `http://127.0.0.1:11434` | Where Ollama runs. Keep it on 127.0.0.1 |
+| `OLLAMA_TIMEOUT_MS` | `90000` | How long to wait for an answer |
+| `HOST` / `PORT` | `127.0.0.1` / `8787` | Where the agent service listens |
+| `ALLOWED_ORIGINS` | GitHub Pages site + `http://localhost:8000` | Sites allowed to call the service (exact origins) |
+| `ALLOWED_HOSTS` | empty | Extra host names to accept (private network setups only) |
+| `FIREBASE_PROJECT_ID` | `money-ledger-fdda7` | Only sign-ins from this Firebase project are accepted |
+| `SESSION_DAYS` | `30` | How long a paired browser stays connected |
+| `RATE_LIMIT_PER_MIN` | `30` | Messages per minute per paired browser |
+
+No secrets go in this file. None are needed.
+
+### Firestore rules
+
+Publish `firestore.rules` from this repo in the Firebase console (**Firestore → Rules**, paste, **Publish**). These rules replace the simple rules from the README. They still let you read and write only your own data, and they also check every entry on the server:
+- only known entry types
+- amounts must be above zero
+- dates must be valid
+- no unknown fields
+- the agent's audit stamp must name you
+
+All existing kinds of entries still pass, as tested in `tests/rules.test.js`.
+
+## What the agent can do
+
+| You say | It does |
+|---|---|
+| "aj lunch e 250 taka khoroch", "বাসা ভাড়া ১২০০০ দিলাম" | Adds a micro or macro expense. It asks if the date or type is unclear |
+| "salary 45k pelam aj" | Adds an earning |
+| "Rahim ke 2000 dhar dilam", "mamar kach theke 10000 dhar nilam" | Adds a loan given or loan received |
+| "Rahim 500 ferot dilo", "Karim er puro taka shodh korlam" | Records a repayment on that open loan; partial or full |
+| "Sunday shoot e uber 870, Nayeem dise" | Adds a cost to that project |
+| "Sunday shoot er 5000 payment pelam" | Adds an earning linked to the project |
+| "ei mashe koto khoroch holo?", "last month e koto income?" | Gives totals for a period and explains how they were calculated |
+| "koto taka baki?" | Gives money left for a period |
+| "ke amar kache taka pabe?" | Lists open loans with what's left and overdue days |
+| "Sunday shoot e lav koto?" | Shows project income, costs and net |
+| "cancel", "thak" | Drops the current draft |
+
+## Data model
+
+MoTa keeps everything in one collection, `users/{uid}/entries`, with a `type` field. The agent uses the same documents the app already uses, so there is no second ledger.
+
+| Type | Fields (existing) | Added by this change (optional, extra) |
+|---|---|---|
+| `earning` | `date, amount, desc, party, createdAt` | `projectId`: links income to a project |
+| `micro` | `date, amount, desc, expr, createdAt` | none |
+| `macro` | `date, amount, desc, createdAt` | none |
+| `loanIn`, `loanOut` | `date, amount, party, desc, returnDate, settled, createdAt` | `repayments: [{date, amount, ...}]`; open amount = `amount − sum(repayments)` |
+| `project` | `name, date, members[], items[{cat,label,amount,paidBy}]` | Items added by the agent also carry the audit fields |
+
+Every agent-made entry or item also stores `source: "ai_agent"`, `operationId` and `createdBy` (your uid). Your message text is never stored in Firestore.
+
+**Migration:** none needed. All new fields are optional and old entries work as before.
+**Rollback:** deploy the previous `index.html` and the earlier simple rules. Agent-made entries stay valid normal entries. Older app versions ignore `projectId`, `repayments` and the audit fields. Note that an older version shows a partly repaid loan at its full amount.
+
+## Safety features
+
+- **Confirmation:** nothing is saved without pressing *Confirm & save* on the preview. *Edit* re-checks the draft and shows it again. *Cancel* writes nothing.
+- **No double saves:** each draft gets a random operation id when it is created. The id is stored with the draft (also across a page reload) and used as the document id. Saving runs in a Firestore transaction that first checks the id. A retry or double click finds the id and doesn't save again.
+- **All-or-nothing writes:** each action changes one document inside one transaction. Repayments re-read the loan in the transaction, so two repayments at once can't take it below zero.
+- **Money:** all agent math uses whole poisha (integers). Amounts with more than 2 decimals are rejected.
+- **Isolation:**
+  - Firestore rules: you can only reach `users/<your uid>`.
+  - The service: a pairing works only together with the same Google sign-in it was made with.
+  - Chat history (last 40 messages) and the open draft are stored per uid in this browser only, never in Firestore. Clear them with **Agent → Connect → Clear chat history**. Signing out hides them; another account on the same browser has its own.
+- **Prompt injection:** the model can only return the fixed JSON shape. The service rejects any output with unknown fields, and the app re-checks everything. Instructions inside a message can't skip confirmation or reach the database.
+- **Local service:**
+  - Listens on 127.0.0.1 only.
+  - Allows only the listed sites (CORS).
+  - Accepts only `localhost`/`127.0.0.1` as the address (blocks DNS-rebinding tricks).
+  - Needs a valid Firebase ID token plus a pairing token. The pairing code is used once and changes after 5 wrong tries.
+  - Has rate limits and a 32 KB request limit.
+  - `/health` shows only the status and model name.
+
+## Limits
+
+- **Same PC only:** a phone's `localhost` is the phone, not your PC. The agent works only in a browser on the PC running Ollama and the service. To use it from a phone you'd need a private encrypted network such as Tailscale, with `HOST` and `ALLOWED_HOSTS` set for it. That setup is not tested. **Never expose Ollama (port 11434) or the service to the internet.**
+- **PC must be on:** the PC and the service must be running. If the service is stopped, the Agent tab says so and the rest of MoTa works as normal.
+- **Reconnect after restart:** restarting the service forgets paired browsers, so Connect again with the new code.
+- **Not tracked by MoTa:** accounts and balances (cash, bKash, bank), transfers, interest, budgets, recurring items, tasks and statement matching. The agent explains this instead of guessing. An account you mention is shown as a note and not saved.
+- **Model mistakes:** small models misread messages sometimes. That's why every save has a preview and why amounts and dates are cross-checked with your text. Run `npm run eval` to see how your model does.
+- **Free tier (Spark):** each confirmed save costs 1 read + 1 write. Chat and drafts live in your browser and cost nothing. The existing app reads all your entries once each time it opens. Spark has daily limits on reads and writes; check the current numbers at https://firebase.google.com/pricing. When a limit is hit, saves fail with an error and the draft stays, so you can confirm again the next day.
+- **Dates:** your browser's time zone is used, like the rest of MoTa. Weeks start on Saturday.
+
+## Tests
+
+```bash
+npm install
+npm test                 # 38 unit tests: schema, guards, drafts, writes, queries, local service
+npm run test:firebase    # 16 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
+```
+
+The end-to-end test drives the real page in Chromium (phone size) against the real agent service and Firebase emulators. It uses a scripted stand-in for Ollama, so the tests check the app's handling of model answers, not the model's own accuracy. Use `npm run eval` for that.
