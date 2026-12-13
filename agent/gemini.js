@@ -5,22 +5,31 @@
 const DEFAULT_MODEL="gemini-3.5-flash-lite";
 
 class GeminiError extends Error{constructor(code,msg){super(msg);this.code=code}}
-// SDK errors -> one clear message per cause
+// SDK errors -> one clear message per cause; Google's own reason is kept as detail so problems can be diagnosed
 function explain(e,model){
   if(e instanceof GeminiError)return e;
-  const code=e&&e.code,status=e&&e.customErrorData&&e.customErrorData.status;
+  const code=e&&e.code,data=(e&&e.customErrorData)||{},status=data.status;
+  const reasons=(data.errorDetails||[]).map(d=>d&&d.reason).filter(Boolean);
   const text=String(e&&e.message||"");
-  if(code==="api-not-enabled"||/not been used|is disabled|SERVICE_DISABLED/i.test(text))
-    return new GeminiError("ai_not_enabled","Gemini isn't turned on for this Firebase project yet. In the Firebase console open AI Logic, press Get started and choose the Gemini Developer API.");
+  const detail=(status?status+" ":"")+(reasons.length?reasons.join(", ")+": ":"")+text.replace(/^Error fetching from \S+: (\[\d+[^\]]*\] )?/,"").replace(/\s*\[\{.*$/,"").slice(0,240);
+  const err=(c,m)=>Object.assign(new GeminiError(c,m),{detail});
+  if(reasons.includes("API_KEY_SERVICE_BLOCKED"))
+    return err("not_allowed","The project's browser API key isn't allowed to call Gemini. In Google Cloud console → APIs & Services → Credentials, open the Firebase browser key and add \"Firebase AI Logic API\" to its API restrictions.");
+  if(reasons.includes("API_KEY_HTTP_REFERRER_BLOCKED"))
+    return err("not_allowed","The project's browser API key doesn't allow this website. In Google Cloud console → APIs & Services → Credentials, add this site to the key's website restrictions.");
+  if(reasons.includes("API_KEY_INVALID"))
+    return err("not_allowed","The Firebase API key in the app isn't valid.");
+  if(code==="api-not-enabled"||reasons.includes("SERVICE_DISABLED")||/not been used|is disabled/i.test(text))
+    return err("ai_not_enabled","Gemini isn't turned on for this Firebase project yet. In the Firebase console open AI Logic, press Get started and choose the Gemini Developer API. If you just did, wait a few minutes.");
   if(status===429||/quota|RESOURCE_EXHAUSTED|rate limit/i.test(text))
-    return new GeminiError("quota","Gemini's free limit is used up for now. Wait a minute, or try again tomorrow if the daily limit is reached.");
-  if(status===404||/not found|is not supported/i.test(text))
-    return new GeminiError("model_missing","The model \""+model+"\" isn't available. Change it in Agent → Settings.");
-  if(status===403||/PERMISSION_DENIED|API key|referer|App Check/i.test(text))
-    return new GeminiError("not_allowed","This site isn't allowed to use Gemini. Check that the Firebase AI Logic API is allowed for the project's browser API key.");
-  if(code==="fetch-error"||/Failed to fetch|NetworkError|network/i.test(text))
-    return new GeminiError("offline","Couldn't reach Gemini. Check your internet connection.");
-  return new GeminiError("ai_error","Gemini returned an error. Try again.");
+    return err("quota","Gemini's free limit is used up for now. Wait a minute, or try again tomorrow if the daily limit is reached.");
+  if(status===404||/is not found|not supported for generateContent/i.test(text))
+    return err("model_missing","The model \""+model+"\" isn't available. Change it in Agent → Settings.");
+  if(status===403||/PERMISSION_DENIED|App Check/i.test(text))
+    return err("not_allowed","Google refused the request for this site. See the details below.");
+  if(code==="fetch-error"&&!status||/Failed to fetch|NetworkError/i.test(text))
+    return err("offline","Couldn't reach Gemini. Check your internet connection.");
+  return err("ai_error","Gemini returned an error. Try again.");
 }
 
 // getModel(params) -> GenerativeModel from firebase/ai; returns a validated intent or throws GeminiError
