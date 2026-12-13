@@ -2,13 +2,24 @@
 
 The Agent tab lets you add entries and ask questions in Bangla, Banglish or English, for example
 "aj lunch e 250 taka khoroch", "Rahim ke 2000 dhar dilam" or "ei mashe koto khoroch holo?".
-It runs on a free local AI model (Ollama + Qwen2.5). No paid AI API or key is used.
+It can use one of two free AI engines (choose in **Agent → Settings**):
+
+| Engine | Works on | Where your message goes | Setup |
+|---|---|---|---|
+| **Gemini via Firebase AI Logic** (default) | Phone and PC | Google (only the message you type, never your ledger) | Turn on AI Logic in the Firebase console once |
+| **Ollama + Qwen2.5** | Only the PC running it | Nowhere, stays on your PC | Install Ollama and run the agent service |
+
+No paid AI API or key is used.
 
 **It never saves anything by itself.** Every add shows a preview first. You confirm, edit or cancel it.
 
 ## How it fits together
 
 ```
+Gemini engine:
+MoTa in your browser (phone or PC) ──► Firebase AI Logic ──► Gemini (free tier of your Firebase project)
+
+Ollama engine:
 MoTa in your browser ──► agent service on your PC (127.0.0.1:8787) ──► Ollama on your PC (127.0.0.1:11434)
       │                    checks site, Google sign-in, pairing             turns the message into a fixed JSON shape
       │
@@ -23,7 +34,17 @@ MoTa in your browser ──► agent service on your PC (127.0.0.1:8787) ──�
   - Anything missing or unclear becomes one short question.
 - **Totals in answers come from your saved entries.** The model never estimates them, and each answer says how it was calculated.
 
-## Setup
+## Setup: Gemini (default, works on phone)
+
+1. Open the Firebase console → project **money-ledger-fdda7** → **AI Logic** (in the left menu, under the AI or Build group).
+2. Press **Get started** and choose the **Gemini Developer API** (the free option). Firebase turns on the needed APIs for the project.
+3. Open MoTa, sign in, go to **Agent**. The status should say **Ready · Gemini gemini-3.5-flash-lite**. Type a message.
+
+- **Model:** the default is `gemini-3.5-flash-lite`. Change it in **Agent → Settings** if Google retires it or you want another one. The console's AI Logic page lists the available models and their free limits.
+- **If it says "Gemini isn't turned on"**, step 2 isn't finished. **"Free Gemini limit reached"** means wait a minute (per-minute limit) or until tomorrow (daily limit).
+- **Recommended later: App Check.** The Firebase config in the page is public, so in theory someone could use your free Gemini quota from their own page. App Check (AI Logic → Settings) blocks that. It isn't needed to try the agent.
+
+## Setup: Ollama (optional, private, PC only)
 
 You need a Windows, macOS or Linux PC with at least 8 GB RAM (16 GB is better), [Node.js](https://nodejs.org) 18 or newer, and the MoTa code (`git clone https://github.com/mish-nayeem/MoTa`).
 
@@ -83,9 +104,11 @@ Keep this window open while you use the agent.
 ### 4. Connect MoTa
 
 1. Open MoTa (https://mish-nayeem.github.io/MoTa/) **on the same PC** and sign in with Google.
-2. Go to **Agent** → **Connect**.
+2. Go to **Agent** → **Settings** and choose **Ollama (this computer only)**.
 3. Leave the address as `http://127.0.0.1:8787`, type the pairing code, then press **Connect**.
 4. The status changes to **Ready · qwen2.5:3b**.
+
+(Before step 2 choose **Ollama** as the AI engine in **Agent → Settings**; that's where the address and pairing code fields are.)
 
 Chrome or Edge may ask to let the site "access other apps and services on this device". Allow it, because that's the agent service. Safari may block a secure site from calling a local address, so use Chrome, Edge or Firefox.
 
@@ -172,7 +195,9 @@ Every agent-made entry or item also stores `source: "ai_agent"`, `operationId` a
 
 ## Limits
 
-- **Same PC only:** a phone's `localhost` is the phone, not your PC. The agent works only in a browser on the PC running Ollama and the service. To use it from a phone you'd need a private encrypted network such as Tailscale, with `HOST` and `ALLOWED_HOSTS` set for it. That setup is not tested. **Never expose Ollama (port 11434) or the service to the internet.**
+- **Gemini privacy:** with the Gemini engine, the text you type in the Agent tab (and the open draft's fields) goes to Google. Your saved entries never do. On the free tier Google may use this text to improve its products. Use the Ollama engine if that matters for a message.
+- **Gemini limits:** the free tier has per-minute and per-day limits that depend on the model. Check them in the console's AI Logic page.
+- **Ollama, same PC only:** a phone's `localhost` is the phone, not your PC. The agent works only in a browser on the PC running Ollama and the service. To use it from a phone you'd need a private encrypted network such as Tailscale, with `HOST` and `ALLOWED_HOSTS` set for it. That setup is not tested. **Never expose Ollama (port 11434) or the service to the internet.**
 - **PC must be on:** the PC and the service must be running. If the service is stopped, the Agent tab says so and the rest of MoTa works as normal.
 - **Reconnect after restart:** restarting the service forgets paired browsers, so Connect again with the new code.
 - **Not tracked by MoTa:** accounts and balances (cash, bKash, bank), transfers, interest, budgets, recurring items, tasks and statement matching. The agent explains this instead of guessing. An account you mention is shown as a note and not saved.
@@ -184,8 +209,8 @@ Every agent-made entry or item also stores `source: "ai_agent"`, `operationId` a
 
 ```bash
 npm install
-npm test                 # 38 unit tests: schema, guards, drafts, writes, queries, local service
-npm run test:firebase    # 16 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
+npm test                 # 44 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter
+npm run test:firebase    # 18 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 
-The end-to-end test drives the real page in Chromium (phone size) against the real agent service and Firebase emulators. It uses a scripted stand-in for Ollama, so the tests check the app's handling of model answers, not the model's own accuracy. Use `npm run eval` for that.
+The end-to-end test drives the real page in Chromium (phone size) against the real agent service and Firebase emulators. It uses scripted stand-ins for Ollama and for Google's Gemini endpoint (the real Firebase 13.4.0 AI SDK runs in the page), so the tests check the app's handling of model answers, not the model's own accuracy. Use `npm run eval` for Ollama; for Gemini, try real messages in the app.
