@@ -656,7 +656,8 @@ async function agSend(text,isRetry){
   }catch(e){
     if(e.code==="not_paired"){const c=agConn();c.token=null;try{localStorage.setItem(agKey("conn"),JSON.stringify(c))}catch(_){}ag.status="not_paired"}
     else if(["service_offline","ollama_offline","model_missing","ai_not_enabled","quota","not_allowed","offline"].includes(e.code))ag.status=e.code;
-    agSay(e.message+" Your message is kept — tap Retry when it's fixed.",{err:true});ag.retry=text;
+    if(e.detail)console.warn("Agent error detail:",e.detail);
+    agSay(e.message+" Your message is kept — tap Retry when it's fixed.",{err:true,basis:e.detail?"Details: "+e.detail:null});ag.retry=text;
   }finally{ag.busy=false;agSave();renderAgent()}
 }
 function agApply(intent,text,prev){

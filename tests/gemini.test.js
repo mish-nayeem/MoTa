@@ -72,3 +72,20 @@ test("SDK errors become clear, coded messages",async()=>{
     await assert.rejects(G.parseIntent(f.getModel,req,"m"),e=>e.code===code&&e.message.length>10,code);
   }
 });
+test("Google's reason picks the fix and is kept as detail",async()=>{
+  const blocked=Object.assign(new Error("Error fetching from https://firebasevertexai.googleapis.com/v1beta/projects/p/models/m:generateContent: [403 ] Requests to this API firebasevertexai.googleapis.com method google.firebase.vertexai.v1beta.GenerativeService.GenerateContent are blocked. [{\"reason\":\"API_KEY_SERVICE_BLOCKED\"}]"),
+    {code:"fetch-error",customErrorData:{status:403,errorDetails:[{"@type":"type.googleapis.com/google.rpc.ErrorInfo",reason:"API_KEY_SERVICE_BLOCKED"}]}});
+  let f=fake([blocked]);
+  await assert.rejects(G.parseIntent(f.getModel,req,"m"),e=>{
+    assert.equal(e.code,"not_allowed");assert.match(e.message,/Firebase AI Logic API/);
+    assert.match(e.detail,/^403 API_KEY_SERVICE_BLOCKED: Requests to this API firebasevertexai/);
+    assert.doesNotMatch(e.detail,/Error fetching from|\[\{/);
+    return true;
+  });
+  const referer=Object.assign(new Error("x"),{code:"fetch-error",customErrorData:{status:403,errorDetails:[{reason:"API_KEY_HTTP_REFERRER_BLOCKED"}]}});
+  f=fake([referer]);
+  await assert.rejects(G.parseIntent(f.getModel,req,"m"),e=>e.code==="not_allowed"&&/website restrictions/.test(e.message));
+  const disabled=Object.assign(new Error("x"),{code:"fetch-error",customErrorData:{status:403,errorDetails:[{reason:"SERVICE_DISABLED"}]}});
+  f=fake([disabled]);
+  await assert.rejects(G.parseIntent(f.getModel,req,"m"),e=>e.code==="ai_not_enabled");
+});

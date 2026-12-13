@@ -199,6 +199,7 @@ test("gemini: not turned on or out of quota shows a clear status and keeps the m
   await page.fill("#agInput","Got salary 45000 today");await page.press("#agInput","Enter");
   await page.waitForSelector("#agRetry");
   assert.match(await lastAgentMsg(),/Gemini isn't turned on/);
+  assert.match(await lastAgentMsg(),/Details: 403 SERVICE_DISABLED/);
   assert.match(await page.locator("#agStatus").innerText(),/isn't turned on in Firebase/);
   gemini.mode="quota";
   await page.click("#agRetry");
