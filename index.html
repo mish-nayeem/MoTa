@@ -122,6 +122,81 @@ nav button[aria-current="page"]{color:var(--blue)}
 .col{border:1.5px dashed var(--line);border-radius:var(--r);padding:12px;min-height:120px;display:flex;flex-direction:column;gap:8px}
 .ghostcard{height:34px;border-radius:8px;background:var(--line);opacity:.6}
 
+/* history: lifetime statement; the same page prints as the PDF */
+.histlink{display:flex;align-items:center;gap:14px;width:100%;text-align:left;cursor:pointer;border:0;border-radius:var(--r);padding:15px 16px;color:#fff;
+  background:linear-gradient(120deg,#2C3FB0 0%,#4B3CB4 55%,#8B3FA8 100%);box-shadow:0 8px 22px rgba(44,63,176,.25)}
+.histlink svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.histlink b{display:block;font-size:16.5px}
+.histlink small{display:block;opacity:.88;font-size:12.5px}
+.histlink .go{margin-left:auto;font-size:24px;line-height:1;opacity:.9}
+.histlink:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.link{border:0;background:none;color:var(--blue);font-weight:600;cursor:pointer;padding:0;font-size:13px}
+.stmt-head{display:flex;flex-direction:column;gap:14px;border-top:3px solid var(--blue)}
+.stmt-head .period{font-size:21px;font-weight:700;line-height:1.2;text-wrap:balance}
+.stmt-head .meta{font-size:12.5px;color:var(--muted)}
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px dashed var(--line);padding-top:12px}
+.flow small{display:block;color:var(--muted);font-size:12px}
+.flow b{font-size:17px;overflow-wrap:anywhere}
+.hist-ctl{display:flex;flex-direction:column;gap:10px}
+.hist-ctl .month span{flex:1;min-width:0}
+.chip.on{background:var(--blue);color:var(--sheet)}
+.chip.plain{border-color:var(--line);color:var(--muted)}
+.stat .sub{font-size:12px;color:var(--muted)}
+.stmt-box{background:var(--sheet);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.stmt{width:100%;border-collapse:collapse;font-size:14px}
+.stmt thead th{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;text-align:left;padding:10px 12px}
+.stmt td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+.stmt .grp th{background:var(--paper);padding:9px 12px;border-top:1px solid var(--line);text-align:left}
+.grp-in{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px}
+.grp-in span:last-child{font-weight:500;color:var(--muted);font-family:var(--f-num);font-size:12px}
+.stmt .d{white-space:nowrap;color:var(--muted);font-size:12px;width:1%;text-align:center;line-height:1.15}
+.stmt .d b{display:block;color:var(--ink);font-size:16px;font-family:var(--f-num)}
+.stmt .det{overflow-wrap:anywhere}
+.stmt .det .pill{margin-left:2px;vertical-align:1px}
+.stmt .s{font-size:12.5px;color:var(--muted);margin-top:2px}
+.stmt .r{text-align:right;white-space:nowrap;width:1%}
+.stmt tbody tr:not(.grp):hover{background:var(--blue-soft)}
+.stmt tfoot td{font-weight:700;border-top:1.5px solid var(--ink)}
+.stmt tfoot tr+tr td{border-top:1px solid var(--line)}
+.lnk{border:0;background:none;padding:0;font-weight:600;color:var(--ink);cursor:pointer;text-align:left;font-size:14.5px}
+.lnk:hover{color:var(--blue);text-decoration:underline}
+.pill.g{background:color-mix(in srgb,var(--pos) 14%,transparent);color:var(--pos)}
+.pill.v{background:color-mix(in srgb,var(--margin) 14%,transparent);color:var(--margin)}
+.pill.line{background:transparent;border:1px solid var(--line);color:var(--muted)}
+.print-only{display:none}
+.print-head{border-bottom:1.5px solid var(--margin);padding-bottom:8px}
+.ph-top{display:flex;justify-content:space-between;align-items:baseline}
+.ph-logo{font-family:var(--f-hand);font-size:28px;color:var(--blue);line-height:1}
+.ph-doc{font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);font-weight:600}
+.ph-meta{font-size:10.5px;color:var(--muted);margin-top:4px}
+.ph-foot{font-size:10px;color:var(--muted);border-top:1px solid var(--line);padding-top:6px}
+@media print{
+  :root{--paper:#F6F7FB!important;--sheet:#fff!important;--ink:#151A30!important;--muted:#5D637C!important;--line:#D9DCE7!important;--blue:#2C3FB0!important;
+    --blue-soft:#ECEFFC!important;--margin:#8B3FA8!important;--pos:#1E7A4C!important;--neg:#B3261E!important;--warn:#8A5A00!important;--warn-soft:#FFF1D6!important;color-scheme:light!important}
+  @page{size:A4;margin:12mm 11mm 13mm}
+  html,body{background:#fff!important}
+  body{padding:0!important;font-size:11.5px}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body::before,header,nav,#fab,#modal,.toast,.no-print,.banner{display:none!important}
+  .print-only{display:block!important}
+  main .wrap{max-width:none;padding:0!important;gap:10px}
+  .card,.stat,.stmt-box{border-radius:6px}
+  .stmt-box{overflow:visible}
+  .stmt-head{padding:12px 14px;gap:10px}
+  .stats{grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}
+  .stat{padding:8px 10px}
+  .stat b{font-size:15px}
+  .stmt{font-size:10.5px}
+  .stmt td,.stmt thead th,.stmt .grp th{padding:5px 8px}
+  .stmt .d b{font-size:12px}
+  .lnk{font-size:11px;color:var(--ink)!important;text-decoration:none!important}
+  .stmt tr{break-inside:avoid}
+  .stmt tr.grp{break-after:avoid}
+  .stmt thead{display:table-header-group}
+  .stmt tfoot{display:table-row-group}
+  .stmt tbody tr:not(.grp):hover{background:none}
+}
+
 /* agent */
 .ag-root{display:flex;flex-direction:column;gap:12px;min-height:calc(100vh - 220px)}
 .ag-status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
@@ -174,6 +249,7 @@ nav button[aria-current="page"]{color:var(--blue)}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="agent/core.js"></script>
+<script src="lib/history.js"></script>
 <script src="agent/prompt.js"></script>
 <script src="agent/gemini.js"></script>
 <script>
@@ -192,7 +268,7 @@ function parseAmt(str){
 }
 
 /* ---------- state ---------- */
-const st={tab:"home",month:today().slice(0,7),expSeg:"micro",loanSeg:"loanIn",loanFilter:"open",project:null,ready:false,local:false,readOnly:false};
+const st={tab:"home",month:today().slice(0,7),expSeg:"micro",loanSeg:"loanIn",loanFilter:"open",project:null,hist:{period:"all",from:"",to:"",type:"all",order:"desc"},ready:false,local:false,readOnly:false};
 let entries=[];
 
 /* ---------- storage: Firebase (Google sign-in) or Claude db, local fallback ---------- */
@@ -343,8 +419,9 @@ function vHome(){
     <div class="stat"><small>You owe</small><b class="num neg">${tk(owe)}</b></div>
     <div class="stat"><small>Owed to you</small><b class="num pos">${tk(owed)}</b></div>
   </div>
+  <button class="histlink" data-hist="all"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span><b>Full history</b><small>Every earning, expense and loan · PDF</small></span><span class="go" aria-hidden="true">›</span></button>
   ${due.length?`<section style="display:flex;flex-direction:column;gap:8px"><h2>Loan returns coming up</h2><div class="list">${due.map(loanRow).join("")}</div></section>`:""}
-  <section style="display:flex;flex-direction:column;gap:8px"><h2>Recent this month</h2>
+  <section style="display:flex;flex-direction:column;gap:8px"><div class="row spread"><h2>Recent this month</h2><button class="link" data-hist="month">See all ›</button></div>
   ${recent.length?`<div class="list">${recent.map(simpleRow).join("")}</div>`:emptyBox("Nothing written yet","Add your first earning or expense for "+MONTHS_L[+st.month.slice(5)-1]+".","")}
   </section>`;
 }
@@ -446,6 +523,72 @@ function vTasks(){
   <div class="tasks">${["To do","Doing","Done"].map((t,i)=>`<div class="col"><h2>${t}</h2>${'<div class="ghostcard"></div>'.repeat(3-i)}</div>`).join("")}</div>`;
 }
 
+/* history: lifetime statement of every entry, by month or custom dates. "Download PDF" prints this page;
+   the browser's print dialog saves it as a PDF (print styles above turn it into a clean A4 statement). */
+const HI=window.MoTaHistory;
+const tkP=p=>tk(p/100);
+const HIST_TYPES=[["all","All"],["earning","Earning"],["expense","Expense"],["loan","Loan"],["project","Project"]];
+const KIND_PILL={earning:"g",micro:"",macro:"",loanOut:"warn",loanIn:"warn",repayIn:"g",repayOut:"warn",project:"v"};
+function histData(){
+  const h=st.hist,range=HI.periodRange({period:h.period,month:st.month,from:h.from,to:h.to});
+  const rows=HI.sortRows(HI.filterRows(HI.buildRows(entries),{from:range.from,to:range.to,type:h.type}),h.order);
+  const typeLbl=h.type==="all"?"":HIST_TYPES.find(x=>x[0]===h.type)[1];
+  return{range,rows,t:HI.totals(rows),typeLbl};
+}
+const stamp=()=>new Date().toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+function histRow(r){
+  const d=r.date?`<b>${+r.date.slice(8,10)}</b>${MONTHS[+r.date.slice(5,7)-1]}`:"—";
+  const amt=r.dir==="in"?`<span class="pos">+${tkP(r.poisha)}</span>`:r.dir==="out"?`−${tkP(r.poisha)}`:`<span class="muted">${tkP(r.poisha)}</span>`;
+  const go=r.kind==="project"?`data-gproj="${esc(r.id)}"`:`data-edit="${esc(r.id)}"`;
+  const status=r.status?` <span class="pill ${r.status==="Returned"?"ok":"line"}">${esc(r.status)}</span>`:"";
+  return `<tr><td class="d">${d}</td><td class="det"><button class="lnk" ${go}>${esc(r.title)}</button> <span class="pill ${KIND_PILL[r.kind]}">${HI.KIND_LABEL[r.kind]}</span>${status}${r.sub?`<div class="s">${esc(r.sub)}</div>`:""}</td><td class="r num">${amt}</td></tr>`;
+}
+function vHistory(){
+  const h=st.hist,{range,rows,t,typeLbl}=histData(),T=h.type;
+  const who=store.user?(store.user.displayName||store.user.email||""):"";
+  const tile=(label,p,cls,sub)=>`<div class="stat"><small>${label}</small><b class="num ${cls||""}">${tkP(p)}</b>${sub?`<span class="sub">${sub}</span>`:""}</div>`;
+  const tiles=[];
+  if(T==="all"||T==="earning")tiles.push(tile("Earned",t.earned,"pos"));
+  if(T==="all"||T==="expense")tiles.push(tile("Spent",t.spent,"",`Micro ${tkP(t.micro)} · Macro ${tkP(t.macro)}`));
+  if(T==="all")tiles.push(tile("Saved",t.saved,t.saved<0?"neg":"pos","Earned − spent"));
+  if(T==="all"||T==="loan")tiles.push(tile("Loans given",t.loanGiven,"",`Got back ${tkP(t.repaidIn)}`),tile("Loans taken",t.loanTaken,"",`Paid back ${tkP(t.repaidOut)}`));
+  if(T==="loan")tiles.push(tile("Owed to you now",Math.round(sumOpen(ofType("loanOut"))*100),"pos","All loans given, still open"),tile("You owe now",Math.round(sumOpen(ofType("loanIn"))*100),"neg","All loans taken, still open"));
+  if((T==="all"&&t.project)||T==="project")tiles.push(tile("Project costs",t.project,"","Shared costs, not in Spent"));
+  const groups=HI.groupByMonth(rows);
+  const flowNum=(p,sign,cls)=>`<b class="num ${cls}">${p?sign:""}${tkP(p)}</b>`;
+  return `<div class="row spread no-print"><button class="back" data-home>‹ Home</button></div>
+  <div class="print-only print-head"><div class="ph-top"><span class="ph-logo">MoTa</span><span class="ph-doc">Statement</span></div>
+    <div class="ph-meta">${who?esc(who)+" · ":""}Generated <span id="phStamp">${stamp()}</span></div></div>
+  <section class="card stmt-head">
+    <div class="row spread" style="align-items:flex-start">
+      <div style="min-width:0"><h2>History${typeLbl?" · "+typeLbl:""}</h2><div class="period">${esc(range.label)}</div><div class="meta">${rows.length} ${rows.length===1?"entry":"entries"}</div></div>
+      <button class="btn no-print" id="pdfBtn"${rows.length?"":" disabled"}>Download PDF</button>
+    </div>
+    <div class="flow"><div><small>Money in</small>${flowNum(t.in,"+","pos")}</div><div><small>Money out</small>${flowNum(t.out,"−","")}</div><div><small>Net</small>${flowNum(Math.abs(t.in-t.out),t.in-t.out<0?"−":"+",t.in-t.out<0?"neg":"pos")}</div></div>
+  </section>
+  <div class="hist-ctl no-print">
+    <div class="seg" role="group" aria-label="Period">${[["all","All time"],["month","Month"],["custom","Custom"]].map(([k,l])=>`<button data-hp="${k}" aria-pressed="${h.period===k}">${l}</button>`).join("")}</div>
+    ${h.period==="month"?`<div class="month"><button class="icon-btn" data-hm="-1" aria-label="Previous month">‹</button><span style="text-align:center;font-weight:600">${esc(range.label)}</span><button class="icon-btn" data-hm="1" aria-label="Next month">›</button></div>`:""}
+    ${h.period==="custom"?`<div class="grid2" style="grid-template-columns:1fr 1fr"><div class="field"><label for="h-from">From</label><input type="date" id="h-from" value="${esc(h.from)}"></div><div class="field"><label for="h-to">To</label><input type="date" id="h-to" value="${esc(h.to)}"></div></div>`:""}
+    <div class="chips" role="group" aria-label="Type">${HIST_TYPES.map(([k,l])=>`<button class="chip ${T===k?"on":""}" data-ht="${k}" aria-pressed="${T===k}">${l}</button>`).join("")}<button class="chip plain" data-ho>${h.order==="desc"?"Newest first":"Oldest first"} ⇅</button></div>
+  </div>
+  ${tiles.length?`<div class="stats">${tiles.join("")}</div>`:""}
+  ${rows.length?`<div class="stmt-box"><table class="stmt"><thead><tr><th>Date</th><th>Details</th><th class="r">Amount</th></tr></thead>
+    ${groups.map(g=>`<tbody><tr class="grp"><th colspan="3"><div class="grp-in"><span>${esc(HI.monthLabel(g.month))}</span><span>${g.in?"+"+tkP(g.in):""}${g.in&&g.out?" · ":""}${g.out?"−"+tkP(g.out):""}</span></div></th></tr>${g.rows.map(histRow).join("")}</tbody>`).join("")}
+    <tfoot><tr><td colspan="2">Money in</td><td class="r num pos">+${tkP(t.in)}</td></tr><tr><td colspan="2">Money out</td><td class="r num">−${tkP(t.out)}</td></tr></tfoot></table></div>
+  <div class="print-only ph-foot">Amounts in Bangladeshi taka (৳). Money in = earnings, loans taken and repayments received. Money out = expenses, loans given and repayments paid. Project costs are shared and not counted in either. Made with MoTa.</div>`
+  :emptyBox("Nothing here",range.label==="All time"?"Nothing has been written yet.":"No entries for "+range.label+(typeLbl?" in "+typeLbl:"")+".","")}`;
+}
+function printHistory(){
+  const{range,typeLbl}=histData(),old=document.title;
+  const ps=$("#phStamp");if(ps)ps.textContent=stamp();
+  // the PDF's file name comes from the page title
+  document.title=("MoTa statement - "+range.label+(typeLbl?" - "+typeLbl:"")).replace(/[\\/:*?"<>|]+/g,"-");
+  const done=()=>{document.title=old;window.removeEventListener("afterprint",done)};
+  window.addEventListener("afterprint",done);
+  try{window.print()}catch(e){done();toast("This browser can't print. Open MoTa in Chrome or Safari.")}
+}
+
 function render(){
   renderTabs();
   $("#monthLbl").textContent=MONTHS_L[+st.month.slice(5)-1].slice(0,3)+" "+st.month.slice(0,4);
@@ -453,7 +596,7 @@ function render(){
   const v=$("#view");
   if(!st.ready){v.innerHTML=`<div class="card empty"><div class="h">Opening your ledger…</div><div>Your earnings, expenses, loans and projects will show here.</div></div>`;$("#fab").hidden=true;return}
   if(st.tab==="agent"){$("#fab").hidden=true;return renderAgent()}
-  v.innerHTML={home:vHome,earning:vEarning,expense:vExpense,loan:vLoan,project:vProjects,tasks:vTasks}[st.tab]();
+  v.innerHTML={home:vHome,earning:vEarning,expense:vExpense,loan:vLoan,project:vProjects,tasks:vTasks,history:vHistory}[st.tab]();
   const fabType={home:"pick",earning:"earning",expense:st.expSeg,loan:st.loanSeg,project:st.project?"item":"project"}[st.tab];
   $("#fab").hidden=!fabType||st.readOnly;$("#fab").dataset.type=fabType||"";
   $("#fab").textContent=fabType==="item"?"+ Add cost":fabType==="project"?"+ New project":"+ Add";
@@ -461,7 +604,15 @@ function render(){
 
 $("#view").addEventListener("click",e=>{
   const t=e.target.closest("button");if(!t)return;
-  if(t.dataset.seg){st.expSeg=t.dataset.seg;render()}
+  if(t.dataset.hist){st.tab="history";st.hist.period=t.dataset.hist;render();window.scrollTo(0,0)}
+  else if(t.dataset.hp){st.hist.period=t.dataset.hp;if(t.dataset.hp==="custom"&&!st.hist.from&&!st.hist.to){st.hist.from=st.month+"-01";st.hist.to=today()}render()}
+  else if(t.dataset.ht){st.hist.type=t.dataset.ht;render()}
+  else if(t.hasAttribute("data-ho")){st.hist.order=st.hist.order==="desc"?"asc":"desc";render()}
+  else if(t.dataset.hm){shiftMonth(+t.dataset.hm)}
+  else if(t.hasAttribute("data-home")){st.tab="home";render();window.scrollTo(0,0)}
+  else if(t.dataset.gproj){st.tab="project";st.project=t.dataset.gproj;render();window.scrollTo(0,0)}
+  else if(t.id==="pdfBtn")printHistory();
+  else if(t.dataset.seg){st.expSeg=t.dataset.seg;render()}
   else if(t.dataset.lseg){st.loanSeg=t.dataset.lseg;render()}
   else if(t.dataset.lf){st.loanFilter=t.dataset.lf;render()}
   else if(t.dataset.add)openForm(t.dataset.add);
@@ -471,6 +622,9 @@ $("#view").addEventListener("click",e=>{
   else if(t.dataset.editproj){openForm("project",entries.find(x=>x.id===t.dataset.editproj))}
   else if(t.dataset.item!=null){const p=entries.find(x=>x.id===st.project);openItem(p,+t.dataset.item)}
   else if(t.id==="loadExample")loadExample();
+});
+$("#view").addEventListener("change",e=>{
+  if(e.target.id==="h-from"||e.target.id==="h-to"){st.hist[e.target.id==="h-from"?"from":"to"]=e.target.value;render()}
 });
 $("#fab").onclick=()=>{const ty=$("#fab").dataset.type;if(ty==="pick")openPicker();else if(ty==="item")openItem(entries.find(x=>x.id===st.project),-1);else openForm(ty)};
 

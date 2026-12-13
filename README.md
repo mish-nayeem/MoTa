@@ -8,6 +8,7 @@ A personal money management app. Single file, no build step.
 - **Expense** – Micro (type `20+300+40`, total is calculated) and Macro (rent, bills)
 - **Loan** – received and given, with approx. return date, overdue tags, mark as returned
 - **Project** – per-production costs by category with who paid; split equally or by percentage
+- **History** – Home → *Full history*: every earning, expense, loan, repayment and project in one statement table, grouped by month, for all time, one month or a custom date range, filtered by type. **Download PDF** opens the print dialog: choose *Save as PDF* (on iPhone: Print → Share → Save to Files)
 - **Tasks** – placeholder, coming soon
 - **Agent** – add entries and ask questions in Bangla, Banglish or English using free AI (Gemini via Firebase, or a local Ollama model). Always shows a preview before saving. Setup: [AGENT.md](AGENT.md)
 

@@ -282,6 +282,53 @@ test("loan with a repayment shows what's left, and editing it keeps the repaymen
   await page.click("nav button[data-tab=home]");
   assert.match(await page.locator(".stat:has-text('Owed to you')").innerText(),/৳1,500/);
 });
+test("history: lifetime statement, month and custom periods, type filter, PDF",async()=>{
+  await page.click("nav button[data-tab=home]");
+  const left=(await page.locator(".hero .big").innerText()).trim();
+  await page.click(".histlink");
+  await page.waitForSelector(".stmt");
+  assert.match(await page.locator(".stmt-head .period").innerText(),/All time/);
+  // every entry and repayment is a row, and the page agrees with the shared module
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  const expected=(await firestoreDocs(uid)).reduce((n,d)=>n+1+(d.f.repayments?.arrayValue?.values||[]).length,0);
+  const domRows=await page.locator(".stmt tbody tr:not(.grp)").count();
+  assert.ok(domRows>=6,"rows from the earlier tests are listed");
+  assert.equal(domRows,expected);
+  assert.ok(await page.locator(".stmt .pill:has-text('Repayment in'), .stmt .pill:has-text('Repayment out')").count()>=1);
+  // month: same "saved" figure as Home's "left this month"
+  await page.click("[data-hp=month]");
+  assert.equal((await page.locator(".stat:has-text('Saved') b").innerText()).trim(),left);
+  // custom range with nothing in it
+  await page.click("[data-hp=custom]");
+  await page.fill("#h-from","2001-01-01");await page.dispatchEvent("#h-from","change");
+  await page.fill("#h-to","2001-01-31");await page.dispatchEvent("#h-to","change");
+  await page.waitForSelector(".empty:has-text('No entries for 1 Jan 2001 – 31 Jan 2001')");
+  assert.ok(await page.locator("#pdfBtn").isDisabled());
+  // type filter: loans only
+  await page.click("[data-hp=all]");await page.click("[data-ht=loan]");
+  const kinds=await page.locator(".stmt tbody tr:not(.grp) .pill:not(.ok):not(.line)").allInnerTexts();
+  assert.ok(kinds.length>0&&kinds.every(k=>/Loan|Repayment/.test(k)),kinds.join());
+  // a row opens its entry
+  await page.locator(".stmt .lnk").first().click();
+  await page.waitForSelector("#frm");await page.click("[data-close]");
+  // Download PDF prints this page with a file name from the title, then restores the title
+  await page.evaluate(()=>{window.__printed=[];window.print=()=>window.__printed.push(document.title)});
+  await page.click("#pdfBtn");
+  assert.deepEqual(await page.evaluate(()=>window.__printed),["MoTa statement - All time - Loan"]);
+  await page.evaluate(()=>dispatchEvent(new Event("afterprint")));
+  assert.equal(await page.title(),"MoTa");
+  // print layout: app chrome and controls hidden, letterhead shown
+  await page.emulateMedia({media:"print"});
+  assert.equal(await page.locator("nav").isVisible(),false);
+  assert.equal(await page.locator(".hist-ctl").isVisible(),false);
+  assert.equal(await page.locator(".print-head").isVisible(),true);
+  const pdf=await page.pdf({format:"A4",printBackground:true});
+  assert.equal(pdf.subarray(0,4).toString(),"%PDF");
+  await page.emulateMedia({media:"screen"});
+  await page.click("[data-ht=all]");
+  await page.click("[data-home]");
+  await page.waitForSelector(".hero");
+});
 test("signed out: agent is disabled",async()=>{
   await page.click("#acct");
   await page.waitForSelector("#acct:has-text('Sign in')");
