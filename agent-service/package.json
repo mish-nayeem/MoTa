@@ -1,0 +1,12 @@
+{
+  "name": "mota-agent-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local service that connects MoTa to Ollama",
+  "main": "server.js",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js",
+    "eval": "node eval.js"
+  }
+}

@@ -88,8 +88,8 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
 .btn:focus-visible,.icon-btn:focus-visible,.item:focus-visible,nav button:focus-visible,.seg button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 
 nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--sheet);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
-nav .wrap{display:grid;grid-template-columns:repeat(6,1fr)}
-nav button{border:0;background:none;padding:8px 0 10px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11.5px;font-weight:600;color:var(--muted);cursor:pointer}
+nav .wrap{display:grid;grid-template-columns:repeat(7,1fr)}
+nav button{border:0;background:none;padding:8px 0 10px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;min-width:0;font-weight:600;color:var(--muted);cursor:pointer}
 nav svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 nav button[aria-current="page"]{color:var(--blue)}
 
@@ -122,6 +122,30 @@ nav button[aria-current="page"]{color:var(--blue)}
 .col{border:1.5px dashed var(--line);border-radius:var(--r);padding:12px;min-height:120px;display:flex;flex-direction:column;gap:8px}
 .ghostcard{height:34px;border-radius:8px;background:var(--line);opacity:.6}
 
+/* agent */
+.ag-root{display:flex;flex-direction:column;gap:12px;min-height:calc(100vh - 220px)}
+.ag-status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}
+.dot.ok{background:var(--pos)} .dot.warn{background:var(--warn)} .dot.bad{background:var(--neg)}
+.msgs{display:flex;flex-direction:column;gap:8px;flex:1}
+.msg{max-width:88%;padding:10px 12px;border-radius:14px;white-space:pre-line;overflow-wrap:anywhere;font-size:14.5px}
+.msg.user{align-self:flex-end;background:var(--blue);color:var(--sheet);border-bottom-right-radius:4px}
+.msg.agent{align-self:flex-start;background:var(--sheet);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.err{border-color:var(--neg);color:var(--neg)}
+.msg .basis{display:block;margin-top:6px;font-size:12px;color:var(--muted)}
+.msg.typing{color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--blue);color:var(--blue);background:var(--sheet);border-radius:999px;padding:6px 12px;font-weight:600;cursor:pointer;font-size:13px}
+.preview{background:var(--sheet);border:1.5px solid var(--blue);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:10px;align-self:stretch}
+.preview table{width:100%;border-collapse:collapse;font-size:14px}
+.preview td{padding:5px 0;border-top:1px solid var(--line);vertical-align:top}
+.preview tr:first-child td{border-top:0}
+.preview td:first-child{color:var(--muted);width:40%;padding-right:10px}
+.preview .note{font-size:12.5px;color:var(--warn);background:var(--warn-soft);border-radius:8px;padding:6px 10px}
+.ag-form{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;align-items:flex-end;background:var(--paper);padding-block:8px}
+.ag-form textarea{flex:1;min-width:0;resize:none;border:1px solid var(--line);background:var(--sheet);color:var(--ink);border-radius:14px;padding:10px 12px;font:inherit;max-height:120px}
+.ag-form textarea:focus{outline:2px solid var(--blue);outline-offset:0;border-color:transparent}
+.examples{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--sheet);padding:10px 16px;border-radius:999px;font-size:14px;z-index:30;max-width:calc(100% - 32px)}
 @media (prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.6}}}
 </style>
@@ -149,6 +173,7 @@ nav button[aria-current="page"]{color:var(--blue)}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="agent/core.js"></script>
 <script>
 (function(){
 const $=s=>document.querySelector(s);
@@ -178,7 +203,7 @@ const FIREBASE_CONFIG={
   messagingSenderId:"363185956594",
   appId:"1:363185956594:web:51875d1fb5287c8e26926b"
 };
-const store={col:null,unsub:null,auth:null,user:null,
+const store={col:null,unsub:null,auth:null,user:null,fs:null,uid:null,
   async init(){
     let db=null,user=null;
     try{if(window.claude&&window.claude.use){[db,user]=await Promise.all([window.claude.use("db"),window.claude.use("user")])}}catch(e){}
@@ -191,8 +216,11 @@ const store={col:null,unsub:null,auth:null,user:null,
     }else if(window.firebase&&location.protocol!=="file:"){
       firebase.initializeApp(FIREBASE_CONFIG);
       const fs=firebase.firestore();
-      fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
       this.auth=firebase.auth();
+      // local test runs only: http://localhost:<port>/?emulators talks to the Firebase emulators
+      if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&new URLSearchParams(location.search).has("emulators")){
+        fs.useEmulator("127.0.0.1",8080);this.auth.useEmulator("http://127.0.0.1:9099",{disableWarnings:true});
+      }else fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
       $("#acct").hidden=false;
       $("#acct").onclick=()=>this.user?this.signOut():this.signIn();
       this.auth.onAuthStateChanged(u=>this.useUser(u,fs));
@@ -204,7 +232,7 @@ const store={col:null,unsub:null,auth:null,user:null,
   },
   async useUser(u,fs){
     if(this.unsub){this.unsub();this.unsub=null}
-    this.user=u;this.col=null;
+    this.user=u;this.col=null;this.fs=u?fs:null;this.uid=u?u.uid:null;agentReset();
     $("#acct").textContent=u?"Sign out":"Sign in";
     $("#acct").title=u?(u.email||u.displayName||""):"Sign in with Google to sync";
     if(!u){this.useLocal();return}
@@ -262,6 +290,8 @@ function toast(msg){const t=document.createElement("div");t.className="toast";t.
 const ofType=t=>entries.filter(e=>e.type===t);
 const inMonth=e=>(e.date||"").startsWith(st.month);
 const sum=a=>a.reduce((s,e)=>s+(+e.amount||0),0);
+const openAmt=l=>window.MoTaAgent?MoTaAgent.outstandingPoisha(l)/100:(l.settled?0:+l.amount||0);
+const sumOpen=a=>a.reduce((s,l)=>s+openAmt(l),0);
 const byDateDesc=(a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||0)-(a.createdAt||0);
 const dateCell=d=>`<div class="date"><b>${esc(d?d.slice(8,10):"–")}</b>${d?MONTHS[+d.slice(5,7)-1]:""}</div>`;
 function daysUntil(d){if(!d)return null;return Math.round((new Date(d+"T00:00")-new Date(today()+"T00:00"))/864e5)}
@@ -273,8 +303,9 @@ const ICONS={
   expense:'<path d="M12 5v14"/><path d="M6 13l6 6 6-6"/>',
   loan:'<path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/>',
   project:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>',
-  tasks:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>'};
-const TABS=[["home","Home"],["earning","Earning"],["expense","Expense"],["loan","Loan"],["project","Project"],["tasks","Tasks"]];
+  tasks:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
+  agent:'<path d="M4 5h16v11H9l-5 4z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/>'};
+const TABS=[["home","Home"],["earning","Earning"],["expense","Expense"],["loan","Loan"],["project","Project"],["tasks","Tasks"],["agent","Agent"]];
 function renderTabs(){
   $("#tabs").innerHTML=TABS.map(([k,l])=>`<button data-tab="${k}" ${st.tab===k?'aria-current="page"':""}><svg viewBox="0 0 24 24">${ICONS[k]}</svg>${l}</button>`).join("");
 }
@@ -293,7 +324,7 @@ function vHome(){
   const earn=sum(ofType("earning").filter(inMonth));
   const micro=sum(ofType("micro").filter(inMonth)),macro=sum(ofType("macro").filter(inMonth));
   const spent=micro+macro,left=earn-spent;
-  const owe=sum(ofType("loanIn").filter(l=>!l.settled)),owed=sum(ofType("loanOut").filter(l=>!l.settled));
+  const owe=sumOpen(ofType("loanIn")),owed=sumOpen(ofType("loanOut"));
   const pct=earn>0?Math.min(100,spent/earn*100):(spent>0?100:0);
   const due=[...ofType("loanIn"),...ofType("loanOut")].filter(l=>!l.settled&&l.returnDate&&daysUntil(l.returnDate)<=30).sort((a,b)=>a.returnDate.localeCompare(b.returnDate));
   const recent=entries.filter(e=>["earning","micro","macro"].includes(e.type)&&inMonth(e)).sort(byDateDesc).slice(0,6);
@@ -349,12 +380,13 @@ function loanRow(l){
   else if(d!==null&&d<0)tag=`<span class="pill warn">${-d}d overdue</span>`;
   else if(d!==null&&d<=30)tag=`<span class="pill warn">due in ${d}d</span>`;
   const who=(l.type==="loanIn"?"From ":"To ")+(l.party||"—");
-  return `<button class="item" data-edit="${l.id}">${dateCell(l.date)}<div class="main"><div class="t">${esc(who)}</div><div class="s">${esc(l.desc||"")}${l.desc?" · ":""}Return ${fmtD(l.returnDate)} ${tag}</div></div><div class="amt num ${l.settled?"muted":l.type==="loanIn"?"neg":"pos"}">${tk(+l.amount)}</div></button>`;
+  const repaid=(l.repayments||[]).length&&!l.settled;
+  return `<button class="item" data-edit="${l.id}">${dateCell(l.date)}<div class="main"><div class="t">${esc(who)}</div><div class="s">${esc(l.desc||"")}${l.desc?" · ":""}Return ${fmtD(l.returnDate)} ${tag}${repaid?` · <span class="num">${tk(openAmt(l))}</span> left of <span class="num">${tk(+l.amount)}</span>`:""}</div></div><div class="amt num ${l.settled?"muted":l.type==="loanIn"?"neg":"pos"}">${tk(repaid?openAmt(l):+l.amount)}</div></button>`;
 }
 function vLoan(){
   const seg=st.loanSeg,all=ofType(seg);
   const list=all.filter(l=>st.loanFilter==="all"?true:st.loanFilter==="open"?!l.settled:l.settled).sort(byDateDesc);
-  const open=sum(all.filter(l=>!l.settled));
+  const open=sumOpen(all);
   return `${banner()}<div class="row spread"><h1>Loan</h1><div style="text-align:right"><div class="num ${seg==="loanIn"?"neg":"pos"}" style="font-size:20px;font-weight:600">${tk(open)}</div><div class="muted" style="font-size:12px">${seg==="loanIn"?"still to pay back":"still to get back"}</div></div></div>
   <div class="seg" role="group" aria-label="Loan direction"><button data-lseg="loanIn" aria-pressed="${seg==="loanIn"}">Received</button><button data-lseg="loanOut" aria-pressed="${seg==="loanOut"}">Given</button></div>
   <div class="row" style="gap:6px">${["open","settled","all"].map(f=>`<button class="btn ${st.loanFilter===f?"":"ghost"}" style="padding:6px 14px;font-size:13px" data-lf="${f}">${{open:"Open",settled:"Returned",all:"All"}[f]}</button>`).join("")}</div>
@@ -388,11 +420,12 @@ function vProjects(){
   :emptyBox("No projects yet","Start one, add each cost with who paid, and the split works itself out.",`<div class="row" style="justify-content:center"><button class="btn" data-add="project">New project</button><button class="btn ghost" id="loadExample">Load example from my notes</button></div>`)}`;
 }
 function vProject(p){
-  const c=calcProject(p);
+  const c=calcProject(p),inc=ofType("earning").filter(e=>e.projectId===p.id),incT=sum(inc);
   return `<button class="back" data-back>‹ All projects</button>
   <div class="row spread"><div><h1>${esc(p.name)}</h1><div class="muted" style="font-size:13px">${fmtD(p.date)}</div></div><button class="btn ghost" data-editproj="${p.id}">Edit</button></div>
   <div class="stats">
     <div class="stat"><small>Total cost</small><b class="num">${tk(c.total)}</b></div>
+    ${inc.length?`<div class="stat"><small>Income linked</small><b class="num pos">${tk(incT)}</b></div><div class="stat"><small>Net</small><b class="num ${incT-c.total<0?"neg":"pos"}">${tk(incT-c.total)}</b></div>`:""}
     ${c.cats.map(k=>`<div class="stat"><small>${esc(k.name)}</small><b class="num">${tk(k.total)}</b></div>`).join("")}
   </div>
   ${c.cats.length?`<div class="list">${c.cats.map(k=>`<div class="cat"><div class="cat-h"><span>${esc(k.name)}</span><span class="num">${tk(k.total)}</span></div>${k.items.map(it=>`<button class="item" data-item="${it.i}" style="grid-template-columns:1fr auto auto"><div class="main"><div class="t">${esc(it.label)}</div></div><span class="pill">${esc(it.paidBy||"—")}</span><div class="amt num">${tk(+it.amount)}</div></button>`).join("")}</div>`).join("")}</div>`
@@ -417,6 +450,7 @@ function render(){
   $("#monthBox").hidden=!["home","earning","expense"].includes(st.tab);
   const v=$("#view");
   if(!st.ready){v.innerHTML=`<div class="card empty"><div class="h">Opening your ledger…</div><div>Your earnings, expenses, loans and projects will show here.</div></div>`;$("#fab").hidden=true;return}
+  if(st.tab==="agent"){$("#fab").hidden=true;return renderAgent()}
   v.innerHTML={home:vHome,earning:vEarning,expense:vExpense,loan:vLoan,project:vProjects,tasks:vTasks}[st.tab]();
   const fabType={home:"pick",earning:"earning",expense:st.expSeg,loan:st.loanSeg,project:st.project?"item":"project"}[st.tab];
   $("#fab").hidden=!fabType||st.readOnly;$("#fab").dataset.type=fabType||"";
@@ -488,7 +522,7 @@ function openForm(type,existing){
       if(await safe(()=>store.del(existing.id))){closeSheet();if(type==="project"){st.project=null;render()}toast("Deleted")}};
     sh.querySelector("#frm").onsubmit=async e=>{
       e.preventDefault();const fd=Object.fromEntries(new FormData(e.target));const err=sh.querySelector("#ferr");
-      const data={type,createdAt:existing?.createdAt||Date.now()};
+      const data=Object.assign({},existing||{},{type,createdAt:existing?.createdAt||Date.now()});delete data.id;
       if(type==="project"){
         if(!fd.name.trim())return err.textContent="Give the project a name.";
         const members=fd.members.split(",").map(s=>s.trim()).filter(Boolean).map(s=>{const m=s.match(/^(.*?)\s*(\d+(?:\.\d+)?)\s*%?$/);return m&&m[1]?{name:m[1].trim(),pct:+m[2]}:{name:s,pct:null}});
@@ -530,7 +564,7 @@ function openItem(p,idx){
       const amt=parseAmt(fd.amount);
       if(!fd.cat.trim())return err.textContent="Pick or type a category.";
       if(isNaN(amt)||amt<=0)return err.textContent="Enter an amount above zero.";
-      const row={cat:fd.cat.trim(),label:fd.label.trim()||fd.cat.trim(),amount:amt,paidBy:fd.paidBy.trim()};
+      const row=Object.assign({},idx>=0?it:{},{cat:fd.cat.trim(),label:fd.label.trim()||fd.cat.trim(),amount:amt,paidBy:fd.paidBy.trim()});
       const items=(p.items||[]).slice();if(idx>=0)items[idx]=row;else items.push(row);
       if(await write(items)){closeSheet();toast(idx>=0?"Saved":"Added")}
     };
@@ -543,6 +577,216 @@ async function loadExample(){
     items:[{cat:T,label:"Uber",amount:870,paidBy:"Nayeem"},{cat:T,label:"Sabit",amount:240,paidBy:"Noman"},{cat:T,label:"Rickshaw",amount:60,paidBy:"Nayeem"},
       {cat:F,label:"Breakfast",amount:370,paidBy:"Nayeem"},{cat:F,label:"Breakfast",amount:150,paidBy:"Noman"},{cat:F,label:"Lunch",amount:1270,paidBy:"Nayeem"},{cat:F,label:"Cold drink",amount:70,paidBy:"Akbar"}]};
   let id;if(await safe(async()=>{id=await store.put(null,data)})){st.project=id;render()}
+}
+
+/* ---------- finance agent ---------- */
+const A=window.MoTaAgent;
+const AG_DEFAULT_URL="http://127.0.0.1:8787";
+const ag={msgs:[],pending:null,busy:false,status:"unknown",model:"",retry:null,input:""};
+const agKey=k=>"mota-agent-"+k+"-"+store.uid;
+function agLoad(k,d){try{const v=JSON.parse(localStorage.getItem(agKey(k))||"null");return v??d}catch(e){return d}}
+function agSave(){try{localStorage.setItem(agKey("chat"),JSON.stringify(ag.msgs.slice(-40)));localStorage.setItem(agKey("draft"),JSON.stringify(ag.pending))}catch(e){}}
+function agConn(){return agLoad("conn",{url:AG_DEFAULT_URL,token:null})}
+function agentReset(){
+  ag.busy=false;ag.retry=null;ag.status="unknown";
+  ag.msgs=store.uid?agLoad("chat",[]):[];ag.pending=store.uid?agLoad("draft",null):null;
+  if(ag.pending&&ag.pending.stage==="saving")ag.pending.stage="preview"; // a reload during save: the same operation id makes a retry safe
+}
+function agSay(text,extra){ag.msgs.push(Object.assign({role:"agent",text},extra||{}));agSave()}
+function agentReady(){return !!(A&&store.fs&&store.col&&store.uid)}
+
+async function agFetch(path,opts={}){
+  const c=agConn(),headers={"Content-Type":"application/json"};
+  if(opts.auth!==false){headers.Authorization="Bearer "+await store.user.getIdToken();if(c.token)headers["X-MoTa-Session"]=c.token}
+  let r;
+  try{r=await fetch(c.url.replace(/\/$/,"")+path,{method:opts.body?"POST":"GET",headers,body:opts.body?JSON.stringify(opts.body):undefined})}
+  catch(e){const err=new Error("Can't reach the agent service at "+c.url+". Start it on this computer (see Connect).");err.code="service_offline";throw err}
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok){const err=new Error(data.message||"The agent service returned an error ("+r.status+").");err.code=data.error||"error";throw err}
+  return data;
+}
+async function agCheck(){
+  try{const h=await agFetch("/health",{auth:false});ag.status=h.status;ag.model=h.model||""}
+  catch(e){ag.status="service_offline"}
+  if(ag.status==="ready"&&!agConn().token)ag.status="not_paired";
+  if(st.tab==="agent")renderAgent();
+}
+const AG_STATUS={unknown:["","Checking the agent…"],ready:["ok","Ready"],not_paired:["warn","Not connected — tap Connect"],
+  service_offline:["bad","Agent service isn't running on this computer"],ollama_offline:["bad","Ollama isn't running"],
+  model_missing:["bad","Model not installed"],busy:["warn","Thinking…"]};
+
+function agContext(){
+  // only the messages of the draft being worked on go to the model, never older conversations
+  let lastUser=ag.msgs.length-1;while(lastUser>0&&ag.msgs[lastUser].role!=="user")lastUser--;
+  const from=ag.pending?ag.pending.from:lastUser;
+  return ag.msgs.slice(Math.max(from,ag.msgs.length-6)).filter(m=>m.role==="user"||!m.err).map(m=>({role:m.role==="user"?"user":"assistant",content:A.normDigits(m.text).slice(0,1000)}));
+}
+async function agSend(text,isRetry){
+  if(ag.busy)return;
+  if(!agentReady())return toast("Sign in with Google to use the agent.");
+  if(!isRetry){ag.msgs.push({role:"user",text});agSave()}
+  ag.retry=null;ag.busy=true;renderAgent();
+  try{
+    const prev=ag.pending&&ag.pending.stage!=="saving"?ag.pending:null;
+    const{intent}=await agFetch("/parse",{body:{today:today(),messages:agContext(),pending:prev?prev.intent:null}});
+    ag.status="ready";
+    agApply(intent,text,prev);
+  }catch(e){
+    if(e.code==="not_paired"){const c=agConn();c.token=null;try{localStorage.setItem(agKey("conn"),JSON.stringify(c))}catch(_){}ag.status="not_paired"}
+    else if(["service_offline","ollama_offline","model_missing"].includes(e.code))ag.status=e.code;
+    agSay(e.message+" Your message is kept — tap Retry when it's fixed.",{err:true});ag.retry=text;
+  }finally{ag.busy=false;agSave();renderAgent()}
+}
+function agApply(intent,text,prev){
+  if(intent.action==="cancel"){
+    if(prev){ag.pending=null;agSay("Cancelled. Nothing was saved.")}else agSay("There's nothing to cancel.");return;
+  }
+  const isQuery=["query","help"].includes(intent.action);
+  const same=prev&&prev.intent.action===intent.action&&!isQuery;
+  const p=same?Object.assign({},prev,{intent:A.mergeIntent(prev.intent,intent),texts:prev.texts.concat([text])})
+    :{intent,texts:[text],extras:{confirmedDates:[]},from:ag.msgs.length-1,opId:null};
+  agPlan(p,isQuery?prev:null);
+}
+function agPlan(p,keep){
+  const r=A.plan(p.intent,Object.assign({entries,today:today(),texts:p.texts},p.extras));
+  if(r.kind==="cancel"){ag.pending=null;agSay("Cancelled. Nothing was saved.");return}
+  if(r.kind==="answer"){ag.pending=keep||null;agSay(r.text,{basis:r.basis});return}
+  if(r.loanId)p.extras.loanId=r.loanId;
+  if(r.kind==="ask"){ag.pending=Object.assign(p,{stage:"ask",field:r.field,choices:r.choices,draft:null});agSay(r.question);return}
+  p.opId=p.opId||A.newOperationId();
+  ag.pending=Object.assign(p,{stage:"preview",draft:r.draft,choices:[]});
+  agSay("Here's what I'll save. Check it, then confirm.");
+}
+function agChoose(value,label){
+  const p=ag.pending;if(!p||p.stage!=="ask"||ag.busy)return;
+  ag.msgs.push({role:"user",text:label});
+  const f=p.field;
+  if(f==="date"){p.intent=Object.assign({},p.intent,{date:value});p.extras.confirmedDates.push(value)}
+  else if(f==="project")p.extras.projectId=value;
+  else if(f==="loan")p.extras.loanId=value;
+  else if(f==="amount"&&value==="full")p.intent=Object.assign({},p.intent,{repay_full:true});
+  else if(["expense_kind","category","person"].includes(f))p.intent=Object.assign({},p.intent,{[f]:value});
+  agPlan(p);agSave();renderAgent();
+}
+async function agConfirm(){
+  const p=ag.pending;if(!p||p.stage!=="preview"||ag.busy)return;
+  const errs=A.validateDraft(p.draft,{entries});
+  if(errs.length){agSay(errs.join(" "),{err:true});return renderAgent()}
+  const op=A.draftToOp(p.draft,{uid:store.uid,opId:p.opId,now:Date.now()});
+  p.stage="saving";agSave();ag.busy=true;renderAgent(); // operation id is stored before the write, so a retry can't save twice
+  try{
+    const col=store.col,fs=store.fs;
+    const r=await A.commitOp(op,{runTransaction:f=>fs.runTransaction(f),doc:id=>col.doc(id)});
+    ag.pending=null;
+    agSay(r.status==="duplicate"?"This was already saved earlier, so I didn't save it again.":"Saved ✓ "+A.TYPE_LABEL[p.draft.type]+" "+A.fmtTk(p.draft.amount)+".");
+  }catch(e){
+    p.stage="preview";
+    agSay("Couldn't save: "+(e.code==="unavailable"?"you seem to be offline.":e.message||"something went wrong.")+" Nothing was changed. Your draft is still here — try Confirm again.",{err:true});
+  }finally{ag.busy=false;agSave();renderAgent()}
+}
+function agCancel(){if(!ag.pending||ag.busy)return;ag.pending=null;agSay("Cancelled. Nothing was saved.");renderAgent()}
+function agEdit(){
+  const p=ag.pending;if(!p||p.stage!=="preview")return;
+  const d=p.draft,t=d.type,f=[];
+  f.push(["amount",t==="micro"?"Amounts":"Amount","amt",t==="micro"?(d.expr||String(d.amount/100)):String(d.amount/100)]);
+  if(t!=="projectItem")f.push(["date","Date","date",d.date]);
+  if(t==="projectItem")f.push(["category","Category","text",d.category],["label","Item","text",d.label],["paidBy","Paid by","text",d.paidBy]);
+  else if(t!=="repayment")f.push(["desc","Description","text",d.desc]);
+  if(["earning","loanIn","loanOut"].includes(t))f.push(["party",t==="loanOut"?"To (person)":"From (person / company)","text",d.party]);
+  if(t==="loanIn"||t==="loanOut")f.push(["returnDate","Approx. return date","date",d.returnDate]);
+  showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
+    <div class="row spread"><h1 style="font-size:19px">Edit draft</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    ${t==="micro"||t==="macro"?`<div class="field"><label for="f-kind">Expense type</label><select id="f-kind" name="kind"><option value="micro" ${t==="micro"?"selected":""}>Micro (daily)</option><option value="macro" ${t==="macro"?"selected":""}>Macro (rent, bills)</option></select></div>`:""}
+    ${f.map(([k,l,ty,v])=>fieldHtml([k,l,ty==="amt"?"text":ty],v??"")).join("")}
+    <div class="err" id="ferr"></div>
+    <div class="row spread"><span></span><button class="btn" type="submit">Update draft</button></div></form>`,sh=>{
+    sh.querySelector("[data-close]").onclick=closeSheet;
+    sh.querySelector("#frm").onsubmit=e=>{
+      e.preventDefault();const fd=Object.fromEntries(new FormData(e.target)),nd=Object.assign({},d,{warnings:[]});
+      const amt=A.parseExprPoisha(fd.amount);
+      if(isNaN(amt)||amt<=0)return sh.querySelector("#ferr").textContent="Enter an amount above zero, like 500 or 20+300+40.";
+      nd.amount=amt;
+      if(fd.kind)nd.type=fd.kind;
+      nd.expr=nd.type==="micro"?fd.amount.replace(/\s+/g,""):null;
+      for(const k of["date","desc","party","returnDate","category","label","paidBy"])if(k in fd)nd[k]=fd[k].trim();
+      if(nd.type==="projectItem"){const pr=entries.find(x=>x.id===nd.projectId);nd.newCategory=!!pr&&!A.projectCats(pr).some(c=>c.toLowerCase()===nd.category.toLowerCase())}
+      const errs=A.validateDraft(nd,{entries});
+      if(errs.length)return sh.querySelector("#ferr").textContent=errs.join(" ");
+      p.draft=nd;closeSheet();agSay("Updated. Check it again, then confirm.");renderAgent();
+    };
+  });
+}
+function agConnect(){
+  const c=agConn();
+  showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
+    <div class="row spread"><h1 style="font-size:19px">Connect the agent</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <p class="muted" style="margin:0;font-size:13.5px">The agent runs on your own computer with Ollama. Start it there (<span class="num">npm start</span> in the agent-service folder), then type the pairing code it shows.</p>
+    ${fieldHtml(["url","Agent service address","text"],c.url)}
+    ${fieldHtml(["code","Pairing code","text","e.g. K7Q2MX9A"],"")}
+    <div class="muted" style="font-size:13px">Status: ${esc(AG_STATUS[ag.status]?AG_STATUS[ag.status][1]:ag.status)}${ag.model?" · model "+esc(ag.model):""}</div>
+    <div class="err" id="ferr"></div>
+    <div class="row spread"><button type="button" class="btn danger" id="clrBtn">Clear chat history</button><button class="btn" type="submit">Connect</button></div></form>`,sh=>{
+    sh.querySelector("[data-close]").onclick=closeSheet;
+    sh.querySelector("#clrBtn").onclick=()=>{ag.msgs=[];ag.pending=null;ag.retry=null;agSave();closeSheet();renderAgent();toast("Chat history cleared")};
+    sh.querySelector("#frm").onsubmit=async e=>{
+      e.preventDefault();const fd=Object.fromEntries(new FormData(e.target)),err=sh.querySelector("#ferr");
+      const url=fd.url.trim()||AG_DEFAULT_URL;
+      if(!/^https?:\/\/[^\s/]+$/.test(url.replace(/\/$/,"")))return err.textContent="Enter an address like http://127.0.0.1:8787";
+      try{localStorage.setItem(agKey("conn"),JSON.stringify({url,token:null}))}catch(_){}
+      if(!fd.code.trim()){await agCheck();closeSheet();return}
+      try{
+        const r=await agFetch("/pair",{body:{code:fd.code}});
+        localStorage.setItem(agKey("conn"),JSON.stringify({url,token:r.token}));
+        closeSheet();toast("Agent connected");await agCheck();
+      }catch(e2){err.textContent=e2.message}
+    };
+  });
+}
+
+function renderAgent(){
+  const v=$("#view");
+  if(!agentReady()){
+    v.innerHTML=`${banner()}<div class="row spread"><h1>Agent</h1></div>${emptyBox("Sign in to use the agent",
+      store.auth?"The agent saves to your account, so it needs Google sign-in. Use the Sign in button at the top.":"The agent needs the online version of MoTa with Google sign-in.","")}`;return;
+  }
+  if(!$("#agentRoot")){
+    v.innerHTML=`<div class="ag-root" id="agentRoot">
+      <div class="row spread"><h1>Agent</h1><button class="btn ghost" style="padding:6px 14px;font-size:13px" id="agConnect">Connect</button></div>
+      <div class="ag-status" id="agStatus" aria-live="polite"></div>
+      <div class="msgs" id="agMsgs" aria-live="polite"></div>
+      <form class="ag-form" id="agForm"><textarea id="agInput" rows="1" maxlength="1000" placeholder="e.g. aj lunch e 250 taka khoroch" aria-label="Message"></textarea><button class="btn" type="submit" id="agSendBtn">Send</button></form>
+    </div>`;
+    const inp=$("#agInput");inp.value=ag.input;
+    inp.oninput=()=>{ag.input=inp.value;inp.style.height="auto";inp.style.height=Math.min(inp.scrollHeight,120)+"px"};
+    inp.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("#agForm").requestSubmit()}};
+    $("#agForm").onsubmit=e=>{e.preventDefault();const t=inp.value.trim();if(!t||ag.busy)return;inp.value="";ag.input="";inp.style.height="auto";agSend(t)};
+    $("#agConnect").onclick=agConnect;
+    $("#agMsgs").addEventListener("click",e=>{
+      const b=e.target.closest("button");if(!b)return;
+      if(b.dataset.choice!=null)agChoose(b.dataset.choice,b.textContent);
+      else if(b.id==="agOk")agConfirm();else if(b.id==="agEditBtn")agEdit();else if(b.id==="agNo")agCancel();
+      else if(b.id==="agRetry")agSend(ag.retry,true);else if(b.dataset.example)agSend(b.dataset.example);
+    });
+    if(ag.status==="unknown")agCheck();
+  }
+  const[cls,label]=ag.busy?AG_STATUS.busy:(AG_STATUS[ag.status]||["bad",ag.status]);
+  $("#agStatus").innerHTML=`<span class="dot ${cls}"></span><span>${esc(label)}${ag.model&&!ag.busy&&ag.status!=="service_offline"?" · "+esc(ag.model):""}</span>`;
+  const p=ag.pending;
+  let html=ag.msgs.map(m=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}">${esc(m.text)}${m.basis?`<span class="basis">${esc(m.basis)}</span>`:""}</div>`).join("");
+  if(!ag.msgs.length)html=`<div class="card empty"><div class="h">Tell me what happened</div><div>Write in Bangla, Banglish or English. I'll show a preview before anything is saved.</div>
+    <div class="examples">${["aj lunch e 250 taka khoroch","Got salary 45000 today","Rahim ke 2000 dhar dilam aj","ei mashe koto khoroch holo?"].map(x=>`<button class="chip" data-example="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>`;
+  if(p&&p.stage==="ask"&&p.choices&&p.choices.length)html+=`<div class="chips">${p.choices.map(c=>`<button class="chip" data-choice="${esc(c.value)}">${esc(c.label)}</button>`).join("")}</div>`;
+  if(p&&(p.stage==="preview"||p.stage==="saving")){
+    const d=p.draft;
+    html+=`<div class="preview"><h2>Preview — not saved yet</h2><table>${A.describeDraft(d).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="${k==="Amount"?"num":""}">${esc(v)}</td></tr>`).join("")}</table>
+      ${(d.warnings||[]).map(w=>`<div class="note">${esc(w)}</div>`).join("")}
+      <div class="row spread"><button class="btn danger" id="agNo" ${ag.busy?"disabled":""}>Cancel</button><div class="row"><button class="btn ghost" id="agEditBtn" ${ag.busy?"disabled":""}>Edit</button><button class="btn" id="agOk" ${ag.busy?"disabled":""}>${p.stage==="saving"?"Saving…":"Confirm & save"}</button></div></div></div>`;
+  }
+  if(ag.busy&&!(p&&p.stage==="saving"))html+=`<div class="msg agent typing">Thinking…</div>`;
+  if(ag.retry&&!ag.busy)html+=`<div class="chips"><button class="chip" id="agRetry">Retry</button></div>`;
+  $("#agMsgs").innerHTML=html;
+  $("#agSendBtn").disabled=ag.busy;
+  if(ag.msgs.length)window.scrollTo(0,document.body.scrollHeight);
 }
 
 render();store.init();

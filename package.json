@@ -1,0 +1,16 @@
+{
+  "name": "mota",
+  "private": true,
+  "description": "MoTa money ledger: tests and tooling (the app itself needs no build)",
+  "scripts": {
+    "test": "node --test tests/core.test.js tests/service.test.js",
+    "test:firebase": "firebase emulators:exec --only firestore,auth --project money-ledger-fdda7 \"node --test --test-concurrency=1 tests/rules.test.js tests/e2e.test.js\"",
+    "agent": "node agent-service/server.js",
+    "serve": "python3 -m http.server 8000"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^3.0.4",
+    "firebase": "10.12.2",
+    "firebase-tools": "^13.29.1"
+  }
+}

@@ -9,6 +9,7 @@ A personal money management app. Single file, no build step.
 - **Loan** – received and given, with approx. return date, overdue tags, mark as returned
 - **Project** – per-production costs by category with who paid; split equally or by percentage
 - **Tasks** – placeholder, coming soon
+- **Agent** – add entries and ask questions in Bangla, Banglish or English using a free local AI model (Ollama). Always shows a preview before saving. Setup: [AGENT.md](AGENT.md)
 
 ## Run
 Open `index.html` in a browser, or host it with GitHub Pages:
@@ -24,18 +25,8 @@ Google sign-in needs the page served over http(s), so opening `index.html` as a 
 ### Firebase setup (project `money-ledger-fdda7`)
 - Authentication → Sign-in method → enable **Google**
 - Authentication → Settings → Authorized domains → add `mish-nayeem.github.io` (`localhost` is allowed by default)
-- Firestore Database → create it, then set these Rules:
-
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /users/{uid}/entries/{doc} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-    }
-  }
-}
-```
+- Firestore Database → create it, then open **Rules**, paste the contents of [`firestore.rules`](firestore.rules) and **Publish**.
+  The rules let each person read and write only their own entries and check every entry's shape on the server.
 
 ### Run locally
 `python3 -m http.server 8000`, then open http://localhost:8000
