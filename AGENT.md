@@ -42,7 +42,19 @@ MoTa in your browser ──► agent service on your PC (127.0.0.1:8787) ──�
 
 - **Model:** the default is `gemini-3.5-flash-lite`. Change it in **Agent → Settings** if Google retires it or you want another one. The console's AI Logic page lists the available models and their free limits.
 - **If it says "Gemini isn't turned on"**, step 2 isn't finished. **"Free Gemini limit reached"** means wait a minute (per-minute limit) or until tomorrow (daily limit).
-- **Recommended later: App Check.** The Firebase config in the page is public, so in theory someone could use your free Gemini quota from their own page. App Check (AI Logic → Settings) blocks that. It isn't needed to try the agent.
+- **If it says "Security check (App Check) failed"**, see App Check below.
+
+### App Check (protects your free quota)
+
+The Firebase config in the page is public, so without App Check anyone could call Gemini with your project from their own page and use up your free limits. With App Check, Google only accepts Gemini requests that carry a token proving they came from MoTa's site. MoTa gets that token with an invisible reCAPTCHA v3 check (no puzzle to solve).
+
+MoTa already has the reCAPTCHA **site key** for `mish-nayeem.github.io` (in `index.html`, `APP_CHECK`). App Check runs on that site only; on any other address (for example `localhost`) it's off, unless you add `?appcheck` to the URL.
+
+1. **Secret key:** Firebase console → **App Check** → **Apps** → the MoTa web app → **reCAPTCHA** → paste the reCAPTCHA **secret key** → Save. Never put the secret key in the code or share it.
+2. **Check:** use the agent on the live site a few times, then open App Check → **APIs** → **Firebase AI Logic**. Your requests should show as **Verified requests**.
+3. **Enforce:** once they do, press **Enforce** on Firebase AI Logic. From then on, Google rejects Gemini requests without a valid token. The change can take up to about 15 minutes.
+
+If the agent says **"Security check (App Check) failed"**: reload the page and try again. If it keeps happening, check step 1 (secret key), and that the site key in `index.html` belongs to `mish-nayeem.github.io`. To use Gemini anywhere else (another domain, or `localhost` with enforcement on), add that domain to the reCAPTCHA key, or unenforce. If reCAPTCHA can't load (no internet, or an ad blocker blocking google.com), the agent says so and keeps your message for Retry.
 
 ## Setup: Ollama (optional, private, PC only)
 
@@ -196,7 +208,8 @@ Every agent-made entry or item also stores `source: "ai_agent"`, `operationId` a
 ## Limits
 
 - **Gemini privacy:** with the Gemini engine, the text you type in the Agent tab (and the open draft's fields) goes to Google. Your saved entries never do. On the free tier Google may use this text to improve its products. Use the Ollama engine if that matters for a message.
-- **Gemini limits:** the free tier has per-minute and per-day limits that depend on the model. Check them in the console's AI Logic page.
+- **Gemini limits:** the free tier has per-minute and per-day limits that depend on the model and change from time to time. See them in Google AI Studio (aistudio.google.com → your project → rate limits) and request counts in the console's AI Logic → Monitoring page. Each agent message is one request. The daily limit resets at midnight Pacific time.
+- **reCAPTCHA:** on the live site, Gemini requests are checked by Google reCAPTCHA (see App Check). The reCAPTCHA badge is hidden, so the Agent settings show the required notice instead.
 - **Ollama, same PC only:** a phone's `localhost` is the phone, not your PC. The agent works only in a browser on the PC running Ollama and the service. To use it from a phone you'd need a private encrypted network such as Tailscale, with `HOST` and `ALLOWED_HOSTS` set for it. That setup is not tested. **Never expose Ollama (port 11434) or the service to the internet.**
 - **PC must be on:** the PC and the service must be running. If the service is stopped, the Agent tab says so and the rest of MoTa works as normal.
 - **Reconnect after restart:** restarting the service forgets paired browsers, so Connect again with the new code.
@@ -209,8 +222,8 @@ Every agent-made entry or item also stores `source: "ai_agent"`, `operationId` a
 
 ```bash
 npm install
-npm test                 # 44 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter
-npm run test:firebase    # 18 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
+npm test                 # 47 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter
+npm run test:firebase    # 19 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 
-The end-to-end test drives the real page in Chromium (phone size) against the real agent service and Firebase emulators. It uses scripted stand-ins for Ollama and for Google's Gemini endpoint (the real Firebase 13.4.0 AI SDK runs in the page), so the tests check the app's handling of model answers, not the model's own accuracy. Use `npm run eval` for Ollama; for Gemini, try real messages in the app.
+The end-to-end test drives the real page in Chromium (phone size) against the real agent service and Firebase emulators. It uses scripted stand-ins for Ollama, Google's Gemini endpoint, reCAPTCHA and the App Check token exchange (the real Firebase 13.4.0 AI and App Check SDKs run in the page), so the tests check the app's handling of model answers, not the model's own accuracy. Use `npm run eval` for Ollama; for Gemini, try real messages in the app.

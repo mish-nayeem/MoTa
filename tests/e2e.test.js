@@ -29,7 +29,7 @@ let ollamaUp=true;
 let gemini={mode:"ok",last:null};
 async function geminiRoute(route){
   const req=route.request(),body=JSON.parse(req.postData()||"{}");
-  gemini.last={url:req.url(),body};
+  gemini.last={url:req.url(),body,headers:req.headers()};
   if(gemini.mode==="disabled")return route.fulfill({status:403,contentType:"application/json",body:JSON.stringify({error:{code:403,status:"PERMISSION_DENIED",
     message:"Firebase AI Logic API has not been used in project 363185956594 before or it is disabled.",details:[{"@type":"type.googleapis.com/google.rpc.ErrorInfo",reason:"SERVICE_DISABLED"}]}})});
   if(gemini.mode==="quota")return route.fulfill({status:429,contentType:"application/json",body:JSON.stringify({error:{code:429,status:"RESOURCE_EXHAUSTED",message:"Quota exceeded"}})});
@@ -53,7 +53,23 @@ const web=http.createServer((req,res)=>{
   res.writeHead(200,{"Content-Type":TYPES[path.extname(f)]||"text/plain"});fs.createReadStream(f).pipe(res);
 });
 
-let browser,page,agent,origin;
+let browser,page,agent,origin,recaptchaHits=0;
+// stand-in for Google's reCAPTCHA script, with the calls App Check makes
+const FAKE_RECAPTCHA="window.grecaptcha={ready(cb){setTimeout(cb,0)},render(el,o){window.__rc=o;return 7},execute(id,o){window.__rcExec={id,action:o.action};window.__rc.callback('fake-recaptcha-token');return Promise.resolve('fake-recaptcha-token')}};";
+async function routeGoogle(p){
+  // the Firebase SDK files come from node_modules instead of gstatic (no internet in CI)
+  await p.route("https://www.gstatic.com/firebasejs/**",r=>{
+    const u=r.request().url(),dir=u.includes("/13.4.0/")?"node_modules/firebase-ai-sdk":"node_modules/firebase";
+    r.fulfill({contentType:"text/javascript",body:fs.readFileSync(path.join(ROOT,dir,u.split("/").pop()))});
+  });
+  await p.route("https://firebasevertexai.googleapis.com/**",geminiRoute);
+  await p.route("https://fonts.googleapis.com/**",r=>r.fulfill({contentType:"text/css",body:""}));
+}
+async function signIn(p,sub){
+  await p.waitForFunction(()=>window.firebase&&firebase.apps.length);
+  await p.evaluate(sub=>firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({sub,email:sub+"@example.com",email_verified:true}))),sub);
+  await p.waitForSelector("#acct:has-text('Sign out')");
+}
 async function firestoreDocs(uid){
   const r=await fetch(`http://127.0.0.1:8080/v1/projects/${PID}/databases/(default)/documents/users/${uid}/entries`,{headers:{Authorization:"Bearer owner"}});
   return((await r.json()).documents||[]).map(d=>({id:d.name.split("/").pop(),f:d.fields}));
@@ -71,17 +87,10 @@ test.before(async()=>{
   browser=await chromium.launch();
   page=await browser.newPage({viewport:{width:390,height:844}}); // phone size: MoTa is mostly used on mobile
   page.on("pageerror",e=>{throw e});
-  // the Firebase SDK files come from node_modules instead of gstatic (no internet in CI)
-  await page.route("https://www.gstatic.com/firebasejs/**",r=>{
-    const u=r.request().url(),dir=u.includes("/13.4.0/")?"node_modules/firebase-ai-sdk":"node_modules/firebase";
-    r.fulfill({contentType:"text/javascript",body:fs.readFileSync(path.join(ROOT,dir,u.split("/").pop()))});
-  });
-  await page.route("https://firebasevertexai.googleapis.com/**",geminiRoute);
-  await page.route("https://fonts.googleapis.com/**",r=>r.fulfill({contentType:"text/css",body:""}));
+  await routeGoogle(page);
+  await page.route("https://www.google.com/recaptcha/**",r=>{recaptchaHits++;r.abort()});
   await page.goto(origin+"/?emulators");
-  await page.waitForFunction(()=>window.firebase&&firebase.apps.length);
-  await page.evaluate(()=>firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({sub:"alice",email:"alice@example.com",email_verified:true}))));
-  await page.waitForSelector("#acct:has-text('Sign out')");
+  await signIn(page,"alice");
 });
 test.after(async()=>{await browser?.close();agent?.server.close();ollama.close();web.close()});
 
@@ -189,6 +198,8 @@ test("gemini: real SDK request → preview → confirm saves",async()=>{
   // no ledger data goes to Gemini: no saved entry ids, no user id
   assert.doesNotMatch(JSON.stringify(gemini.last.body),/ag_[0-9a-f]{24}/);
   assert.ok(!JSON.stringify(gemini.last.body).includes(uid));
+  // App Check is for the live site only: no reCAPTCHA and no token here
+  assert.equal(recaptchaHits,0);assert.equal(gemini.last.headers["x-firebase-appcheck"],undefined);
   await page.click("#agOk");
   await page.waitForFunction(n=>[...document.querySelectorAll(".msg.agent")].filter(m=>m.textContent.startsWith("Saved ✓")).length===n,3);
   let n=0;for(let i=0;i<50&&n<=before;i++){n=(await firestoreDocs(uid)).length;if(n<=before)await page.waitForTimeout(100)}
@@ -208,6 +219,37 @@ test("gemini: not turned on or out of quota shows a clear status and keeps the m
   await page.click("#agRetry");
   await page.waitForSelector(".preview");
   await page.click("#agNo");
+});
+test("gemini + App Check: a reCAPTCHA token is exchanged and sent with the request; a blocked reCAPTCHA gives a clear message",async()=>{
+  const ctx=await browser.newContext({viewport:{width:390,height:844}});
+  const p=await ctx.newPage();
+  p.on("pageerror",e=>{throw e});
+  const ac={recaptcha:"block",exchange:null};
+  await routeGoogle(p);
+  await p.route("https://www.google.com/recaptcha/**",r=>ac.recaptcha==="block"?r.abort():r.fulfill({contentType:"text/javascript",body:FAKE_RECAPTCHA}));
+  await p.route("https://content-firebaseappcheck.googleapis.com/**",r=>{
+    ac.exchange={url:r.request().url(),body:JSON.parse(r.request().postData())};
+    r.fulfill({status:200,contentType:"application/json",body:JSON.stringify({token:"appcheck-test-token",ttl:"3600s"})});
+  });
+  await p.goto(origin+"/?emulators&appcheck");
+  await signIn(p,"carol");
+  await p.click("nav button[data-tab=agent]");
+  await p.fill("#agInput","Got salary 45000 today");await p.press("#agInput","Enter");
+  await p.waitForSelector("#agRetry");
+  assert.match(await p.locator(".msg.agent").last().innerText(),/security check \(reCAPTCHA\)/);
+  ac.recaptcha="ok";gemini.last=null;
+  await p.click("#agRetry");
+  await p.waitForSelector(".preview");
+  assert.equal(gemini.last.headers["x-firebase-appcheck"],"appcheck-test-token");
+  assert.match(ac.exchange.url,/\/projects\/money-ledger-fdda7\/apps\/1:363185956594:web:51875d1fb5287c8e26926b:exchangeRecaptchaV3Token/);
+  assert.equal(ac.exchange.body.recaptcha_v3_token,"fake-recaptcha-token");
+  assert.equal(await p.evaluate(()=>window.__rc.sitekey),"6Lcm2EYuAAAAAPOCEQuX6_SQcXvORZ2TmxEjdQ9n");
+  assert.equal(await p.evaluate(()=>window.__rc.size),"invisible");
+  assert.equal(await p.evaluate(()=>window.__rcExec.action),"fire_app_check");
+  await p.click("#agNo");
+  await p.click("#agConnect");
+  assert.match(await p.locator("#gemBox").innerText(),/protected by reCAPTCHA/);
+  await ctx.close();
 });
 test("existing forms still work alongside the agent",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);

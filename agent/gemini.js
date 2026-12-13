@@ -11,7 +11,9 @@ function explain(e,model){
   const code=e&&e.code,data=(e&&e.customErrorData)||{},status=data.status;
   const reasons=(data.errorDetails||[]).map(d=>d&&d.reason).filter(Boolean);
   const text=String(e&&e.message||"");
-  const detail=(status?status+" ":"")+(reasons.length?reasons.join(", ")+": ":"")+text.replace(/^Error fetching from \S+: (\[\d+[^\]]*\] )?/,"").replace(/\s*\[\{.*$/,"").slice(0,240);
+  // the SDK wraps Google's message as "AI: Error fetching from <url>: [401 ] <message> (AI/fetch-error)"; keep only <message>
+  const msg=text.replace(/^AI: /,"").replace(/\s*\(AI\/[\w-]+\)$/,"").replace(/^Error fetching from \S+: (\[\d+[^\]]*\] )?/,"").replace(/\s*\[\{.*$/,"");
+  const detail=(status?status+" ":"")+(reasons.length?reasons.join(", ")+": ":"")+msg.slice(0,240);
   const err=(c,m)=>Object.assign(new GeminiError(c,m),{detail});
   if(reasons.includes("API_KEY_SERVICE_BLOCKED"))
     return err("not_allowed","The project's browser API key isn't allowed to call Gemini. In Google Cloud console → APIs & Services → Credentials, open the Firebase browser key and add \"Firebase AI Logic API\" to its API restrictions.");
@@ -25,15 +27,22 @@ function explain(e,model){
     return err("quota","Gemini's free limit is used up for now. Wait a minute, or try again tomorrow if the daily limit is reached.");
   if(status===404||/is not found|not supported for generateContent/i.test(text))
     return err("model_missing","The model \""+model+"\" isn't available. Change it in Agent → Settings.");
-  if(status===403||/PERMISSION_DENIED|App Check/i.test(text))
+  if(/App ?Check/i.test(text))
+    return err("app_check","Google's security check (App Check) didn't accept this request. Reload the page and try again. If it keeps failing, App Check isn't set up correctly for this site.");
+  if(status===403||/PERMISSION_DENIED/i.test(text))
     return err("not_allowed","Google refused the request for this site. See the details below.");
   if(code==="fetch-error"&&!status||/Failed to fetch|NetworkError/i.test(text))
     return err("offline","Couldn't reach Gemini. Check your internet connection.");
   return err("ai_error","Gemini returned an error. Try again.");
 }
 
+// a request that never finishes (e.g. a stuck security check) must not leave the chat waiting forever
+function withTimeout(promise,ms){
+  let t;
+  return Promise.race([promise,new Promise((_,fail)=>{t=setTimeout(()=>fail(new GeminiError("timeout","Gemini didn't answer in time. Check your internet connection and tap Retry.")),ms)})]).finally(()=>clearTimeout(t));
+}
 // getModel(params) -> GenerativeModel from firebase/ai; returns a validated intent or throws GeminiError
-async function parseIntent(getModel,{today,messages,pending},modelName){
+async function parseIntent(getModel,{today,messages,pending},modelName,timeoutMs=60000){
   const model=modelName||DEFAULT_MODEL;
   const req=prompt.buildGemini({today,messages,pending});
   let schema=true;
@@ -42,7 +51,7 @@ async function parseIntent(getModel,{today,messages,pending},modelName){
     try{
       const m=getModel({model,systemInstruction:req.systemInstruction,
         generationConfig:Object.assign({responseMimeType:"application/json",temperature:0},schema?{responseJsonSchema:prompt.GEMINI_SCHEMA}:{})});
-      raw=(await m.generateContent({contents:req.contents})).response.text();
+      raw=(await withTimeout(m.generateContent({contents:req.contents}),timeoutMs)).response.text();
     }catch(e){
       const status=e&&e.customErrorData&&e.customErrorData.status;
       // a model that rejects the schema still gets the JSON-only instruction; the app validates the result either way
