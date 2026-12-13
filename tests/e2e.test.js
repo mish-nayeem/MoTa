@@ -25,6 +25,18 @@ const SCRIPT={
   "aj kichu taka khoroch holo":blank({action:"add_expense",amount:777,date:"today",expense_kind:"micro"})
 };
 let ollamaUp=true;
+// stand-in for Google's Firebase AI Logic endpoint; the real Firebase 13.4.0 SDK runs in the page
+let gemini={mode:"ok",last:null};
+async function geminiRoute(route){
+  const req=route.request(),body=JSON.parse(req.postData()||"{}");
+  gemini.last={url:req.url(),body};
+  if(gemini.mode==="disabled")return route.fulfill({status:403,contentType:"application/json",body:JSON.stringify({error:{code:403,status:"PERMISSION_DENIED",
+    message:"Firebase AI Logic API has not been used in project 363185956594 before or it is disabled.",details:[{"@type":"type.googleapis.com/google.rpc.ErrorInfo",reason:"SERVICE_DISABLED"}]}})});
+  if(gemini.mode==="quota")return route.fulfill({status:429,contentType:"application/json",body:JSON.stringify({error:{code:429,status:"RESOURCE_EXHAUSTED",message:"Quota exceeded"}})});
+  const last=body.contents.filter(c=>c.role==="user").at(-1).parts[0].text;
+  const reply=SCRIPT[last]||blank({action:"unsupported",unsupported_kind:"other"});
+  route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({candidates:[{content:{role:"model",parts:[{text:JSON.stringify(reply)}]},finishReason:"STOP",index:0}]})});
+}
 const ollama=http.createServer((req,res)=>{
   let b="";req.on("data",c=>b+=c);req.on("end",()=>{
     if(!ollamaUp){req.socket.destroy();return}
@@ -60,7 +72,11 @@ test.before(async()=>{
   page=await browser.newPage({viewport:{width:390,height:844}}); // phone size: MoTa is mostly used on mobile
   page.on("pageerror",e=>{throw e});
   // the Firebase SDK files come from node_modules instead of gstatic (no internet in CI)
-  await page.route("https://www.gstatic.com/firebasejs/**",r=>r.fulfill({contentType:"text/javascript",body:fs.readFileSync(path.join(ROOT,"node_modules/firebase",r.request().url().split("/").pop()))}));
+  await page.route("https://www.gstatic.com/firebasejs/**",r=>{
+    const u=r.request().url(),dir=u.includes("/13.4.0/")?"node_modules/firebase-ai-sdk":"node_modules/firebase";
+    r.fulfill({contentType:"text/javascript",body:fs.readFileSync(path.join(ROOT,dir,u.split("/").pop()))});
+  });
+  await page.route("https://firebasevertexai.googleapis.com/**",geminiRoute);
   await page.route("https://fonts.googleapis.com/**",r=>r.fulfill({contentType:"text/css",body:""}));
   await page.goto(origin+"/?emulators");
   await page.waitForFunction(()=>window.firebase&&firebase.apps.length);
@@ -69,11 +85,11 @@ test.before(async()=>{
 });
 test.after(async()=>{await browser?.close();agent?.server.close();ollama.close();web.close()});
 
-test("connect: pairing code links this browser to the local agent",async()=>{
+test("connect: Gemini is the default; pairing code links this browser to the local Ollama agent",async()=>{
   await page.click("nav button[data-tab=agent]");
-  // nothing runs at the default address yet
-  await page.waitForSelector("#agStatus:has-text('running on this computer')");
+  await page.waitForSelector("#agStatus:has-text('Ready · Gemini gemini-3.5-flash-lite')");
   await page.click("#agConnect");
+  await page.selectOption("#f-engine","ollama");
   await page.fill("#f-url","http://127.0.0.1:"+agent.server.address().port);
   await page.fill("#f-code",agent.pairingCode);
   await page.click("#frm button[type=submit]");
@@ -154,6 +170,42 @@ test("Ollama offline: clear error, message kept, Retry works once it's back",asy
   await page.click("#agRetry");
   await page.waitForSelector(".preview");
   assert.match(await page.locator(".preview").innerText(),/৳900/);
+  await page.click("#agNo");
+});
+test("gemini: real SDK request → preview → confirm saves",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  const before=(await firestoreDocs(uid)).length;
+  await page.click("#agConnect");
+  await page.selectOption("#f-engine","gemini");
+  await page.click("#frm button[type=submit]");
+  await page.waitForSelector("#agStatus:has-text('Gemini')");
+  await page.fill("#agInput","aj 900 taka pelam");await page.press("#agInput","Enter");
+  await page.waitForSelector("#agOk");
+  assert.match(gemini.last.url,/\/projects\/money-ledger-fdda7\/models\/gemini-3\.5-flash-lite:generateContent/);
+  assert.equal(gemini.last.body.generationConfig.responseMimeType,"application/json");
+  assert.equal(gemini.last.body.generationConfig.temperature,0);
+  assert.ok(gemini.last.body.generationConfig.responseJsonSchema);
+  assert.match(JSON.stringify(gemini.last.body.systemInstruction),/MoTa/);
+  // no ledger data goes to Gemini: no saved entry ids, no user id
+  assert.doesNotMatch(JSON.stringify(gemini.last.body),/ag_[0-9a-f]{24}/);
+  assert.ok(!JSON.stringify(gemini.last.body).includes(uid));
+  await page.click("#agOk");
+  await page.waitForFunction(n=>[...document.querySelectorAll(".msg.agent")].filter(m=>m.textContent.startsWith("Saved ✓")).length===n,3);
+  let n=0;for(let i=0;i<50&&n<=before;i++){n=(await firestoreDocs(uid)).length;if(n<=before)await page.waitForTimeout(100)}
+  assert.equal(n,before+1);
+});
+test("gemini: not turned on or out of quota shows a clear status and keeps the message",async()=>{
+  gemini.mode="disabled";
+  await page.fill("#agInput","Got salary 45000 today");await page.press("#agInput","Enter");
+  await page.waitForSelector("#agRetry");
+  assert.match(await lastAgentMsg(),/Gemini isn't turned on/);
+  assert.match(await page.locator("#agStatus").innerText(),/isn't turned on in Firebase/);
+  gemini.mode="quota";
+  await page.click("#agRetry");
+  await page.waitForFunction(()=>document.querySelector("#agStatus").innerText.includes("limit"));
+  gemini.mode="ok";
+  await page.click("#agRetry");
+  await page.waitForSelector(".preview");
   await page.click("#agNo");
 });
 test("existing forms still work alongside the agent",async()=>{

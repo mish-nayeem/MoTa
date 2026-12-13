@@ -174,6 +174,8 @@ nav button[aria-current="page"]{color:var(--blue)}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="agent/core.js"></script>
+<script src="agent/prompt.js"></script>
+<script src="agent/gemini.js"></script>
 <script>
 (function(){
 const $=s=>document.querySelector(s);
@@ -582,11 +584,26 @@ async function loadExample(){
 /* ---------- finance agent ---------- */
 const A=window.MoTaAgent;
 const AG_DEFAULT_URL="http://127.0.0.1:8787";
+const AI_SDK="https://www.gstatic.com/firebasejs/13.4.0/"; // Firebase AI Logic (Gemini); loaded only when the agent is used
 const ag={msgs:[],pending:null,busy:false,status:"unknown",model:"",retry:null,input:""};
 const agKey=k=>"mota-agent-"+k+"-"+store.uid;
 function agLoad(k,d){try{const v=JSON.parse(localStorage.getItem(agKey(k))||"null");return v??d}catch(e){return d}}
 function agSave(){try{localStorage.setItem(agKey("chat"),JSON.stringify(ag.msgs.slice(-40)));localStorage.setItem(agKey("draft"),JSON.stringify(ag.pending))}catch(e){}}
-function agConn(){return agLoad("conn",{url:AG_DEFAULT_URL,token:null})}
+// engine "gemini" works anywhere (phones too); "ollama" needs the local agent service on this computer
+function agConn(){return Object.assign({engine:"gemini",model:window.MoTaGemini?MoTaGemini.DEFAULT_MODEL:"",url:AG_DEFAULT_URL,token:null},agLoad("conn",{}))}
+function agSetConn(patch){try{localStorage.setItem(agKey("conn"),JSON.stringify(Object.assign(agConn(),patch)))}catch(_){}}
+let aiGetModel=null;
+async function agGemini(){
+  if(!aiGetModel){
+    let appM,aiM;
+    try{[appM,aiM]=await Promise.all([import(AI_SDK+"firebase-app.js"),import(AI_SDK+"firebase-ai.js")])}
+    catch(e){throw new MoTaGemini.GeminiError("offline","Couldn't load Gemini. Check your internet connection.")}
+    const app=appM.getApps().find(a=>a.name==="mota-ai")||appM.initializeApp(FIREBASE_CONFIG,"mota-ai");
+    const ai=aiM.getAI(app,{backend:new aiM.GoogleAIBackend()});
+    aiGetModel=params=>aiM.getGenerativeModel(ai,params);
+  }
+  return aiGetModel;
+}
 function agentReset(){
   ag.busy=false;ag.retry=null;ag.status="unknown";
   ag.msgs=store.uid?agLoad("chat",[]):[];ag.pending=store.uid?agLoad("draft",null):null;
@@ -600,20 +617,24 @@ async function agFetch(path,opts={}){
   if(opts.auth!==false){headers.Authorization="Bearer "+await store.user.getIdToken();if(c.token)headers["X-MoTa-Session"]=c.token}
   let r;
   try{r=await fetch(c.url.replace(/\/$/,"")+path,{method:opts.body?"POST":"GET",headers,body:opts.body?JSON.stringify(opts.body):undefined})}
-  catch(e){const err=new Error("Can't reach the agent service at "+c.url+". Start it on this computer (see Connect).");err.code="service_offline";throw err}
+  catch(e){const err=new Error("Can't reach the agent service at "+c.url+". Start it on this computer (see Settings).");err.code="service_offline";throw err}
   const data=await r.json().catch(()=>({}));
   if(!r.ok){const err=new Error(data.message||"The agent service returned an error ("+r.status+").");err.code=data.error||"error";throw err}
   return data;
 }
 async function agCheck(){
+  const c=agConn();
+  if(c.engine==="gemini"){ag.status=window.MoTaGemini?"ready":"offline";ag.model="Gemini "+c.model;if(st.tab==="agent")renderAgent();return}
   try{const h=await agFetch("/health",{auth:false});ag.status=h.status;ag.model=h.model||""}
   catch(e){ag.status="service_offline"}
   if(ag.status==="ready"&&!agConn().token)ag.status="not_paired";
   if(st.tab==="agent")renderAgent();
 }
-const AG_STATUS={unknown:["","Checking the agent…"],ready:["ok","Ready"],not_paired:["warn","Not connected — tap Connect"],
+const AG_STATUS={unknown:["","Checking the agent…"],ready:["ok","Ready"],not_paired:["warn","Not connected — open Settings"],
   service_offline:["bad","Agent service isn't running on this computer"],ollama_offline:["bad","Ollama isn't running"],
-  model_missing:["bad","Model not installed"],busy:["warn","Thinking…"]};
+  model_missing:["bad","Model not available — check Settings"],busy:["warn","Thinking…"],
+  ai_not_enabled:["bad","Gemini isn't turned on in Firebase yet"],quota:["warn","Free Gemini limit reached for now"],
+  not_allowed:["bad","Gemini access is blocked for this site"],offline:["bad","Offline"]};
 
 function agContext(){
   // only the messages of the draft being worked on go to the model, never older conversations
@@ -628,12 +649,13 @@ async function agSend(text,isRetry){
   ag.retry=null;ag.busy=true;renderAgent();
   try{
     const prev=ag.pending&&ag.pending.stage!=="saving"?ag.pending:null;
-    const{intent}=await agFetch("/parse",{body:{today:today(),messages:agContext(),pending:prev?prev.intent:null}});
+    const body={today:today(),messages:agContext(),pending:prev?prev.intent:null},c=agConn();
+    const intent=c.engine==="ollama"?(await agFetch("/parse",{body})).intent:await MoTaGemini.parseIntent(await agGemini(),body,c.model);
     ag.status="ready";
     agApply(intent,text,prev);
   }catch(e){
     if(e.code==="not_paired"){const c=agConn();c.token=null;try{localStorage.setItem(agKey("conn"),JSON.stringify(c))}catch(_){}ag.status="not_paired"}
-    else if(["service_offline","ollama_offline","model_missing"].includes(e.code))ag.status=e.code;
+    else if(["service_offline","ollama_offline","model_missing","ai_not_enabled","quota","not_allowed","offline"].includes(e.code))ag.status=e.code;
     agSay(e.message+" Your message is kept — tap Retry when it's fixed.",{err:true});ag.retry=text;
   }finally{ag.busy=false;agSave();renderAgent()}
 }
@@ -719,24 +741,41 @@ function agEdit(){
 function agConnect(){
   const c=agConn();
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
-    <div class="row spread"><h1 style="font-size:19px">Connect the agent</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
-    <p class="muted" style="margin:0;font-size:13.5px">The agent runs on your own computer with Ollama. Start it there (<span class="num">npm start</span> in the agent-service folder), then type the pairing code it shows.</p>
-    ${fieldHtml(["url","Agent service address","text"],c.url)}
-    ${fieldHtml(["code","Pairing code","text","e.g. K7Q2MX9A"],"")}
-    <div class="muted" style="font-size:13px">Status: ${esc(AG_STATUS[ag.status]?AG_STATUS[ag.status][1]:ag.status)}${ag.model?" · model "+esc(ag.model):""}</div>
+    <div class="row spread"><h1 style="font-size:19px">Agent settings</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div class="field"><label for="f-engine">AI engine</label><select id="f-engine" name="engine">
+      <option value="gemini" ${c.engine==="gemini"?"selected":""}>Gemini (online, phone + PC)</option>
+      <option value="ollama" ${c.engine==="ollama"?"selected":""}>Ollama (this computer only)</option></select></div>
+    <div id="gemBox" style="display:flex;flex-direction:column;gap:12px">
+      <p class="muted" style="margin:0;font-size:13.5px">Uses Google's Gemini through your Firebase project's free tier. Only the message you type is sent to Google, never your ledger. Turn on <b>AI Logic</b> in the Firebase console first.</p>
+      ${fieldHtml(["model","Gemini model","text",MoTaGemini.DEFAULT_MODEL],c.model)}
+    </div>
+    <div id="olBox" style="display:flex;flex-direction:column;gap:12px">
+      <p class="muted" style="margin:0;font-size:13.5px">Start the agent service on this computer (<span class="num">npm start</span> in the agent-service folder), then type the pairing code it shows.</p>
+      ${fieldHtml(["url","Agent service address","text"],c.url)}
+      ${fieldHtml(["code","Pairing code","text","e.g. K7Q2MX9A"],"")}
+    </div>
+    <div class="muted" style="font-size:13px">Status: ${esc(AG_STATUS[ag.status]?AG_STATUS[ag.status][1]:ag.status)}${ag.model?" · "+esc(ag.model):""}</div>
     <div class="err" id="ferr"></div>
-    <div class="row spread"><button type="button" class="btn danger" id="clrBtn">Clear chat history</button><button class="btn" type="submit">Connect</button></div></form>`,sh=>{
+    <div class="row spread"><button type="button" class="btn danger" id="clrBtn">Clear chat history</button><button class="btn" type="submit">Save</button></div></form>`,sh=>{
+    const eng=sh.querySelector("#f-engine"),show=()=>{sh.querySelector("#gemBox").hidden=eng.value!=="gemini";sh.querySelector("#olBox").hidden=eng.value!=="ollama"};
+    eng.onchange=show;show();
     sh.querySelector("[data-close]").onclick=closeSheet;
     sh.querySelector("#clrBtn").onclick=()=>{ag.msgs=[];ag.pending=null;ag.retry=null;agSave();closeSheet();renderAgent();toast("Chat history cleared")};
     sh.querySelector("#frm").onsubmit=async e=>{
       e.preventDefault();const fd=Object.fromEntries(new FormData(e.target)),err=sh.querySelector("#ferr");
+      if(fd.engine==="gemini"){
+        const model=fd.model.trim()||MoTaGemini.DEFAULT_MODEL;
+        if(!/^[a-z0-9][a-z0-9.\-]{1,60}$/i.test(model))return err.textContent="Enter a model name like "+MoTaGemini.DEFAULT_MODEL;
+        agSetConn({engine:"gemini",model});closeSheet();toast("Using Gemini");return agCheck();
+      }
       const url=fd.url.trim()||AG_DEFAULT_URL;
       if(!/^https?:\/\/[^\s/]+$/.test(url.replace(/\/$/,"")))return err.textContent="Enter an address like http://127.0.0.1:8787";
-      try{localStorage.setItem(agKey("conn"),JSON.stringify({url,token:null}))}catch(_){}
+      const old=agConn();
+      agSetConn({engine:"ollama",url,token:old.url===url?old.token:null});
       if(!fd.code.trim()){await agCheck();closeSheet();return}
       try{
         const r=await agFetch("/pair",{body:{code:fd.code}});
-        localStorage.setItem(agKey("conn"),JSON.stringify({url,token:r.token}));
+        agSetConn({token:r.token});
         closeSheet();toast("Agent connected");await agCheck();
       }catch(e2){err.textContent=e2.message}
     };
@@ -751,7 +790,7 @@ function renderAgent(){
   }
   if(!$("#agentRoot")){
     v.innerHTML=`<div class="ag-root" id="agentRoot">
-      <div class="row spread"><h1>Agent</h1><button class="btn ghost" style="padding:6px 14px;font-size:13px" id="agConnect">Connect</button></div>
+      <div class="row spread"><h1>Agent</h1><button class="btn ghost" style="padding:6px 14px;font-size:13px" id="agConnect">Settings</button></div>
       <div class="ag-status" id="agStatus" aria-live="polite"></div>
       <div class="msgs" id="agMsgs" aria-live="polite"></div>
       <form class="ag-form" id="agForm"><textarea id="agInput" rows="1" maxlength="1000" placeholder="e.g. aj lunch e 250 taka khoroch" aria-label="Message"></textarea><button class="btn" type="submit" id="agSendBtn">Send</button></form>

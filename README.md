@@ -9,7 +9,7 @@ A personal money management app. Single file, no build step.
 - **Loan** – received and given, with approx. return date, overdue tags, mark as returned
 - **Project** – per-production costs by category with who paid; split equally or by percentage
 - **Tasks** – placeholder, coming soon
-- **Agent** – add entries and ask questions in Bangla, Banglish or English using a free local AI model (Ollama). Always shows a preview before saving. Setup: [AGENT.md](AGENT.md)
+- **Agent** – add entries and ask questions in Bangla, Banglish or English using free AI (Gemini via Firebase, or a local Ollama model). Always shows a preview before saving. Setup: [AGENT.md](AGENT.md)
 
 ## Run
 Open `index.html` in a browser, or host it with GitHub Pages:
