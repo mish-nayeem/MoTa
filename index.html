@@ -592,13 +592,32 @@ function agSave(){try{localStorage.setItem(agKey("chat"),JSON.stringify(ag.msgs.
 // engine "gemini" works anywhere (phones too); "ollama" needs the local agent service on this computer
 function agConn(){return Object.assign({engine:"gemini",model:window.MoTaGemini?MoTaGemini.DEFAULT_MODEL:"",url:AG_DEFAULT_URL,token:null},agLoad("conn",{}))}
 function agSetConn(patch){try{localStorage.setItem(agKey("conn"),JSON.stringify(Object.assign(agConn(),patch)))}catch(_){}}
+// App Check (invisible reCAPTCHA v3) proves Gemini requests come from this site, so nobody else can spend the free quota.
+// The key is registered for the live site only; "?appcheck" turns it on elsewhere for testing.
+const APP_CHECK={siteKey:"6Lcm2EYuAAAAAPOCEQuX6_SQcXvORZ2TmxEjdQ9n",hosts:["mish-nayeem.github.io"]};
+const appCheckOn=()=>!!APP_CHECK.siteKey&&(APP_CHECK.hosts.includes(location.hostname)||/[?&]appcheck(?:[&=]|$)/.test(location.search));
+function loadRecaptcha(){
+  if(window.grecaptcha&&grecaptcha.ready)return Promise.resolve();
+  return new Promise((ok,fail)=>{
+    const s=document.createElement("script"),done=f=>{clearTimeout(t);if(f!==ok)s.remove();f()};
+    const t=setTimeout(()=>done(fail),20000);
+    s.src="https://www.google.com/recaptcha/api.js";s.async=true;s.onload=()=>done(ok);s.onerror=()=>done(fail);
+    document.head.appendChild(s);
+  });
+}
 let aiGetModel=null;
 async function agGemini(){
   if(!aiGetModel){
-    let appM,aiM;
-    try{[appM,aiM]=await Promise.all([import(AI_SDK+"firebase-app.js"),import(AI_SDK+"firebase-ai.js")])}
+    const ac=appCheckOn();
+    let appM,aiM,acM;
+    try{[appM,aiM,acM]=await Promise.all([import(AI_SDK+"firebase-app.js"),import(AI_SDK+"firebase-ai.js"),ac?import(AI_SDK+"firebase-app-check.js"):null])}
     catch(e){throw new MoTaGemini.GeminiError("offline","Couldn't load Gemini. Check your internet connection.")}
+    // reCAPTCHA is loaded here so a blocked or failed load gives a clear message instead of a request that never finishes
+    if(ac)try{await loadRecaptcha()}
+    catch(e){throw new MoTaGemini.GeminiError("offline","Couldn't load Google's security check (reCAPTCHA). Check your internet connection, or allow google.com in your ad blocker.")}
     const app=appM.getApps().find(a=>a.name==="mota-ai")||appM.initializeApp(FIREBASE_CONFIG,"mota-ai");
+    // App Check must be set up before getAI so every Gemini request carries its token
+    if(ac)try{acM.initializeAppCheck(app,{provider:new acM.ReCaptchaV3Provider(APP_CHECK.siteKey),isTokenAutoRefreshEnabled:true})}catch(e){/* already set up */}
     const ai=aiM.getAI(app,{backend:new aiM.GoogleAIBackend()});
     aiGetModel=params=>aiM.getGenerativeModel(ai,params);
   }
@@ -634,7 +653,8 @@ const AG_STATUS={unknown:["","Checking the agent…"],ready:["ok","Ready"],not_p
   service_offline:["bad","Agent service isn't running on this computer"],ollama_offline:["bad","Ollama isn't running"],
   model_missing:["bad","Model not available — check Settings"],busy:["warn","Thinking…"],
   ai_not_enabled:["bad","Gemini isn't turned on in Firebase yet"],quota:["warn","Free Gemini limit reached for now"],
-  not_allowed:["bad","Gemini access is blocked for this site"],offline:["bad","Offline"]};
+  not_allowed:["bad","Gemini access is blocked for this site"],app_check:["bad","Security check (App Check) failed"],
+  timeout:["warn","Gemini didn't answer in time"],offline:["bad","Offline"]};
 
 function agContext(){
   // only the messages of the draft being worked on go to the model, never older conversations
@@ -655,7 +675,7 @@ async function agSend(text,isRetry){
     agApply(intent,text,prev);
   }catch(e){
     if(e.code==="not_paired"){const c=agConn();c.token=null;try{localStorage.setItem(agKey("conn"),JSON.stringify(c))}catch(_){}ag.status="not_paired"}
-    else if(["service_offline","ollama_offline","model_missing","ai_not_enabled","quota","not_allowed","offline"].includes(e.code))ag.status=e.code;
+    else if(["service_offline","ollama_offline","model_missing","ai_not_enabled","quota","not_allowed","app_check","timeout","offline"].includes(e.code))ag.status=e.code;
     if(e.detail)console.warn("Agent error detail:",e.detail);
     agSay(e.message+" Your message is kept — tap Retry when it's fixed.",{err:true,basis:e.detail?"Details: "+e.detail:null});ag.retry=text;
   }finally{ag.busy=false;agSave();renderAgent()}
@@ -749,6 +769,7 @@ function agConnect(){
     <div id="gemBox" style="display:flex;flex-direction:column;gap:12px">
       <p class="muted" style="margin:0;font-size:13.5px">Uses Google's Gemini through your Firebase project's free tier. Only the message you type is sent to Google, never your ledger. Turn on <b>AI Logic</b> in the Firebase console first.</p>
       ${fieldHtml(["model","Gemini model","text",MoTaGemini.DEFAULT_MODEL],c.model)}
+      ${appCheckOn()?`<p class="muted" style="margin:0;font-size:12px">Gemini requests are protected by reCAPTCHA; Google's <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Terms of Service</a> apply.</p>`:""}
     </div>
     <div id="olBox" style="display:flex;flex-direction:column;gap:12px">
       <p class="muted" style="margin:0;font-size:13.5px">Start the agent service on this computer (<span class="num">npm start</span> in the agent-service folder), then type the pairing code it shows.</p>

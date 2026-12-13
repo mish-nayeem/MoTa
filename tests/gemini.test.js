@@ -89,3 +89,20 @@ test("Google's reason picks the fix and is kept as detail",async()=>{
   f=fake([disabled]);
   await assert.rejects(G.parseIntent(f.getModel,req,"m"),e=>e.code==="ai_not_enabled");
 });
+test("App Check rejection has its own message and a clean detail line",async()=>{
+  // the exact shape the live site got from the real SDK
+  const appCheck=Object.assign(new Error("AI: Error fetching from https://firebasevertexai.googleapis.com/v1beta/projects/money-ledger-fdda7/models/gemini-3.5-flash-lite:generateContent: [401 ] Firebase App Check token is invalid. (AI/fetch-error)"),
+    {code:"fetch-error",customErrorData:{status:401}});
+  const f=fake([appCheck]);
+  await assert.rejects(G.parseIntent(f.getModel,req,"m"),e=>{
+    assert.equal(e.code,"app_check");assert.match(e.message,/App Check/);
+    assert.equal(e.detail,"401 Firebase App Check token is invalid.");
+    return true;
+  });
+});
+test("a request that never answers times out with a clear error",async()=>{
+  const getModel=()=>({generateContent:()=>new Promise(()=>{})});
+  const t0=Date.now();
+  await assert.rejects(G.parseIntent(getModel,req,"m",50),e=>e.code==="timeout"&&/didn't answer in time/.test(e.message));
+  assert.ok(Date.now()-t0<2000);
+});
