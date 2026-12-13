@@ -1,4 +1,4 @@
-# Money Ledger
+# MoTa
 
 A personal money management app. Single file, no build step.
 
