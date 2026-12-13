@@ -592,16 +592,17 @@ function agSave(){try{localStorage.setItem(agKey("chat"),JSON.stringify(ag.msgs.
 // engine "gemini" works anywhere (phones too); "ollama" needs the local agent service on this computer
 function agConn(){return Object.assign({engine:"gemini",model:window.MoTaGemini?MoTaGemini.DEFAULT_MODEL:"",url:AG_DEFAULT_URL,token:null},agLoad("conn",{}))}
 function agSetConn(patch){try{localStorage.setItem(agKey("conn"),JSON.stringify(Object.assign(agConn(),patch)))}catch(_){}}
-// App Check (invisible reCAPTCHA v3) proves Gemini requests come from this site, so nobody else can spend the free quota.
+// App Check (invisible, score-based reCAPTCHA from Google Cloud Fraud Defense, formerly reCAPTCHA Enterprise) proves Gemini
+// requests come from this site, so nobody else can spend the free quota.
 // The key is registered for the live site only; "?appcheck" turns it on elsewhere for testing.
-const APP_CHECK={siteKey:"6Lcm2EYuAAAAAPOCEQuX6_SQcXvORZ2TmxEjdQ9n",hosts:["mish-nayeem.github.io"]};
+const APP_CHECK={siteKey:"6LdzmUYuAAAAAL-UpbCgSjmOAAZDcT_2TVLjevP2",hosts:["mish-nayeem.github.io"]};
 const appCheckOn=()=>!!APP_CHECK.siteKey&&(APP_CHECK.hosts.includes(location.hostname)||/[?&]appcheck(?:[&=]|$)/.test(location.search));
 function loadRecaptcha(){
-  if(window.grecaptcha&&grecaptcha.ready)return Promise.resolve();
+  if(window.grecaptcha&&grecaptcha.enterprise&&grecaptcha.enterprise.ready)return Promise.resolve();
   return new Promise((ok,fail)=>{
     const s=document.createElement("script"),done=f=>{clearTimeout(t);if(f!==ok)s.remove();f()};
     const t=setTimeout(()=>done(fail),20000);
-    s.src="https://www.google.com/recaptcha/api.js";s.async=true;s.onload=()=>done(ok);s.onerror=()=>done(fail);
+    s.src="https://www.google.com/recaptcha/enterprise.js?render=explicit";s.async=true;s.onload=()=>done(ok);s.onerror=()=>done(fail);
     document.head.appendChild(s);
   });
 }
@@ -617,7 +618,7 @@ async function agGemini(){
     catch(e){throw new MoTaGemini.GeminiError("offline","Couldn't load Google's security check (reCAPTCHA). Check your internet connection, or allow google.com in your ad blocker.")}
     const app=appM.getApps().find(a=>a.name==="mota-ai")||appM.initializeApp(FIREBASE_CONFIG,"mota-ai");
     // App Check must be set up before getAI so every Gemini request carries its token
-    if(ac)try{acM.initializeAppCheck(app,{provider:new acM.ReCaptchaV3Provider(APP_CHECK.siteKey),isTokenAutoRefreshEnabled:true})}catch(e){/* already set up */}
+    if(ac)try{acM.initializeAppCheck(app,{provider:new acM.ReCaptchaEnterpriseProvider(APP_CHECK.siteKey),isTokenAutoRefreshEnabled:true})}catch(e){/* already set up */}
     const ai=aiM.getAI(app,{backend:new aiM.GoogleAIBackend()});
     aiGetModel=params=>aiM.getGenerativeModel(ai,params);
   }
