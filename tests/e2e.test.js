@@ -54,8 +54,8 @@ const web=http.createServer((req,res)=>{
 });
 
 let browser,page,agent,origin,recaptchaHits=0;
-// stand-in for Google's reCAPTCHA script, with the calls App Check makes
-const FAKE_RECAPTCHA="window.grecaptcha={ready(cb){setTimeout(cb,0)},render(el,o){window.__rc=o;return 7},execute(id,o){window.__rcExec={id,action:o.action};window.__rc.callback('fake-recaptcha-token');return Promise.resolve('fake-recaptcha-token')}};";
+// stand-in for Google's reCAPTCHA (Fraud Defense) script, with the calls App Check makes
+const FAKE_RECAPTCHA="window.grecaptcha={enterprise:{ready(cb){setTimeout(cb,0)},render(el,o){window.__rc=o;return 7},execute(id,o){window.__rcExec={id,action:o.action};window.__rc.callback('fake-recaptcha-token');return Promise.resolve('fake-recaptcha-token')}}};";
 async function routeGoogle(p){
   // the Firebase SDK files come from node_modules instead of gstatic (no internet in CI)
   await p.route("https://www.gstatic.com/firebasejs/**",r=>{
@@ -224,9 +224,12 @@ test("gemini + App Check: a reCAPTCHA token is exchanged and sent with the reque
   const ctx=await browser.newContext({viewport:{width:390,height:844}});
   const p=await ctx.newPage();
   p.on("pageerror",e=>{throw e});
-  const ac={recaptcha:"block",exchange:null};
+  const ac={recaptcha:"block",exchange:null,script:null};
   await routeGoogle(p);
-  await p.route("https://www.google.com/recaptcha/**",r=>ac.recaptcha==="block"?r.abort():r.fulfill({contentType:"text/javascript",body:FAKE_RECAPTCHA}));
+  await p.route("https://www.google.com/recaptcha/**",r=>{
+    ac.script=r.request().url();
+    return ac.recaptcha==="block"?r.abort():r.fulfill({contentType:"text/javascript",body:FAKE_RECAPTCHA});
+  });
   await p.route("https://content-firebaseappcheck.googleapis.com/**",r=>{
     ac.exchange={url:r.request().url(),body:JSON.parse(r.request().postData())};
     r.fulfill({status:200,contentType:"application/json",body:JSON.stringify({token:"appcheck-test-token",ttl:"3600s"})});
@@ -241,9 +244,10 @@ test("gemini + App Check: a reCAPTCHA token is exchanged and sent with the reque
   await p.click("#agRetry");
   await p.waitForSelector(".preview");
   assert.equal(gemini.last.headers["x-firebase-appcheck"],"appcheck-test-token");
-  assert.match(ac.exchange.url,/\/projects\/money-ledger-fdda7\/apps\/1:363185956594:web:51875d1fb5287c8e26926b:exchangeRecaptchaV3Token/);
-  assert.equal(ac.exchange.body.recaptcha_v3_token,"fake-recaptcha-token");
-  assert.equal(await p.evaluate(()=>window.__rc.sitekey),"6Lcm2EYuAAAAAPOCEQuX6_SQcXvORZ2TmxEjdQ9n");
+  assert.match(ac.exchange.url,/\/projects\/money-ledger-fdda7\/apps\/1:363185956594:web:51875d1fb5287c8e26926b:exchangeRecaptchaEnterpriseToken/);
+  assert.equal(ac.exchange.body.recaptcha_enterprise_token,"fake-recaptcha-token");
+  assert.equal(ac.script,"https://www.google.com/recaptcha/enterprise.js?render=explicit");
+  assert.equal(await p.evaluate(()=>window.__rc.sitekey),"6LdzmUYuAAAAAL-UpbCgSjmOAAZDcT_2TVLjevP2");
   assert.equal(await p.evaluate(()=>window.__rc.size),"invisible");
   assert.equal(await p.evaluate(()=>window.__rcExec.action),"fire_app_check");
   await p.click("#agNo");

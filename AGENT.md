@@ -46,15 +46,16 @@ MoTa in your browser ──► agent service on your PC (127.0.0.1:8787) ──�
 
 ### App Check (protects your free quota)
 
-The Firebase config in the page is public, so without App Check anyone could call Gemini with your project from their own page and use up your free limits. With App Check, Google only accepts Gemini requests that carry a token proving they came from MoTa's site. MoTa gets that token with an invisible reCAPTCHA v3 check (no puzzle to solve).
+The Firebase config in the page is public, so without App Check anyone could call Gemini with your project from their own page and use up your free limits. With App Check, Google only accepts Gemini requests that carry a token proving they came from MoTa's site. MoTa gets that token with an invisible, score-based reCAPTCHA check from **Google Cloud Fraud Defense** (formerly reCAPTCHA Enterprise); there's no puzzle to solve. Firebase no longer accepts new App Check registrations with reCAPTCHA Classic (v3 keys from google.com/recaptcha/admin), so MoTa uses Fraud Defense.
 
-MoTa already has the reCAPTCHA **site key** for `mish-nayeem.github.io` (in `index.html`, `APP_CHECK`). App Check runs on that site only; on any other address (for example `localhost`) it's off, unless you add `?appcheck` to the URL.
+MoTa already has the Fraud Defense **key ID** (site key) for `mish-nayeem.github.io` in `index.html` (`APP_CHECK`). App Check runs on that site only; on any other address (for example `localhost`) it's off, unless you add `?appcheck` to the URL.
 
-1. **Secret key:** Firebase console → **App Check** → **Apps** → the MoTa web app → **reCAPTCHA** → paste the reCAPTCHA **secret key** → Save. Never put the secret key in the code or share it.
+1. **Register:** Firebase console → **App Check** → **Apps** → the MoTa web app → **Fraud Defense (formerly reCAPTCHA Enterprise)** → paste the same key ID → Save. There's no secret key for this option.
+   To make a new key: Google Cloud console → project money-ledger-fdda7 → **Fraud Defense** → **Create key** → Web, domain `mish-nayeem.github.io`, checkbox challenge off. Then put its key ID in `APP_CHECK` and in Firebase.
 2. **Check:** use the agent on the live site a few times, then open App Check → **APIs** → **Firebase AI Logic**. Your requests should show as **Verified requests**.
 3. **Enforce:** once they do, press **Enforce** on Firebase AI Logic. From then on, Google rejects Gemini requests without a valid token. The change can take up to about 15 minutes.
 
-If the agent says **"Security check (App Check) failed"**: reload the page and try again. If it keeps happening, check step 1 (secret key), and that the site key in `index.html` belongs to `mish-nayeem.github.io`. To use Gemini anywhere else (another domain, or `localhost` with enforcement on), add that domain to the reCAPTCHA key, or unenforce. If reCAPTCHA can't load (no internet, or an ad blocker blocking google.com), the agent says so and keeps your message for Retry.
+If the agent says **"Security check (App Check) failed"**: reload the page and try again. If it keeps happening, check step 1, and that the key ID in `index.html` is the one registered in Firebase and lists `mish-nayeem.github.io`. To use Gemini anywhere else (another domain, or `localhost` with enforcement on), add that domain to the key, or unenforce. If reCAPTCHA can't load (no internet, or an ad blocker blocking google.com), the agent says so and keeps your message for Retry.
 
 ## Setup: Ollama (optional, private, PC only)
 
@@ -209,7 +210,7 @@ Every agent-made entry or item also stores `source: "ai_agent"`, `operationId` a
 
 - **Gemini privacy:** with the Gemini engine, the text you type in the Agent tab (and the open draft's fields) goes to Google. Your saved entries never do. On the free tier Google may use this text to improve its products. Use the Ollama engine if that matters for a message.
 - **Gemini limits:** the free tier has per-minute and per-day limits that depend on the model and change from time to time. See them in Google AI Studio (aistudio.google.com → your project → rate limits) and request counts in the console's AI Logic → Monitoring page. Each agent message is one request. The daily limit resets at midnight Pacific time.
-- **reCAPTCHA:** on the live site, Gemini requests are checked by Google reCAPTCHA (see App Check). The reCAPTCHA badge is hidden, so the Agent settings show the required notice instead.
+- **reCAPTCHA:** on the live site, Gemini requests are checked by Google reCAPTCHA (Fraud Defense, see App Check). It has a free monthly allowance; with a 1-day token MoTa needs about one check per device per day. The reCAPTCHA badge is hidden, so the Agent settings show the required notice instead.
 - **Ollama, same PC only:** a phone's `localhost` is the phone, not your PC. The agent works only in a browser on the PC running Ollama and the service. To use it from a phone you'd need a private encrypted network such as Tailscale, with `HOST` and `ALLOWED_HOSTS` set for it. That setup is not tested. **Never expose Ollama (port 11434) or the service to the internet.**
 - **PC must be on:** the PC and the service must be running. If the service is stopped, the Agent tab says so and the rest of MoTa works as normal.
 - **Reconnect after restart:** restarting the service forgets paired browsers, so Connect again with the new code.
