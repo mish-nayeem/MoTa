@@ -46,7 +46,7 @@ const ollama=http.createServer((req,res)=>{
     res.writeHead(200,{"Content-Type":"application/json"});res.end(JSON.stringify({message:{content:JSON.stringify(reply)}}));
   });
 });
-const TYPES={".html":"text/html",".js":"text/javascript"};
+const TYPES={".html":"text/html",".js":"text/javascript",".png":"image/png",".webmanifest":"application/manifest+json"};
 const web=http.createServer((req,res)=>{
   const p=new URL(req.url,"http://x").pathname,f=path.join(ROOT,p==="/"?"index.html":p);
   if(!f.startsWith(ROOT)||!fs.existsSync(f)){res.writeHead(404);return res.end()}
@@ -328,6 +328,20 @@ test("history: lifetime statement, month and custom periods, type filter, PDF",a
   await page.click("[data-ht=all]");
   await page.click("[data-home]");
   await page.waitForSelector(".hero");
+});
+test("home: quick actions open the right forms; trend cards describe the last 6 months",async()=>{
+  await page.click("nav button[data-tab=home]");
+  await page.click(".qa[data-add=earning]");await page.waitForSelector("#frm");
+  assert.match(await page.locator("#frm h1").innerText(),/New earning/);await page.click("[data-close]");
+  await page.click(".qa[data-pickloan]");await page.waitForSelector("[data-pick]");
+  assert.deepEqual(await page.locator("[data-pick]").allInnerTexts(),["Loan received","Loan given"]);
+  await page.click("[data-pick=loanOut]");await page.waitForSelector("#frm");
+  assert.match(await page.locator("#frm h1").innerText(),/New loan given/);await page.click("[data-close]");
+  const labels=await page.locator(".spark").evaluateAll(els=>els.map(e=>e.getAttribute("aria-label")));
+  assert.equal(labels.length,2);
+  assert.match(labels[0],/^Earned, last 6 months: (\w{3} \d{4} ৳[\d,.]+, ){5}\w{3} \d{4} ৳[\d,.]+$/);
+  assert.match(labels[1],/^Spent, last 6 months:/);
+  assert.equal(await page.getAttribute("link[rel=manifest]","href"),"manifest.webmanifest");
 });
 test("signed out: agent is disabled",async()=>{
   await page.click("#acct");
