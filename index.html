@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2C3FB0">
-<title>Money Ledger</title>
+<title>MoTa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@700&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
 <style>
@@ -40,6 +40,7 @@ header .wrap{display:flex;align-items:center;gap:12px;padding-block:10px;flex-wr
 .icon-btn{border:1px solid var(--line);background:var(--sheet);border-radius:999px;width:34px;height:34px;display:grid;place-items:center;cursor:pointer}
 .icon-btn:hover{border-color:var(--blue)}
 .banner{background:var(--warn-soft);color:var(--warn);font-size:13px;padding:8px 12px;border-radius:10px;margin-top:12px}
+#acct{padding:6px 14px;font-size:13px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 main .wrap{padding-block:16px;display:flex;flex-direction:column;gap:16px}
 h1{font-size:22px;margin:0;text-wrap:balance}
@@ -130,12 +131,13 @@ nav button[aria-current="page"]{color:var(--blue)}
 
 
 <header><div class="wrap">
-  <div class="logo">Money Ledger</div>
+  <div class="logo">MoTa</div>
   <div class="month" id="monthBox">
     <button class="icon-btn" id="prevM" aria-label="Previous month">‹</button>
     <span id="monthLbl"></span>
     <button class="icon-btn" id="nextM" aria-label="Next month">›</button>
   </div>
+  <button class="btn ghost" id="acct" hidden>Sign in</button>
 </div></header>
 
 <main><div class="wrap" id="view"></div></main>
@@ -144,6 +146,9 @@ nav button[aria-current="page"]{color:var(--blue)}
 <nav><div class="wrap" id="tabs"></div></nav>
 <div id="modal"></div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 (function(){
 const $=s=>document.querySelector(s);
@@ -163,9 +168,17 @@ function parseAmt(str){
 const st={tab:"home",month:today().slice(0,7),expSeg:"micro",loanSeg:"loanIn",loanFilter:"open",project:null,ready:false,local:false,readOnly:false};
 let entries=[];
 
-/* ---------- storage: private per-person db, local fallback ---------- */
+/* ---------- storage: Firebase (Google sign-in) or Claude db, local fallback ---------- */
 const LKEY="hisab-local-v1";
-const store={col:null,
+const FIREBASE_CONFIG={
+  apiKey:"AIzaSyDsobFW57mkx1upKm_WwMUeJLW0ha2O0Cc",
+  authDomain:"money-ledger-fdda7.firebaseapp.com",
+  projectId:"money-ledger-fdda7",
+  storageBucket:"money-ledger-fdda7.firebasestorage.app",
+  messagingSenderId:"363185956594",
+  appId:"1:363185956594:web:51875d1fb5287c8e26926b"
+};
+const store={col:null,unsub:null,auth:null,user:null,
   async init(){
     let db=null,user=null;
     try{if(window.claude&&window.claude.use){[db,user]=await Promise.all([window.claude.use("db"),window.claude.use("user")])}}catch(e){}
@@ -175,11 +188,55 @@ const store={col:null,
       try{if(user.can&&(await user.can("data.write"))===false)st.readOnly=true}catch(e){}
       this.col.onSnapshot(s=>{entries=s.docs.map(d=>Object.assign({id:d.id},d.data()));st.ready=true;render()},
         e=>{toast("Couldn't load your data. Reload the page.")});
-    }else{
-      st.local=true;try{entries=JSON.parse(localStorage.getItem(LKEY)||"[]")}catch(e){entries=[]}
-      st.ready=true;render();
+    }else if(window.firebase&&location.protocol!=="file:"){
+      firebase.initializeApp(FIREBASE_CONFIG);
+      const fs=firebase.firestore();
+      fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+      this.auth=firebase.auth();
+      $("#acct").hidden=false;
+      $("#acct").onclick=()=>this.user?this.signOut():this.signIn();
+      this.auth.onAuthStateChanged(u=>this.useUser(u,fs));
+    }else this.useLocal();
+  },
+  useLocal(){
+    st.local=true;try{entries=JSON.parse(localStorage.getItem(LKEY)||"[]")}catch(e){entries=[]}
+    st.ready=true;render();
+  },
+  async useUser(u,fs){
+    if(this.unsub){this.unsub();this.unsub=null}
+    this.user=u;this.col=null;
+    $("#acct").textContent=u?"Sign out":"Sign in";
+    $("#acct").title=u?(u.email||u.displayName||""):"Sign in with Google to sync";
+    if(!u){this.useLocal();return}
+    st.local=false;st.ready=false;render();
+    const col=fs.collection("users/"+u.uid+"/entries");
+    await this.migrate(u.uid,col,fs);
+    this.col=col;
+    this.unsub=col.onSnapshot(s=>{entries=s.docs.map(d=>Object.assign({id:d.id},d.data()));st.ready=true;render()},
+      e=>{toast("Couldn't load your data. Reload the page.")});
+  },
+  // copy this browser's local entries into the account once, keeping their ids so a retry can't duplicate them
+  async migrate(uid,col,fs){
+    const MKEY="hisab-migrated-"+uid;
+    let local=[];try{if(localStorage.getItem(MKEY))return;local=JSON.parse(localStorage.getItem(LKEY)||"[]")}catch(e){return}
+    try{
+      for(let i=0;i<local.length;i+=400){
+        const b=fs.batch();
+        local.slice(i,i+400).forEach(x=>{const d=Object.assign({},x);delete d.id;b.set(col.doc(x.id),d)});
+        await b.commit();
+      }
+      localStorage.setItem(MKEY,"1");
+      if(local.length)toast("Moved "+local.length+" entries from this device to your account");
+    }catch(e){toast("Couldn't copy this device's entries to your account")}
+  },
+  async signIn(){
+    const p=new firebase.auth.GoogleAuthProvider();
+    try{await this.auth.signInWithPopup(p)}catch(e){
+      if(e&&(e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment"))await this.auth.signInWithRedirect(p);
+      else if(!(e&&e.code==="auth/popup-closed-by-user"||e&&e.code==="auth/cancelled-popup-request"))toast("Couldn't sign in. Try again.");
     }
   },
+  async signOut(){try{await this.auth.signOut()}catch(e){toast("Couldn't sign out. Try again.")}},
   saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify(entries))}catch(e){}},
   async put(id,data){
     if(this.col){const ref=id?this.col.doc(id):this.col.doc();await ref.set(data);return ref.id}
@@ -227,6 +284,7 @@ $("#prevM").onclick=()=>shiftMonth(-1);$("#nextM").onclick=()=>shiftMonth(1);
 
 /* ---------- views ---------- */
 function banner(){
+  if(st.local&&store.auth)return `<div class="banner">Saved only on this device. Sign in to keep it safe and see it on all your devices.</div>`;
   if(st.local)return ``;
   if(st.readOnly)return `<div class="banner">You can look around, but saving needs Contributor access from the owner.</div>`;
   return "";
