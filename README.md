@@ -15,5 +15,27 @@ Open `index.html` in a browser, or host it with GitHub Pages:
 Settings → Pages → Deploy from branch → `main` / root.
 
 ## Data
-Data is saved in the browser's localStorage, so each person's data stays on their own device and browser.
-Clearing browser data deletes it. Syncing across devices or user accounts needs a backend (e.g. Firebase or Supabase).
+Sign in with Google (top-right button) to save your data in Firebase Firestore under `users/<uid>/entries`. It syncs across all your devices and works offline.
+The first time you sign in, entries already saved in that browser are copied to your account.
+
+Without signing in, data stays in the browser's localStorage on that device only. Clearing browser data deletes it.
+Google sign-in needs the page served over http(s), so opening `index.html` as a file uses localStorage only.
+
+### Firebase setup (project `money-ledger-fdda7`)
+- Authentication → Sign-in method → enable **Google**
+- Authentication → Settings → Authorized domains → add `mish-nayeem.github.io` (`localhost` is allowed by default)
+- Firestore Database → create it, then set these Rules:
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/entries/{doc} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
+```
+
+### Run locally
+`python3 -m http.server 8000`, then open http://localhost:8000
