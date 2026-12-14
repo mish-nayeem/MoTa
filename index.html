@@ -770,6 +770,48 @@ nav .trail{position:absolute;z-index:-1;top:6px;bottom:6px;left:6px;border-radiu
   html::before{bottom:-90px;animation:bg-par linear both;animation-timeline:scroll(root)}
   @keyframes bg-par{to{transform:translate3d(0,-90px,0)}}
 }}
+/* ===== landing: the first screen for someone who isn't signed in. Continue with Google, or use MoTa without an
+   account on this phone (remembered until the next sign-out). The app behind it is hidden, not just covered. ===== */
+body.lp-on>header,body.lp-on>main,body.lp-on>nav,body.lp-on>#fab{display:none!important}
+body.lp-on{padding-bottom:0}
+.lp{max-width:520px;display:flex;flex-direction:column;gap:22px;padding-top:14px;padding-bottom:calc(26px + env(safe-area-inset-bottom,0px));
+  min-height:calc(100vh - env(safe-area-inset-top,0px));min-height:calc(100svh - env(safe-area-inset-top,0px))}
+.lp-top{display:flex;align-items:center;gap:10px}
+.lp-top img{width:36px;height:36px;border-radius:11px;box-shadow:var(--raise)}
+.lp-top .logo{font-size:30px}
+.lp h1{font-size:clamp(34px,10.4vw,46px);line-height:1.04;letter-spacing:-.035em;font-weight:600}
+.lp h1 em{font-style:normal;color:var(--blue)}
+.lp-sub{margin:12px 0 0;color:var(--muted);font-size:16px;line-height:1.5;max-width:36ch}
+.lp-demo{display:flex;flex-direction:column;gap:6px}
+.lp-demo .hero{margin-bottom:-14px}
+.lp-says{display:flex;flex-direction:column;gap:6px;padding:0 10px;position:relative}
+.lp-says .msg{font-size:14px;padding:9px 14px;max-width:80%;box-shadow:0 14px 26px -14px rgba(0,0,0,.75);min-height:39px}
+.lp-says .msg.pre{visibility:hidden}
+.lp-cta{display:flex;flex-direction:column;gap:10px}
+.lp .btn.wide{width:100%;padding:14px 20px;font-size:16px;display:flex;align-items:center;justify-content:center;gap:10px}
+.lp-g{width:26px;height:26px;padding:4px;border-radius:50%;background:#fff;flex:none;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.lp-note{margin:0;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.45}
+.lp-install{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;padding:14px 16px}
+.lp-install p{margin:0}
+.lp .qi{width:48px;height:48px;border-radius:17px}
+.lp .qi svg{width:23px;height:23px}
+.lp b{display:block;font-weight:600;font-size:15.5px}
+.lp li small,.lp-install small{display:block;color:var(--muted);font-size:13.5px;line-height:1.45;margin-top:2px}
+.lp-h{margin-top:8px}
+.lp-feats{list-style:none;margin:-6px 0 0;padding:0;display:flex;flex-direction:column;gap:16px}
+.lp-feats li{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
+.lp-foot{margin:auto 0 0;text-align:center;color:var(--muted);font-size:12.5px}
+@media screen and (prefers-reduced-motion:no-preference){
+  .lp.enter>*{animation:rise .6s cubic-bezier(.2,.9,.25,1) both;animation-delay:calc(min(var(--n,0),8)*70ms)}
+  .lp.enter h1 .w{display:inline-block;animation:lp-word .7s cubic-bezier(.2,.9,.25,1) both;animation-delay:calc(90ms + var(--w)*80ms)}
+  @keyframes lp-word{from{opacity:0;transform:translateY(.5em) rotate(3deg)}}
+  .lp-says .msg.pop{animation:lp-pop .5s cubic-bezier(.3,1.5,.5,1) both;transform-origin:100% 100%}
+  .lp-says .msg.agent.pop{transform-origin:0 100%}
+  @keyframes lp-pop{from{opacity:0;transform:translateY(8px) scale(.86)}}
+  .lp.leaving{animation:lp-out .34s cubic-bezier(.4,0,1,1) both}
+  @keyframes lp-out{to{opacity:0;transform:translateY(-14px) scale(.98)}}
+}
+
 /* ===== Glass theme: white & sky-blue liquid glass. Screen only: print keeps the light statement above.
    Every glass piece is a slab: a thin dark outer line, a bright white rim with a faint inner hairline (the glass
    edge), light gathering along the bottom lip, and a soft shadow under it. Clear glass lets the background show;
@@ -921,6 +963,7 @@ html[data-theme="glass"]::before{background:
 </head>
 <body>
 
+<section id="landing" class="lp wrap" hidden aria-labelledby="lpTitle"></section>
 
 <header><div class="wrap">
   <div class="logo">MoTa</div>
@@ -969,6 +1012,75 @@ function parseAmt(str){
 const st={tab:"home",month:today().slice(0,7),expSeg:"micro",loanSeg:"loanIn",loanFilter:"open",project:null,account:null,hist:{period:"all",from:"",to:"",type:"all",order:"desc"},slide:null,ready:false,local:false,readOnly:false};
 let entries=[];
 
+/* ---------- landing: what someone who isn't signed in sees first ---------- */
+const LP_SKIP="mota-lp-skip",LP_IN="mota-signed-in";
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+// signed in here last time? Then wait for Firebase rather than flash the landing (older versions only left the migrated mark)
+function likelySignedIn(){const h=lsGet(LP_IN);if(h!=null)return h==="1";
+  try{for(let i=0;i<localStorage.length;i++)if(/^hisab-migrated-/.test(localStorage.key(i)))return true}catch(e){}return false}
+const G_LOGO='<svg class="lp-g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+const LP_ICONS={
+  month:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  people:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.6a3.2 3.2 0 0 1 0 6.3M18 14.3c1.9.8 3 2.8 3 5.7"/>',
+  cloud:'<path d="M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z"/><path d="M9.5 13.6l2 2 3.5-3.6"/>',
+  share:'<path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M7 11H5v10h14V11h-2"/>'};
+function landingHtml(){
+  const ic=p=>`<span class="qi"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg></span>`;
+  const f=(p,t,s)=>`<li>${ic(p)}<div><b>${t}</b><small>${s}</small></div></li>`;
+  const ios=/iP(hone|od|ad)/.test(navigator.userAgent)&&navigator.standalone===false;
+  const words="Every taka, in its".split(" ").map((w,i)=>`<span class="w" style="--w:${i}">${w}</span>`).join(" ");
+  return `<div class="lp-top"><img src="icons/icon-192.png" alt="" width="36" height="36"><span class="logo">MoTa</span></div>
+  <div><h1 id="lpTitle">${words} <em class="w" style="--w:4">place.</em></h1>
+    <p class="lp-sub">Earnings, spending, loans and shared costs in one simple ledger. Just say what happened and MoTa writes it down.</p></div>
+  <div class="lp-demo" aria-hidden="true">
+    <section class="card hero"><h2>Left this month</h2><div class="big num" id="lpBig">৳18,200</div><div class="bar"><i style="width:43%"></i></div>
+      <div class="row spread muted" style="font-size:13px"><span>Spent <span class="num" id="lpSpent">৳13,800</span></span><span>Earned <span class="num">৳32,000</span></span></div></section>
+    <div class="lp-says"><div class="msg user" id="lpSay">aj lunch 250 taka</div><div class="msg agent" id="lpOk">Saved ✓ Lunch · ৳250</div></div>
+  </div>
+  <div class="lp-cta">
+    <button class="btn wide" data-lp="google">${G_LOGO}Continue with Google</button>
+    <button class="btn ghost wide" data-lp="local">Use without an account</button>
+    <p class="lp-note">Without an account, entries stay on this phone only. Sign in any time to sync them.</p>
+  </div>
+  ${ios?`<div class="card lp-install">${ic(LP_ICONS.share)}<p><b>Install on iPhone</b><small>In Safari, tap Share, then Add to Home Screen.</small></p></div>`:""}
+  <h2 class="lp-h">What MoTa does</h2>
+  <ul class="lp-feats">
+    ${f(ICONS.agent,"Just say it","Type or speak “aj lunch 250 taka”, in Bangla or English. MoTa fills it in, you confirm.")}
+    ${f(LP_ICONS.month,"Your month at a glance","What’s left, what came in, what went out, and the last 6 months.")}
+    ${f(ICONS.loan,"Loans, kept straight","Who owes you, what you owe, and what’s been paid back.")}
+    ${f(LP_ICONS.people,"Trips, shoots and the mess","Share costs fairly and see who pays whom at the end.")}
+    ${f(LP_ICONS.cloud,"Safe on every device","Synced with your Google account and works offline. PDF statements and Drive backups.")}
+  </ul>
+  <button class="btn wide" data-lp="google">${G_LOGO}Get started with Google</button>
+  <p class="lp-foot">Only you can see your entries.</p>`;
+}
+let lpOn=false,lpTimers=[];
+function landing(show){
+  const el=$("#landing");if(!el||show===lpOn)return;lpOn=show;lpTimers.forEach(clearTimeout);lpTimers=[];
+  if(show){el.classList.remove("leaving","enter");el.innerHTML=landingHtml();el.hidden=false;document.body.classList.add("lp-on");window.scrollTo(0,0);lpPlay(el);return}
+  const done=()=>{if(lpOn)return;el.hidden=true;el.replaceChildren();el.classList.remove("leaving","enter");
+    document.body.classList.remove("lp-on");window.scrollTo(0,0);revealView($("#view"))};
+  if(motionOff()||el.hidden)return done();
+  el.classList.add("leaving");lpTimers.push(setTimeout(done,330));
+}
+// the little demo: the balance counts up, "aj lunch 250 taka" is typed, MoTa answers and the numbers move.
+// The page holds the end state, so with motion off it simply shows that.
+function lpPlay(el){
+  if(motionOff())return;
+  [...el.children].forEach((c,i)=>c.style.setProperty("--n",i));el.classList.add("enter");
+  const big=el.querySelector("#lpBig"),spent=el.querySelector("#lpSpent"),say=el.querySelector("#lpSay"),ok=el.querySelector("#lpOk"),line=say.textContent;
+  big.textContent="৳18,450";spent.textContent="৳13,550";say.textContent="";say.classList.add("pre");ok.classList.add("pre");
+  const at=(ms,fn)=>lpTimers.push(setTimeout(()=>{if(lpOn&&el.isConnected)fn()},ms));
+  at(300,()=>countUp(big,0,18450));
+  let n=0;const type=()=>{say.textContent=line.slice(0,++n);if(n<line.length)at(55,type)};
+  const t1=1350,t2=t1+55*line.length+500;
+  at(t1,()=>{say.classList.remove("pre");say.classList.add("pop");type()});
+  at(t2,()=>{ok.classList.remove("pre");ok.classList.add("pop");big.textContent="৳18,200";countUp(big,18450,18200);spent.textContent="৳13,800";swapText(spent,"৳13,550")});
+}
+$("#landing").addEventListener("click",e=>{const b=e.target.closest("[data-lp]");if(!b)return;
+  if(b.dataset.lp==="google")store.signIn();else{lsSet(LP_SKIP,"1");landing(false)}});
+
 /* ---------- storage: Firebase (Google sign-in) or Claude db, local fallback ---------- */
 const LKEY="hisab-local-v1";
 const FIREBASE_CONFIG={
@@ -999,6 +1111,7 @@ const store={col:null,unsub:null,auth:null,user:null,fs:null,uid:null,
       }else fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
       $("#acct").hidden=false;
       $("#acct").onclick=()=>this.user?this.signOut():this.signIn();
+      if(!likelySignedIn()&&lsGet(LP_SKIP)!=="1")landing(true);
       this.auth.onAuthStateChanged(u=>this.useUser(u,fs));
     }else this.useLocal();
   },
@@ -1011,6 +1124,7 @@ const store={col:null,unsub:null,auth:null,user:null,fs:null,uid:null,
     this.user=u;this.col=null;this.fs=u?fs:null;this.uid=u?u.uid:null;agentReset();
     $("#acct").textContent=u?"Sign out":"Sign in";
     $("#acct").title=u?(u.email||u.displayName||""):"Sign in with Google to sync";
+    lsSet(LP_IN,u?"1":"0");landing(!u&&lsGet(LP_SKIP)!=="1");
     if(!u){this.useLocal();return}
     st.local=false;st.ready=false;render();
     const col=fs.collection("users/"+u.uid+"/entries");
@@ -1040,7 +1154,7 @@ const store={col:null,unsub:null,auth:null,user:null,fs:null,uid:null,
       else if(!(e&&e.code==="auth/popup-closed-by-user"||e&&e.code==="auth/cancelled-popup-request"))toast("Couldn't sign in. Try again.");
     }
   },
-  async signOut(){try{await this.auth.signOut()}catch(e){toast("Couldn't sign out. Try again.")}},
+  async signOut(){lsSet(LP_SKIP,null);try{await this.auth.signOut()}catch(e){toast("Couldn't sign out. Try again.")}},   // signed out: the landing again
   saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify(entries))}catch(e){}},
   async put(id,data){
     if(this.col){const ref=id?this.col.doc(id):this.col.doc();await ref.set(data);return ref.id}
