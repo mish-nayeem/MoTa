@@ -1137,8 +1137,43 @@ test("agent memory and coaching: a kind of spending remembered, a savings plan, 
   const rep=d.find(x=>x.id===loan.id).f.repayments.arrayValue.values[0].mapValue.fields;
   assert.equal(str(rep.accountId),bk);
 });
+test("landing: signed out shows it first; without an account goes on to Home and is remembered; signing out brings it back",async()=>{
+  const ctx=await browser.newContext({viewport:{width:390,height:844}}),p=await ctx.newPage();
+  p.on("pageerror",e=>{throw e});
+  await routeGoogle(p);
+  await p.goto(origin+"/?emulators");
+  await p.waitForSelector("#landing h1");
+  assert.match(await p.locator("#landing").innerText(),/Take control of your finances[\s\S]*Get started[\s\S]*Try without an account[\s\S]*Powerful features[\s\S]*About MoTa[\s\S]*FAQ/i);
+  assert.equal(await p.locator("header").isVisible(),false,"the app is hidden behind it");assert.equal(await p.locator("nav").isVisible(),false);
+  assert.equal(await p.locator("#landing [data-lp=google]").count(),3,"Sign in, Get started, and Get started at the end");
+  // the picture draws itself: the arrow ends fully drawn and shown
+  await p.waitForFunction(()=>{const a=getComputedStyle(document.querySelector(".lp-art .arrow"));return parseFloat(a.strokeDashoffset)===0&&a.opacity==="1"},null,{timeout:8000});
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390,"no sideways scroll");
+  const b=await p.locator("[data-lp=local]").boundingBox();assert.ok(b.y+b.height<=844,"both buttons are on the first screen");
+  // cards rise in as they scroll into view; a FAQ answer opens
+  await p.locator("#lp-faq").scrollIntoViewIfNeeded();
+  await p.waitForFunction(()=>[...document.querySelectorAll("#lp-faq .lp-rv")].every(x=>x.classList.contains("in")));
+  await p.click("#lp-faq summary:has-text('Who can see my entries')");
+  assert.match(await p.locator("#lp-faq details[open]").innerText(),/Only you/);
+  await p.click("[data-lp=local]");
+  await p.waitForSelector("#landing",{state:"hidden"});
+  await p.waitForSelector("#view .hero");assert.ok(await p.locator("nav").isVisible());
+  assert.equal(await p.locator("#landing *").count(),0,"emptied when it goes");
+  await p.reload();await p.waitForSelector("#view .hero");
+  assert.equal(await p.locator("#landing").isVisible(),false,"without an account is remembered");
+  // signed in: no landing, not even for a moment on the next load
+  await signIn(p,"erin");
+  await p.reload({waitUntil:"domcontentloaded"});
+  assert.equal(await p.evaluate(()=>document.getElementById("landing").hidden),true);
+  await p.waitForSelector("#acct:has-text('Sign out')");
+  await p.click("#acct");
+  await p.waitForSelector("#landing h1");
+  await ctx.close();
+});
 test("signed out: agent is disabled",async()=>{
   await page.click("#acct");
+  await page.waitForSelector("[data-lp=local]");   // signing out shows the landing first
+  await page.click("[data-lp=local]");
   await page.waitForSelector("#acct:has-text('Sign in')");
   await page.click("nav button[data-tab=agent]");
   assert.match(await page.locator("#view").innerText(),/Sign in to use the agent/);
