@@ -466,10 +466,11 @@ test("mess: its own page, meals by day, bazar by the meal rate, bills shared equ
   const flat=s=>s.replace(/\s+/g," ").trim();
   const docs=async(pred,n=1)=>{let d=[];for(let i=0;i<50;i++){d=(await firestoreDocs(uid)).filter(pred);if(d.length===n)return d;await page.waitForTimeout(100)}return d};
   const settleRows=async()=>(await page.locator(".settle .sr").allInnerTexts()).map(flat);
-  // More → Mess & meals opens the Mess page; nothing yet, so it offers to start one
+  // Mess & meals isn't on yet: its tile under Add to MoTa turns it on and opens the Mess page, which offers to start one
   await page.click("nav button[data-tab=more]");await page.fill("#mq","বুয়া");
   assert.deepEqual(await page.locator(".mt:visible").allInnerTexts(),["Mess & meals"]);
-  await page.click("[data-more='tab:mess']");await page.waitForSelector("[data-newmess]");
+  await page.click("[data-more='add:mess']");await page.waitForSelector("[data-newmess]");
+  await page.waitForSelector(".toast:has-text('Mess & meals added')");
   assert.equal(await page.getAttribute("nav button[aria-current=page]","data-tab"),"more");
   await page.click("[data-newmess]");await page.waitForSelector("#f-members");
   assert.equal(await page.getAttribute("[data-split=meals]","aria-pressed"),"true");
@@ -601,11 +602,11 @@ test("more: menu sheet; accounts, card spending, cash out with a fee, EMI, card 
   const amt=f=>Number(f.integerValue??f.doubleValue);
   // the More sheet: a grid of sections, search, and ✕ to close
   await page.click("nav button[data-tab=more]");await page.waitForSelector(".sheet.more");
-  assert.deepEqual(await page.locator(".mgrp h2").allInnerTexts(),["Accounts","Move money","Split with others","More in MoTa"]);
+  assert.deepEqual(await page.locator(".mgrp h2").allInnerTexts(),["Split with others","More in MoTa","Add to MoTa"]);
   await page.fill("#mq","nagad");
-  assert.deepEqual(await page.locator(".mt:visible").allInnerTexts(),["Mobile banking","Cash out"]);
+  assert.deepEqual(await page.locator(".mt:visible").allInnerTexts(),["Mobile banking"]);
   await page.click(".sheet.more [data-close]");await page.waitForSelector(".sheet.more",{state:"detached"});
-  // a kind with no account yet opens the add form for it
+  // a kind that isn't on yet: its Add tile turns it on and opens the add form for it
   const addAcct=async(tile,name,now,extra)=>{
     await page.click("nav button[data-tab=more]");await page.click(`.mt:has-text("${tile}")`);await page.waitForSelector("#f-now");
     await page.fill("#f-name",name);await page.fill("#f-now",now);if(extra)await extra();
@@ -617,6 +618,10 @@ test("more: menu sheet; accounts, card spending, cash out with a fee, EMI, card 
   await addAcct("Credit card","City Visa","0",async()=>{await page.fill("#f-limit","50000");await page.fill("#f-billDay","5");await page.fill("#f-dueDay",String(due.getDate()))});
   const acc=await docs(d=>d.f.type.stringValue==="account",3);
   const card=acc.find(d=>d.f.kind.stringValue==="card");
+  await page.click("nav button[data-tab=more]");
+  assert.deepEqual(await page.locator(".mgrp h2").allInnerTexts(),["Accounts","Move money","Split with others","More in MoTa","Add to MoTa"]);
+  assert.deepEqual(await page.locator(".mgrp:has(h2:text-is('Move money')) .mt").allInnerTexts(),["Transfer","Cash out","Pay card bill","EMI"]);
+  await page.click(".sheet.more [data-close]");await page.waitForSelector(".sheet.more",{state:"detached"});
   assert.equal(amt(card.f.limit),50000);assert.equal(amt(card.f.dueDay),due.getDate());
   // spending paid with the card adds to its due
   await page.click("nav button[data-tab=expense]");await page.click("#fab");await page.waitForSelector("#f-accountId");
@@ -712,6 +717,66 @@ test("backup & export: CSV and backup downloads, restore from a file, save to Go
   await page.click("nav button[data-tab=home]");await page.click("[data-hist=all]");
   const h=await grab("#csvBtn");
   assert.equal(h.name,"MoTa statement - All time.csv");assert.match(h.text,/From the backup/);
+});
+test("features: a new user starts with the basics; Choose features adds or removes the rest; a feature in use stays on",async()=>{
+  const ctx=await browser.newContext({viewport:{width:390,height:844}}),p=await ctx.newPage();
+  p.on("pageerror",e=>{throw e});
+  await routeGoogle(p);
+  await p.goto(origin+"/?emulators");await signIn(p,"dave");
+  const tabs=()=>p.locator("nav button").evaluateAll(b=>b.map(x=>x.dataset.tab));
+  const more=async()=>{await p.click("nav button[data-tab=more]");await p.waitForSelector(".sheet.more");return p.locator(".mgrp h2").allInnerTexts()};
+  const tiles=h=>p.locator(`.mgrp:has(h2:text-is('${h}')) .mt`).allInnerTexts();
+  const close=async()=>{await p.click(".sheet [data-close]");await p.waitForSelector(".overlay",{state:"detached"})};
+  // the basics only: no accounts on Home, a pointer to Choose features, and the agent tab
+  await p.waitForSelector("[data-feats]");
+  assert.deepEqual(await tabs(),["home","earning","expense","loan","project","more","agent"]);
+  assert.equal(await p.locator("[data-page=accounts]").count(),0);
+  assert.deepEqual(await more(),["Split with others","More in MoTa","Add to MoTa"]);
+  assert.deepEqual(await tiles("Split with others"),["Split bill","Projects"]);
+  assert.deepEqual(await tiles("Add to MoTa"),["Cash","Mobile banking","Bank","Credit card","Savings & FDR","EMI","Mess & meals"]);
+  assert.equal(await p.getAttribute("[data-more='add:mfs']","aria-label"),"Add Mobile banking");
+  await close();
+  // a project can't be split by meals until Mess & meals is on
+  await p.click("nav button[data-tab=project]");await p.click("#fab");await p.waitForSelector("#f-members");
+  assert.equal(await p.locator("[data-split]").count(),0);
+  await close();
+  // Choose features: mobile banking and mess on, the agent off
+  await p.click("nav button[data-tab=home]");await p.click("[data-feats]");await p.waitForSelector(".sheet.feats");
+  assert.equal(await p.isChecked("[data-feat=agent]"),true);assert.equal(await p.isChecked("[data-feat=mfs]"),false);
+  for(const k of["mfs","mess","agent"])await p.click(`label:has([data-feat=${k}])`);
+  assert.deepEqual(await tabs(),["home","earning","expense","loan","project","more"]);
+  assert.equal(await p.$eval("#tabs",el=>el.style.getPropertyValue("--n")),"6");
+  await close();
+  assert.equal(await p.locator("[data-feats]").count(),0);   // the pointer goes once the sheet has been seen
+  await p.waitForSelector("[data-page=accounts]");
+  assert.deepEqual(await more(),["Accounts","Move money","Split with others","More in MoTa","Add to MoTa"]);
+  assert.deepEqual(await tiles("Accounts"),["All accounts","Mobile banking"]);
+  assert.deepEqual(await tiles("Move money"),["Transfer","Cash out"]);
+  assert.deepEqual(await tiles("Split with others"),["Split bill","Mess & meals","Projects"]);
+  await close();
+  await p.click("nav button[data-tab=project]");await p.click("#fab");await p.waitForSelector("[data-split=meals]");await close();
+  // remembered after a reload
+  await p.reload();await p.waitForSelector("[data-page=accounts]");
+  assert.deepEqual(await tabs(),["home","earning","expense","loan","project","more"]);
+  // the account form offers only the kinds that are on
+  await more();await p.click("[data-more='acct:mfs']");await p.waitForSelector("#f-now");
+  assert.deepEqual(await p.locator("[data-kind]").allInnerTexts(),["Mobile banking"]);
+  await p.fill("#f-name","bKash");await p.fill("#f-now","500");await p.click("#frm button[type=submit]");await p.waitForSelector("#frm",{state:"detached"});
+  // an Add tile turns the feature on and opens it; a credit card brings EMI with it
+  await more();await p.click("[data-more='add:card']");await p.waitForSelector("[data-kind=card][aria-pressed=true]");
+  assert.deepEqual(await p.locator("[data-kind]").allInnerTexts(),["Mobile banking","Credit card"]);
+  await p.waitForSelector(".toast:has-text('Credit card added')");
+  await close();
+  // a feature with saved entries stays on
+  await more();await p.click("[data-more='feat:']");await p.waitForSelector(".sheet.feats");
+  assert.equal(await p.isChecked("[data-feat=mfs]"),true);assert.equal(await p.isDisabled("[data-feat=mfs]"),true);
+  assert.equal(await p.locator("label:has([data-feat=mfs]) .use").innerText(),"In use: 1 account");
+  assert.equal(await p.isDisabled("[data-feat=emi]"),true);
+  assert.equal(await p.locator("label:has([data-feat=emi]) .use").innerText(),"Comes with Credit card");
+  assert.equal(await p.isDisabled("[data-feat=card]"),false);
+  await p.click("label:has([data-feat=card])");
+  assert.equal(await p.isChecked("[data-feat=emi]"),false);assert.equal(await p.isDisabled("[data-feat=emi]"),false);
+  await ctx.close();
 });
 test("signed out: agent is disabled",async()=>{
   await page.click("#acct");

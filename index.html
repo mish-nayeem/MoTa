@@ -158,13 +158,13 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--mute
 
 /* floating bottom bar */
 nav{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:0 10px calc(10px + env(safe-area-inset-bottom,0px));pointer-events:none}
-nav .wrap{pointer-events:auto;display:grid;grid-template-columns:repeat(7,1fr);gap:2px;padding:6px;max-width:560px;background:rgba(30,35,32,.9);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:26px;box-shadow:0 18px 40px -14px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.05)}
+nav .wrap{pointer-events:auto;display:grid;grid-template-columns:repeat(var(--n,7),1fr);gap:2px;padding:6px;max-width:560px;background:rgba(30,35,32,.9);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:26px;box-shadow:0 18px 40px -14px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.05)}
 nav button{border:0;background:none;padding:7px 0 6px;border-radius:19px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;min-width:0;font-weight:500;color:var(--muted);cursor:pointer}
 nav svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 nav button[aria-current="page"]{color:var(--blue);font-weight:600}
 /* the active-tab pill is one element that slides under the buttons (--i = tab index, set by renderTabs) */
 nav .wrap{position:relative;isolation:isolate}
-nav .wrap::before{content:"";box-sizing:border-box;position:absolute;z-index:-1;top:6px;bottom:6px;left:6px;width:calc((100% - 24px)/7);border-radius:19px;
+nav .wrap::before{content:"";box-sizing:border-box;position:absolute;z-index:-1;top:6px;bottom:6px;left:6px;width:calc((100% - 12px - (var(--n,7) - 1)*2px)/var(--n,7));border-radius:19px;
   transform:translateX(calc(var(--i,0)*(100% + 2px)));background:#141816;box-shadow:inset 0 1px 0 rgba(255,255,255,.04),inset 0 -1px 0 rgba(0,0,0,.4)}
 nav .wrap.none::before{opacity:0}
 
@@ -310,6 +310,26 @@ input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px}
 .mt:focus-visible{outline:2px solid var(--blue);outline-offset:-3px;border-radius:14px}
 .mt .soon{position:absolute;top:7px;right:7px;font-style:normal;font-size:9.5px;font-weight:600;padding:1px 6px;border-radius:6px;background:var(--blue-soft);color:var(--blue)}
 .mnone{text-align:center;margin:6px 0}
+/* a feature that isn't on yet: tapping the tile turns it on */
+.mt.add svg{color:var(--muted)}
+.mt.add::after{content:"+";position:absolute;top:7px;right:9px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:600;line-height:1;background:var(--blue-soft);color:var(--blue)}
+/* Choose features */
+.fgrp{display:flex;flex-direction:column;gap:6px;flex:none}
+.fgrp h2{font-size:16.5px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink);padding-left:2px;margin:4px 0 0}
+.item.feat{grid-template-columns:auto 1fr auto;cursor:pointer}
+.item.feat:first-child{border-top:0}
+.feat .main{display:flex;flex-direction:column;gap:2px}
+.feat .t{font-weight:600}
+.feat .s{font-size:12.5px;color:var(--muted);line-height:1.35}
+.feat .use{display:block;font-size:12px;font-weight:600;color:var(--blue);margin-top:2px}
+.feat .use:empty{display:none}
+input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28px;margin:0;border-radius:999px;position:relative;cursor:pointer;
+  background:rgba(230,235,228,.14);border:1px solid rgba(230,235,228,.22);transition:background .2s,border-color .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#C9D1C7;box-shadow:0 1px 3px rgba(0,0,0,.45);transition:transform .2s cubic-bezier(.3,.7,.4,1),background .2s}
+.sw:checked{background:var(--blue);border-color:transparent}
+.sw:checked::after{transform:translateX(18px);background:var(--on-accent)}
+.sw:disabled{opacity:.6;cursor:default}
+.sw:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 /* accounts */
 .ai{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:var(--tile);box-shadow:var(--raise);color:var(--blue)}
 .ai svg,.acts svg{stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -554,6 +574,10 @@ html[data-theme="glass"]::before{background:
 [data-theme="glass"] .msearch{background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.08) 55%,rgba(255,255,255,.22));border-color:var(--edge);box-shadow:var(--glass-rim-sm),inset 0 6px 8px -6px rgba(40,50,70,.1)}
 [data-theme="glass"] .msearch:focus-within{border-color:rgba(53,97,176,.6)}
 [data-theme="glass"] .mt{border-color:rgba(24,34,52,.09)}
+[data-theme="glass"] .sw{background:rgba(24,34,52,.12);border-color:rgba(24,34,52,.14)}
+[data-theme="glass"] .sw::after{background:#fff;box-shadow:0 1px 3px rgba(24,34,52,.35)}
+[data-theme="glass"] .sw:checked{background:var(--blue);border-color:transparent}
+[data-theme="glass"] .sw:checked::after{background:#fff}
 [data-theme="glass"] .qa:active .qi{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.9),inset 0 2px 5px rgba(90,102,124,.18),0 4px 8px -6px rgba(28,38,58,.5)}
 [data-theme="glass"] .fi{background:var(--sky);color:var(--on-accent);border:1px solid var(--sky-line);box-shadow:var(--sky-lift)}
 [data-theme="glass"] .fcard.out .fi{background:var(--tile);color:var(--ink);border-color:rgba(92,100,114,.26);box-shadow:var(--raise)}
@@ -826,12 +850,43 @@ function syncSegs(root){root.querySelectorAll(".seg").forEach(s=>{
 let hdrTick=false;
 window.addEventListener("scroll",()=>{if(hdrTick)return;hdrTick=true;requestAnimationFrame(()=>{hdrTick=false;$("header").classList.toggle("scrolled",window.scrollY>4)})},{passive:true});
 
+/* ---------- features: the basics (earning, expense, loan, projects, split bill, history, backup) are always on;
+   the rest is added from More → Choose features and remembered on this device ---------- */
+// [key, label, what it adds, icon]
+const FEATS=[
+  ["cash","Cash","Money in hand, with a balance that follows what you spend and earn","cash"],
+  ["mfs","Mobile banking","bKash, Nagad, Rocket or Upay balances, and Cash out with its fee","mfs"],
+  ["bank","Bank","Bank balances, and transfers to bKash or cash","bank"],
+  ["card","Credit card","What you owe, the limit, bill and pay-by dates with a reminder on Home, and EMI on the card","card"],
+  ["savings","Savings & FDR","Savings, FDR and DPS, with the maturity date","savings"],
+  ["emi","EMI","Things bought in installments: what's paid and what's left","emi"],
+  ["mess","Mess & meals","Daily meal count, bazar shared by the meal rate, and bills like Bua and Wi-Fi shared equally","mess"],
+  ["agent","Agent & voice","Add entries and ask questions by typing or speaking, in Bangla or English","agent"]];
+const ACCT_KINDS=["cash","mfs","bank","card","savings"];
+const FEAT_KW={cash:"hand wallet",mfs:"bkash nagad rocket upay mfs",bank:"bank account city brac dbbl",card:"credit card limit bill due",savings:"savings fdr dps deposit",
+  emi:"installment kisti emi",mess:"mess meal bazar bachelor basa flat rent bua maid wifi electricity bill মেস মিল বাজার বুয়া বিল",agent:"ai chat gemini voice"};
+const FEAT_GO={cash:"acct:cash",mfs:"acct:mfs",bank:"acct:bank",card:"acct:card",savings:"acct:savings",emi:"emi:",mess:"tab:mess",agent:"tab:agent"};
+let featPref={};
+try{featPref=JSON.parse(localStorage.getItem("mota-features")||"{}")||{}}catch(e){}
+// why a feature can't be turned off: saved entries use it (so nothing saved is ever hidden), or it comes with another one
+function featLock(k){
+  if(ACCT_KINDS.includes(k)){const n=entries.filter(e=>e.type==="account"&&e.kind===k).length;return n?"In use: "+plural(n,"account","accounts"):""}
+  if(k==="emi"){const n=ofType("emi").length;return n?"In use: "+plural(n,"EMI","EMIs"):featOn("card")?"Comes with Credit card":""}
+  if(k==="mess"){const n=entries.filter(e=>e.type==="project"&&e.split==="meals").length;return n?"In use: "+plural(n,"mess month","mess months"):""}
+  return "";
+}
+function featOn(k){return !!featLock(k)||(k in featPref?!!featPref[k]:k==="agent")}   // the agent starts on; the rest start off
+const anyAcct=()=>ACCT_KINDS.some(featOn);
+function setFeat(k,on){featPref[k]=on;try{localStorage.setItem("mota-features",JSON.stringify(featPref))}catch(e){}}
+
 const TABS=[["home","Home"],["earning","Earning"],["expense","Expense"],["loan","Loan"],["project","Project"],["more","More"],["agent","Agent"]];
 const MORE_PAGES=["accounts","mess","tasks"];   // pages opened from More: the More tab stays lit
 function renderTabs(){
-  const cur=MORE_PAGES.includes(st.tab)?"more":st.tab,t=$("#tabs"),i=TABS.findIndex(([k])=>k===cur);
+  const tabs=TABS.filter(([k])=>k!=="agent"||featOn("agent"));
+  const cur=MORE_PAGES.includes(st.tab)?"more":st.tab,t=$("#tabs"),i=tabs.findIndex(([k])=>k===cur);
+  t.style.setProperty("--n",tabs.length);
   if(i>=0)t.style.setProperty("--i",i);t.classList.toggle("none",i<0);
-  t.innerHTML=TABS.map(([k,l])=>`<button data-tab="${k}" ${cur===k?'aria-current="page"':""}${k==="more"?' aria-haspopup="dialog"':""}><svg viewBox="0 0 24 24">${ICONS[k]}</svg>${l}</button>`).join("");
+  t.innerHTML=tabs.map(([k,l])=>`<button data-tab="${k}" ${cur===k?'aria-current="page"':""}${k==="more"?' aria-haspopup="dialog"':""}><svg viewBox="0 0 24 24">${ICONS[k]}</svg>${l}</button>`).join("");
 }
 $("#tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-tab]");if(!b)return;const k=b.dataset.tab;
   if(k==="more")return openMore();
@@ -916,7 +971,9 @@ function vHome(){
     <div class="stat"><small>Owed to you</small><b class="num pos">${tk(owed)}</b></div>
   </div>
   <button class="histlink" data-hist="all"><svg viewBox="0 0 24 24">${QA_ICONS.doc}</svg><span><b>Full history</b><small>Every earning, expense and loan · PDF</small></span><span class="go" aria-hidden="true">›</span></button>
-  <button class="histlink" data-page="accounts"><svg viewBox="0 0 24 24">${AC_ICON.all}</svg><span><b>Accounts</b><small>${acs.rows.length?`Net worth <span class="num">${tk(net)}</span> · ${acs.rows.length} ${acs.rows.length===1?"account":"accounts"}`:"Cash, bKash, bank, cards: balances and net worth"}</small></span><span class="go" aria-hidden="true">›</span></button>
+  ${anyAcct()?`<button class="histlink" data-page="accounts"><svg viewBox="0 0 24 24">${AC_ICON.all}</svg><span><b>Accounts</b><small>${acs.rows.length?`Net worth <span class="num">${tk(net)}</span> · ${acs.rows.length} ${acs.rows.length===1?"account":"accounts"}`:"Your balances and net worth"}</small></span><span class="go" aria-hidden="true">›</span></button>`
+    :featOn("emi")?`<button class="histlink" data-page="accounts"><svg viewBox="0 0 24 24">${AC_ICON.emi}</svg><span><b>EMI</b><small>Installments: what's paid and what's left</small></span><span class="go" aria-hidden="true">›</span></button>`:""}
+  ${!anyAcct()&&!featPref.seen&&!st.readOnly?`<button class="histlink" data-feats><svg viewBox="0 0 24 24">${AC_ICON.features}</svg><span><b>Add what you use</b><small>bKash, bank, cards, EMI or a mess. MoTa starts simple; turn on only what you need</small></span><span class="go" aria-hidden="true">›</span></button>`:""}
   ${bills.length?`<section class="panel"><div class="row spread"><h2>Card bills coming up</h2></div><div class="list">${bills.map(acctRow).join("")}</div></section>`:""}
   ${due.length?`<section class="panel"><div class="row spread"><h2>Loan returns coming up</h2></div><div class="list">${due.map(loanRow).join("")}</div></section>`:""}
   <section class="panel"><div class="row spread"><h2>Recent this month</h2><button class="link" data-hist="month">See all ›</button></div>
@@ -995,7 +1052,7 @@ function projGuide(open){
     <div class="know"><h2>Good to know</h2><ul>
       <li><b>Percentages:</b> “Nayeem 10, Noman 25, Jinan” gives Nayeem 10%, Noman 25% and Jinan the rest (65%). No numbers means everyone pays the same.</li>
       <li><b>Someone outside the split paid?</b> Pick them under “Paid by” anyway. They get all of it back.</li>
-      <li><b>Mess or shared flat?</b> Choose “By meals”: bazar is shared by how many meals each person had (the meal rate), and rent, gas or a maid can be shared equally.</li>
+      <li><b>Mess or shared flat?</b> ${featOn("mess")?"Choose “By meals”: bazar is shared by how many meals each person had (the meal rate), and rent, gas or a maid can be shared equally.":"Turn on <b>Mess & meals</b> in More → Choose features: count meals every day and share bazar by the meal rate."}</li>
       <li><b>Paid someone back?</b> Tap “Mark paid” under Settle up. MoTa keeps the payment and works out what's still owed.</li>
       <li><b>Your monthly totals stay clean:</b> project costs aren't counted in “Spent”. Add your own share as an expense if you want it there.</li>
     </ul></div>
@@ -1156,6 +1213,7 @@ const AC_ICON={
   split:'<path d="M5 4.5h14v15l-2.3-1.5-2.4 1.5-2.3-1.5-2.3 1.5-2.4-1.5L5 19.5z"/><path d="M9 9h6M9 12.5h6"/>',
   mess:'<path d="M4 13h16a8 8 0 0 1-16 0z"/><path d="M8.5 9.5c0-1.2 1-1.4 1-2.6M12 9.5c0-1.2 1-1.4 1-2.6M15.5 9.5c0-1.2 1-1.4 1-2.6"/>',
   backup:'<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.5 9.6 4.5 4.5 0 0 0 7 18.5z"/><path d="M12 16v-5.5M9.7 12.6 12 10.3l2.3 2.3"/>',
+  features:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>',
   theme:'<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/>'};
 ICONS.more='<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>';
 const acctIcon=k=>`<span class="ai" aria-hidden="true"><svg viewBox="0 0 24 24">${AC_ICON[k]||AC_ICON.all}</svg></span>`;
@@ -1164,23 +1222,31 @@ const acctName=id=>{const a=entries.find(e=>e.id===id&&e.type==="account");retur
 const acctNameOr=id=>{const a=entries.find(e=>e.id===id&&e.type==="account");return a?a.name:""};
 const shortD=d=>d?+d.slice(8,10)+" "+MONTHS[+d.slice(5,7)-1]:"";
 
-/* the More sheet: [section, [[icon, label, action, search words]]]; action is what:detail */
+/* the More sheet: [section, [[icon, label, action, search words, feature it needs]]]; action is what:detail */
 const MORE=[
-  ["Accounts",[["all","All accounts","acct:","net worth balance total wallet"],["cash","Cash","acct:cash","hand wallet"],
-    ["mfs","Mobile banking","acct:mfs","bkash nagad rocket upay mfs"],["bank","Bank","acct:bank","bank account city brac dbbl"],
-    ["card","Credit card","acct:card","credit card limit bill due"],["savings","Savings & FDR","acct:savings","savings fdr dps deposit"]]],
-  ["Move money",[["transfer","Transfer","tr:","move send atm withdraw bank to bkash"],["cashout","Cash out","tr:cashout","cash out bkash nagad agent fee charge"],
-    ["paybill","Pay card bill","tr:card","credit card bill payment"],["emi","EMI","emi:","installment kisti emi"]]],
-  ["Split with others",[["split","Split bill","split:","splitwise split bill trip tour friends group share settle"],["mess","Mess & meals","tab:mess","mess meal bazar bachelor basa flat rent bua maid wifi electricity bill মেস মিল বাজার বুয়া বিল"],
+  ["Accounts",[["all","All accounts","acct:","net worth balance total wallet","acct"],["cash","Cash","acct:cash",FEAT_KW.cash,"cash"],
+    ["mfs","Mobile banking","acct:mfs",FEAT_KW.mfs,"mfs"],["bank","Bank","acct:bank",FEAT_KW.bank,"bank"],
+    ["card","Credit card","acct:card",FEAT_KW.card,"card"],["savings","Savings & FDR","acct:savings",FEAT_KW.savings,"savings"]]],
+  ["Move money",[["transfer","Transfer","tr:","move send atm withdraw bank to bkash","acct"],["cashout","Cash out","tr:cashout","cash out bkash nagad agent fee charge","mfs"],
+    ["paybill","Pay card bill","tr:card","credit card bill payment","card"],["emi","EMI","emi:",FEAT_KW.emi,"emi"]]],
+  ["Split with others",[["split","Split bill","split:","splitwise split bill trip tour friends group share settle"],["mess","Mess & meals","tab:mess",FEAT_KW.mess,"mess"],
     ["project","Projects","tab:project","shoot trip event split"]]],
   ["More in MoTa",[["history","History & PDF","hist:","statement pdf download"],["backup","Backup & export","bk:","backup export excel csv sheet drive google cloud restore download json"],
-    ["agent","Ask the agent","tab:agent","ai chat gemini"],["theme","Theme","theme:","olive glass dark light colour color"],
-    ["sms","Paste SMS","soon:sms","sms message bkash bank paste"],["tasks","Tasks","tab:tasks","todo team"]]]];
+    ["agent","Ask the agent","tab:agent",FEAT_KW.agent,"agent"],["theme","Theme","theme:","olive glass dark light colour color"],
+    ["sms","Paste SMS","soon:sms","sms message bkash bank paste"],["tasks","Tasks","tab:tasks","todo team"],
+    ["features","Choose features","feat:","add remove turn on off features settings customize simple basic accounts bkash bank card emi mess agent"]]]];
+function moreSections(){
+  const on=f=>!f||(f==="acct"?anyAcct():featOn(f));
+  const out=MORE.map(([h,items])=>[h,items.filter(t=>on(t[4]))]).filter(([,items])=>items.length);
+  const off=FEATS.filter(([k])=>!featOn(k));
+  if(off.length)out.push(["Add to MoTa",off.map(([k,l,d,ic])=>[ic,l,"add:"+k,FEAT_KW[k]+" "+d.toLowerCase(),null,true])]);
+  return out;
+}
 function openMore(){
   showSheet(`<div class="more-h"><h1>More</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <label class="msearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input type="search" id="mq" placeholder="Search, like bKash or EMI" aria-label="Search in More" autocomplete="off"></label>
-    ${MORE.map(([h,items])=>`<section class="mgrp"><h2>${h}</h2><div class="mwrap"><div class="mgrid">${items.map(([ic,l,act,kw])=>
-      `<button type="button" class="mt" data-more="${act}" data-kw="${esc((l+" "+kw).toLowerCase())}"><svg viewBox="0 0 24 24" aria-hidden="true">${AC_ICON[ic]}</svg><span>${l}</span>${act.startsWith("soon:")||ic==="tasks"?`<i class="soon">Soon</i>`:""}</button>`).join("")}</div></div></section>`).join("")}
+    ${moreSections().map(([h,items])=>`<section class="mgrp"><h2>${h}</h2><div class="mwrap"><div class="mgrid">${items.map(([ic,l,act,kw,,add])=>
+      `<button type="button" class="mt${add?" add":""}" data-more="${act}" data-kw="${esc((l+" "+kw).toLowerCase())}"${add?` aria-label="Add ${esc(l)}"`:""}><svg viewBox="0 0 24 24" aria-hidden="true">${AC_ICON[ic]}</svg><span>${l}</span>${act.startsWith("soon:")||ic==="tasks"?`<i class="soon">Soon</i>`:""}</button>`).join("")}</div></div></section>`).join("")}
     <p class="muted mnone" hidden>Nothing matches. Try “bKash”, “card” or “EMI”.</p>`,sh=>{
     sh.classList.add("more");
     sh.querySelector("[data-close]").onclick=closeSheet;
@@ -1202,7 +1268,29 @@ function moreGo(act){
   else if(k==="theme")$("#themeBtn").click();
   else if(k==="bk")openBackup();
   else if(k==="split"){goPage("project");if(!st.readOnly)openForm("project",null,v?{split:v}:null)}
+  else if(k==="add"){setFeat(v,true);render();toast(FEATS.find(f=>f[0]===v)[1]+" added. Change it in More → Choose features");moreGo(FEAT_GO[v])}
+  else if(k==="feat")openFeatures();
   else if(k==="soon")toast("Coming next: paste a bKash or bank SMS and the agent fills in the entry");
+}
+// More → Choose features: a switch for each feature beyond the basics
+function openFeatures(){
+  if(!featPref.seen){setFeat("seen",true);render()}
+  const row=([k,l,d,ic])=>`<label class="item feat"><span class="ai" aria-hidden="true"><svg viewBox="0 0 24 24">${AC_ICON[ic]}</svg></span>
+    <span class="main"><span class="t">${l}</span><span class="s">${d}<b class="use"></b></span></span>
+    <input type="checkbox" class="sw" role="switch" data-feat="${k}" aria-label="${esc(l)}"></label>`;
+  const grp=(h,p,list)=>`<section class="fgrp"><h2>${h}</h2>${p?`<p class="phelp">${p}</p>`:""}<div class="list">${list.map(row).join("")}</div></section>`;
+  showSheet(`<div class="more-h"><h1>Choose features</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <p class="phelp">Always here: <b>Earning, Expense, Loan, Projects and Split bill</b>, plus History and Backup. Turn on only what you use; you can change it any time.</p>
+    ${grp("Where your money is","Keep a balance for each and see your net worth. Turn on only the ones you have.",FEATS.filter(f=>ACCT_KINDS.includes(f[0])))}
+    ${grp("More tools","",FEATS.filter(f=>!ACCT_KINDS.includes(f[0])))}
+    <p class="phelp">A feature with saved entries stays on. Delete those entries to turn it off.</p>`,sh=>{
+    sh.classList.add("feats");
+    sh.querySelector("[data-close]").onclick=closeSheet;
+    const paint=()=>sh.querySelectorAll("[data-feat]").forEach(x=>{const k=x.dataset.feat,lock=featLock(k);
+      x.checked=featOn(k);x.disabled=!!lock;x.closest(".feat").querySelector(".use").textContent=lock});
+    sh.addEventListener("change",e=>{const x=e.target.closest("[data-feat]");if(!x)return;setFeat(x.dataset.feat,x.checked);paint();render()});
+    paint();
+  },{noFocus:true});
 }
 // open a page (not a bottom-bar tab), optionally scrolled to a section
 function goPage(tab,anchor){
@@ -1243,13 +1331,18 @@ function vAccounts(){
   const s=acctSum(),ro=st.readOnly,owed=sumOpen(ofType("loanOut")),owe=sumOpen(ofType("loanIn"));
   const net=s.netP/100+owed-owe,transfers=ofType("transfer").sort(byDateDesc).slice(0,8);
   const qa=(attr,icon,label)=>`<button class="qa" ${attr}><span class="qi"><svg viewBox="0 0 24 24">${AC_ICON[icon]}</svg></span>${label}</button>`;
+  const emiList=s.emis.slice().sort((a,b)=>a.done-b.done||(a.next||"").localeCompare(b.next||"")).map(emiRow).join("");
   const emis=s.emis.length?`<section class="psec" id="emis"><div class="row spread"><h2>EMI</h2>${ro?"":`<button class="btn ghost sm" data-addemi>+ Add EMI</button>`}</div>
     <p class="phelp">Things bought in installments. On a credit card, one installment is added to the card's due each month.</p>
-    <div class="list">${s.emis.slice().sort((a,b)=>a.done-b.done||(a.next||"").localeCompare(b.next||"")).map(emiRow).join("")}</div></section>`:"";
+    <div class="list">${emiList}</div></section>`:"";
+  const kinds=AC.KINDS.filter(([k])=>featOn(k));
+  if(!s.rows.length&&!kinds.length)return `${banner()}<div class="row spread"><h1>EMI</h1></div>
+    <p class="muted" style="margin:0">Things bought in monthly installments: what's paid and what's left.</p>
+    ${s.emis.length?`<div class="list" id="emis">${emiList}</div>`:emptyBox("No EMI yet","Add something you pay off every month, like a phone or a fridge.",ro?"":`<button class="btn" data-addemi>Add EMI</button>`)}`;
   if(!s.rows.length)return `${banner()}<div class="row spread"><h1>Accounts</h1></div>
-    <p class="muted" style="margin:0">Keep track of what's in your cash, bKash, bank, cards and savings, and see your net worth.</p>
-    ${emptyBox("No accounts yet","Start with the ones you use most. Type today's balance once; after that, MoTa adds what comes in and goes out.",
-      ro?"":`<div class="row" style="justify-content:center;flex-wrap:wrap">${AC.KINDS.map(([k,l])=>`<button class="btn ${k==="cash"?"":"ghost"} sm" data-addacct="${k}">${l}</button>`).join("")}</div>`)}${emis}`;
+    <p class="muted" style="margin:0">Keep track of what's in ${kinds.map(([,l])=>l.toLowerCase()).join(", ").replace(/, ([^,]*)$/," and $1")}, and see your net worth.</p>
+    ${emptyBox("No accounts yet","Start with the one you use most. Type today's balance once; after that, MoTa adds what comes in and goes out.",
+      ro?"":`<div class="row" style="justify-content:center;flex-wrap:wrap">${kinds.map(([k,l],i)=>`<button class="btn ${i?"ghost":""} sm" data-addacct="${k}">${l}</button>`).join("")}</div>`)}${emis}`;
   const line=(l,p,sign)=>p?`<span>${l}</span><span class="num">${sign||""}${tk(Math.abs(p))}</span>`:"";
   return `${banner()}<div class="row spread"><h1>Accounts</h1></div>
   <section class="card hero">
@@ -1257,7 +1350,7 @@ function vAccounts(){
     <div class="nwl muted">${line("Cash, mobile & bank",s.spendP/100)}${line("Savings & FDR",s.savingsP/100)}${line("Card dues",-s.cardP/100,s.cardP<0?"−":"+")}
       ${line("EMI still to pay",s.emiLeftP/100,"−")}${line("Owed to you",owed,"+")}${line("You owe",owe,"−")}</div>
   </section>
-  ${ro?"":`<div class="quick acts">${qa('data-tr=""',"transfer","Transfer")+qa('data-tr="cashout"',"cashout","Cash out")+qa('data-tr="card"',"paybill","Pay card bill")+qa("data-addemi","emi","Add EMI")}</div>`}
+  ${ro?"":`<div class="quick acts">${qa('data-tr=""',"transfer","Transfer")+(featOn("mfs")?qa('data-tr="cashout"',"cashout","Cash out"):"")+(featOn("card")?qa('data-tr="card"',"paybill","Pay card bill"):"")+(featOn("emi")?qa("data-addemi","emi","Add EMI"):"")}</div>`}
   ${AC.KINDS.map(([k,l])=>{const rows=s.rows.filter(r=>r.kind===k);if(!rows.length)return "";
     const tot=rows.reduce((n,r)=>n+(k==="card"?r.dueP:r.balP),0);
     return `<section class="psec" id="k-${k}"><div class="row spread"><h2>${l}</h2><span class="num muted" style="font-size:13px">${k==="card"?"Due ":""}${tk(tot/100)}</span></div>
@@ -1311,13 +1404,13 @@ async function deleteWithUndo(docs,msg){
   return true;
 }
 function openAccount(existing,kind){
-  let k=existing?existing.kind:kind||"cash";
+  let k=existing?existing.kind:kind||ACCT_KINDS.find(featOn)||"cash";
   const r=existing&&acctSum().rows.find(x=>x.id===existing.id);
   const now=r?(k==="card"?r.dueP:r.balP)/100:"";
   const uses=existing?entries.filter(e=>e.accountId===existing.id||e.from===existing.id||e.to===existing.id||e.cardId===existing.id).length:0;
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
     ${formHead(existing?"Edit account":"New account")}
-    <div class="field"><label>Type</label><div class="qchips" role="group" aria-label="Account type">${AC.KINDS.map(([v,l])=>`<button type="button" class="chip" data-kind="${v}" aria-pressed="${v===k}" ${existing&&v!==k?"disabled":""}>${l}</button>`).join("")}</div></div>
+    <div class="field"><label>Type</label><div class="qchips" role="group" aria-label="Account type">${AC.KINDS.filter(([v])=>v===k||featOn(v)).map(([v,l])=>`<button type="button" class="chip" data-kind="${v}" aria-pressed="${v===k}" ${existing&&v!==k?"disabled":""}>${l}</button>`).join("")}</div></div>
     <div class="field"><label for="f-name">Name</label><input id="f-name" name="name" value="${esc(existing?.name||"")}" autocomplete="off"><div class="qchips" id="names" role="group" aria-label="Names"></div></div>
     <div class="field"><label for="f-now" id="nowLbl"></label><input id="f-now" name="now" inputmode="decimal" autocomplete="off" value="${esc(String(now))}" placeholder="0"><div class="hint" id="nowHint"></div></div>
     <div data-for="card" class="grid2"><div class="field"><label for="f-limit">Credit limit</label><input id="f-limit" name="limit" inputmode="decimal" autocomplete="off" value="${esc(existing?.limit??"")}" placeholder="e.g. 100000"></div>
@@ -1367,7 +1460,7 @@ function openAccount(existing,kind){
 function needAccounts(title){
   const n=ofType("account").length;
   showSheet(`${formHead(title)}<p style="margin:0">Add at least two accounts first, like <b>Cash</b> and <b>bKash</b>. Then you can move money between them.</p>
-    <div class="row" style="gap:8px;flex-wrap:wrap">${AC.KINDS.map(([k,l])=>`<button class="btn ${k===(n?"mfs":"cash")?"":"ghost"} sm" data-k="${k}">+ ${l}</button>`).join("")}</div>`,sh=>{
+    <div class="row" style="gap:8px;flex-wrap:wrap">${AC.KINDS.filter(([k])=>featOn(k)).map(([k,l],i)=>`<button class="btn ${i?"ghost":""} sm" data-k="${k}">+ ${l}</button>`).join("")}</div>`,sh=>{
     sh.querySelector("[data-close]").onclick=closeSheet;
     sh.addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(b){closeSheet();openAccount(null,b.dataset.k)}});
   });
@@ -1676,19 +1769,21 @@ function render(){
   $("#monthBox").hidden=!["home","earning","expense"].includes(st.tab);
   const v=$("#view");
   if(!st.ready){v.innerHTML=`<div class="card empty"><div class="h">Opening your ledger…</div><div>Your earnings, expenses, loans and projects will show here.</div></div>`;$("#fab").hidden=true;return}
+  if({agent:!featOn("agent"),mess:!featOn("mess"),accounts:!anyAcct()&&!featOn("emi")}[st.tab]){st.tab="home";st.project=null;st.account=null;renderTabs()}
   if(st.tab==="agent"){$("#fab").hidden=true;renderAgent();return slideIn(v,slide)}
   voiceStop(true);
   v.innerHTML={home:vHome,earning:vEarning,expense:vExpense,loan:vLoan,project:vProjects,mess:vMess,tasks:vTasks,history:vHistory,accounts:vAccounts}[st.tab]();
   syncSegs(v);slideIn(v,slide);
-  const fabType={home:"pick",earning:"earning",expense:st.expSeg,loan:st.loanSeg,project:st.project?"item":"project",mess:st.project?"item":"mess",accounts:st.account?null:"account"}[st.tab];
+  const fabType={home:"pick",earning:"earning",expense:st.expSeg,loan:st.loanSeg,project:st.project?"item":"project",mess:st.project?"item":"mess",accounts:st.account?null:anyAcct()?"account":"emi"}[st.tab];
   $("#fab").hidden=!fabType||st.readOnly;$("#fab").dataset.type=fabType||"";
-  $("#fab").textContent=fabType==="item"?"+ Add cost":fabType==="project"?"+ New project":fabType==="mess"?"+ New mess":fabType==="account"?"+ Add account":"+ Add";
+  $("#fab").textContent=fabType==="item"?"+ Add cost":fabType==="project"?"+ New project":fabType==="mess"?"+ New mess":fabType==="account"?"+ Add account":fabType==="emi"?"+ Add EMI":"+ Add";
 }
 
 $("#view").addEventListener("click",e=>{
   const t=e.target.closest("button");if(!t)return;
   if(t.dataset.hist){go("next");st.tab="history";st.hist.period=t.dataset.hist;window.scrollTo(0,0);render()}
   else if(t.hasAttribute("data-pickloan"))openPicker(["loanIn","loanOut"]);
+  else if(t.hasAttribute("data-feats"))openFeatures();
   else if(t.dataset.hp){st.hist.period=t.dataset.hp;if(t.dataset.hp==="custom"&&!st.hist.from&&!st.hist.to){st.hist.from=st.month+"-01";st.hist.to=today()}render()}
   else if(t.dataset.ht){st.hist.type=t.dataset.ht;render()}
   else if(t.hasAttribute("data-ho")){st.hist.order=st.hist.order==="desc"?"asc":"desc";render()}
@@ -1730,7 +1825,7 @@ $("#view").addEventListener("change",e=>{
   if(e.target.id==="mealDate"){st.mealDate=e.target.value||today();render();return}
   if(e.target.id==="h-from"||e.target.id==="h-to"){st.hist[e.target.id==="h-from"?"from":"to"]=e.target.value;render()}
 });
-$("#fab").onclick=()=>{const ty=$("#fab").dataset.type;if(ty==="pick")openPicker();else if(ty==="account")openAccount();else if(ty==="mess")openForm("project",null,{split:"meals"});else if(ty==="item")openItem(entries.find(x=>x.id===st.project),-1);else openForm(ty)};
+$("#fab").onclick=()=>{const ty=$("#fab").dataset.type;if(ty==="pick")openPicker();else if(ty==="account")openAccount();else if(ty==="emi")openEmi();else if(ty==="mess")openForm("project",null,{split:"meals"});else if(ty==="item")openItem(entries.find(x=>x.id===st.project),-1);else openForm(ty)};
 
 /* ---------- forms ---------- */
 const FORMS={
@@ -1792,7 +1887,7 @@ function openForm(type,existing,preset){
   if(!accts.some(a=>a.id===accSel))accSel="";
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
     <div class="row spread"><h1 style="font-size:19px">${existing?"Edit":"New"} ${F.title.toLowerCase()}</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
-    ${F.fields.map(f=>(type==="project"&&f[0]==="members"?`<div class="field"><label id="splitL">How to split</label><div class="chips" role="group" aria-labelledby="splitL">${SPLITS.map(([k,l])=>`<button type="button" class="chip" data-split="${k}" aria-pressed="${k===split}">${l}</button>`).join("")}</div></div>`:"")+fieldHtml(f,vals[f[0]]??"")).join("")}
+    ${F.fields.map(f=>(type==="project"&&f[0]==="members"&&(split==="meals"||featOn("mess"))?`<div class="field"><label id="splitL">How to split</label><div class="chips" role="group" aria-labelledby="splitL">${SPLITS.map(([k,l])=>`<button type="button" class="chip" data-split="${k}" aria-pressed="${k===split}">${l}</button>`).join("")}</div></div>`:"")+fieldHtml(f,vals[f[0]]??"")).join("")}
     ${type==="project"?`<div class="splitprev" id="splitPrev" aria-live="polite"></div>
       <div class="hint muted" style="font-size:12.5px" id="splitHint"></div>`:""}
     ${accts.length?`<div class="field"><label for="f-accountId">${ACC_LBL[type]}</label><select id="f-accountId" name="accountId"><option value="">Not set</option>${accts.map(a=>`<option value="${esc(a.id)}" ${a.id===accSel?"selected":""}>${esc(a.name)}</option>`).join("")}</select></div>`:""}
