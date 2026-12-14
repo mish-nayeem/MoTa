@@ -49,7 +49,6 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:rgb
 header .wrap{display:flex;align-items:center;gap:8px;padding-block:10px;flex-wrap:wrap}
 .logo{font-family:var(--f-hand);font-size:27px;color:var(--blue);line-height:1;margin-right:auto;letter-spacing:.01em}
 .month{display:flex;align-items:center;gap:2px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:3px}
-.month span{min-width:74px;text-align:center;font-weight:600;font-size:14px}
 .month .icon-btn{width:28px;height:28px;border:0;background:transparent;color:var(--blue);font-size:17px}
 .icon-btn{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;width:34px;height:34px;display:grid;place-items:center;cursor:pointer}
 .icon-btn:hover{border-color:var(--blue)}
@@ -57,7 +56,7 @@ header .wrap{display:flex;align-items:center;gap:8px;padding-block:10px;flex-wra
 #themeBtn{color:var(--blue);width:32px;height:32px}
 #themeBtn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7}
 #acct{padding:7px 12px;font-size:13px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (max-width:374px){.logo{font-size:24px}.month span{min-width:64px}}
+@media (max-width:374px){.logo{font-size:24px}}
 
 main .wrap{padding-block:18px;display:flex;flex-direction:column;gap:16px}
 h1{font-size:25px;font-weight:600;margin:0;letter-spacing:-.01em;text-wrap:balance}
@@ -421,7 +420,7 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
   html::before{display:none!important}
   body{padding:0!important;font-size:11.5px;color:var(--ink)}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact;box-shadow:none!important}
-  body::before,header,nav,#fab,#modal,.toast,.no-print,.banner{display:none!important}
+  body::before,header,nav,#fab,#modal,.toast,.no-print,.banner,.dial,.mmenu,.mm-shade,.confetti,.hero .sheen,.hero .glare{display:none!important}
   .print-only{display:block!important}
   main .wrap{max-width:none;padding:0!important;gap:10px}
   .card,.stat,.stmt-box{border-radius:6px;border-color:var(--line)!important}
@@ -508,18 +507,197 @@ button{touch-action:manipulation}
   @keyframes fade-out{to{opacity:0}}
   @keyframes sheet-up{from{transform:translate3d(0,100%,0)}}
   @keyframes sheet-down{to{transform:translate3d(0,100%,0)}}
-  .toast{animation:toast-in .35s cubic-bezier(.2,.9,.25,1),toast-out .3s ease-in 2.9s forwards}
-  .toast.act{animation:toast-in .35s cubic-bezier(.2,.9,.25,1),toast-out .3s ease-in 5.7s forwards}
   .ag-mic.rec{animation:mic-pulse 1.3s ease-in-out infinite}
   @keyframes mic-pulse{50%{box-shadow:0 0 0 7px rgba(242,165,148,.22)}}
-  @keyframes toast-in{from{opacity:0;transform:translate(-50%,16px) scale(.96)}}
-  @keyframes toast-out{to{opacity:0;transform:translate(-50%,8px)}}
 }
 @media screen and (prefers-reduced-motion:no-preference) and (min-width:640px){
   .sheet{animation-name:sheet-pop}.overlay.closing .sheet{animation-name:sheet-drop}
   @keyframes sheet-pop{from{opacity:0;transform:translate3d(0,24px,0) scale(.98)}}
   @keyframes sheet-drop{to{opacity:0;transform:translate3d(0,24px,0)}}
 }
+/* ===== craft motion: 3D tilt, number pop-in, text swaps, confetti, the gooey Add menu, icon swaps, success checks,
+   avatar groups, a card stack, error shakes, the message box dissolving, skeleton loading, text reveal, shimmer,
+   the month menu morph, toasts, the favourite heart, learn-more links and checkboxes. The looks are always on;
+   the movement only when the phone allows motion. ===== */
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* hero cards: lean toward the finger or pointer; a soft light drifts across them (organic shimmer) */
+.hero .sheen{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:inherit;mix-blend-mode:soft-light;opacity:.9}
+.hero .sheen::before,.hero .sheen::after{content:"";position:absolute;width:72%;aspect-ratio:1;left:-14%;top:-38%;border-radius:42% 58% 63% 37%/45% 38% 62% 55%;
+  background:rgba(255,255,255,.75);filter:blur(24px)}
+.hero .sheen::after{width:56%;left:58%;top:34%;background:rgba(255,255,255,.42)}
+.hero .glare{position:absolute;inset:0;pointer-events:none;opacity:0;mix-blend-mode:soft-light;transition:opacity .35s;
+  background:radial-gradient(55% 70% at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.75),transparent 65%)}
+.hero.tilting .glare{opacity:1}
+/* number pop-in, text swaps, icon swaps */
+.popch{display:inline-block;white-space:pre}
+[data-old]{position:relative}
+.sw-n{display:inline-block}
+.isw{display:grid;place-items:center}
+.isw>svg{grid-area:1/1}
+/* success check: a ring, then the tick draws itself */
+.okc{display:inline-grid;place-items:center;vertical-align:-.25em;margin:0 .1em}
+.okc svg{width:1.25em;height:1.25em;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.okc circle{fill:currentColor;opacity:.2;stroke:none}
+.toast .okc{margin:0 8px 0 -6px}
+/* confetti */
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:40;overflow:hidden}
+.confetti i{position:absolute;left:0;top:0;width:8px;height:12px;border-radius:2px}
+.confetti i.r{border-radius:50%;width:9px;height:9px}
+/* the gooey Add menu on Home: the + grows into the choices */
+.fab{display:inline-flex;align-items:center;gap:6px}
+.fab .fab-i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
+.fab.open{z-index:9}
+.fab.open .fab-i{transform:rotate(135deg)}
+.dial{position:fixed;inset:0;z-index:8}
+.dial-bg{position:absolute;inset:0;background:rgba(8,10,9,.45);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.dial-goo,.dial-items{position:absolute;inset:0;pointer-events:none}
+.dial-goo{filter:url(#goo)}
+.dial .blob,.dial .dit{position:absolute;height:46px;border-radius:23px}
+.dial .blob{background:var(--dial,var(--blue))}
+.dial .dit{pointer-events:auto;display:flex;align-items:center;gap:10px;padding:0 18px 0 14px;border:0;background:none;color:var(--on-accent);font-weight:600;font-size:14.5px;cursor:pointer;text-align:left}
+.dial .dit svg{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.dial .dit:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+/* avatar group (projects and mess): the faces spread apart under the finger or pointer */
+.avs{display:flex;align-items:center;margin-top:7px;padding-left:7px}
+.av{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:11.5px;font-weight:700;color:#16201A;margin-left:-7px;border:2px solid var(--sheet);flex:none;line-height:1}
+.av.more{background:#3A413B;color:var(--muted);font-weight:600}
+.item:hover .av,.item:focus-visible .av,.item:active .av{margin-left:3px}
+/* card stack (Home → Accounts): the cards fan out */
+.stack{position:relative;width:44px;height:44px;flex:none}
+.stack i{position:absolute;left:7px;top:12px;width:30px;height:21px;border-radius:5px;border:1px solid rgba(0,0,0,.18);box-shadow:0 4px 8px -4px rgba(0,0,0,.6);
+  transform:translate(calc(var(--k)*-3px),calc(var(--k)*-4px));transform-origin:50% 120%}
+.stack i::after{content:"";position:absolute;left:4px;right:4px;top:5px;height:3px;border-radius:2px;background:rgba(0,0,0,.25)}
+.histlink:hover .stack i,.histlink:focus-visible .stack i,.histlink:active .stack i{transform:translate(calc((var(--k) - 1)*-5px),-2px) rotate(calc((var(--k) - 1)*-11deg))}
+/* error state */
+.field input.bad,.field select.bad{border-color:var(--neg)!important;box-shadow:0 0 0 3px rgba(242,165,148,.16)!important}
+/* the message box dissolving after Send */
+.dissolve{position:absolute;pointer-events:none;white-space:pre-wrap;overflow:hidden;color:var(--ink);z-index:2}
+.dissolve span{display:inline-block;white-space:pre}
+/* skeleton while the ledger opens, then the page rises in */
+.skel{display:flex;flex-direction:column;gap:16px}
+.sk{position:relative;overflow:hidden;background:rgba(255,255,255,.055);border-radius:var(--r)}
+.sk.hero-s{height:156px}
+.sk-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;justify-items:center}
+.sk.dot{width:60px;height:60px;border-radius:21px}
+.sk.card{height:94px}
+.sk.line{height:12px;border-radius:6px}
+.skel .lbl{font-size:13px;color:var(--muted);text-align:center}
+/* the month menu grows out of the month pill */
+#monthLbl{border:0;background:none;color:var(--ink);font-weight:600;font-size:14px;min-width:74px;padding:4px 2px;border-radius:999px;cursor:pointer}
+#monthLbl:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+@media (max-width:374px){#monthLbl{min-width:64px}}
+.mmenu{position:fixed;z-index:9;width:min(300px,calc(100vw - 32px));background:#2A302C;border:1px solid rgba(230,235,228,.14);border-radius:22px;padding:10px 12px 12px;
+  box-shadow:0 26px 50px -18px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.06)}
+.mmenu .yr{display:flex;align-items:center;justify-content:space-between;font-weight:600;margin-bottom:8px}
+.mmenu .yr .icon-btn{width:30px;height:30px;border:0;background:transparent;color:var(--blue);font-size:17px}
+.mmenu .mg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.mmenu .mg button{border:1px solid transparent;background:rgba(255,255,255,.03);border-radius:12px;padding:9px 0;font-weight:500;cursor:pointer;color:var(--ink)}
+.mmenu .mg button.now{border-color:rgba(166,196,163,.5)}
+.mmenu .mg button[aria-current=true]{background:var(--blue);color:var(--on-accent);font-weight:700}
+.mm-shade{position:fixed;inset:0;z-index:8}
+/* favourites: the heart, and quick chips on Home */
+.fav{position:relative;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--paper);display:grid;place-items:center;cursor:pointer;color:var(--muted);flex:none}
+.fav svg{width:20px;height:20px;fill:transparent;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;transition:fill .2s}
+.fav[aria-pressed=true]{color:#F08A7A}
+.fav[aria-pressed=true] svg{fill:currentColor}
+.fav .spark{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:currentColor;opacity:0;pointer-events:none}
+.favs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 4px;margin:-2px;scrollbar-width:none}
+.favs::-webkit-scrollbar{display:none}
+.favs .chip{flex:none;display:inline-flex;align-items:center;gap:6px}
+.favs .chip svg{width:14px;height:14px;fill:#F08A7A;stroke:none}
+/* learn more: the arrow slides, a line draws under it */
+.more-link{display:inline-flex;align-items:center;gap:5px;color:var(--blue);font-weight:600;font-size:13.5px;text-decoration:none;position:relative;padding:2px 0}
+.more-link::after{content:"";position:absolute;left:0;right:21px;bottom:-1px;height:1.5px;border-radius:1px;background:currentColor;transform:scaleX(0);transform-origin:left}
+.more-link svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.more-link:hover::after,.more-link:focus-visible::after,.more-link:active::after{transform:scaleX(1)}
+.more-link:hover svg,.more-link:focus-visible svg,.more-link:active svg{transform:translateX(4px)}
+.more-link:focus-visible{outline:none}
+/* checkboxes (not the feature switches): the box fills, then the tick draws from left to right */
+input[type=checkbox]:not(.sw){appearance:none;-webkit-appearance:none;width:20px;height:20px;flex:none;margin:0;border-radius:6px;border:1.5px solid var(--muted);background:transparent;
+  display:inline-grid;place-items:center;cursor:pointer;vertical-align:middle}
+input[type=checkbox]:not(.sw)::before{content:"";width:13px;height:13px;background:var(--on-accent);clip-path:inset(0 100% 0 0);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E") center/contain no-repeat}
+input[type=checkbox]:not(.sw):checked{background:var(--blue);border-color:var(--blue)}
+input[type=checkbox]:not(.sw):checked::before{clip-path:inset(0 0 0 0)}
+input[type=checkbox]:not(.sw):focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+@media screen and (prefers-reduced-motion:no-preference){
+  .hero .sheen::before{animation:blob-a 13s ease-in-out infinite alternate}
+  .hero .sheen::after{animation:blob-b 17s ease-in-out infinite alternate}
+  @keyframes blob-a{50%{transform:translate(38%,26%) rotate(80deg);border-radius:60% 40% 35% 65%/55% 62% 38% 45%}100%{transform:translate(70%,8%) rotate(160deg)}}
+  @keyframes blob-b{50%{transform:translate(-55%,-22%) rotate(-70deg);border-radius:38% 62% 45% 55%/60% 35% 65% 40%}100%{transform:translate(-90%,12%) rotate(-140deg)}}
+  .popch{animation:num-pop .55s cubic-bezier(.2,.9,.3,1.25) both;animation-delay:calc(min(var(--i),14)*34ms)}
+  @keyframes num-pop{from{opacity:0;transform:translateY(.5em) scale(.55);filter:blur(5px)}}
+  [data-old]::after{content:attr(data-old);position:absolute;left:0;right:0;top:50%;translate:0 -50%;white-space:nowrap;overflow:hidden;text-align:inherit;pointer-events:none;
+    animation:sw-out .3s cubic-bezier(.4,0,1,1) forwards}
+  .sw-n{animation:sw-in .42s cubic-bezier(.2,.9,.25,1) both}
+  @keyframes sw-out{to{opacity:0;transform:translateY(-95%);filter:blur(4px)}}
+  @keyframes sw-in{from{opacity:0;transform:translateY(80%);filter:blur(4px)}}
+  .isw .in{animation:ic-in .42s cubic-bezier(.2,.9,.3,1.3)}
+  .isw .out{animation:ic-out .26s ease-in forwards}
+  @keyframes ic-in{from{opacity:0;transform:rotate(-120deg) scale(.3);filter:blur(3px)}}
+  @keyframes ic-out{to{opacity:0;transform:rotate(120deg) scale(.3);filter:blur(3px)}}
+  .toast .okc circle,.fresh .okc circle{transform-origin:center;animation:ok-ring .4s cubic-bezier(.3,1.4,.5,1) both}
+  .toast .okc path,.fresh .okc path{stroke-dasharray:1;stroke-dashoffset:1;animation:ok-draw .4s .2s cubic-bezier(.3,.7,.4,1) forwards}
+  @keyframes ok-ring{from{transform:scale(0)}}
+  @keyframes ok-draw{to{stroke-dashoffset:0}}
+  .av{transition:margin .32s cubic-bezier(.3,1.35,.5,1),transform .25s cubic-bezier(.3,1.35,.5,1)}
+  .item:hover .av:hover{transform:translateY(-3px) scale(1.12)}
+  .stack i{transition:transform .38s cubic-bezier(.3,1.3,.5,1)}
+  .shake,button.err{animation:shake .44s cubic-bezier(.36,.07,.19,.97)}
+  @keyframes shake{15%,55%{transform:translateX(-7px)}35%,75%{transform:translateX(6px)}90%{transform:translateX(-2px)}}
+  .dissolve span{animation:dissolve .62s cubic-bezier(.4,0,.7,1) forwards;animation-delay:calc(min(var(--i),60)*8ms)}
+  @keyframes dissolve{to{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(.3);filter:blur(5px)}}
+  .sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.08),transparent);animation:sk-sweep 1.4s ease-in-out infinite}
+  @keyframes sk-sweep{to{transform:translateX(100%)}}
+  #view.reveal>*{animation:rise .55s cubic-bezier(.2,.9,.25,1) both;animation-delay:calc(min(var(--n,0),8)*60ms)}
+  @keyframes rise{from{opacity:0;transform:translateY(16px)}}
+  .msg.agent.fresh .w{display:inline-block;animation:w-in .5s cubic-bezier(.2,.9,.25,1) both;animation-delay:calc(min(var(--i),45)*24ms)}
+  @keyframes w-in{from{opacity:0;filter:blur(6px);transform:translateY(5px)}}
+  .msg.user.fresh{animation:msg-in .38s cubic-bezier(.2,.9,.3,1.2);transform-origin:100% 100%}
+  @keyframes msg-in{from{opacity:0;transform:translateY(10px) scale(.92)}}
+  .shim{--sa:var(--muted);--sb:var(--ink);background:linear-gradient(100deg,var(--sa) 0%,var(--sa) 38%,var(--sb) 50%,var(--sa) 62%,var(--sa) 100%);background-size:260% 100%;
+    -webkit-background-clip:text;background-clip:text;color:transparent;animation:shim 1.7s linear infinite}
+  .btn .shim{--sa:rgba(22,32,26,.5);--sb:var(--on-accent)}
+  @keyframes shim{from{background-position:100% 0}to{background-position:-60% 0}}
+  .more-link::after{transition:transform .38s cubic-bezier(.2,.9,.25,1)}
+  .more-link svg{transition:transform .38s cubic-bezier(.3,1.5,.5,1)}
+  .fav svg{transition:fill .2s,transform .2s}
+  .fav:active svg{transform:scale(.82)}
+  .fav.pop svg{animation:heart .55s cubic-bezier(.2,.9,.3,1.4)}
+  .fav.pop::before{content:"";position:absolute;inset:3px;border-radius:50%;border:2px solid currentColor;animation:ring .5s ease-out forwards;pointer-events:none}
+  .fav.pop .spark{animation:spark .55s cubic-bezier(.2,.9,.3,1) forwards}
+  @keyframes heart{0%{transform:scale(.5)}45%{transform:scale(1.3)}100%{transform:scale(1)}}
+  @keyframes ring{from{transform:scale(.3);opacity:1}to{transform:scale(1.7);opacity:0}}
+  @keyframes spark{0%{opacity:1;transform:rotate(var(--a)) translateY(0) scale(1)}100%{opacity:0;transform:rotate(var(--a)) translateY(-24px) scale(.3)}}
+  input[type=checkbox]:not(.sw){transition:background-color .2s,border-color .2s,transform .2s cubic-bezier(.3,1.4,.5,1)}
+  input[type=checkbox]:not(.sw)::before{transition:clip-path .32s .08s cubic-bezier(.3,.7,.4,1)}
+  input[type=checkbox]:not(.sw):active{transform:scale(.85)}
+  input[type=checkbox]:not(.sw):checked{animation:chk-pop .36s cubic-bezier(.3,1.5,.5,1)}
+  @keyframes chk-pop{0%{transform:scale(.8)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+  .toast{animation:toast-open .5s cubic-bezier(.2,.9,.25,1) backwards,toast-close .34s cubic-bezier(.4,0,1,1) 2.86s forwards}
+  .toast.act{animation:toast-open .5s cubic-bezier(.2,.9,.25,1) backwards,toast-close .34s cubic-bezier(.4,0,1,1) 5.66s forwards}
+  .toast>*{animation:toast-ink .45s .14s cubic-bezier(.2,.9,.25,1) backwards}
+  @keyframes toast-open{0%{opacity:0;clip-path:inset(0 calc(50% - 20px) round 999px);transform:translate(-50%,14px) scale(.9)}35%{opacity:1}100%{clip-path:inset(0 0 round 999px)}}
+  @keyframes toast-close{0%{clip-path:inset(0 0 round 999px)}45%{color:transparent}100%{opacity:0;color:transparent;clip-path:inset(0 calc(50% - 20px) round 999px);transform:translate(-50%,10px) scale(.9)}}
+  @keyframes toast-ink{from{opacity:0;filter:blur(4px);transform:translateY(5px)}}
+}
+[data-theme="glass"] .dial{--dial:#9AB7E6}
+[data-theme="glass"] .dial-bg{background:rgba(220,226,236,.45)}
+[data-theme="glass"] .av{border-color:rgba(255,255,255,.95)}
+[data-theme="glass"] .av.more{background:#E3E8F0;color:var(--muted)}
+[data-theme="glass"] .sk{background:rgba(255,255,255,.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.8)}
+[data-theme="glass"] .sk::after{background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent)}
+[data-theme="glass"] .mmenu{background:rgba(246,248,251,.9);border-color:var(--edge);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);
+  box-shadow:var(--glass-rim-sm),0 26px 50px -20px rgba(28,38,58,.5)}
+[data-theme="glass"] .mmenu .mg button{background:rgba(255,255,255,.55)}
+[data-theme="glass"] .mmenu .mg button.now{border-color:rgba(53,97,176,.45)}
+[data-theme="glass"] .mmenu .mg button[aria-current=true]{background:var(--sky);color:var(--on-accent);box-shadow:var(--sky-lift)}
+[data-theme="glass"] .fav{background:rgba(255,255,255,.55);border-color:var(--edge)}
+[data-theme="glass"] .fav[aria-pressed=true]{color:#D9503A}
+[data-theme="glass"] .favs .chip svg{fill:#D9503A}
+[data-theme="glass"] input[type=checkbox]:not(.sw)::before{background:#fff}
+[data-theme="glass"] .dissolve{color:var(--ink)}
 /* ===== Glass theme: white & sky-blue liquid glass. Screen only: print keeps the light statement above.
    Every glass piece is a slab: a thin dark outer line, a bright white rim with a faint inner hairline (the glass
    edge), light gathering along the bottom lip, and a soft shadow under it. Clear glass lets the background show;
@@ -675,15 +853,15 @@ html[data-theme="glass"]::before{background:
   <div class="logo">MoTa</div>
   <div class="month" id="monthBox">
     <button class="icon-btn" id="prevM" aria-label="Previous month">‹</button>
-    <span id="monthLbl"></span>
+    <button id="monthLbl" aria-haspopup="dialog" aria-expanded="false"></button>
     <button class="icon-btn" id="nextM" aria-label="Next month">›</button>
   </div>
-  <button class="icon-btn" id="themeBtn" aria-label="Theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg></button>
+  <button class="icon-btn isw" id="themeBtn" aria-label="Theme"></button>
   <button class="btn ghost" id="acct" hidden>Sign in</button>
 </div></header>
 
 <main><div class="wrap" id="view"></div></main>
-<button class="btn fab" id="fab" hidden>+ Add</button>
+<button class="btn fab" id="fab" hidden><svg class="fab-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="fab-t">Add</span></button>
 
 <nav><div class="wrap" id="tabs"></div></nav>
 <div id="modal"></div>
@@ -820,14 +998,18 @@ async function safe(fn){
     else toast("Couldn't save. Check your connection and try again.");
     return false}
 }
-/* toast(msg) tells; toast(msg,{label,run}) also offers one action (like Undo) and stays a little longer */
+/* toast(msg) tells; toast(msg,{label,run}) also offers one action (like Undo) and stays a little longer;
+   toast(msg,{ok:true}) starts with a check that draws itself (something was saved) */
+const OKC=`<span class="okc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5"/><path pathLength="1" d="M7.3 12.4l3.2 3.2 6.3-6.5"/></svg></span>`;
 function toast(msg,act){
+  const btn=act&&act.label;
   // one message at a time (a new one replaces the last); an Undo toast only gives way to another Undo
-  document.querySelectorAll(act?".toast":".toast:not(.act)").forEach(x=>x.remove());
-  const t=document.createElement("div");t.className="toast"+(act?" act":"");t.setAttribute("role","status");
+  document.querySelectorAll(btn?".toast":".toast:not(.act)").forEach(x=>x.remove());
+  const t=document.createElement("div");t.className="toast"+(btn?" act":"");t.setAttribute("role","status");
+  if(act&&act.ok)t.insertAdjacentHTML("beforeend",OKC);
   const m=document.createElement("span");m.textContent=msg;t.appendChild(m);
-  if(act){const b=document.createElement("button");b.type="button";b.textContent=act.label;b.onclick=()=>{t.remove();act.run()};t.appendChild(b)}
-  document.body.appendChild(t);setTimeout(()=>t.remove(),act?6000:3200);
+  if(btn){const b=document.createElement("button");b.type="button";b.textContent=act.label;b.onclick=()=>{t.remove();act.run()};t.appendChild(b)}
+  document.body.appendChild(t);setTimeout(()=>t.remove(),btn?6000:3200);
 }
 
 /* ---------- helpers ---------- */
@@ -862,6 +1044,217 @@ function syncSegs(root){root.querySelectorAll(".seg").forEach(s=>{
   s.style.setProperty("--n",bs.length);s.style.setProperty("--i",i);s.style.setProperty("--from",from);s.classList.add("ind")})}
 let hdrTick=false;
 window.addEventListener("scroll",()=>{if(hdrTick)return;hdrTick=true;requestAnimationFrame(()=>{hdrTick=false;$("header").classList.toggle("scrolled",window.scrollY>4)})},{passive:true});
+
+/* ---------- craft motion (the CSS of the same name has the looks). Everything still works with motion off. ---------- */
+const SVGNS="http://www.w3.org/2000/svg";
+function shake(el){if(!el||motionOff())return;el.classList.remove("shake");void el.offsetWidth;el.classList.add("shake");
+  el.addEventListener("animationend",()=>el.classList.remove("shake"),{once:true})}
+// a total that changed since it was last shown on this page pops in digit by digit, then goes back to plain text
+const popMem={};
+function popNumbers(root,scope){
+  root.querySelectorAll(".hero .big,.fcard b.num,.stat b.num,.tot").forEach((el,i)=>{
+    const k=scope+":"+i,t=el.textContent;if(popMem[k]===t)return;popMem[k]=t;if(!motionOff())popIn(el)});
+}
+function popIn(el){
+  const html=el.innerHTML;let n=0;
+  const walk=node=>{for(const c of[...node.childNodes]){
+    if(c.nodeType===3){const f=document.createDocumentFragment();
+      for(const ch of c.textContent){const s=document.createElement("span");s.className="popch";s.style.setProperty("--i",n++);s.textContent=ch;f.appendChild(s)}
+      c.replaceWith(f)}else if(c.nodeType===1)walk(c)}};
+  walk(el);setTimeout(()=>{if(el.isConnected&&el.querySelector(".popch"))el.innerHTML=html},1200);
+}
+// text state swap: the old words leave upward while the new ones rise in (the old ones are drawn by CSS, not in the page text)
+const swapMem={};
+function swapTexts(root){root.querySelectorAll("[data-swap]").forEach(el=>{
+  const k=el.dataset.swap,t=el.textContent,old=swapMem[k];swapMem[k]=t;if(old!=null&&old!==t)swapText(el,old)})}
+function swapText(el,old){
+  if(motionOff()||!old)return;
+  const n=document.createElement("span");n.className="sw-n";n.append(...el.childNodes);el.appendChild(n);el.setAttribute("data-old",old);
+  clearTimeout(el._sw);el._sw=setTimeout(()=>{el.removeAttribute("data-old");if(n.parentNode===el)el.replaceChildren(...n.childNodes)},480);
+}
+// icon swap: the old icon spins out as the new one spins in
+function iconSwap(holder,key,inner){
+  if(!holder||holder.dataset.ic===key)return;const first=!holder.dataset.ic;holder.dataset.ic=key;
+  const svg=document.createElementNS(SVGNS,"svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");svg.innerHTML=inner;
+  const old=[...holder.querySelectorAll(":scope>svg")];
+  if(first||motionOff()){old.forEach(o=>o.remove());holder.appendChild(svg);return}
+  old.forEach(o=>{o.classList.add("out");setTimeout(()=>o.remove(),300)});svg.classList.add("in");holder.appendChild(svg);
+}
+// confetti, for the moments worth it: a loan paid back in full, everyone settled up
+function confetti(from){
+  if(motionOff())return;
+  const r=from&&from.getBoundingClientRect?from.getBoundingClientRect():null;
+  const x0=r?r.left+r.width/2:innerWidth/2,y0=r?r.top+r.height/2:innerHeight*.42;
+  const cols=curTheme()==="glass"?["#3561B0","#8FAFE2","#E8AA3C","#D9503A","#18703D","#FFFFFF"]:["#A6C4A3","#E3B868","#F2A594","#A9DBA3","#D7C9A3","#9CB8E0"];
+  const box=document.createElement("div");box.className="confetti";box.setAttribute("aria-hidden","true");document.body.appendChild(box);
+  for(let i=0;i<46;i++){
+    const p=document.createElement("i");if(i%3===0)p.className="r";p.style.background=cols[i%cols.length];box.appendChild(p);
+    const a=-Math.PI/2+(Math.random()-.5)*Math.PI*1.15,v=150+Math.random()*230,dx=Math.cos(a)*v,dy=Math.sin(a)*v,rot=(Math.random()-.5)*1000;
+    p.animate([
+      {transform:`translate(${x0}px,${y0}px) rotate(0deg) scale(.5)`,opacity:1,easing:"cubic-bezier(.15,.75,.35,1)"},
+      {transform:`translate(${x0+dx}px,${y0+dy}px) rotate(${rot*.45}deg) scale(1)`,opacity:1,offset:.38,easing:"cubic-bezier(.45,0,.9,.55)"},
+      {transform:`translate(${x0+dx*1.25}px,${y0+dy+300+Math.random()*120}px) rotate(${rot}deg) scale(.85)`,opacity:0}],
+      {duration:1300+Math.random()*700,fill:"forwards"});
+  }
+  setTimeout(()=>box.remove(),2200);
+}
+// the gooey Add menu (Home): the + grows into the choices, which bud off it like drops
+const DIAL=[["earning","Earning","earning"],["micro","Micro expense","expense"],["macro","Macro expense","expense"],["loanIn","Loan received","loan"],["loanOut","Loan given","loan"],["project","Project","project"]];
+const FAB_PLUS='<svg class="fab-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+let dial=null;
+function paintFab(type,animate){
+  const fab=$("#fab"),label=dial?"Close":{item:"Add cost",project:"New project",mess:"New mess",account:"Add account",emi:"Add EMI"}[type]||"Add";
+  let t=fab.querySelector(".fab-t");if(!t){fab.innerHTML=FAB_PLUS+'<span class="fab-t"></span>';t=fab.querySelector(".fab-t")}
+  const old=t.textContent;if(old===label)return;t.textContent=label;if(animate&&old)swapText(t,old);
+}
+function openDial(){
+  if(dial)return closeDial();
+  if(!$("#gooDefs"))document.body.insertAdjacentHTML("beforeend",`<svg id="gooDefs" width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="goo" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceGraphic" stdDeviation="6" result="b"/><feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8" result="g"/><feComposite in="SourceGraphic" in2="g" operator="atop"/></filter></svg>`);
+  const fab=$("#fab"),R=fab.getBoundingClientRect(),W=Math.min(200,innerWidth-32),H=46,G=14,top0=R.top-G-DIAL.length*(H+G)+G;
+  const ox=R.right-W-30,oy=top0-30,el=document.createElement("div");el.className="dial";
+  el.innerHTML=`<div class="dial-bg"></div><div class="dial-goo"></div><div class="dial-items" role="group" aria-label="Add"></div>`;
+  const[bg,goo,items]=el.children;
+  Object.assign(goo.style,{inset:"auto",left:ox+"px",top:oy+"px",width:(R.right-ox+30)+"px",height:(R.bottom-oy+30)+"px"});
+  const blob=(l,t,w,h)=>{const b=document.createElement("i");b.className="blob";Object.assign(b.style,{left:(l-ox)+"px",top:(t-oy)+"px",width:w+"px",height:h+"px",borderRadius:h/2+"px"});goo.appendChild(b);return b};
+  blob(R.left,R.top,R.width,R.height);   // the button itself, so the drops grow out of it
+  const cx=R.left+R.width/2,cy=R.top+R.height/2,parts=[];
+  DIAL.forEach(([k,l,ic],i)=>{
+    const top=R.top-G-(i+1)*H-i*G,left=R.right-W,b=blob(left,top,W,H);
+    const it=document.createElement("button");it.type="button";it.className="dit";it.dataset.pick=k;
+    Object.assign(it.style,{left:left+"px",top:top+"px",width:W+"px"});it.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[ic]}</svg>${l}`;items.appendChild(it);
+    parts.push({b,it,from:`translate(${cx-(left+W/2)}px,${cy-(top+H/2)}px) scale(.3,.55)`,i});
+  });
+  document.body.appendChild(el);
+  dial={el,parts,bg};fab.classList.add("open");fab.setAttribute("aria-expanded","true");paintFab("pick",true);
+  if(!motionOff()){
+    bg.animate([{opacity:0},{opacity:1}],{duration:260,easing:"ease-out"});
+    for(const p of parts){const o={duration:700,delay:p.i*55,easing:"cubic-bezier(.3,1.25,.5,1)",fill:"backwards"};
+      p.b.animate([{transform:p.from},{transform:"none"}],o);
+      p.it.animate([{transform:p.from,opacity:0},{opacity:0,offset:.5},{transform:"none",opacity:1}],o)}
+  }
+  bg.onclick=()=>closeDial();
+  items.addEventListener("click",e=>{const b=e.target.closest("[data-pick]");if(b){closeDial(true);openForm(b.dataset.pick)}});
+  document.addEventListener("keydown",dialKey);
+  items.firstElementChild.focus({preventScroll:true});
+}
+function dialKey(e){if(e.key==="Escape"){closeDial();$("#fab").focus()}}
+function closeDial(now){
+  if(!dial)return;const{el,parts,bg}=dial;dial=null;document.removeEventListener("keydown",dialKey);
+  const fab=$("#fab");fab.classList.remove("open");fab.setAttribute("aria-expanded","false");paintFab(fab.dataset.type,!now);
+  if(now||motionOff()){el.remove();return}
+  el.style.pointerEvents="none";
+  bg.animate([{opacity:1},{opacity:0}],{duration:260,fill:"forwards"});
+  for(const p of parts){const o={duration:300,delay:(parts.length-1-p.i)*25,easing:"cubic-bezier(.5,0,.9,.5)",fill:"forwards"};
+    p.b.animate([{transform:"none"},{transform:p.from}],o);p.it.animate([{opacity:1},{opacity:0,offset:.4},{transform:p.from,opacity:0}],o)}
+  setTimeout(()=>el.remove(),480);
+}
+// avatar group (projects and mess): first letters of the people, the rest as +N
+const AV_COL=["#A6C4A3","#E3B868","#F2A594","#9CB8E0","#C9B3E6","#8FD0C4","#D7C9A3"];
+function avatars(names){
+  const list=names.map(n=>String(n||"").trim()).filter(Boolean);if(!list.length)return "";
+  const hue=s=>AV_COL[[...s].reduce((h,c)=>(h*31+c.codePointAt(0))>>>0,7)%AV_COL.length],show=list.slice(0,5),more=list.length-show.length;
+  return `<span class="avs" aria-hidden="true">${show.map(n=>`<span class="av" title="${esc(n)}" style="background:${hue(n)}">${esc(([...n][0]||"?").toUpperCase())}</span>`).join("")}${more>0?`<span class="av more">+${more}</span>`:""}</span>`;
+}
+// card stack (Home → Accounts): one little card per account kind, front to back
+const STACK_COL={cash:"#A9DBA3",mfs:"#F2A594",bank:"#9CB8E0",card:"#E3B868",savings:"#C9B3E6"};
+function cardStack(rows){
+  const ks=rows.slice(0,3).map(r=>r.kind);while(ks.length<3)ks.push(ks[ks.length-1]||"cash");
+  return `<span class="stack" aria-hidden="true">${[2,1,0].map(k=>`<i style="--k:${k};background:${STACK_COL[ks[k]]||"#A6C4A3"}"></i>`).join("")}</span>`;
+}
+// error state: the field that needs fixing (or the Save button) shakes and turns red until it's changed
+function formError(el,t){
+  const f=el.closest("form")||el.closest(".sheet")||el.parentElement;if(!f)return;
+  const sel=!/^(Enter|Pick|Give|Type|Write|Add|Choose)\b/.test(t)?"":/how much|amount/i.test(t)?"input[inputmode=decimal]":/date/i.test(t)?"input[type=date]":/name/i.test(t)?"#f-name,#f-members":"";
+  const bad=sel?[...f.querySelectorAll(sel)].filter(i=>!i.value.trim()||(i.inputMode==="decimal"&&!(parseAmt(i.value)>0))).slice(0,1):[];
+  bad.forEach(i=>{i.classList.add("bad");i.addEventListener("input",()=>i.classList.remove("bad"),{once:true})});
+  shake(bad[0]||f.querySelector("button[type=submit]")||el);
+}
+const errSeen=new WeakMap();
+new MutationObserver(()=>$("#modal").querySelectorAll(".err").forEach(el=>{
+  const t=el.textContent.trim();if(errSeen.get(el)===t)return;errSeen.set(el,t);if(t)formError(el,t)})).observe($("#modal"),{subtree:true,childList:true,characterData:true});
+// the message box dissolves after Send: each letter drifts up and fades
+function dissolve(inp,text){
+  if(motionOff()||!text||!inp.offsetParent)return;
+  const cs=getComputedStyle(inp),d=document.createElement("div");d.className="dissolve";d.setAttribute("aria-hidden","true");
+  Object.assign(d.style,{left:inp.offsetLeft+"px",top:inp.offsetTop+"px",width:inp.offsetWidth+"px",height:inp.offsetHeight+"px",padding:cs.padding,font:cs.font,lineHeight:cs.lineHeight});
+  [...text].slice(0,260).forEach((c,i)=>{
+    if(c==="\n")return d.appendChild(document.createElement("br"));
+    const s=document.createElement("span");s.textContent=c;
+    s.style.cssText=`--i:${i};--dx:${(Math.random()*34-8).toFixed(1)}px;--dy:${(-12-Math.random()*26).toFixed(1)}px;--r:${Math.round(Math.random()*100-50)}deg`;d.appendChild(s)});
+  inp.offsetParent.appendChild(d);setTimeout(()=>d.remove(),1300);
+}
+// skeleton while the ledger opens; the first real page then rises in, piece by piece
+const SKELETON=`<div class="skel" aria-busy="true"><div class="lbl"><span class="shim">Opening your ledger…</span></div><div class="sk hero-s"></div>
+  <div class="sk-row">${'<div class="sk dot"></div>'.repeat(4)}</div><div class="sk card"></div><div class="sk card"></div>
+  <div class="sk line" style="width:62%"></div><div class="sk line" style="width:86%"></div></div>`;
+function revealView(v){
+  if(motionOff())return;[...v.children].forEach((c,i)=>c.style.setProperty("--n",i));
+  v.classList.add("reveal");setTimeout(()=>v.classList.remove("reveal"),1400);
+}
+// hero cards lean toward the pointer (or where the finger presses); a glare follows it
+function bindTilt(root){root.querySelectorAll(".hero").forEach(h=>{
+  if(!h.querySelector(":scope>.sheen"))h.insertAdjacentHTML("afterbegin",'<i class="sheen" aria-hidden="true"></i><i class="glare" aria-hidden="true"></i>');
+  if(h._tilt||motionOff())return;h._tilt=1;
+  const set=(e,press)=>{const r=h.getBoundingClientRect(),x=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height)),k=press?7:9;
+    h.style.transition="transform .16s ease-out";
+    h.style.transform=`perspective(800px) rotateX(${((.5-y)*k).toFixed(2)}deg) rotateY(${((x-.5)*k*1.3).toFixed(2)}deg) scale(${press?.985:1.012})`;
+    h.style.setProperty("--gx",(x*100).toFixed(1)+"%");h.style.setProperty("--gy",(y*100).toFixed(1)+"%");h.classList.add("tilting")};
+  const reset=()=>{h.style.transition="transform .75s cubic-bezier(.2,.9,.25,1.3)";h.style.transform="";h.classList.remove("tilting")};
+  h.addEventListener("pointermove",e=>{if(e.pointerType==="mouse")set(e,false)});
+  h.addEventListener("pointerdown",e=>{if(e.pointerType!=="mouse")set(e,true)});
+  h.addEventListener("pointerup",e=>{if(e.pointerType!=="mouse")reset()});
+  h.addEventListener("pointerleave",reset);h.addEventListener("pointercancel",reset);
+})}
+// the month menu grows out of the month pill in the header, and shrinks back into it
+let mmenu=null;
+function mmClip(R,left,W,H){const c=v=>Math.max(0,v).toFixed(1)+"px";return `inset(0px ${c(left+W-R.right)} ${c(H-R.height)} ${c(R.left-left)} round ${(R.height/2).toFixed(1)}px)`}
+function openMonthMenu(){
+  if(mmenu)return closeMonthMenu();
+  const btn=$("#monthLbl"),R=$("#monthBox").getBoundingClientRect(),now=today().slice(0,7);let y=+st.month.slice(0,4);
+  const shade=document.createElement("div");shade.className="mm-shade";
+  const m=document.createElement("div");m.className="mmenu";m.setAttribute("role","dialog");m.setAttribute("aria-label","Pick a month");
+  const paint=()=>{m.innerHTML=`<div class="yr"><button class="icon-btn" data-y="-1" aria-label="Previous year">‹</button><span class="num">${y}</span><button class="icon-btn" data-y="1" aria-label="Next year">›</button></div>
+    <div class="mg">${MONTHS.map((n,i)=>{const k=y+"-"+String(i+1).padStart(2,"0");return `<button data-m="${k}" class="${k===now?"now":""}" aria-current="${k===st.month}">${n}</button>`}).join("")}</div>`};
+  paint();document.body.append(shade,m);
+  const W=m.offsetWidth,H=m.offsetHeight,left=Math.max(16,Math.min(innerWidth-16-W,R.left+R.width/2-W/2));
+  Object.assign(m.style,{left:left+"px",top:R.top+"px"});
+  mmenu={m,shade,R,left};btn.setAttribute("aria-expanded","true");document.addEventListener("keydown",mmKey);
+  if(!motionOff()){
+    m.animate([{clipPath:mmClip(R,left,W,H)},{clipPath:"inset(0px 0px 0px 0px round 22px)"}],{duration:440,easing:"cubic-bezier(.2,.9,.25,1)"});
+    [...m.children].forEach((c,i)=>c.animate([{opacity:0,transform:"translateY(-8px)"},{opacity:1,transform:"none"}],{duration:320,delay:110+i*60,easing:"ease-out",fill:"backwards"}));
+  }
+  shade.onclick=()=>closeMonthMenu();
+  m.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+    if(b.dataset.y){y+=+b.dataset.y;paint();return}
+    if(b.dataset.m){const was=st.month;closeMonthMenu();if(b.dataset.m!==was){st.month=b.dataset.m;go(b.dataset.m>was?"next":"back");render()}}});
+  (m.querySelector("[aria-current=true]")||m.querySelector("[data-m]")).focus({preventScroll:true});
+}
+function mmKey(e){if(e.key==="Escape"){closeMonthMenu();$("#monthLbl").focus()}}
+function closeMonthMenu(){
+  if(!mmenu)return;const{m,shade,R,left}=mmenu;mmenu=null;document.removeEventListener("keydown",mmKey);
+  $("#monthLbl").setAttribute("aria-expanded","false");shade.remove();
+  if(motionOff()){m.remove();return}
+  m.style.pointerEvents="none";
+  [...m.children].forEach(c=>c.animate([{opacity:1},{opacity:0}],{duration:120,fill:"forwards"}));
+  m.animate([{clipPath:"inset(0px 0px 0px 0px round 22px)",opacity:1},{clipPath:mmClip(R,left,m.offsetWidth,m.offsetHeight),opacity:0}],{duration:300,easing:"cubic-bezier(.4,0,.6,1)",fill:"forwards"});
+  setTimeout(()=>m.remove(),320);
+}
+$("#monthLbl").onclick=openMonthMenu;
+// favourites: the heart in an earning or expense form keeps it for one-tap adding from Home (on this device)
+const FAV_TYPES=["earning","micro","macro"];
+const HEART="M12 20.6s-7.3-4.4-9.2-9C1.6 8.6 3.6 5.2 7 5.2c2 0 3.4 1.1 5 2.9 1.6-1.8 3-2.9 5-2.9 3.4 0 5.4 3.4 4.2 6.4-1.9 4.6-9.2 9-9.2 9z";
+const favKey=()=>"mota-favs"+(store.uid?"-"+store.uid:"");
+function favs(){try{const a=JSON.parse(localStorage.getItem(favKey())||"[]");return Array.isArray(a)?a.filter(f=>f&&FAV_TYPES.includes(f.type)).slice(0,8):[]}catch(e){return[]}}
+function favSave(list){try{localStorage.setItem(favKey(),JSON.stringify(list.slice(0,8)))}catch(e){}}
+const favId=f=>[f.type,String(f.desc||"").trim().toLowerCase(),f.type==="micro"&&f.expr?String(f.expr).replace(/\s+/g,""):String(+f.amount||0)].join("|");
+function heartPop(b){
+  if(motionOff())return;
+  if(!b.querySelector(".spark"))for(let i=0;i<7;i++)b.insertAdjacentHTML("beforeend",`<i class="spark" style="--a:${Math.round(i*360/7)}deg"></i>`);
+  b.classList.remove("pop");void b.offsetWidth;b.classList.add("pop");setTimeout(()=>b.classList.remove("pop"),650);
+}
+// learn more: the arrow slides on and a line draws under it
+const DOCS="https://github.com/mish-nayeem/MoTa/blob/main/";
+const moreLink=(href,label)=>`<a class="more-link" href="${href}" target="_blank" rel="noopener">${label}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5"/></svg></a>`;
 
 /* ---------- features: the basics (earning, expense, loan, projects, split bill, history, backup) are always on;
    the rest is added from More → Choose features and remembered on this device ---------- */
@@ -913,6 +1306,7 @@ $("#prevM").onclick=()=>shiftMonth(-1);$("#nextM").onclick=()=>shiftMonth(1);
 const THEMES={olive:{label:"Olive",meta:"#3B443C",scheme:"dark",bar:"black-translucent"},glass:{label:"Glass",meta:"#E8EBEF",scheme:"light",bar:"default"}};
 const curTheme=()=>document.documentElement.getAttribute("data-theme")==="glass"?"glass":"olive";
 function paintThemeBtn(){const cur=THEMES[curTheme()],next=THEMES[curTheme()==="glass"?"olive":"glass"],b=$("#themeBtn");
+  iconSwap(b,curTheme(),`<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 ${curTheme()==="glass"?0:1} 0 17z" fill="currentColor" stroke="none"/>`);
   b.setAttribute("aria-label",`Theme: ${cur.label}. Switch to ${next.label}`);b.title=`Switch to ${next.label} theme`}
 function setTheme(t){
   const T=THEMES[t],m=n=>document.querySelector(`meta[name="${n}"]`);
@@ -967,6 +1361,7 @@ function vHome(){
   const change=(cur,prev)=>prev>0?`${cur>=prev?"▲":"▼"} ${Math.round(Math.abs(cur-prev)/prev*100)}% vs ${prevM}`:"";
   const mName=MONTHS_L[+st.month.slice(5)-1];
   const qa=(attr,icon,label)=>`<button class="qa" ${attr}><span class="qi"><svg viewBox="0 0 24 24">${icon}</svg></span>${label}</button>`;
+  const fv=st.readOnly?[]:favs();
   return `${banner()}
   <section class="card hero">
     <h2>Left this month</h2>
@@ -975,6 +1370,7 @@ function vHome(){
     <div class="row spread muted" style="font-size:13px"><span>Spent <span class="num">${tk(spent)}</span></span><span>Earned <span class="num">${tk(earn)}</span></span></div>
   </section>
   <div class="quick">${st.readOnly?"":qa('data-add="earning"',ICONS.earning,"Earning")+qa('data-add="micro"',ICONS.expense,"Expense")+qa('data-pickloan',ICONS.loan,"Loan")}${qa('data-hist="all"',QA_ICONS.doc,"History")}</div>
+  ${fv.length?`<div class="favs" role="group" aria-label="Favourites: tap to add again">${fv.map((f,i)=>`<button class="chip" data-fav="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg>${esc(f.desc||FORMS[f.type].title)}${+f.amount>0?` · <span class="num">${tk(+f.amount)}</span>`:""}</button>`).join("")}</div>`:""}
   <div class="fcards">
     <div class="fcard in"><span class="fi"><svg viewBox="0 0 24 24">${ICONS.earning}</svg></span><div style="min-width:0"><b class="num pos">+${tk(earn)}</b><small>Earned in ${mName}</small>${change(earn,sums[4].earn)?`<small>${change(earn,sums[4].earn)}</small>`:""}</div>${sparkline(sums.map(x=>x.earn),months,"Earned")}</div>
     <div class="fcard out"><span class="fi"><svg viewBox="0 0 24 24">${ICONS.expense}</svg></span><div style="min-width:0"><b class="num">−${tk(spent)}</b><small>Spent · Micro <span class="num">${tk(micro)}</span> · Macro <span class="num">${tk(macro)}</span></small>${change(spent,sums[4].spent)?`<small>${change(spent,sums[4].spent)}</small>`:""}</div>${sparkline(sums.map(x=>x.spent),months,"Spent")}</div>
@@ -984,7 +1380,7 @@ function vHome(){
     <div class="stat"><small>Owed to you</small><b class="num pos">${tk(owed)}</b></div>
   </div>
   <button class="histlink" data-hist="all"><svg viewBox="0 0 24 24">${QA_ICONS.doc}</svg><span><b>Full history</b><small>Every earning, expense and loan · PDF</small></span><span class="go" aria-hidden="true">›</span></button>
-  ${anyAcct()?`<button class="histlink" data-page="accounts"><svg viewBox="0 0 24 24">${AC_ICON.all}</svg><span><b>Accounts</b><small>${acs.rows.length?`Net worth <span class="num">${tk(net)}</span> · ${acs.rows.length} ${acs.rows.length===1?"account":"accounts"}`:"Your balances and net worth"}</small></span><span class="go" aria-hidden="true">›</span></button>`
+  ${anyAcct()?`<button class="histlink" data-page="accounts">${acs.rows.length?cardStack(acs.rows):`<svg viewBox="0 0 24 24">${AC_ICON.all}</svg>`}<span><b>Accounts</b><small>${acs.rows.length?`Net worth <span class="num">${tk(net)}</span> · ${acs.rows.length} ${acs.rows.length===1?"account":"accounts"}`:"Your balances and net worth"}</small></span><span class="go" aria-hidden="true">›</span></button>`
     :featOn("emi")?`<button class="histlink" data-page="accounts"><svg viewBox="0 0 24 24">${AC_ICON.emi}</svg><span><b>EMI</b><small>Installments: what's paid and what's left</small></span><span class="go" aria-hidden="true">›</span></button>`:""}
   ${!anyAcct()&&!featPref.seen&&!st.readOnly?`<button class="histlink" data-feats><svg viewBox="0 0 24 24">${AC_ICON.features}</svg><span><b>Add what you use</b><small>bKash, bank, cards, EMI or a mess. MoTa starts simple; turn on only what you need</small></span><span class="go" aria-hidden="true">›</span></button>`:""}
   ${homePlans()}
@@ -1113,7 +1509,7 @@ function vLoan(){
   const seg=st.loanSeg,all=ofType(seg);
   const list=all.filter(l=>st.loanFilter==="all"?true:st.loanFilter==="open"?!l.settled:l.settled).sort(byDateDesc);
   const open=sumOpen(all);
-  return `${banner()}<div class="row spread"><h1>Loan</h1><div style="text-align:right"><div class="num ${seg==="loanIn"?"neg":"pos"}" style="font-size:20px;font-weight:600">${tk(open)}</div><div class="muted" style="font-size:12px">${seg==="loanIn"?"still to pay back":"still to get back"}</div></div></div>
+  return `${banner()}<div class="row spread"><h1>Loan</h1><div style="text-align:right"><div class="num tot ${seg==="loanIn"?"neg":"pos"}" style="font-size:20px;font-weight:600">${tk(open)}</div><div class="muted" style="font-size:12px" data-swap="loanSub">${seg==="loanIn"?"still to pay back":"still to get back"}</div></div></div>
   <div class="seg" role="group" aria-label="Loan direction"><button data-lseg="loanIn" aria-pressed="${seg==="loanIn"}">Received</button><button data-lseg="loanOut" aria-pressed="${seg==="loanOut"}">Given</button></div>
   <div class="row" style="gap:6px">${["open","settled","all"].map(f=>`<button class="btn ${st.loanFilter===f?"":"ghost"}" style="padding:6px 14px;font-size:13px" data-lf="${f}">${{open:"Open",settled:"Returned",all:"All"}[f]}</button>`).join("")}</div>
   ${list.length?`${EDIT_HINT}<div class="list">${list.map(loanRow).join("")}</div>`:emptyBox(seg==="loanIn"?"No loans taken":"No loans given",
@@ -1158,7 +1554,7 @@ function vProjects(){
   ${list.length?`<div class="list">${list.map(p=>{const c=calcProject(p),n=(p.members||[]).length;
     const flag=!n?`<span class="pill line">Add people</span>`:!c.pctOk?`<span class="pill warn">${c.mode==="meals"?"Add meals":"Fix %"}</span>`:"";
     return `<button class="item" data-open="${p.id}">${dateCell(p.date)}<div class="main"><div class="t">${esc(p.name)}</div>
-      <div class="s">${p.split==="meals"?`<span class="pill">Mess</span> `:""}${n?`${n} ${n===1?"person":"people"}`:"No people yet"} · ${c.count} ${c.count===1?"cost":"costs"} ${flag}</div></div>
+      <div class="s">${p.split==="meals"?`<span class="pill">Mess</span> `:""}${n?`${n} ${n===1?"person":"people"}`:"No people yet"} · ${c.count} ${c.count===1?"cost":"costs"} ${flag}</div>${avatars((p.members||[]).map(m=>m.name))}</div>
       <div class="amt num">${tk(c.total)}<small class="muted">total cost</small></div></button>`}).join("")}</div>`
   :emptyBox("No projects yet","Start with the people and the costs. The split and who-pays-whom work themselves out.",st.readOnly?"":`<div class="row" style="justify-content:center"><button class="btn" data-add="project">New project</button><button class="btn ghost" id="loadExample">See an example</button></div>`)}
   ${projGuide(open)}`;
@@ -1221,7 +1617,7 @@ function vMess(){
   <p class="muted" style="margin:0">For a mess or shared flat: meal count, bazar shared by the meal rate, rent, bua, Wi-Fi and electricity shared equally, and who pays whom at the end of the month.</p>
   ${list.length?`<div class="list">${list.map(p=>{const c=calcProject(p),n=(p.members||[]).length;
     return `<button class="item" data-open="${p.id}">${dateCell(p.date)}<div class="main"><div class="t">${esc(p.name)}</div>
-      <div class="s">${n} ${n===1?"person":"people"} · ${plural(c.totalMeals,"meal","meals")}${c.totalMeals&&c.mealP?" · meal rate "+tk(Math.round(c.mealRate*100)/100):""}${!c.pctOk?` <span class="pill warn">Add meals</span>`:""}</div></div>
+      <div class="s">${n} ${n===1?"person":"people"} · ${plural(c.totalMeals,"meal","meals")}${c.totalMeals&&c.mealP?" · meal rate "+tk(Math.round(c.mealRate*100)/100):""}${!c.pctOk?` <span class="pill warn">Add meals</span>`:""}</div>${avatars((p.members||[]).map(m=>m.name))}</div>
       <div class="amt num">${tk(c.total)}<small class="muted">total cost</small></div></button>`}).join("")}</div>`
   :emptyBox("No mess yet","Start this month's mess with everyone's names. Count meals each day and add bazar and bills. MoTa works out the meal rate and who pays whom.",
     st.readOnly?"":`<div class="row" style="justify-content:center"><button class="btn" data-newmess>Start a mess</button></div>`)}
@@ -1371,7 +1767,7 @@ function openFeatures(){
     <input type="checkbox" class="sw" role="switch" data-feat="${k}" aria-label="${esc(l)}"></label>`;
   const grp=(h,p,list)=>`<section class="fgrp"><h2>${h}</h2>${p?`<p class="phelp">${p}</p>`:""}<div class="list">${list.map(row).join("")}</div></section>`;
   showSheet(`<div class="more-h"><h1>Choose features</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
-    <p class="phelp">Always here: <b>Earning, Expense, Loan, Projects and Split bill</b>, plus History and Backup. Turn on only what you use; you can change it any time.</p>
+    <p class="phelp">Always here: <b>Earning, Expense, Loan, Projects and Split bill</b>, plus History and Backup. Turn on only what you use; you can change it any time. ${moreLink(DOCS+"README.md","What each feature does")}</p>
     ${grp("Where your money is","Keep a balance for each and see your net worth. Turn on only the ones you have.",FEATS.filter(f=>ACCT_KINDS.includes(f[0])))}
     ${grp("More tools","",FEATS.filter(f=>!ACCT_KINDS.includes(f[0])))}
     <p class="phelp">A feature with saved entries stays on. Delete those entries to turn it off.</p>`,sh=>{
@@ -1431,7 +1827,7 @@ function vAccounts(){
     <p class="muted" style="margin:0">Things bought in monthly installments: what's paid and what's left.</p>
     ${s.emis.length?`<div class="list" id="emis">${emiList}</div>`:emptyBox("No EMI yet","Add something you pay off every month, like a phone or a fridge.",ro?"":`<button class="btn" data-addemi>Add EMI</button>`)}`;
   if(!s.rows.length)return `${banner()}<div class="row spread"><h1>Accounts</h1></div>
-    <p class="muted" style="margin:0">Keep track of what's in ${kinds.map(([,l])=>l.toLowerCase()).join(", ").replace(/, ([^,]*)$/," and $1")}, and see your net worth.</p>
+    <p class="muted" style="margin:0">Keep track of what's in ${kinds.map(([,l])=>l.toLowerCase()).join(", ").replace(/, ([^,]*)$/," and $1")}, and see your net worth. ${moreLink(DOCS+"README.md#features","How balances work")}</p>
     ${emptyBox("No accounts yet","Start with the one you use most. Type today's balance once; after that, MoTa adds what comes in and goes out.",
       ro?"":`<div class="row" style="justify-content:center;flex-wrap:wrap">${kinds.map(([k,l],i)=>`<button class="btn ${i?"ghost":""} sm" data-addacct="${k}">${l}</button>`).join("")}</div>`)}${emis}`;
   const line=(l,p,sign)=>p?`<span>${l}</span><span class="num">${sign||""}${tk(Math.abs(p))}</span>`:"";
@@ -1544,7 +1940,7 @@ function openAccount(existing,kind){
         for(const f of["billDay","dueDay"])if(fd[f].trim()){const d=+fd[f];if(!Number.isInteger(d)||d<1||d>31)return err.textContent="Bill date and pay-by date are days of the month, 1 to 31.";data[f]=d}
       }
       if(k==="savings"&&fd.maturity)data.maturity=fd.maturity;
-      let id;if(await safe(async()=>{id=await store.put(existing?.id,data)})){closeSheet();toast(existing?"Saved":"Account added");
+      let id;if(await safe(async()=>{id=await store.put(existing?.id,data)})){closeSheet();toast(existing?"Saved":"Account added",{ok:true});
         if(!existing&&st.tab==="accounts"&&!st.account){const el=document.getElementById("k-"+k);if(el)el.scrollIntoView({block:"start"})}}
     };
   });
@@ -1615,7 +2011,7 @@ function openTransfer(existing,preset){
           accountId:data.from,transferId:id,createdAt:fee?.createdAt||Date.now()});delete f.id;await store.put(fee?fee.id:id+"_fee",f)}
         else if(fee)await store.del(fee.id);
       });
-      if(ok){closeSheet();toast(existing?"Saved":"Transfer saved")}
+      if(ok){closeSheet();toast(existing?"Saved":"Transfer saved",{ok:true})}
     };
   });
 }
@@ -1653,7 +2049,7 @@ function openEmi(existing,cardId){
       if(!fd.date)return err.textContent="Pick the date of the first installment.";
       const data=Object.assign({},existing||{},{type:"emi",name,amount:amt,months:n,date:fd.date,createdAt:existing?.createdAt||Date.now()});delete data.id;
       if(fd.cardId)data.cardId=fd.cardId;else delete data.cardId;
-      if(await safe(()=>store.put(existing?.id,data))){closeSheet();toast(existing?"Saved":"EMI added")}
+      if(await safe(()=>store.put(existing?.id,data))){closeSheet();toast(existing?"Saved":"EMI added",{ok:true})}
     };
   });
 }
@@ -1857,23 +2253,30 @@ function printHistory(){
 function render(){
   const slide=st.slide;st.slide=null;document.body.classList.toggle("ro",!!st.readOnly);
   renderTabs();
-  $("#monthLbl").textContent=MONTHS_L[+st.month.slice(5)-1].slice(0,3)+" "+st.month.slice(0,4);
+  const ml=$("#monthLbl"),mOld=ml.textContent,mNew=MONTHS_L[+st.month.slice(5)-1].slice(0,3)+" "+st.month.slice(0,4);
+  if(mOld!==mNew){ml.textContent=mNew;swapText(ml,mOld)}
   $("#monthBox").hidden=!["home","earning","expense"].includes(st.tab);
+  if($("#monthBox").hidden)closeMonthMenu();
+  if(st.tab!=="home")closeDial(true);
   const v=$("#view");
-  if(!st.ready){v.innerHTML=`<div class="card empty"><div class="h">Opening your ledger…</div><div>Your earnings, expenses, loans and projects will show here.</div></div>`;$("#fab").hidden=true;return}
+  if(!st.ready){v.innerHTML=SKELETON;st.skel=true;$("#fab").hidden=true;return}
+  const first=st.skel;st.skel=false;if(!first)v.classList.remove("reveal");   // the rise-in is only for the first page after loading
   if({agent:!featOn("agent"),mess:!featOn("mess"),accounts:!anyAcct()&&!featOn("emi")}[st.tab]){st.tab="home";st.project=null;st.account=null;renderTabs()}
-  if(st.tab==="agent"){$("#fab").hidden=true;renderAgent();return slideIn(v,slide)}
+  if(st.tab==="agent"){$("#fab").hidden=true;renderAgent();if(first)revealView(v);return slideIn(v,slide)}
   voiceStop(true);
   v.innerHTML={home:vHome,earning:vEarning,expense:vExpense,loan:vLoan,project:vProjects,mess:vMess,tasks:vTasks,history:vHistory,accounts:vAccounts}[st.tab]();
-  syncSegs(v);slideIn(v,slide);
+  syncSegs(v);slideIn(v,slide);if(first)revealView(v);
+  popNumbers(v,st.tab+"|"+(st.project||"")+"|"+(st.account||""));swapTexts(v);bindTilt(v);
   const fabType={home:"pick",earning:"earning",expense:st.expSeg,loan:st.loanSeg,project:st.project?"item":"project",mess:st.project?"item":"mess",accounts:st.account?null:anyAcct()?"account":"emi"}[st.tab];
-  $("#fab").hidden=!fabType||st.readOnly;$("#fab").dataset.type=fabType||"";
-  $("#fab").textContent=fabType==="item"?"+ Add cost":fabType==="project"?"+ New project":fabType==="mess"?"+ New mess":fabType==="account"?"+ Add account":fabType==="emi"?"+ Add EMI":"+ Add";
+  const fab=$("#fab"),shown=!fab.hidden;
+  fab.hidden=!fabType||st.readOnly;fab.dataset.type=fabType||"";paintFab(fabType,shown&&!fab.hidden);
+  if(fabType==="pick")fab.setAttribute("aria-expanded",String(!!dial));else{fab.removeAttribute("aria-expanded");closeDial(true)}
 }
 
 $("#view").addEventListener("click",e=>{
   const t=e.target.closest("button");if(!t)return;
-  if(t.dataset.hist){go("next");st.tab="history";st.hist.period=t.dataset.hist;window.scrollTo(0,0);render()}
+  if(t.dataset.fav!=null){const f=favs()[+t.dataset.fav];if(f)openForm(f.type,null,{desc:f.desc||"",amount:f.amount,expr:f.expr,accountId:f.accountId||""})}
+  else if(t.dataset.hist){go("next");st.tab="history";st.hist.period=t.dataset.hist;window.scrollTo(0,0);render()}
   else if(t.dataset.recadd)recAdd(t.dataset.recadd,t);
   else if(t.dataset.recskip)recSkip(t.dataset.recskip);
   else if(t.hasAttribute("data-pickloan"))openPicker(["loanIn","loanOut"]);
@@ -1919,7 +2322,7 @@ $("#view").addEventListener("change",e=>{
   if(e.target.id==="mealDate"){st.mealDate=e.target.value||today();render();return}
   if(e.target.id==="h-from"||e.target.id==="h-to"){st.hist[e.target.id==="h-from"?"from":"to"]=e.target.value;render()}
 });
-$("#fab").onclick=()=>{const ty=$("#fab").dataset.type;if(ty==="pick")openPicker();else if(ty==="account")openAccount();else if(ty==="emi")openEmi();else if(ty==="mess")openForm("project",null,{split:"meals"});else if(ty==="item")openItem(entries.find(x=>x.id===st.project),-1);else openForm(ty)};
+$("#fab").onclick=()=>{const ty=$("#fab").dataset.type;if(ty==="pick")openDial();else if(ty==="account")openAccount();else if(ty==="emi")openEmi();else if(ty==="mess")openForm("project",null,{split:"meals"});else if(ty==="item")openItem(entries.find(x=>x.id===st.project),-1);else openForm(ty)};
 
 /* ---------- forms ---------- */
 const FORMS={
@@ -1979,8 +2382,9 @@ function openForm(type,existing,preset){
   let accSel=vals.accountId||"";
   if(!existing&&!accSel)try{accSel=localStorage.getItem("mota-acct-"+accDir)||""}catch(e){}
   if(!accts.some(a=>a.id===accSel))accSel="";
+  const favable=FAV_TYPES.includes(type)&&!st.readOnly,favStart=favId({type,desc:vals.desc,amount:vals.amount,expr:vals.expr}),favOn=favable&&favs().some(f=>favId(f)===favStart);
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
-    <div class="row spread"><h1 style="font-size:19px">${existing?"Edit":"New"} ${F.title.toLowerCase()}</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div class="row spread"><h1 style="font-size:19px">${existing?"Edit":"New"} ${F.title.toLowerCase()}</h1><div class="row" style="gap:8px;flex-wrap:nowrap">${favable?`<button type="button" class="fav" id="favBtn" aria-pressed="${favOn}" aria-label="Favourite: keep it on Home to add again with one tap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg></button>`:""}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div></div>
     ${F.fields.map(f=>(type==="project"&&f[0]==="members"&&(split==="meals"||featOn("mess"))?`<div class="field"><label id="splitL">How to split</label><div class="chips" role="group" aria-labelledby="splitL">${SPLITS.map(([k,l])=>`<button type="button" class="chip" data-split="${k}" aria-pressed="${k===split}">${l}</button>`).join("")}</div></div>`:"")+fieldHtml(f,vals[f[0]]??"")).join("")}
     ${type==="project"?`<div class="splitprev" id="splitPrev" aria-live="polite"></div>
       <div class="hint muted" style="font-size:12.5px" id="splitHint"></div>`:""}
@@ -1994,6 +2398,16 @@ function openForm(type,existing,preset){
     <div class="row spread">${existing?delBtnHtml(type==="project"?"project":""):"<span></span>"}<button class="btn" type="submit">${existing?"Save changes":"Save"}</button></div>
   </form>`,sh=>{
     sh.querySelector("[data-close]").onclick=closeSheet;
+    const fb=sh.querySelector("#favBtn");
+    if(fb){fb.dataset.id=favOn?favStart:"";fb.onclick=()=>{
+      const v=id=>(sh.querySelector(id)||{}).value||"",raw=type==="micro"?v("#f-expr"):v("#f-amount"),a=parseAmt(raw);
+      const cur=Object.assign({type,desc:v("#f-desc").trim(),amount:a>0?a:0},type==="micro"&&a>0?{expr:raw.replace(/\s+/g,"")}:{},v("#f-accountId")?{accountId:v("#f-accountId")}:{});
+      const list=favs(),id=favId(cur);
+      if(fb.getAttribute("aria-pressed")==="true"){favSave(list.filter(f=>favId(f)!==id&&favId(f)!==fb.dataset.id));fb.setAttribute("aria-pressed","false");fb.dataset.id="";toast("Removed from favourites");return}
+      if(!cur.desc||!(cur.amount>0))return sh.querySelector("#ferr").textContent="Write what it was and how much first, then tap the heart.";
+      sh.querySelector("#ferr").textContent="";
+      favSave([cur,...list.filter(f=>favId(f)!==id)]);fb.dataset.id=id;fb.setAttribute("aria-pressed","true");heartPop(fb);toast("Saved to favourites on Home");
+    }}
     const ex=sh.querySelector("#f-expr"),mb=sh.querySelector("#f-members");
     if(mb){const upd=()=>{const d=PJ.describeSplit(PJ.parseMembers(mb.value,split),split),el=sh.querySelector("#splitPrev");el.textContent=d.text;el.classList.toggle("bad",!d.ok);
         const S=SPLIT_TEXT[split||"pct"];sh.querySelector("label[for=f-members]").textContent=S[0];mb.placeholder=S[1];sh.querySelector("#splitHint").textContent=S[2];
@@ -2053,7 +2467,7 @@ function openForm(type,existing,preset){
             if(reps.length||existing.repayments)data.repayments=reps}}
       }
       let newId;const ok=await safe(async()=>{newId=await store.put(existing?.id,data)});
-      if(ok){closeSheet();toast(existing?"Saved":"Added");if(type==="project"&&!existing){go("next");if(st.tab!=="mess")st.tab="project";st.project=newId;window.scrollTo(0,0);render()}}
+      if(ok){closeSheet();toast(existing?"Saved":"Added",{ok:true});if(isLoan&&data.settled&&!(existing&&existing.settled))confetti();if(type==="project"&&!existing){go("next");if(st.tab!=="mess")st.tab="project";st.project=newId;window.scrollTo(0,0);render()}}
     };
   });
 }
@@ -2104,7 +2518,7 @@ function openItem(p,idx){
       const row=Object.assign({},idx>=0?it:{},{cat:fd.cat.trim(),label:fd.label.trim()||fd.cat.trim(),amount:amt,paidBy:fd.paidBy.trim()});
       if(meals&&even)row.even=true;else if(meals)delete row.even;
       const items=(p.items||[]).slice();if(idx>=0)items[idx]=row;else items.push(row);
-      if(await write(items)){closeSheet();toast(idx>=0?"Saved":"Added")}
+      if(await write(items)){closeSheet();toast(idx>=0?"Saved":"Added",{ok:true})}
     };
   });
 }
@@ -2114,6 +2528,7 @@ async function markPaid(p,i){
   if(!p)return;const t=PJ.settle(calcProject(p).rows)[i];if(!t)return;
   const pm={from:t.from,to:t.to,amount:t.amount,date:today(),createdAt:Date.now()};
   if(!await writeProj(p,{payments:[...(p.payments||[]),pm]}))return;
+  if(!PJ.settle(calcProject(Object.assign({},p,{payments:[...(p.payments||[]),pm]})).rows).length)confetti();
   toast(`Marked paid: ${t.from} → ${t.to} ${tk(t.amount)}`,{label:"Undo",run:async()=>{
     const cur=entries.find(x=>x.id===p.id);if(!cur)return;
     if(await writeProj(cur,{payments:(cur.payments||[]).filter(x=>x.createdAt!==pm.createdAt)}))toast("Undone")}});
@@ -2154,7 +2569,7 @@ function openPayment(p,idx){
       if(isNaN(amt)||amt<=0)return err.textContent="Enter an amount above zero.";
       const pm=Object.assign({},x||{createdAt:Date.now()},{from:fd.from,to:fd.to,amount:amt,date:fd.date||today()});
       const list=pays.slice();if(x)list[idx]=pm;else list.push(pm);
-      if(await writeProj(p,{payments:list})){closeSheet();toast(x?"Saved":meals?"Deposit added":"Payment recorded")}
+      if(await writeProj(p,{payments:list})){closeSheet();toast(x?"Saved":meals?"Deposit added":"Payment recorded",{ok:true})}
     };
   });
 }
@@ -2367,6 +2782,7 @@ async function agConfirm(){
     const del=agIsDelete(p.draft);
     agSay(r.status==="duplicate"?(del?"That was already deleted.":"This was already saved earlier, so I didn't save it again."):A.doneText(p.draft));
     if(r.status==="saved"&&del)agUndoToast(p.draft);
+    if(r.status==="saved"&&p.draft.type==="repayment"&&Math.abs(p.draft.outstandingBefore-p.draft.amount)<.005)setTimeout(()=>confetti($("#agMsgs .msg:last-child")),120);
     if(!del)ag.saved=op.docId;
     // after an SMS: offer to match its balance or add its account
     const f=p.draft.sms&&r.status==="saved"?A.smsFollowUp(p.draft):null;
@@ -2484,6 +2900,7 @@ const voiceLang=()=>{try{return localStorage.getItem("mota-voice-lang")==="en-US
 function paintMic(){
   const b=$("#agMic"),l=$("#agLang"),inp=$("#agInput"),L=VOICE_LANG[voiceLang()];if(!b)return;
   b.classList.toggle("rec",voice.on);b.setAttribute("aria-pressed",String(voice.on));
+  iconSwap(b,voice.on?"stop":"mic",voice.on?'<rect x="7" y="7" width="10" height="10" rx="2.6" fill="currentColor" stroke="none"/>':'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/>');
   b.setAttribute("aria-label",voice.on?"Stop listening":"Speak a message in "+L[1]);
   l.textContent=L[0];l.setAttribute("aria-label","Voice language: "+L[1]+". Switch");
   if(inp)inp.placeholder=voice.on?L[2]:"e.g. aj lunch e 250 taka khoroch";
@@ -2547,6 +2964,17 @@ async function agPasteSms(){
 }
 // drafts the Edit sheet can change; the rest are changed by telling the agent
 const AG_EDITABLE=["earning","micro","macro","loanIn","loanOut","repayment","projectItem"];
+function freshMsg(el){
+  el.classList.add("fresh");
+  if(el.classList.contains("err"))return shake(el);
+  if(!el.classList.contains("agent")||motionOff())return;
+  let i=0;const walk=node=>{for(const c of[...node.childNodes]){
+    if(c.nodeType===3){const f=document.createDocumentFragment();
+      for(const w of c.textContent.split(/(\s+)/)){if(!w)continue;if(/^\s+$/.test(w)){f.appendChild(document.createTextNode(w));continue}
+        const s=document.createElement("span");s.className="w";s.style.setProperty("--i",i++);s.textContent=w;f.appendChild(s)}
+      c.replaceWith(f)}else if(c.nodeType===1&&!c.classList.contains("okc"))walk(c)}};
+  walk(el);
+}
 function renderAgent(){
   const v=$("#view"),fresh=!$("#agentRoot");
   if(!agentReady()){
@@ -2558,12 +2986,12 @@ function renderAgent(){
       <div class="row spread"><h1>Agent</h1><button class="btn ghost" style="padding:6px 14px;font-size:13px" id="agConnect">Settings</button></div>
       <div class="ag-status" id="agStatus" aria-live="polite"></div>
       <div class="msgs" id="agMsgs" aria-live="polite"></div>
-      <form class="ag-form" id="agForm">${getSR()?`<button type="button" class="ag-lang" id="agLang"></button>`:""}<textarea id="agInput" rows="1" maxlength="4000" placeholder="e.g. aj lunch e 250 taka khoroch" aria-label="Message"></textarea>${getSR()?`<button type="button" class="ag-mic" id="agMic" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button>`:""}<button class="btn" type="submit" id="agSendBtn">Send</button></form>
+      <form class="ag-form" id="agForm">${getSR()?`<button type="button" class="ag-lang" id="agLang"></button>`:""}<textarea id="agInput" rows="1" maxlength="4000" placeholder="e.g. aj lunch e 250 taka khoroch" aria-label="Message"></textarea>${getSR()?`<button type="button" class="ag-mic isw" id="agMic" aria-pressed="false"></button>`:""}<button class="btn" type="submit" id="agSendBtn">Send</button></form>
     </div>`;
     const inp=$("#agInput");inp.value=ag.input;
     inp.oninput=()=>{if(voice.on)voiceStop(true);ag.input=inp.value;inp.style.height="auto";inp.style.height=Math.min(inp.scrollHeight,120)+"px"};
     inp.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("#agForm").requestSubmit()}};
-    $("#agForm").onsubmit=e=>{e.preventDefault();if(voice.on)voiceStop(true);const t=inp.value.trim();if(!t||ag.busy)return;inp.value="";ag.input="";inp.style.height="auto";agSend(t)};
+    $("#agForm").onsubmit=e=>{e.preventDefault();if(voice.on)voiceStop(true);const t=inp.value.trim();if(!t||ag.busy)return;dissolve(inp,inp.value);inp.value="";ag.input="";inp.style.height="auto";agSend(t)};
     $("#agConnect").onclick=agConnect;
     if($("#agMic")){$("#agMic").onclick=voiceToggle;$("#agLang").onclick=()=>{voiceStop(true);
       try{localStorage.setItem("mota-voice-lang",voiceLang()==="bn-BD"?"en-US":"bn-BD")}catch(e){}paintMic();toast("Voice: "+VOICE_LANG[voiceLang()][1])};paintMic()}
@@ -2577,21 +3005,30 @@ function renderAgent(){
     if(ag.status==="unknown")agCheck();
   }
   const[cls,label]=ag.busy?AG_STATUS.busy:(AG_STATUS[ag.status]||["bad",ag.status]);
-  $("#agStatus").innerHTML=`<span class="dot ${cls}"></span><span>${esc(label)}${ag.model&&!ag.busy&&ag.status!=="service_offline"?" · "+esc(ag.model):""}</span>`;
+  $("#agStatus").innerHTML=`<span class="dot ${cls}"></span><span data-swap="agStatus"><span class="${ag.busy?"shim":""}">${esc(label)}${ag.model&&!ag.busy&&ag.status!=="service_offline"?" · "+esc(ag.model):""}</span></span>`;
   const p=ag.pending;
-  let html=ag.msgs.map(m=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}">${esc(m.text)}${m.basis?`<span class="basis">${esc(m.basis)}</span>`:""}</div>`).join("");
+  // "Saved ✓": the tick is drawn (the ✓ stays in the text for screen readers)
+  const okText=m=>m.role!=="user"&&!m.err&&/^(Saved|Deleted|Added|Done)\b[^✓]{0,3}✓/.test(m.text)?esc(m.text).replace("✓",OKC.replace("</svg></span>",'</svg><span class="vh">✓</span></span>')):esc(m.text);
+  let html=ag.msgs.map(m=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}">${okText(m)}${m.basis?`<span class="basis">${esc(m.basis)}</span>`:""}</div>`).join("");
   if(!ag.msgs.length)html=`<div class="card empty"><div class="h">Tell me what happened</div><div>Add, change or delete anything, one at a time or many at once: money, accounts, transfers, EMIs, projects and your mess. Set budgets and monthly bills, and ask about any of it. Write in Bangla, Banglish or English${getSR()?", or tap the mic and say it":""}, or paste an SMS from bKash, Nagad, Rocket or your bank. I'll show a preview before anything is saved.</div>
+    <div>${moreLink(DOCS+"AGENT.md","How the agent works")}</div>
     <div class="examples">${["আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো","aj bhat 120, rickshaw 40, cha 20","Food e mash e 5000 budget","proti mash er 1 tarikh e basa bhara 8000","kothay beshi khoroch holo?","6 mash e 50000 takar phone kinte chai, kivabe save korbo?","help"].map(x=>`<button class="chip" data-example="${esc(x)}">${esc(x)}</button>`).join("")}<button class="chip" data-paste>Paste a bKash, Nagad or bank SMS</button></div></div>`;
   if(p&&p.stage==="ask"&&p.choices&&p.choices.length)html+=`<div class="chips">${p.choices.map(c=>`<button class="chip" data-choice="${esc(c.value)}">${esc(c.label)}</button>`).join("")}</div>`;
   if(p&&(p.stage==="preview"||p.stage==="saving")){
     const d=p.draft,del=agIsDelete(d),editable=AG_EDITABLE.includes(d.type);
     html+=`<div class="preview${del?" del":""}"><h2>${del?"Delete — not deleted yet":"Preview — not saved yet"}</h2><table>${A.describeDraft(d).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="${k==="Amount"?"num":""}">${esc(v)}</td></tr>`).join("")}</table>
       ${(d.warnings||[]).map(w=>`<div class="note">${esc(w)}</div>`).join("")}
-      <div class="row spread"><button class="btn ${del?"ghost":"danger"}" id="agNo" ${ag.busy?"disabled":""}>Cancel</button><div class="row">${editable?`<button class="btn ghost" id="agEditBtn" ${ag.busy?"disabled":""}>Edit</button>`:""}<button class="btn${del?" danger":""}" id="agOk" ${ag.busy?"disabled":""}>${p.stage==="saving"?(del?"Deleting…":"Saving…"):(del?"Delete":"Confirm & save")}</button></div></div></div>`;
+      <div class="row spread"><button class="btn ${del?"ghost":"danger"}" id="agNo" ${ag.busy?"disabled":""}>Cancel</button><div class="row">${editable?`<button class="btn ghost" id="agEditBtn" ${ag.busy?"disabled":""}>Edit</button>`:""}<button class="btn${del?" danger":""}" id="agOk" data-swap="agOk" ${ag.busy?"disabled":""}>${p.stage==="saving"?`<span class="shim">${del?"Deleting…":"Saving…"}</span>`:(del?"Delete":"Confirm & save")}</button></div></div></div>`;
   }
-  if(ag.busy&&!(p&&p.stage==="saving"))html+=`<div class="msg agent typing">Thinking…</div>`;
+  if(ag.busy&&!(p&&p.stage==="saving"))html+=`<div class="msg agent typing"><span class="shim">Thinking…</span></div>`;
   if(ag.retry&&!ag.busy)html+=`<div class="chips"><button class="chip" id="agRetry">Retry</button></div>`;
   $("#agMsgs").innerHTML=html;
+  // only messages that just arrived move: words fade in, an error shakes, your own message pops up
+  const nodes=$("#agMsgs").querySelectorAll(".msg:not(.typing)");
+  if(fresh||ag.shown==null||ag.msgs.length<ag.shown)ag.shown=ag.msgs.length;
+  else if(ag.msgs.length>ag.shown){for(let i=ag.shown;i<ag.msgs.length;i++)if(nodes[i])freshMsg(nodes[i]);ag.shown=ag.msgs.length}
+  if(!$("#agOk"))delete swapMem.agOk;   // a new preview's button starts fresh
+  swapTexts($("#agentRoot"));
   $("#agSendBtn").disabled=ag.busy;if($("#agMic"))$("#agMic").disabled=ag.busy&&!voice.on;
   if(ag.msgs.length)window.scrollTo({top:document.body.scrollHeight,behavior:fresh||motionOff()?"auto":"smooth"});
 }

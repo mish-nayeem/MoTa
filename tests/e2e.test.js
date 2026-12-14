@@ -447,6 +447,49 @@ test("motion: pages slide by direction, tab and segment pills slide, sheets sink
   await page.click("nav button[data-tab=home]");
   await page.waitForFunction(()=>window.scrollY===0);
 });
+test("craft motion: gooey Add menu, month menu, favourites, error shake, success check, digits pop in",async()=>{
+  await page.click("nav button[data-tab=home]");
+  // the + on Home grows into the six choices; Escape puts them away; a choice opens its form
+  await page.click("#fab");
+  await page.waitForSelector(".dial .dit");
+  assert.deepEqual(await page.locator(".dial .dit").allInnerTexts(),["Earning","Micro expense","Macro expense","Loan received","Loan given","Project"]);
+  assert.equal(await page.getAttribute("#fab","aria-expanded"),"true");
+  assert.equal(await page.textContent("#fab .fab-t"),"Close");
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(()=>!document.querySelector(".dial"));
+  assert.equal(await page.textContent("#fab .fab-t"),"Add");
+  await page.click("#fab");await page.click(".dial [data-pick=earning]");await page.waitForSelector("#frm");
+  // a missing amount: the field turns red and shakes
+  await page.fill("#f-desc","Tuition");await page.click("#frm button[type=submit]");
+  await page.waitForSelector("#f-amount.bad");
+  await page.fill("#f-amount","1200");
+  assert.equal(await page.locator("#f-amount.bad").count(),0);
+  // the heart keeps it as a favourite on Home
+  assert.equal(await page.getAttribute("#favBtn","aria-pressed"),"false");
+  await page.click("#favBtn");assert.equal(await page.getAttribute("#favBtn","aria-pressed"),"true");
+  await page.click("#frm button[type=submit]");
+  await page.waitForSelector(".toast .okc");   // the success check
+  await page.waitForSelector(".favs [data-fav]:has-text('Tuition')");
+  await page.click(".favs [data-fav]:has-text('Tuition')");await page.waitForSelector("#frm");
+  assert.deepEqual([await page.inputValue("#f-desc"),await page.inputValue("#f-amount"),await page.getAttribute("#favBtn","aria-pressed")],["Tuition","1200","true"]);
+  await page.click("#favBtn");assert.equal(await page.getAttribute("#favBtn","aria-pressed"),"false");
+  await page.click("[data-close]");await page.waitForFunction(()=>document.querySelector("#modal").children.length===0);
+  await page.click("nav button[data-tab=earning]");await page.click("nav button[data-tab=home]");
+  assert.equal(await page.locator(".favs [data-fav]:has-text('Tuition')").count(),0);
+  // the month menu grows out of the month pill; picking a month changes it and the totals pop in again
+  const label=await page.textContent("#monthLbl");
+  await page.click("#monthLbl");await page.waitForSelector(".mmenu [data-m]");
+  assert.equal(await page.getAttribute("#monthLbl","aria-expanded"),"true");
+  assert.equal(await page.locator(".mmenu [aria-current=true]").count(),1);
+  const[cur,other]=await page.evaluate(()=>{const b=document.querySelector(".mmenu [aria-current=true]");return[b.dataset.m,(b.previousElementSibling||b.nextElementSibling).dataset.m]});
+  await page.click(`.mmenu [data-m="${other}"]`);
+  await page.waitForFunction(l=>document.querySelector("#monthLbl").textContent!==l,label);
+  await page.waitForSelector(".mmenu",{state:"detached"});   // it shrinks back into the pill, then goes
+  await page.click("#monthLbl");await page.click(`.mmenu [data-m="${cur}"]`);
+  await page.waitForFunction(l=>document.querySelector("#monthLbl").textContent===l,label);
+  // the hero card has its drifting light
+  assert.equal(await page.locator(".hero .sheen").count(),1);
+});
 test("projects: guide, split preview, tap-to-fill costs, settle up, linked income and profit",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
   const flat=s=>s.replace(/\s+/g," ").trim();
