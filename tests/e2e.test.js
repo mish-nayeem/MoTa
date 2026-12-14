@@ -554,6 +554,66 @@ test("more: menu sheet; accounts, card spending, cash out with a fee, EMI, card 
   await page.click(".toast.act button");
   assert.equal((await docs(d=>d.id===tr.id||d.id===fee.id,2)).length,2);
 });
+test("backup & export: CSV and backup downloads, restore from a file, save to Google Drive",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  const docs=async(pred,n=1)=>{let d=[];for(let i=0;i<50;i++){d=(await firestoreDocs(uid)).filter(pred);if(d.length===n)return d;await page.waitForTimeout(100)}return d};
+  const openBk=async()=>{await page.click("nav button[data-tab=more]");await page.click("[data-more='bk:']");await page.waitForSelector(".sheet.bk #bkJson")};
+  const grab=async(sel)=>{const[dl]=await Promise.all([page.waitForEvent("download"),page.click(sel)]);return{name:dl.suggestedFilename(),text:fs.readFileSync(await dl.path(),"utf8")}};
+  // the spreadsheet: every entry, with a BOM so Excel reads Bangla, amounts in taka
+  await openBk();
+  const csv=await grab("#bkCsv");
+  assert.match(csv.name,/^MoTa statement \d{4}-\d{2}-\d{2}\.csv$/);
+  assert.ok(csv.text.startsWith("\uFEFFDate,Type,Details,Note,Status,Account,Money in (BDT),Money out (BDT),Not counted (BDT)\r\n"));
+  assert.match(csv.text,/,Micro expense,Card lunch,,,City Visa,,300\.00,/);
+  // the backup file: every entry with its id
+  await openBk();
+  const bk=await grab("#bkJson");
+  const data=JSON.parse(bk.text),n=(await firestoreDocs(uid)).length;
+  assert.match(bk.name,/^MoTa backup \d{4}-\d{2}-\d{2}\.json$/);
+  assert.equal(data.app,"MoTa");assert.equal(data.count,n);assert.equal(data.entries.length,n);
+  // restore: one changed entry, one new one, the rest already the same; a junk file is refused
+  const lunch=data.entries.find(e=>e.desc==="Card lunch");lunch.desc="Card lunch (restored)";
+  data.entries.push({id:"rs_test_1",type:"micro",amount:33,date:"2026-12-01",desc:"From the backup"});
+  await openBk();
+  await page.setInputFiles("#bkFile",{name:"junk.json",mimeType:"application/json",buffer:Buffer.from("nope")});
+  await page.waitForSelector(".toast:has-text('it isn’t valid JSON'), .toast:has-text('valid JSON')");
+  await page.setInputFiles("#bkFile",{name:"mine.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(data))});
+  await page.waitForSelector("#bkPlan");
+  assert.equal(await page.locator("#bkPlan").innerText(),`New entries to add\n1\nEntries to update\n1\nAlready the same\n${n-1}`);
+  await page.click("#bkGo");await page.waitForSelector(".toast:has-text('Restored 2 entries')");
+  assert.equal((await docs(d=>d.id==="rs_test_1")).length,1);
+  assert.equal((await docs(d=>d.id===lunch.id&&d.f.desc.stringValue==="Card lunch (restored)")).length,1);
+  // Google Drive: a drive.file token from the Google sign-in, a "MoTa backups" folder, then the file
+  const hits=[];let driveMode="ok";
+  await page.route("https://www.googleapis.com/**",r=>{
+    const q=r.request();hits.push({method:q.method(),url:q.url(),auth:q.headers().authorization,body:q.postData()});
+    if(driveMode==="disabled")return r.fulfill({status:403,contentType:"application/json",body:JSON.stringify({error:{code:403,message:"Google Drive API has not been used in project 363185956594 before or it is disabled.",errors:[{reason:"accessNotConfigured"}]}})});
+    if(q.url().includes("/upload/"))return r.fulfill({contentType:"application/json",body:JSON.stringify({id:"f1",name:"x",webViewLink:"https://drive.google.com/file/d/f1/view"})});
+    if(q.method()==="GET")return r.fulfill({contentType:"application/json",body:JSON.stringify({files:[]})});
+    r.fulfill({contentType:"application/json",body:JSON.stringify({id:"fold1"})});
+  });
+  await page.evaluate(()=>{const u=firebase.auth().currentUser;u.reauthenticateWithPopup=async p=>{window.__scopes=p.getScopes();return{credential:{accessToken:"tok-1"}}}});
+  await openBk();
+  assert.equal(await page.locator("#bkDrive .s").innerText(),"Into a “MoTa backups” folder in your Drive");
+  await page.click("#bkDrive");await page.waitForSelector(".toast.act:has-text('Saved to Google Drive')");
+  assert.ok((await page.evaluate(()=>window.__scopes)).includes("https://www.googleapis.com/auth/drive.file"));
+  assert.deepEqual(hits.map(h=>h.method+" "+new URL(h.url).pathname),["GET /drive/v3/files","POST /drive/v3/files","POST /upload/drive/v3/files"]);
+  assert.ok(hits.every(h=>h.auth==="Bearer tok-1"));
+  assert.match(hits[1].body,/"name":"MoTa backups","mimeType":"application\/vnd.google-apps.folder"/);
+  assert.match(hits[2].body,/"parents":\["fold1"\]/);
+  assert.equal(JSON.parse(hits[2].body.split("\r\n\r\n")[2].split("\r\n--")[0]).count,n+1);
+  // Drive API not turned on: the reason stays on the row
+  driveMode="disabled";
+  await openBk();
+  assert.match(await page.locator("#bkDrive .s").innerText(),/^Last saved /);
+  await page.click("#bkDrive");await page.waitForSelector("#bkDrive.err");
+  assert.match(await page.locator("#bkDrive .s").innerText(),/Google Drive API needs enabling/);
+  await page.click(".sheet.bk [data-close]");await page.unroute("https://www.googleapis.com/**");
+  // History: the same rows as on screen as a spreadsheet
+  await page.click("nav button[data-tab=home]");await page.click("[data-hist=all]");
+  const h=await grab("#csvBtn");
+  assert.equal(h.name,"MoTa statement - All time.csv");assert.match(h.text,/From the backup/);
+});
 test("signed out: agent is disabled",async()=>{
   await page.click("#acct");
   await page.waitForSelector("#acct:has-text('Sign in')");

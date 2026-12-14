@@ -297,6 +297,20 @@ input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px}
 .psec[id]{scroll-margin-top:84px}
 .accthead .ai{width:52px;height:52px;border-radius:17px;flex:none}
 .accthead{display:flex;align-items:center;gap:14px;min-width:0}
+/* backup & export */
+.sheet.bk{gap:14px}
+.bk .list{flex:none}
+.bk .item{grid-template-columns:auto 1fr 8px}
+.bk .item::after{content:"›";color:var(--muted);font-size:20px;line-height:1}
+.bk .item[disabled]{opacity:.55;cursor:default}
+.bk .item[disabled]::after{content:""}
+.bk .item.err .s{color:var(--neg)}
+.bk h2{font-size:15px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink);padding-left:2px;margin-bottom:-6px}
+.bkinfo{font-size:13.5px;color:var(--muted);margin:0}
+.bkplan{display:grid;grid-template-columns:1fr auto;gap:6px 14px;font-size:14.5px}
+.bkplan span:nth-child(even){text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.dlbtns{display:flex;flex-direction:column;gap:8px;flex:none}
+.dlbtns .btn{padding:9px 16px;font-size:14px;white-space:nowrap}
 
 /* history: lifetime statement; the same page prints as the PDF */
 .histlink{display:flex;align-items:center;gap:14px;width:100%;text-align:left;cursor:pointer;border:1px solid rgba(255,255,255,.08);border-radius:var(--r);padding:14px 16px;color:var(--ink);
@@ -620,6 +634,7 @@ html[data-theme="glass"]::before{background:
 <script src="lib/history.js"></script>
 <script src="lib/project.js"></script>
 <script src="lib/accounts.js"></script>
+<script src="lib/backup.js"></script>
 <script src="agent/prompt.js"></script>
 <script src="agent/gemini.js"></script>
 <script>
@@ -720,6 +735,15 @@ const store={col:null,unsub:null,auth:null,user:null,fs:null,uid:null,
     const i=entries.findIndex(x=>x.id===id),obj=Object.assign({id},data);
     if(i<0)entries.push(obj);else entries[i]=obj;this.saveLocal();render();return id;
   },
+  // many entries at once (restore): Firestore batches of 400; progress(n) after each
+  async putMany(list,progress){
+    const strip=x=>{const d=Object.assign({},x);delete d.id;return d};
+    if(this.col&&this.fs){for(let i=0;i<list.length;i+=400){const b=this.fs.batch();list.slice(i,i+400).forEach(x=>b.set(this.col.doc(x.id),strip(x)));
+      await b.commit();progress&&progress(Math.min(i+400,list.length))}return}
+    if(this.col){for(let i=0;i<list.length;i++){await this.col.doc(list[i].id).set(strip(list[i]));if(progress&&i%25===24)progress(i+1)}return}
+    for(const x of list){const i=entries.findIndex(y=>y.id===x.id);if(i<0)entries.push(Object.assign({},x));else entries[i]=Object.assign({},x)}
+    this.saveLocal();render();
+  },
   async del(id){
     if(this.col){await this.col.doc(id).delete();return}
     entries=entries.filter(x=>x.id!==id);this.saveLocal();render();
@@ -735,7 +759,8 @@ async function safe(fn){
 }
 /* toast(msg) tells; toast(msg,{label,run}) also offers one action (like Undo) and stays a little longer */
 function toast(msg,act){
-  if(act)document.querySelectorAll(".toast.act").forEach(x=>x.remove());
+  // one message at a time (a new one replaces the last); an Undo toast only gives way to another Undo
+  document.querySelectorAll(act?".toast":".toast:not(.act)").forEach(x=>x.remove());
   const t=document.createElement("div");t.className="toast"+(act?" act":"");t.setAttribute("role","status");
   const m=document.createElement("span");m.textContent=msg;t.appendChild(m);
   if(act){const b=document.createElement("button");b.type="button";b.textContent=act.label;b.onclick=()=>{t.remove();act.run()};t.appendChild(b)}
@@ -1017,11 +1042,13 @@ const AC_ICON={
   emi:'<rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/><path d="M3.5 9.5h17M8 2.5v4M16 2.5v4"/><path d="M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 16.8h2M11 16.8h2"/>',
   sms:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.3h8M8 12.3h5"/>',
   history:QA_ICONS.doc,project:ICONS.project,agent:ICONS.agent,tasks:ICONS.tasks,
+  backup:'<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.5 9.6 4.5 4.5 0 0 0 7 18.5z"/><path d="M12 16v-5.5M9.7 12.6 12 10.3l2.3 2.3"/>',
   theme:'<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/>'};
 ICONS.more='<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>';
 const acctIcon=k=>`<span class="ai" aria-hidden="true"><svg viewBox="0 0 24 24">${AC_ICON[k]||AC_ICON.all}</svg></span>`;
 const acctSum=()=>AC.summarize(entries,today());
 const acctName=id=>{const a=entries.find(e=>e.id===id&&e.type==="account");return a?a.name:"a deleted account"};
+const acctNameOr=id=>{const a=entries.find(e=>e.id===id&&e.type==="account");return a?a.name:""};
 const shortD=d=>d?+d.slice(8,10)+" "+MONTHS[+d.slice(5,7)-1]:"";
 
 /* the More sheet: [section, [[icon, label, action, search words]]]; action is what:detail */
@@ -1031,7 +1058,7 @@ const MORE=[
     ["card","Credit card","acct:card","credit card limit bill due"],["savings","Savings & FDR","acct:savings","savings fdr dps deposit"]]],
   ["Move money",[["transfer","Transfer","tr:","move send atm withdraw bank to bkash"],["cashout","Cash out","tr:cashout","cash out bkash nagad agent fee charge"],
     ["paybill","Pay card bill","tr:card","credit card bill payment"],["emi","EMI","emi:","installment kisti emi"]]],
-  ["More in MoTa",[["history","History & PDF","hist:","statement pdf download"],["project","Projects","tab:project","shoot trip event split"],
+  ["More in MoTa",[["history","History & PDF","hist:","statement pdf download"],["backup","Backup & export","bk:","backup export excel csv sheet drive google cloud restore download json"],["project","Projects","tab:project","shoot trip event split"],
     ["agent","Ask the agent","tab:agent","ai chat gemini"],["theme","Theme","theme:","olive glass dark light colour color"],
     ["sms","Paste SMS","soon:sms","sms message bkash bank paste"],["tasks","Tasks","tab:tasks","todo team"]]]];
 function openMore(){
@@ -1058,6 +1085,7 @@ function moreGo(act){
   else if(k==="hist"){st.hist.period="all";goPage("history")}
   else if(k==="tab")goPage(v);
   else if(k==="theme")$("#themeBtn").click();
+  else if(k==="bk")openBackup();
   else if(k==="soon")toast("Coming next: paste a bKash or bank SMS and the agent fills in the entry");
 }
 // open a page (not a bottom-bar tab), optionally scrolled to a section
@@ -1334,6 +1362,125 @@ function openEntry(en){
   if(en.type==="transfer")openTransfer(en);else if(en.type==="account")openAccount(en);else if(en.type==="emi")openEmi(en);else openForm(en.type,en);
 }
 
+/* backup & export: the ledger as a spreadsheet or as one backup file. A backup can be saved to Google Drive (a
+   "MoTa backups" folder; MoTa can only see files it made there) or shared, and restored later: restore adds and
+   updates entries by id and never deletes. */
+const BK=window.MoTaBackup;
+const BK_ICON={csv:'<rect x="3.5" y="4.5" width="17" height="15" rx="2.2"/><path d="M3.5 9.5h17M3.5 14.5h17M10 9.5v10"/>',
+  download:'<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 16.5v2a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-2"/>',
+  share:'<circle cx="17.5" cy="5.5" r="2.5"/><circle cx="6.5" cy="12" r="2.5"/><circle cx="17.5" cy="18.5" r="2.5"/><path d="M8.7 10.8l6.6-4M8.7 13.2l6.6 4"/>',
+  restore:'<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v3.8h3.8"/><path d="M12 8.5V12l2.5 1.8"/>'};
+function downloadFile(name,text,type){
+  const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement("a");
+  a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+const backupJson=()=>JSON.stringify(BK.makeBackup(entries),null,1);
+const backupName=()=>BK.fileName("backup",today(),"json");
+const plural=(n,one,many)=>n+" "+(n===1?one:many);
+const whenStr=t=>new Date(t).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+const driveKey=()=>"mota-drive-last-"+(store.uid||"");
+function lastDrive(){try{return +localStorage.getItem(driveKey())||0}catch(e){return 0}}
+function canShareFiles(){try{return !!(navigator.canShare&&navigator.canShare({files:[new File(["{}"],"x.json",{type:"application/json"})]}))}catch(e){return false}}
+function openBackup(){
+  const n=entries.length,last=lastDrive(),none="Nothing to back up yet";
+  const row=(id,ic,t,sub,dis)=>`<button type="button" class="item" id="${id}"${dis?" disabled":""}><span class="ai" aria-hidden="true"><svg viewBox="0 0 24 24">${ic}</svg></span><div class="main"><div class="t">${t}</div><div class="s" aria-live="polite">${sub}</div></div></button>`;
+  const driveSub=!store.user?"Sign in with Google first":!n?none:last?"Last saved "+whenStr(last):"Into a “MoTa backups” folder in your Drive";
+  showSheet(`<div class="more-h"><h1>Backup & export</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <p class="bkinfo">${store.user?"Your entries already sync to your Google account. A backup file is an extra copy that you keep.":st.local?"Your entries are saved only in this browser. Download a backup so you don't lose them.":"A backup file is an extra copy of your ledger that you keep."}</p>
+    <h2>Export</h2>
+    <div class="list">${row("bkCsv",BK_ICON.csv,"Excel (CSV)",n?"Every entry, all time. Opens in Excel or Google Sheets":"Nothing to export yet",!n)}${row("bkPdf",AC_ICON.history,"PDF statement","Pick a month or dates in History, then Download PDF")}</div>
+    <h2>Backup</h2>
+    <div class="list">${store.auth?row("bkDrive",AC_ICON.backup,"Save to Google Drive",driveSub,store.user&&!n):""}${row("bkJson",BK_ICON.download,"Download backup file",n?plural(n,"entry","entries")+" in one .json file":none,!n)}${canShareFiles()?row("bkShare",BK_ICON.share,"Share backup file",n?"Send it to Drive, Gmail, WhatsApp…":none,!n):""}${st.readOnly?"":row("bkRestore",BK_ICON.restore,"Restore from a file","Adds back the entries from a MoTa backup. Nothing is deleted")}</div>
+    <input type="file" id="bkFile" accept=".json,application/json" hidden>`,sh=>{
+    sh.classList.add("bk");
+    sh.querySelector("[data-close]").onclick=closeSheet;
+    const on=(id,fn)=>{const b=sh.querySelector("#"+id);if(b)b.onclick=()=>fn(b)};
+    on("bkCsv",()=>{const name=BK.fileName("statement",today(),"csv");
+      downloadFile(name,HI.toCSV(HI.sortRows(HI.buildRows(entries),"desc"),{accountName:acctNameOr}),"text/csv;charset=utf-8");closeSheet();toast("Downloaded "+name)});
+    on("bkPdf",()=>{closeSheet();st.hist.period="all";goPage("history")});
+    on("bkDrive",b=>{if(!store.user){closeSheet();store.signIn();return}saveToDrive(b)});
+    on("bkJson",()=>{const name=backupName();downloadFile(name,backupJson(),"application/json");closeSheet();toast("Downloaded "+name)});
+    on("bkShare",async()=>{try{await navigator.share({files:[new File([backupJson()],backupName(),{type:"application/json"})],title:"MoTa backup"})}
+      catch(e){if(!(e&&e.name==="AbortError"))toast("Couldn't share the file. Download it instead.")}});
+    on("bkRestore",()=>{const inp=sh.querySelector("#bkFile");inp.value="";inp.click()});
+    sh.querySelector("#bkFile").onchange=async e=>{
+      const f=e.target.files&&e.target.files[0];if(!f)return;
+      if(f.size>25e6)return toast("This file is too big to be a MoTa backup.");
+      let text;try{text=await f.text()}catch(err){return toast("Couldn't read this file. Try again.")}
+      const r=BK.parseBackup(text,{uid:store.uid});
+      if(!r.ok)return toast(r.error);
+      openRestore(r,f.name);
+    };
+  },{noFocus:true});
+}
+function openRestore(r,name){
+  const plan=BK.planRestore(entries,r.entries),list=plan.add.concat(plan.update),n=list.length,label="Restore "+plural(n,"entry","entries");
+  const line=(l,v)=>v?`<span>${l}</span><span>${v}</span>`:"";
+  const made=r.exportedAt&&!isNaN(Date.parse(r.exportedAt))?" · made "+whenStr(r.exportedAt):"";
+  showSheet(`<div class="more-h"><h1>Restore backup</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <p class="bkinfo">${esc(name)}${made}</p>
+    <div class="card bkplan" id="bkPlan">${line("New entries to add",plan.add.length)}${line("Entries to update",plan.update.length)}${line("Already the same",plan.same)}${line("Skipped: not a MoTa entry",r.skipped)}${line("Skipped: the id holds another kind of entry",plan.clash)}</div>
+    <p class="bkinfo">${n?"Nothing is deleted. Entries you added after this backup stay as they are.":"Everything in this file is already in your ledger."}</p>
+    <div class="row" style="gap:10px;justify-content:flex-end"><button type="button" class="btn ghost" id="bkCancel">${n?"Cancel":"Close"}</button>${n?`<button type="button" class="btn" id="bkGo">${label}</button>`:""}</div>`,sh=>{
+    sh.classList.add("bk");
+    sh.querySelector("[data-close]").onclick=closeSheet;sh.querySelector("#bkCancel").onclick=closeSheet;
+    const go=sh.querySelector("#bkGo");if(!go)return;
+    go.onclick=async()=>{
+      go.disabled=true;go.textContent="Restoring…";
+      const ok=await safe(()=>store.putMany(list,k=>{go.textContent="Restoring… "+k+"/"+n}));
+      if(ok){closeSheet();toast("Restored "+plural(n,"entry","entries"))}else{go.disabled=false;go.textContent=label}
+    };
+  },{noFocus:true});
+}
+/* Google Drive: a token for the drive.file scope (only files MoTa makes) from the same Google sign-in, kept for 50 minutes */
+const drive={token:"",exp:0};
+const DRIVE_API="https://www.googleapis.com/drive/v3/files",DRIVE_UP="https://www.googleapis.com/upload/drive/v3/files";
+const DRIVE_MSG={disabled:"Google Drive isn't turned on for MoTa yet: the Google Drive API needs enabling in Google Cloud (see README).",
+  scope:"MoTa needs permission to save files in your Drive. Try again and tick the Drive box when Google asks.",
+  auth:"Google needs you to sign in again. Tap Save to Google Drive once more.",
+  full:"Your Google Drive is full. Free up some space, then try again.",
+  busy:"Google Drive is busy. Wait a minute and try again.",
+  other:"Couldn't save to Google Drive. Check your connection and try again."};
+async function driveToken(){
+  if(drive.token&&Date.now()<drive.exp)return drive.token;
+  const p=new firebase.auth.GoogleAuthProvider();p.addScope("https://www.googleapis.com/auth/drive.file");
+  if(store.user.email)p.setCustomParameters({login_hint:store.user.email});
+  const r=await store.user.reauthenticateWithPopup(p),t=r&&r.credential&&r.credential.accessToken;
+  if(!t)throw{drive:"scope"};
+  drive.token=t;drive.exp=Date.now()+50*60e3;return t;
+}
+async function driveFetch(url,opt,token){
+  const res=await fetch(url,Object.assign({},opt,{headers:Object.assign({Authorization:"Bearer "+token},opt.headers)}));
+  let body=null;try{body=await res.json()}catch(e){}
+  if(!res.ok)throw{drive:BK.driveProblem(res.status,body)};
+  return body||{};
+}
+async function saveToDrive(btn){
+  const s=btn.querySelector(".s"),old=s.dataset.old||s.textContent;s.dataset.old=old;btn.classList.remove("err");btn.disabled=true;s.textContent="Connecting to Google…";
+  try{
+    const token=await driveToken();s.textContent="Saving…";
+    const q="name='MoTa backups' and mimeType='application/vnd.google-apps.folder' and trashed=false";
+    const found=(await driveFetch(DRIVE_API+"?spaces=drive&fields=files(id)&q="+encodeURIComponent(q),{},token)).files||[];
+    const folder=found.length?found[0].id:(await driveFetch(DRIVE_API+"?fields=id",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({name:"MoTa backups",mimeType:"application/vnd.google-apps.folder"})},token)).id;
+    const b="mota_"+Math.random().toString(36).slice(2);
+    const f=await driveFetch(DRIVE_UP+"?uploadType=multipart&fields=id,name,webViewLink",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+b},
+      body:BK.driveMultipart({name:backupName(),mimeType:"application/json",parents:[folder]},backupJson(),b)},token);
+    try{localStorage.setItem(driveKey(),String(Date.now()))}catch(e){}
+    closeSheet();
+    toast("Saved to Google Drive · MoTa backups",f.webViewLink?{label:"Open",run:()=>window.open(f.webViewLink,"_blank","noopener")}:null);
+  }catch(e){
+    btn.disabled=false;s.textContent=old;
+    const c=e&&e.code;
+    if(c==="auth/popup-closed-by-user"||c==="auth/cancelled-popup-request")return;
+    if(e&&(e.drive==="auth"||e.drive==="scope")){drive.token="";drive.exp=0}
+    // the reason stays on the row (a toast would vanish before a long reason is read)
+    btn.classList.add("err");
+    s.textContent=e&&e.drive?DRIVE_MSG[e.drive]:c==="auth/popup-blocked"?"Your browser blocked the Google window. Allow pop-ups for MoTa, then try again."
+      :c==="auth/user-mismatch"?"Pick the same Google account you use for MoTa.":c==="auth/network-request-failed"?"No internet. Check your connection and try again.":DRIVE_MSG.other;
+  }
+}
+
 /* history: lifetime statement of every entry, by month or custom dates. "Download PDF" prints this page;
    the browser's print dialog saves it as a PDF (print styles above turn it into a clean A4 statement). */
 const HI=window.MoTaHistory;
@@ -1373,7 +1520,7 @@ function vHistory(){
   <section class="card stmt-head">
     <div class="row spread" style="align-items:flex-start">
       <div style="min-width:0"><h2>History${typeLbl?" · "+typeLbl:""}</h2><div class="period">${esc(range.label)}</div><div class="meta">${rows.length} ${rows.length===1?"entry":"entries"}</div></div>
-      <button class="btn no-print" id="pdfBtn"${rows.length?"":" disabled"}>Download PDF</button>
+      <div class="dlbtns no-print"><button class="btn" id="pdfBtn"${rows.length?"":" disabled"}>Download PDF</button><button class="btn ghost" id="csvBtn"${rows.length?"":" disabled"}>Excel (CSV)</button></div>
     </div>
     <div class="flow"><div><small>Money in</small>${flowNum(t.in,"+","pos")}</div><div><small>Money out</small>${flowNum(t.out,"−","")}</div><div><small>Net</small>${flowNum(Math.abs(t.in-t.out),t.in-t.out<0?"−":"+",t.in-t.out<0?"neg":"pos")}</div></div>
   </section>
@@ -1389,6 +1536,12 @@ function vHistory(){
     <tfoot><tr><td colspan="2">Money in</td><td class="r num pos">+${tkP(t.in)}</td></tr><tr><td colspan="2">Money out</td><td class="r num">−${tkP(t.out)}</td></tr></tfoot></table></div>
   <div class="print-only ph-foot">Amounts in Bangladeshi taka (৳). Money in = earnings, loans taken and repayments received. Money out = expenses, loans given and repayments paid. Project costs are shared and not counted in either. Made with MoTa.</div>`
   :emptyBox("Nothing here",range.label==="All time"?"Nothing has been written yet.":"No entries for "+range.label+(typeLbl?" in "+typeLbl:"")+".","")}`;
+}
+// the same rows as on screen (period, type and order), as a spreadsheet
+function csvHistory(){
+  const{range,rows,typeLbl}=histData();
+  downloadFile(("MoTa statement - "+range.label+(typeLbl?" - "+typeLbl:"")).replace(/[\\/:*?"<>|]+/g,"-")+".csv",
+    HI.toCSV(rows,{accountName:acctNameOr}),"text/csv;charset=utf-8");
 }
 function printHistory(){
   const{range,typeLbl}=histData(),old=document.title;
@@ -1427,6 +1580,7 @@ $("#view").addEventListener("click",e=>{
   else if(t.hasAttribute("data-home")){go("back");st.tab="home";window.scrollTo(0,0);render()}
   else if(t.dataset.gproj){go("next");st.tab="project";st.project=t.dataset.gproj;window.scrollTo(0,0);render()}
   else if(t.id==="pdfBtn")printHistory();
+  else if(t.id==="csvBtn")csvHistory();
   else if(t.dataset.seg){st.expSeg=t.dataset.seg;render()}
   else if(t.dataset.lseg){st.loanSeg=t.dataset.lseg;render()}
   else if(t.dataset.lf){st.loanFilter=t.dataset.lf;render()}
