@@ -146,8 +146,10 @@ No secrets go in this file. None are needed.
 ### Firestore rules
 
 Publish `firestore.rules` from this repo in the Firebase console (**Firestore → Rules**, paste, **Publish**). These rules replace the simple rules from the README. They still let you read and write only your own data, and they also check every entry on the server:
-- only known entry types
-- amounts must be above zero
+- only known entry types (earnings, expenses, loans, projects, accounts, transfers, EMIs)
+- amounts must be above zero (an account's opening balance can be any number)
+- a transfer must name two different accounts; only expenses, earnings and loans can name an account
+- only a project can be split by meals or keep settle-up payments
 - dates must be valid
 - no unknown fields
 - the agent's audit stamp must name you
@@ -169,6 +171,8 @@ All existing kinds of entries still pass, as tested in `tests/rules.test.js`.
 | "ke amar kache taka pabe?" | Lists open loans with what's left and overdue days |
 | "Sunday shoot e lav koto?" | Shows project income, costs and net |
 | "cancel", "thak" | Drops the current draft |
+
+**Voice:** tap the mic next to the message box and speak in Bangla (**বাং**, the default) or English (**EN**; tap the language button to switch). The browser turns speech into text, which goes to the agent like a typed message, so the preview and *Confirm* step stay the same. Bangla digits (২৫০) are read as numbers. Voice typing needs Chrome or Safari with internet and microphone permission; the speech itself is handled by the browser (Google or Apple), not by MoTa.
 
 ## Data model
 
@@ -214,7 +218,7 @@ Every agent-made entry or item also stores `source: "ai_agent"`, `operationId` a
 - **Ollama, same PC only:** a phone's `localhost` is the phone, not your PC. The agent works only in a browser on the PC running Ollama and the service. To use it from a phone you'd need a private encrypted network such as Tailscale, with `HOST` and `ALLOWED_HOSTS` set for it. That setup is not tested. **Never expose Ollama (port 11434) or the service to the internet.**
 - **PC must be on:** the PC and the service must be running. If the service is stopped, the Agent tab says so and the rest of MoTa works as normal.
 - **Reconnect after restart:** restarting the service forgets paired browsers, so Connect again with the new code.
-- **Not tracked by MoTa:** accounts and balances (cash, bKash, bank), transfers, interest, budgets, recurring items, tasks and statement matching. The agent explains this instead of guessing. An account you mention is shown as a note and not saved.
+- **Not tracked by the agent:** accounts and balances (cash, bKash, bank; see More → Accounts in the app), transfers, interest, budgets, recurring items, tasks and statement matching. The agent explains this instead of guessing. An account you mention is shown as a note and not saved.
 - **Model mistakes:** small models misread messages sometimes. That's why every save has a preview and why amounts and dates are cross-checked with your text. Run `npm run eval` to see how your model does.
 - **Free tier (Spark):** each confirmed save costs 1 read + 1 write. Chat and drafts live in your browser and cost nothing. The existing app reads all your entries once each time it opens. Spark has daily limits on reads and writes; check the current numbers at https://firebase.google.com/pricing. When a limit is hit, saves fail with an error and the draft stays, so you can confirm again the next day.
 - **Dates:** your browser's time zone is used, like the rest of MoTa. Weeks start on Saturday.
@@ -223,8 +227,8 @@ Every agent-made entry or item also stores `source: "ai_agent"`, `operationId` a
 
 ```bash
 npm install
-npm test                 # 57 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects
-npm run test:firebase    # 25 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
+npm test                 # 75 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV
+npm run test:firebase    # 31 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 
-The end-to-end test drives the real page in Chromium (phone size) against the real agent service and Firebase emulators. It uses scripted stand-ins for Ollama, Google's Gemini endpoint, reCAPTCHA and the App Check token exchange (the real Firebase 13.4.0 AI and App Check SDKs run in the page), so the tests check the app's handling of model answers, not the model's own accuracy. Use `npm run eval` for Ollama; for Gemini, try real messages in the app.
+The end-to-end test drives the real page in Chromium (phone size) against the real agent service and Firebase emulators. It uses scripted stand-ins for Ollama, Google's Gemini endpoint, reCAPTCHA, the App Check token exchange, the browser's speech recognition and Google Drive (the real Firebase 13.4.0 AI and App Check SDKs run in the page), so the tests check the app's handling of model answers, not the model's own accuracy. Use `npm run eval` for Ollama; for Gemini, try real messages in the app.

@@ -9,7 +9,7 @@ const blank=()=>Object.fromEntries(Object.keys(FIELDS).map(k=>[k,null]));
 const ex=(o)=>JSON.stringify(Object.assign(blank(),o));
 
 function systemPrompt(today){
-  return `You turn one message from the user of MoTa, a personal money ledger in Bangladeshi taka (BDT), into a JSON object. Messages can be in Bangla script, Banglish (Bangla written in English letters) or English, often mixed.
+  return `You turn one message from the user of MoTa, a personal money ledger in Bangladeshi taka (BDT), into a JSON object. Messages can be in Bangla script, Banglish (Bangla written in English letters) or English, often mixed. Some come from voice typing, without punctuation.
 
 Rules:
 - Output only the JSON object, with every field. Use null for anything the user did not clearly say. Never guess an amount, date, person or project.
@@ -35,6 +35,7 @@ Actions:
 
 const EXAMPLES=[
   ["aj lunch e 250 taka khoroch hoise",ex({action:"add_expense",amount:250,date:"today",description:"Lunch",expense_kind:"micro"})],
+  ["আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো",ex({action:"add_expense",amount:250,date:"today",description:"Lunch",expense_kind:"micro"})],
   ["গতকাল বাসা ভাড়া ১২০০০ টাকা দিলাম bKash থেকে",ex({action:"add_expense",amount:12000,date:"yesterday",description:"House rent",expense_kind:"macro",account:"bKash"})],
   ["Got my salary 45k from Acme today",ex({action:"add_earning",amount:45000,date:"today",description:"Salary",person:"Acme"})],
   ["Rahim ke 2000 dhar dilam aj, next month ferot dibe",ex({action:"add_loan_given",amount:2000,date:"today",person:"Rahim"})],

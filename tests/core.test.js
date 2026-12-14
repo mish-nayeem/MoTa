@@ -126,7 +126,7 @@ test("plan: unsupported requests explain instead of acting",()=>{
     assert.equal(r.kind,"answer");assert.ok(r.text.length>20);
   }
   const r=A.plan(I({action:"unsupported",unsupported_kind:"account_balance"}),ctx([],["bkash balance?"]));
-  assert.match(r.text,/doesn't track account balances/);
+  assert.match(r.text,/can't read account balances yet/);
 });
 test("plan: project lookup — exact, partial, ambiguous, missing",()=>{
   const ents=[P(),P({id:"p2",name:"Wedding shoot",items:[]}),P({id:"p3",name:"Wedding trip",items:[]})];

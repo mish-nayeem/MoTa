@@ -22,7 +22,10 @@ const SCRIPT={
   "Got salary 45000 today":blank({action:"add_earning",amount:45000,date:"today",description:"Salary"}),
   "bKash theke bank e 5000 pathalam":blank({action:"unsupported",unsupported_kind:"transfer",amount:5000}),
   "aj 900 taka pelam":blank({action:"add_earning",amount:900,date:"today"}),
-  "aj kichu taka khoroch holo":blank({action:"add_expense",amount:777,date:"today",expense_kind:"micro"})
+  "aj kichu taka khoroch holo":blank({action:"add_expense",amount:777,date:"today",expense_kind:"micro"}),
+  // the app turns Bangla digits into 0-9 before the text goes to the model
+  "আজকে দুপুরের খাবারে 250 টাকা খরচ হলো":blank({action:"add_expense",amount:250,date:"today",description:"Lunch",expense_kind:"micro"}),
+  "spent 120 on tea today":blank({action:"add_expense",amount:120,date:"today",description:"Tea",expense_kind:"micro"})
 };
 let ollamaUp=true;
 // stand-in for Google's Firebase AI Logic endpoint; the real Firebase 13.4.0 SDK runs in the page
@@ -220,6 +223,28 @@ test("gemini: not turned on or out of quota shows a clear status and keeps the m
   await page.waitForSelector(".preview");
   await page.click("#agNo");
 });
+test("voice: the mic hears Bangla or English, sends it to the agent, and the preview shows the expense",async()=>{
+  // a stand-in for the browser's speech recognition: says one sentence in whichever language it was asked for
+  await page.evaluate(()=>{window.SpeechRecognition=class{
+    start(){window.__srLang=this.lang;const t=this.lang==="bn-BD"?"আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো":"spent 120 on tea today";
+      setTimeout(()=>{this.onresult({results:[Object.assign([{transcript:t}],{isFinal:true})]});this.onend()},30)}
+    stop(){}abort(){this.onend()}}});
+  await page.click("nav button[data-tab=home]");await page.click("nav button[data-tab=agent]");
+  await page.waitForSelector("#agMic");
+  assert.equal(await page.textContent("#agLang"),"বাং");
+  await page.click("#agMic");
+  await page.waitForSelector(".preview");
+  assert.equal(await page.evaluate(()=>window.__srLang),"bn-BD");
+  assert.equal(await page.locator(".msg.user").last().innerText(),"আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো");
+  assert.match(await page.locator(".preview").innerText(),/৳250/);
+  await page.click("#agNo");
+  await page.click("#agLang");assert.equal(await page.textContent("#agLang"),"EN");
+  await page.click("#agMic");
+  await page.waitForFunction(()=>document.querySelector(".preview")&&document.querySelector(".preview").innerText.includes("৳120"));
+  assert.equal(await page.evaluate(()=>window.__srLang),"en-US");
+  await page.click("#agNo");
+  await page.click("#agLang");   // back to Bangla for whoever comes next
+});
 test("gemini + App Check: a reCAPTCHA token is exchanged and sent with the request; a blocked reCAPTCHA gives a clear message",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:844}});
   const p=await ctx.newPage();
@@ -409,8 +434,23 @@ test("projects: guide, split preview, tap-to-fill costs, settle up, linked incom
   await addCost("Food","Lunch","500+100","Babu");
   await addCost("Equipment","Light","200","Dulal",true);
   assert.equal(await page.locator(".nextstep").count(),0);
-  assert.deepEqual((await page.locator(".settle .sr").allInnerTexts()).map(flat),["Chhoto pays Babu ৳300","Asha pays Dulal ৳200"]);
+  assert.deepEqual((await page.locator(".settle .sr").allInnerTexts()).map(flat),["Chhoto pays Babu ৳300 Mark paid","Asha pays Dulal ৳200 Mark paid"]);
   assert.match(flat(await page.locator(".prow:has-text('Dulal')").innerText()),/Dulal not sharing Share ৳0 \(0%\) · paid ৳200 gets ৳200/);
+  // Mark paid keeps the payment and takes it off the list; Undo puts it back
+  await page.click(".settle .sr:has-text('Chhoto') [data-paid]");
+  await page.waitForSelector(".toast.act:has-text('Marked paid: Chhoto → Babu ৳300')");
+  await page.waitForFunction(()=>document.querySelectorAll(".settle .sr").length===1);
+  assert.match(flat(await page.locator(".psec:has(h2:has-text('Payments')) .item").innerText()),/Chhoto paid Babu ৳300/);
+  assert.match(flat(await page.locator(".prow:has-text('Chhoto')").innerText()),/paid back ৳300 even/);
+  await page.click(".toast.act button");
+  await page.waitForFunction(()=>document.querySelectorAll(".settle .sr").length===2);
+  // part of a payment, from the form: Asha pays Dulal ৳150 of ৳200
+  await page.click("[data-addpay]");await page.waitForSelector("#f-from");
+  assert.equal(await page.inputValue("#f-from"),"Chhoto");assert.equal(await page.inputValue("#f-to"),"Babu");
+  await page.selectOption("#f-from","Asha");await page.selectOption("#f-to","Asha");await page.fill("#f-amount","150");
+  await page.click("#frm button[type=submit]");assert.equal(await page.textContent("#ferr"),"Pick two different people.");
+  await page.selectOption("#f-to","Dulal");await page.click("#frm button[type=submit]");
+  await page.waitForFunction(()=>[...document.querySelectorAll(".settle .sr")].some(r=>r.innerText.replace(/\s+/g," ").startsWith("Asha pays Dulal ৳50 ")));
   const proj=(await firestoreDocs(uid)).find(d=>d.f.name&&d.f.name.stringValue==="Rooftop shoot");
   await page.click("[data-addinc]");await page.waitForSelector("#f-projectId");
   assert.equal(await page.inputValue("#f-projectId"),proj.id);
@@ -420,6 +460,90 @@ test("projects: guide, split preview, tap-to-fill costs, settle up, linked incom
   assert.equal(await page.locator(".stat:has-text('Profit') b").innerText(),"৳800");
   let e;for(let i=0;i<50&&!e;i++){e=(await firestoreDocs(uid)).find(d=>d.f.desc&&d.f.desc.stringValue==="Shoot fee");if(!e)await page.waitForTimeout(100)}
   assert.equal(e.f.projectId.stringValue,proj.id);
+});
+test("mess: its own page, meals by day, bazar by the meal rate, bills shared equally, deposits, summary and next month",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  const flat=s=>s.replace(/\s+/g," ").trim();
+  const docs=async(pred,n=1)=>{let d=[];for(let i=0;i<50;i++){d=(await firestoreDocs(uid)).filter(pred);if(d.length===n)return d;await page.waitForTimeout(100)}return d};
+  const settleRows=async()=>(await page.locator(".settle .sr").allInnerTexts()).map(flat);
+  // More → Mess & meals opens the Mess page; nothing yet, so it offers to start one
+  await page.click("nav button[data-tab=more]");await page.fill("#mq","বুয়া");
+  assert.deepEqual(await page.locator(".mt:visible").allInnerTexts(),["Mess & meals"]);
+  await page.click("[data-more='tab:mess']");await page.waitForSelector("[data-newmess]");
+  assert.equal(await page.getAttribute("nav button[aria-current=page]","data-tab"),"more");
+  await page.click("[data-newmess]");await page.waitForSelector("#f-members");
+  assert.equal(await page.getAttribute("[data-split=meals]","aria-pressed"),"true");
+  assert.equal(await page.textContent("label[for=f-members]"),"People and their meals");
+  await page.fill("#f-name","Basa December");await page.fill("#f-members","Rafi 30, Sabbir 20, Nayeem 49");
+  assert.equal(await page.textContent("#splitPrev"),"By meals: Rafi 30 · Sabbir 20 · Nayeem 49 (99 meals)");
+  await page.click("#frm button[type=submit]");await page.waitForSelector(".meals .mr");
+  assert.equal(await page.textContent(".back"),"‹ Mess");
+  // a meal today for Nayeem: today's count and the month total both go up
+  assert.equal(await page.textContent(".psec h2:has-text('Meals')"),"Meals today");
+  await page.click(".meals .mr:has-text('Nayeem') [data-d='1']");
+  await page.waitForSelector(".meals .mr:has-text('Nayeem') small:text-is('50 meals this month')");
+  assert.equal(await page.textContent(".meals .mr:has-text('Nayeem') b"),"1");
+  // bazar is shared by meals; picking Rent or Bua switches that cost to "Equally"
+  const addCost=async(cat,amt,who,even)=>{
+    await page.click(".psec [data-addcost]");await page.waitForSelector("#f-cat");
+    await page.click(`.qchips .chip[data-fill=f-cat]:text-is("${cat}")`);
+    assert.equal(await page.getAttribute(`[data-even="${even?1:0}"]`,"aria-pressed"),"true");
+    await page.fill("#f-amount",amt);await page.click(`.qchips .chip[data-fill=f-paid]:text-is("${who}")`);
+    await page.click("#frm button[type=submit]");await page.waitForSelector("#frm",{state:"detached"});
+  };
+  await addCost("Bazar","5000","Rafi",false);
+  await addCost("Bazar","3000","Nayeem",false);
+  await addCost("Rent","7500","Nayeem",true);
+  await addCost("Bua","1500","Nayeem",true);
+  await page.waitForSelector(".item.cost:has-text('Bua'):has-text('shared equally')");
+  assert.equal(flat(await page.locator(".stat:has-text('Meal rate')").innerText()),"Meal rate ৳80 per meal · ৳8,000 ÷ 100 meals");
+  assert.equal(flat(await page.locator(".stat:has-text('Fixed costs')").innerText()),"Fixed costs ৳9,000 ৳3,000 each, shared equally");
+  assert.match(flat(await page.locator(".prow:has-text('Rafi')").innerText()),/Share ৳5,400 \(30 meals\) · paid ৳5,000 owes ৳400/);
+  assert.deepEqual(await settleRows(),["Sabbir pays Nayeem ৳4,600 Mark paid","Rafi pays Nayeem ৳400 Mark paid"]);
+  // a deposit to the manager (whoever paid most) moves the balances
+  await page.click("[data-addpay]");await page.waitForSelector("#f-from");
+  assert.equal(await page.textContent("#frm h1"),"Add deposit");
+  assert.deepEqual([await page.inputValue("#f-from"),await page.inputValue("#f-to")],["Rafi","Nayeem"]);
+  await page.selectOption("#f-from","Sabbir");await page.fill("#f-amount","4000");await page.click("#frm button[type=submit]");
+  await page.waitForSelector(".item[data-pay]:has-text('Sabbir gave Nayeem')");
+  assert.deepEqual(await settleRows(),["Sabbir pays Nayeem ৳600 Mark paid","Rafi pays Nayeem ৳400 Mark paid"]);
+  // the summary for the mess group
+  await page.click("[data-messsum]");await page.waitForSelector("#msum");
+  const sum=await page.inputValue("#msum");
+  assert.match(sum,/^Basa December · mess summary\nMeal rate: ৳80 \(৳8,000 bazar ÷ 100 meals\)\nFixed bills: ৳9,000, ৳3,000 each \(Rent ৳7,500, Bua ৳1,500\)/);
+  assert.match(sum,/Sabbir: 20 meals, cost ৳4,600, put in ৳4,000 → owes ৳600/);
+  assert.match(sum,/To settle:\nSabbir → Nayeem: ৳600\nRafi → Nayeem: ৳400$/);
+  await page.click(".sheet [data-close]");await page.waitForSelector("#msum",{state:"detached"});
+  // the meal chart: today by day, the rest typed as totals
+  await page.click(".mchart summary");
+  assert.deepEqual((await page.locator(".mtab tr").allInnerTexts()).map(flat),
+    ["Day Rafi Sabbir Nayeem All",`${await page.evaluate(()=>{const d=new Date();return d.getDate()+" "+d.toLocaleString("en-GB",{month:"short"})})} · · 1 1`,"Not by day 30 20 49 99","Total 30 20 50 100"]);
+  const[doc]=await docs(d=>d.f.name&&d.f.name.stringValue==="Basa December");
+  assert.equal(doc.f.split.stringValue,"meals");
+  const nay=doc.f.members.arrayValue.values[2].mapValue.fields;
+  assert.equal(nay.meals.integerValue,"50");assert.equal(Object.values(nay.days.mapValue.fields)[0].integerValue,"1");
+  assert.equal(doc.f.items.arrayValue.values[2].mapValue.fields.even.booleanValue,true);
+  // Edit shows the meals in the box and keeps the day-by-day counts
+  await page.click("[data-editproj]");await page.waitForSelector("#f-members");
+  assert.equal(await page.inputValue("#f-members"),"Rafi 30, Sabbir 20, Nayeem 50");
+  await page.click("#frm button[type=submit]");await page.waitForSelector("#frm",{state:"detached"});
+  assert.equal(await page.textContent(".meals .mr:has-text('Nayeem') b"),"1");
+  // next month: same people, bills copied, dues carried over; December then reads as settled
+  await page.click("[data-nextmonth]");await page.waitForSelector("#f-carry");
+  assert.match(flat(await page.locator("label:has(#f-bills)").innerText()),/Rent ৳7,500 · Bua ৳1,500/);
+  assert.match(flat(await page.locator("label:has(#f-carry)").innerText()),/Sabbir → Nayeem ৳600 · Rafi → Nayeem ৳400/);
+  await page.fill("#f-name","Basa next");await page.click("#frm button[type=submit]");
+  await page.waitForSelector("h1:text-is('Basa next')");
+  assert.deepEqual((await page.locator(".item[data-pay] .t").allInnerTexts()),["Sabbir owed Nayeem","Rafi owed Nayeem"]);
+  assert.deepEqual((await page.locator(".meals .mr small").allInnerTexts()),["0 meals this month","0 meals this month","0 meals this month"]);
+  assert.match(flat(await page.locator(".prow:has-text('Sabbir')").innerText()),/last month owed ৳600 owes ৳3,600/);
+  await page.click("[data-back]");await page.waitForSelector(".item[data-open]:has-text('Basa December')");
+  assert.equal(await page.locator(".item[data-open]").count(),2);
+  await page.click(".item[data-open]:has-text('Basa December')");
+  await page.waitForSelector(".evenbox:has-text('All settled')");
+  assert.match(flat(await page.locator(".item[data-pay]:has-text('Rafi → Nayeem')").innerText()),/Moved to Basa next/);
+  // back to the shoot, where the next test carries on
+  await page.click("nav button[data-tab=project]");await page.click(".item[data-open]:has-text('Rooftop shoot')");await page.waitForSelector(".item.cost:has-text('Light')");
 });
 test("edit and delete: rows show a pencil, delete can be undone, loan repayments can be removed and added",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
@@ -470,6 +594,124 @@ test("edit and delete: rows show a pencil, delete can be undone, loan repayments
   await page.click("#frm button[type=submit]");
   const l=await doc(d=>d.id==="loan1"&&d.f.settled.booleanValue===true);
   assert.deepEqual(l.f.repayments.arrayValue.values.map(v=>Number(v.mapValue.fields.amount.integerValue??v.mapValue.fields.amount.doubleValue)),[1500,500]);
+});
+test("more: menu sheet; accounts, card spending, cash out with a fee, EMI, card bill reminder, delete a transfer with its fee",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  const docs=async(pred,n=1)=>{let d=[];for(let i=0;i<50;i++){d=(await firestoreDocs(uid)).filter(pred);if(d.length===n)return d;await page.waitForTimeout(100)}return d};
+  const amt=f=>Number(f.integerValue??f.doubleValue);
+  // the More sheet: a grid of sections, search, and ✕ to close
+  await page.click("nav button[data-tab=more]");await page.waitForSelector(".sheet.more");
+  assert.deepEqual(await page.locator(".mgrp h2").allInnerTexts(),["Accounts","Move money","Split with others","More in MoTa"]);
+  await page.fill("#mq","nagad");
+  assert.deepEqual(await page.locator(".mt:visible").allInnerTexts(),["Mobile banking","Cash out"]);
+  await page.click(".sheet.more [data-close]");await page.waitForSelector(".sheet.more",{state:"detached"});
+  // a kind with no account yet opens the add form for it
+  const addAcct=async(tile,name,now,extra)=>{
+    await page.click("nav button[data-tab=more]");await page.click(`.mt:has-text("${tile}")`);await page.waitForSelector("#f-now");
+    await page.fill("#f-name",name);await page.fill("#f-now",now);if(extra)await extra();
+    await page.click("#frm button[type=submit]");await page.waitForSelector("#frm",{state:"detached"});
+  };
+  const due=new Date();due.setDate(due.getDate()+3);
+  await addAcct("Cash","Cash","1000");
+  await addAcct("Mobile banking","bKash","5000");
+  await addAcct("Credit card","City Visa","0",async()=>{await page.fill("#f-limit","50000");await page.fill("#f-billDay","5");await page.fill("#f-dueDay",String(due.getDate()))});
+  const acc=await docs(d=>d.f.type.stringValue==="account",3);
+  const card=acc.find(d=>d.f.kind.stringValue==="card");
+  assert.equal(amt(card.f.limit),50000);assert.equal(amt(card.f.dueDay),due.getDate());
+  // spending paid with the card adds to its due
+  await page.click("nav button[data-tab=expense]");await page.click("#fab");await page.waitForSelector("#f-accountId");
+  await page.fill("#f-desc","Card lunch");await page.fill("#f-expr","300");await page.selectOption("#f-accountId",{label:"City Visa"});
+  await page.click("#frm button[type=submit]");await page.waitForSelector(".item:has-text('Card lunch')");
+  // cash out bKash → Cash with the 1.85% fee
+  await page.click("nav button[data-tab=more]");await page.click(".mt:has-text('All accounts')");await page.waitForSelector(".nwl");
+  assert.equal(await page.getAttribute("nav button[aria-current=page]","data-tab"),"more");
+  await page.click(".qa[data-tr=cashout]");await page.waitForSelector("#f-fee");
+  assert.equal(await page.locator("#f-from option:checked").innerText(),"bKash · ৳5,000");
+  await page.fill("#f-amount","2000");await page.click("[data-pct='1.85']");
+  assert.equal(await page.inputValue("#f-fee"),"37");
+  await page.click("#frm button[type=submit]");
+  const[tr]=await docs(d=>d.f.type.stringValue==="transfer");
+  const[fee]=await docs(d=>d.f.transferId&&d.f.transferId.stringValue===tr.id);
+  assert.equal(fee.id,tr.id+"_fee");assert.equal(fee.f.type.stringValue,"micro");assert.equal(amt(fee.f.amount),37);
+  await page.waitForSelector(".item[data-acct]:has-text('bKash'):has-text('৳2,963')");
+  await page.waitForSelector(".item[data-acct]:has-text('Cash'):has-text('৳3,000')");
+  // EMI on the card: this month's installment joins the due; the rest is held from the limit
+  await page.click(".qa[data-addemi]");await page.waitForSelector("#f-months");
+  await page.fill("#f-name","Phone");await page.fill("#f-amount","1000");await page.click("[data-v='3']");
+  assert.match(await page.textContent("#emiPrev"),/Total ৳3,000 .* 1 paid so far, ৳2,000 left/);
+  await page.click("#frm button[type=submit]");await page.waitForSelector(".item[data-emi]:has-text('Phone')");
+  await page.click(".item[data-acct]:has-text('City Visa')");
+  assert.equal(await page.locator(".stat:has-text('Due now') b").innerText(),"৳1,300");
+  assert.equal(await page.locator(".stat:has-text('Available') b").innerText(),"৳46,700");
+  // Home reminds about the card bill in its last 7 days
+  await page.click("nav button[data-tab=home]");
+  assert.match(await page.locator(".panel:has-text('Card bills coming up')").innerText(),/City Visa[\s\S]*pay in 3d[\s\S]*৳1,300/);
+  // deleting the transfer takes its fee with it; Undo brings both back
+  await page.click("[data-page=accounts]");await page.click("#transfers .item");await page.click("#delBtn");await page.click("#delBtn");
+  await page.waitForSelector(".toast.act:has-text('Transfer deleted')");
+  assert.equal((await docs(d=>d.id===tr.id||d.id===fee.id,0)).length,0);
+  await page.click(".toast.act button");
+  assert.equal((await docs(d=>d.id===tr.id||d.id===fee.id,2)).length,2);
+});
+test("backup & export: CSV and backup downloads, restore from a file, save to Google Drive",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  const docs=async(pred,n=1)=>{let d=[];for(let i=0;i<50;i++){d=(await firestoreDocs(uid)).filter(pred);if(d.length===n)return d;await page.waitForTimeout(100)}return d};
+  const openBk=async()=>{await page.click("nav button[data-tab=more]");await page.click("[data-more='bk:']");await page.waitForSelector(".sheet.bk #bkJson")};
+  const grab=async(sel)=>{const[dl]=await Promise.all([page.waitForEvent("download"),page.click(sel)]);return{name:dl.suggestedFilename(),text:fs.readFileSync(await dl.path(),"utf8")}};
+  // the spreadsheet: every entry, with a BOM so Excel reads Bangla, amounts in taka
+  await openBk();
+  const csv=await grab("#bkCsv");
+  assert.match(csv.name,/^MoTa statement \d{4}-\d{2}-\d{2}\.csv$/);
+  assert.ok(csv.text.startsWith("\uFEFFDate,Type,Details,Note,Status,Account,Money in (BDT),Money out (BDT),Not counted (BDT)\r\n"));
+  assert.match(csv.text,/,Micro expense,Card lunch,,,City Visa,,300\.00,/);
+  // the backup file: every entry with its id
+  await openBk();
+  const bk=await grab("#bkJson");
+  const data=JSON.parse(bk.text),n=(await firestoreDocs(uid)).length;
+  assert.match(bk.name,/^MoTa backup \d{4}-\d{2}-\d{2}\.json$/);
+  assert.equal(data.app,"MoTa");assert.equal(data.count,n);assert.equal(data.entries.length,n);
+  // restore: one changed entry, one new one, the rest already the same; a junk file is refused
+  const lunch=data.entries.find(e=>e.desc==="Card lunch");lunch.desc="Card lunch (restored)";
+  data.entries.push({id:"rs_test_1",type:"micro",amount:33,date:"2026-12-01",desc:"From the backup"});
+  await openBk();
+  await page.setInputFiles("#bkFile",{name:"junk.json",mimeType:"application/json",buffer:Buffer.from("nope")});
+  await page.waitForSelector(".toast:has-text('it isn’t valid JSON'), .toast:has-text('valid JSON')");
+  await page.setInputFiles("#bkFile",{name:"mine.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(data))});
+  await page.waitForSelector("#bkPlan");
+  assert.equal(await page.locator("#bkPlan").innerText(),`New entries to add\n1\nEntries to update\n1\nAlready the same\n${n-1}`);
+  await page.click("#bkGo");await page.waitForSelector(".toast:has-text('Restored 2 entries')");
+  assert.equal((await docs(d=>d.id==="rs_test_1")).length,1);
+  assert.equal((await docs(d=>d.id===lunch.id&&d.f.desc.stringValue==="Card lunch (restored)")).length,1);
+  // Google Drive: a drive.file token from the Google sign-in, a "MoTa backups" folder, then the file
+  const hits=[];let driveMode="ok";
+  await page.route("https://www.googleapis.com/**",r=>{
+    const q=r.request();hits.push({method:q.method(),url:q.url(),auth:q.headers().authorization,body:q.postData()});
+    if(driveMode==="disabled")return r.fulfill({status:403,contentType:"application/json",body:JSON.stringify({error:{code:403,message:"Google Drive API has not been used in project 363185956594 before or it is disabled.",errors:[{reason:"accessNotConfigured"}]}})});
+    if(q.url().includes("/upload/"))return r.fulfill({contentType:"application/json",body:JSON.stringify({id:"f1",name:"x",webViewLink:"https://drive.google.com/file/d/f1/view"})});
+    if(q.method()==="GET")return r.fulfill({contentType:"application/json",body:JSON.stringify({files:[]})});
+    r.fulfill({contentType:"application/json",body:JSON.stringify({id:"fold1"})});
+  });
+  await page.evaluate(()=>{const u=firebase.auth().currentUser;u.reauthenticateWithPopup=async p=>{window.__scopes=p.getScopes();return{credential:{accessToken:"tok-1"}}}});
+  await openBk();
+  assert.equal(await page.locator("#bkDrive .s").innerText(),"Into a “MoTa backups” folder in your Drive");
+  await page.click("#bkDrive");await page.waitForSelector(".toast.act:has-text('Saved to Google Drive')");
+  assert.ok((await page.evaluate(()=>window.__scopes)).includes("https://www.googleapis.com/auth/drive.file"));
+  assert.deepEqual(hits.map(h=>h.method+" "+new URL(h.url).pathname),["GET /drive/v3/files","POST /drive/v3/files","POST /upload/drive/v3/files"]);
+  assert.ok(hits.every(h=>h.auth==="Bearer tok-1"));
+  assert.match(hits[1].body,/"name":"MoTa backups","mimeType":"application\/vnd.google-apps.folder"/);
+  assert.match(hits[2].body,/"parents":\["fold1"\]/);
+  assert.equal(JSON.parse(hits[2].body.split("\r\n\r\n")[2].split("\r\n--")[0]).count,n+1);
+  // Drive API not turned on: the reason stays on the row
+  driveMode="disabled";
+  await openBk();
+  assert.match(await page.locator("#bkDrive .s").innerText(),/^Last saved /);
+  await page.click("#bkDrive");await page.waitForSelector("#bkDrive.err");
+  assert.match(await page.locator("#bkDrive .s").innerText(),/Google Drive API needs enabling/);
+  await page.click(".sheet.bk [data-close]");await page.unroute("https://www.googleapis.com/**");
+  // History: the same rows as on screen as a spreadsheet
+  await page.click("nav button[data-tab=home]");await page.click("[data-hist=all]");
+  const h=await grab("#csvBtn");
+  assert.equal(h.name,"MoTa statement - All time.csv");assert.match(h.text,/From the backup/);
 });
 test("signed out: agent is disabled",async()=>{
   await page.click("#acct");

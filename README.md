@@ -15,10 +15,34 @@ A personal money management app. Single file, no build step.
   3. **Settle up**: the project shows the fewest payments that make everyone even ("Jinan pays Nayeem ৳1,970"), plus each person's share, what they paid and what they get back or owe.
   4. **Add income** (optional): link an earning to the project (from the project, or the *Project* box on the earning form) to see the profit after costs.
   Project costs are kept out of your monthly *Spent*.
+- **Split bill** (More → *Split with others*) – projects work like Splitwise for a trip with friends or a bachelor mess:
+  - **Mark paid** under *Settle up* records that payment; the list then shows only what's still owed, and **Undo** takes it back. *+ Record payment* saves part of a payment, like ৳500 of ৳1,200. Tap a payment to change or delete it
+- **Mess** (More → *Mess & meals*) – a meal manager for a mess or shared flat, one entry per month:
+  1. **Start a mess**: its name and everyone living there. Meals start at 0.
+  2. **Count meals every day**: on the month's page, tap **+ / −** next to each person for today, or pick another day to fill in one you missed. A guest's meal counts for whoever brought them. Each person's month total adds up by itself. **Meal chart** shows every day in a table.
+  3. **Add bazar and bills**:
+     - Bazar is shared by meals. The **meal rate** is bazar ÷ all meals.
+     - **Rent, Bua, Wi-Fi, Electricity, Gas and Water** are shared **equally**. Picking one of these categories sets *Equally* for you.
+  4. **Deposits**: money each person gives the manager. The form starts with whoever has paid the most as the receiver.
+  5. **End of the month**:
+     - **Share summary** gives a text with the meal rate, the bills, each person's meals, cost and what they put in, and who pays whom. You can paste it into the mess WhatsApp or Messenger group.
+     - **Mark paid** as people settle.
+     - **Start next month** creates the next month in one go: the same people with meals at 0, the fixed bills copied, and anything still owed carried over. The old month then shows as settled.
+
+  You can also type meal totals in *Edit* (`Rafi 30, Sabbir 26.5`). The day-by-day counts are kept, and anything typed beyond them shows as *Not by day* in the chart.
+- **Backup & export** (More) – **Excel (CSV)** of every entry (History also has an *Excel (CSV)* button for the rows on screen), the PDF statement, a **backup file** (.json) to download or share, **Restore from a file** (shows what will be added or updated first and never deletes anything), and **Save to Google Drive** into a *MoTa backups* folder. Drive needs one setup step, below
 - **History** – Home → *Full history*: every earning, expense, loan, repayment and project in one statement table, grouped by month, for all time, one month or a custom date range, filtered by type. **Download PDF** opens the print dialog: choose *Save as PDF* (on iPhone: Print → Share → Save to Files)
-- **Tasks** – placeholder, coming soon
+- **More** (bottom bar) – a grid of everything else, by section, with search and ✕ to close: Accounts, Move money (Transfer, Cash out, Pay card bill, EMI), Split with others (Split bill, Mess & meals, Projects), History & PDF, Backup & export, the agent, Theme. *Paste SMS* and *Tasks* are marked *Soon*
+- **Accounts** – Cash, Mobile banking (bKash, Nagad, Rocket, Upay), Bank, Credit card and Savings/FDR/DPS, with **Net worth** (accounts + savings − card dues − EMI still to pay + money owed to you − money you owe)
+  - Add an account with its balance today. Then pick it in *Received in* / *Paid from* when you add an earning, expense or loan, and its balance follows. If a balance is ever off, edit the account and type the real one
+  - **Transfer** moves money between your accounts. It isn't income or spending, so totals don't change. A fee (chips for 1.85% / 1.5%, or type it) is added to Spent as *Transaction fee*. *Cash out* and *Pay card bill* are transfers with the accounts filled in
+  - **Credit card**: due now, limit, available (limit − due − EMI still to be billed), bill date and pay-by date. Home shows *Card bills coming up* in the last 7 days before the pay-by date (inside the app; there are no phone notifications)
+  - **EMI**: monthly installment, months and first installment date; shows how many are paid and what's left. On a card, one installment is added to the card's due each month. Installments aren't added to Spent
+  - Tap an account to see everything that went in and out of it
+- **Tasks** – placeholder, coming soon (in More)
 - **Edit & delete** – every entry has a pencil: tap the row to change it and *Save changes*, or *Delete* (tap twice to confirm). After a delete, **Undo** in the message at the bottom brings it back for a few seconds. Project costs work the same; a whole project is deleted from its *Edit* button
 - **Agent** – add entries and ask questions in Bangla, Banglish or English using free AI (Gemini via Firebase, or a local Ollama model). Always shows a preview before saving. Setup: [AGENT.md](AGENT.md)
+  - **Voice**: tap the mic and say it, like "আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো" or "spent 120 on tea today". The button left of the box switches between **বাং** (Bangla) and **EN** (English). The words appear in the box as you speak and are sent when you stop; the preview still waits for *Confirm*. Voice typing uses the browser's speech recognition: Chrome on Android or desktop and Safari on iPhone, with internet. The first time, allow the microphone
 
 ## Look & install as an app
 Two themes; switch with the round half-filled button at the top right (remembered on that device):
@@ -51,6 +75,8 @@ Google sign-in needs the page served over http(s), so opening `index.html` as a 
 - Authentication → Settings → Authorized domains → add `mish-nayeem.github.io` (`localhost` is allowed by default)
 - Firestore Database → create it, then open **Rules**, paste the contents of [`firestore.rules`](firestore.rules) and **Publish**.
   The rules let each person read and write only their own entries and check every entry's shape on the server.
+  **When the app is updated, publish the rules again.** For example, accounts, transfers and EMIs, and a mess project or a *Mark paid* payment, only save once the rules that know them are published; until then saving one shows "The database refused this".
+- **Save to Google Drive** needs the Google Drive API turned on once for this Firebase project: open https://console.cloud.google.com/apis/library/drive.googleapis.com?project=money-ledger-fdda7 and click **Enable**. MoTa asks only for the `drive.file` permission, so it can see just the files it made itself (the *MoTa backups* folder), not the rest of your Drive. Until the API is on, the Drive row says so; downloading or sharing the backup file works without it
 
 ### Run locally
 `python3 -m http.server 8000`, then open http://localhost:8000
