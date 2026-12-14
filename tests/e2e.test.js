@@ -20,7 +20,11 @@ const SCRIPT={
   "60":blank({action:"add_expense",amount:60}),
   "ei mashe koto khoroch holo?":blank({action:"query",query_kind:"summary",period:"this_month"}),
   "Got salary 45000 today":blank({action:"add_earning",amount:45000,date:"today",description:"Salary"}),
-  "bKash theke bank e 5000 pathalam":blank({action:"unsupported",unsupported_kind:"transfer",amount:5000}),
+  "bKash theke bank e 5000 pathalam":blank({action:"add_transfer",amount:5000,account:"bKash",to_account:"bank"}),
+  "bKash theke 500 cash e dilam aj":blank({action:"add_transfer",amount:500,date:"today",account:"bKash",to_account:"cash"}),
+  "Cash e ekhon 2000 ache":blank({action:"set_balance",account:"Cash",amount:2000}),
+  "cash er transfer ta delete koro":blank({action:"delete_entry",target_type:"transfer",target_text:"cash"}),
+  "bKash e koto ache?":blank({action:"query",query_kind:"balances",account:"bKash"}),
   "aj 900 taka pelam":blank({action:"add_earning",amount:900,date:"today"}),
   "aj kichu taka khoroch holo":blank({action:"add_expense",amount:777,date:"today",expense_kind:"micro"}),
   // the app turns Bangla digits into 0-9 before the text goes to the model
@@ -157,9 +161,9 @@ test("query: totals come from the ledger with the calculation basis",async()=>{
   const t=await lastAgentMsg();
   assert.match(t,/Spent ৳250 \(micro ৳250, macro ৳0\)/);assert.match(t,/Cash-flow totals by entry date/);
 });
-test("unsupported: transfer is explained, not saved",async()=>{
+test("transfer without accounts yet: explained, nothing saved",async()=>{
   await page.fill("#agInput","bKash theke bank e 5000 pathalam");await page.press("#agInput","Enter");
-  await page.waitForFunction(()=>document.querySelector(".msg.agent:last-of-type")?.textContent.includes("transfer"));
+  await page.waitForFunction(()=>document.querySelector(".msg.agent:last-of-type")?.textContent.includes("between two of your accounts"));
   assert.equal(await page.locator(".preview").count(),0);
 });
 test("double click on Confirm saves once",async()=>{
@@ -657,6 +661,51 @@ test("more: menu sheet; accounts, card spending, cash out with a fee, EMI, card 
   assert.equal((await docs(d=>d.id===tr.id||d.id===fee.id,0)).length,0);
   await page.click(".toast.act button");
   assert.equal((await docs(d=>d.id===tr.id||d.id===fee.id,2)).length,2);
+});
+test("agent full access: transfer with a fee question, balance now, delete one of two transfers with Undo, balance answer",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  const docs=async(pred,n=1)=>{let d=[];for(let i=0;i<50;i++){d=(await firestoreDocs(uid)).filter(pred);if(d.length===n)return d;await page.waitForTimeout(100)}return d};
+  const say=async t=>{const n=await page.locator(".msg.agent:not(.typing)").count();await page.fill("#agInput",t);await page.press("#agInput","Enter");
+    await page.waitForFunction(n=>document.querySelectorAll(".msg.agent:not(.typing)").length>n&&!document.querySelector(".msg.typing"),n)};
+  await page.click("nav button[data-tab=agent]");
+  // bKash → Cash: mobile banking to cash asks about the charge; the preview shows both balances moving
+  await say("bKash theke 500 cash e dilam aj");
+  assert.match(await lastAgentMsg(),/charge/);
+  await page.click(".chip[data-choice='0']");
+  await page.waitForSelector(".preview");
+  let prev=await page.locator(".preview").innerText();
+  assert.match(prev,/Transfer/);assert.match(prev,/bKash · ৳2,963 → ৳2,463/);assert.match(prev,/Cash · ৳3,000 → ৳3,500/);
+  const before=(await docs(d=>d.f.type.stringValue==="transfer")).length;
+  await page.click("#agOk");
+  await page.waitForFunction(()=>document.querySelector(".msg.agent:last-of-type")?.textContent.startsWith("Saved ✓ Transfer ৳500"));
+  const trs=await docs(d=>d.f.type.stringValue==="transfer",before+1),mine=trs.find(d=>d.f.source);
+  assert.equal(mine.f.source.stringValue,"ai_agent");assert.equal(mine.f.operationId.stringValue,mine.id);
+  assert.equal((await docs(d=>d.f.transferId&&d.f.transferId.stringValue===mine.id,0)).length,0,"no charge, no fee entry");
+  // "Cash has 2000 now": the opening amount changes so the balance comes out right
+  await say("Cash e ekhon 2000 ache");
+  prev=await page.locator(".preview").innerText();
+  assert.match(prev,/Balance before\s+৳3,500/);assert.match(prev,/Balance now\s+৳2,000/);
+  assert.equal(await page.locator("#agEditBtn").count(),0,"only the agent changes this kind of draft");
+  await page.click("#agOk");
+  await page.waitForFunction(()=>document.querySelector(".msg.agent:last-of-type")?.textContent.startsWith("Saved ✓ Cash is now ৳2,000"));
+  const[cash]=await docs(d=>d.f.type.stringValue==="account"&&d.f.name.stringValue==="Cash");
+  assert.equal(Number(cash.f.opening.integerValue??cash.f.opening.doubleValue),-500);
+  // two transfers go to Cash: the agent asks which, deletes only that one, and Undo brings it back
+  await say("cash er transfer ta delete koro");
+  assert.match(await lastAgentMsg(),/Which one/);
+  assert.equal(await page.locator(".chip[data-choice]").count(),2);
+  await page.click(".chip[data-choice]:has-text('৳500')");
+  await page.waitForSelector(".preview.del");
+  assert.equal(await page.locator("#agOk").innerText(),"Delete");
+  await page.click("#agOk");
+  await page.waitForSelector(".toast.act:has-text('Deleted')");
+  assert.equal((await docs(d=>d.id===mine.id,0)).length,0);
+  assert.equal((await docs(d=>d.f.type.stringValue==="transfer",before)).length,before,"the other transfer stays");
+  await page.click(".toast.act button");
+  assert.equal((await docs(d=>d.id===mine.id,1)).length,1);
+  // balances are answered from the ledger
+  await say("bKash e koto ache?");
+  assert.match(await lastAgentMsg(),/bKash: ৳2,463/);
 });
 test("backup & export: CSV and backup downloads, restore from a file, save to Google Drive",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);

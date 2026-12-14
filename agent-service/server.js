@@ -105,7 +105,7 @@ function createServer(cfg,deps={}){
     let r;
     try{
       r=await fetchImpl(cfg.ollamaUrl+"/api/chat",{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({model:cfg.model,messages:buildMessages(body),format:INTENT_JSON_SCHEMA,stream:false,keep_alive:"15m",options:{temperature:0}})});
+        body:JSON.stringify({model:cfg.model,messages:buildMessages(body),format:INTENT_JSON_SCHEMA,stream:false,keep_alive:"15m",options:{temperature:0,num_ctx:8192}})});
     }catch(e){
       health.at=0;
       if(e.name==="AbortError")throw Object.assign(new Error("The model took too long to answer. Try again, or use a smaller model."),{status:504,code:"timeout"});
