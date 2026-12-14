@@ -66,11 +66,11 @@ Totals pop in when they change, cards lean toward your finger, saves end with a 
 
 Two themes; switch with the round half-filled button at the top right (remembered on that device):
 - **Olive** (default): dark olive & sage with raised icon buttons, a floating bottom bar and 6-month trend lines on Home
-- **Glass**: white & sky-blue liquid glass, with frosted cards, a glass bottom bar and sky-blue glass buttons
+- **Glass**: white & sky-blue liquid glass on a soft sky-blue background, with frosted cards, a glass bottom bar and sky-blue glass buttons
 
 Fonts: Outfit (Latin), Hind Siliguri (Bangla), Kalam (logo). The History PDF looks the same in either theme.
 
-Motion: pages slide in from the side you're heading, the active tab and segment pills slide between choices, sheets rise and sink, and buttons give under the finger. Tap the open tab again to glide back to the top. If the phone is set to reduce motion, all of this is off.
+Motion: pages slide in from the side you're heading, the active tab and segment pills slide between choices, sheets rise and sink (the row you tapped stays lit underneath), and buttons give under the finger. Tap the open tab again to glide back to the top. If the phone is set to reduce motion, all of this is off.
 
 MoTa has a web app manifest and icons (`manifest.webmanifest`, `icons/`), so it opens full screen like an app:
 - **Android (Chrome):** open the site → ⋮ menu → **Install app** / **Add to Home screen**

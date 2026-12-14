@@ -416,7 +416,7 @@ test("theme: switches between Olive and Glass and is remembered after reload",as
   await page.click("#themeBtn");
   await page.waitForSelector(".toast:has-text('Glass theme')");
   const glass=await look();
-  assert.deepEqual([glass.theme,glass.meta,glass.scheme,glass.label],["glass","#E8EBEF","light","Theme: Glass. Switch to Olive"]);
+  assert.deepEqual([glass.theme,glass.meta,glass.scheme,glass.label],["glass","#E3ECF8","light","Theme: Glass. Switch to Olive"]);
   assert.match(glass.bg,/linear-gradient/);
   await page.reload();await page.waitForSelector(".hero");
   assert.equal((await look()).theme,"glass");
@@ -446,6 +446,20 @@ test("motion: pages slide by direction, tab and segment pills slide, sheets sink
   await page.evaluate(()=>window.scrollTo(0,400));
   await page.click("nav button[data-tab=home]");
   await page.waitForFunction(()=>window.scrollY===0);
+});
+test("smooth sheets and the chat box: the tapped row stays lit, no blur behind the sheet, frosted once it stops; the chat box sits on the bottom bar",async()=>{
+  await page.click("nav button[data-tab=expense]");
+  const row=page.locator(".item[data-edit]").first();await row.click();await page.waitForSelector("#frm");
+  assert.equal(await row.evaluate(r=>r.classList.contains("lit")),true,"the row you tapped stays lit while its sheet is open");
+  assert.equal(await page.locator(".overlay").evaluate(o=>getComputedStyle(o).backdropFilter),"none","nothing blurs the whole page every frame");
+  await page.waitForSelector(".overlay.still");
+  await page.click("[data-close]");await page.waitForFunction(()=>document.querySelector("#modal").children.length===0);
+  assert.equal(await page.locator(".item.lit").count(),0);
+  await page.click("nav button[data-tab=agent]");await page.waitForSelector("#agForm");await page.fill("#agInput","");
+  const m=await page.evaluate(()=>{const f=document.querySelector("#agForm").getBoundingClientRect(),n=document.querySelector("nav .wrap").getBoundingClientRect(),t=document.querySelector("#agInput");
+    return {gap:Math.round(n.top-f.bottom),fits:t.scrollHeight<=t.clientHeight+1}});
+  assert.ok(m.gap>=4&&m.gap<=16,"the chat box rests just above the bottom bar, gap "+m.gap);
+  assert.equal(m.fits,true,"the hint fits on one line");
 });
 test("craft motion: gooey Add menu, month menu, favourites, error shake, success check, digits pop in",async()=>{
   await page.click("nav button[data-tab=home]");
