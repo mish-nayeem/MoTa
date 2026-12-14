@@ -2472,10 +2472,14 @@ function agConnect(){
 }
 
 /* voice: say it instead of typing it, in Bangla or English. The browser turns speech into text (Chrome and Safari;
-   it needs internet), and the text goes to the agent like a typed message: preview first, then Confirm. */
+   it needs internet). The words fill the message box and the mic keeps listening through pauses: nothing goes to the
+   agent until you tap Send (or tap the mic to stop listening and fix the words first). Then preview, then Confirm. */
 const getSR=()=>window.SpeechRecognition||window.webkitSpeechRecognition;
-const VOICE_LANG={"bn-BD":["বাং","বাংলা","বলুন… যেমন: আজ দুপুরের খাবারে ২৫০ টাকা"],"en-US":["EN","English","Listening… e.g. spent 250 on lunch today"]};
-const voice={rec:null,on:false,drop:false};
+const VOICE_LANG={"bn-BD":["বাং","বাংলা","বলুন… শেষ হলে Send চাপুন"],"en-US":["EN","English","Listening… tap Send when done"]};
+const VOICE_QUIET=60000;   // stop listening after a minute with nothing new heard (the words stay in the box)
+// rec: the browser's listener; want: keep listening (it restarts when the browser stops after a pause);
+// kept: the box's words before this listening session; heard: this session's words
+const voice={rec:null,on:false,want:false,kept:"",heard:"",quiet:null,quick:0};
 const voiceLang=()=>{try{return localStorage.getItem("mota-voice-lang")==="en-US"?"en-US":"bn-BD"}catch(e){return "bn-BD"}};
 function paintMic(){
   const b=$("#agMic"),l=$("#agLang"),inp=$("#agInput"),L=VOICE_LANG[voiceLang()];if(!b)return;
@@ -2484,25 +2488,56 @@ function paintMic(){
   l.textContent=L[0];l.setAttribute("aria-label","Voice language: "+L[1]+". Switch");
   if(inp)inp.placeholder=voice.on?L[2]:"e.g. aj lunch e 250 taka khoroch";
 }
-// drop: stop without sending what was heard (leaving the page, switching language)
-function voiceStop(drop){if(!voice.rec)return;voice.drop=!!drop;try{voice.rec.abort()}catch(e){}}
-function voiceToggle(){
-  const SR=getSR();if(!SR||(ag.busy&&!voice.on))return;
-  if(voice.on){try{voice.rec.stop()}catch(e){}return}
-  const r=new SR(),inp=$("#agInput"),base=inp.value.trim();let heard="";
-  r.lang=voiceLang();r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
-  r.onresult=e=>{let fin="",tmp="";for(let i=0;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)fin+=t;else tmp+=t}
-    heard=(fin+tmp).trim();const el=$("#agInput");if(el){el.value=(base?base+" ":"")+heard;ag.input=el.value}};
-  r.onerror=e=>{const m={"not-allowed":"Allow the microphone for MoTa in the browser's site settings, then try again.",
-    "service-not-allowed":"This browser doesn't allow voice typing here. Try Chrome, or type instead.","no-speech":"Didn't hear anything. Tap the mic and speak.",
+// one session's words in order. Some phones repeat the earlier words in each new piece ("aj", "aj lunch e 250"),
+// so a piece that starts with everything before it replaces it instead of being added again
+function joinHeard(parts){
+  let acc="";const norm=x=>x.toLowerCase().replace(/\s+/g," ");
+  for(const p of parts){const t=String(p||"").trim().replace(/\s+/g," ");if(!t)continue;
+    if(!acc||norm(t).startsWith(norm(acc)))acc=t;else acc+=" "+t}
+  return acc;
+}
+const voiceText=()=>[voice.kept,voice.heard].filter(Boolean).join(" ");
+function voiceShow(){
+  const el=$("#agInput");if(!el)return;el.value=voiceText();ag.input=el.value;
+  el.style.height="auto";el.style.height=Math.min(el.scrollHeight,120)+"px";
+}
+function voiceQuiet(){
+  clearTimeout(voice.quiet);
+  voice.quiet=setTimeout(()=>{if(!voice.want)return;voiceStop();toast("Stopped listening after a minute of quiet. Tap Send, or the mic to say more.")},VOICE_QUIET);
+}
+// stop listening. The words heard stay in the box; nothing is sent. `now` drops words the browser is still working
+// out (Send takes the box as it is; leaving the page; switching language); otherwise the last words are finished first
+function voiceStop(now){
+  voice.want=false;clearTimeout(voice.quiet);const r=voice.rec;if(!r)return;
+  if(!now){try{r.stop()}catch(e){}return}
+  r.onresult=r.onerror=null;voice.rec=null;voice.on=false;paintMic();try{r.abort()}catch(e){}
+}
+function voiceListen(){
+  const r=new(getSR())();
+  r.lang=voiceLang();r.interimResults=true;r.continuous=true;r.maxAlternatives=1;r.t0=Date.now();r.got=false;
+  r.onresult=e=>{if(voice.rec!==r)return;const parts=[];for(let i=0;i<e.results.length;i++)parts.push(e.results[i][0].transcript);
+    voice.heard=joinHeard(parts);r.got=true;voiceShow();voiceQuiet()};
+  r.onerror=e=>{if(voice.rec!==r||e.error==="no-speech"||e.error==="aborted")return;   // a pause: keep listening
+    voice.want=false;const m={"not-allowed":"Allow the microphone for MoTa in the browser's site settings, then try again.",
+    "service-not-allowed":"This browser doesn't allow voice typing here. Try Chrome, or type instead.",
     "audio-capture":"No microphone found.","network":"Voice typing needs internet. Check your connection.",
     "language-not-supported":"This browser can't listen in "+VOICE_LANG[voiceLang()][1]+". Switch the language or type instead."}[e.error];
-    if(m&&!voice.drop)toast(m)};
-  r.onend=()=>{const drop=voice.drop;voice.on=false;voice.rec=null;voice.drop=false;paintMic();
-    const el=$("#agInput"),t=(base?base+" ":"")+heard;
-    if(drop||!heard||ag.busy||!el)return;
-    el.value="";ag.input="";el.style.height="auto";agSend(t.trim())};
-  try{r.start();voice.rec=r;voice.on=true;voice.drop=false;paintMic()}catch(e){toast("Couldn't start the microphone. Try again.")}
+    if(m)toast(m)};
+  // the browser stops on its own after a pause: keep what was heard and listen again until you tap Send or the mic
+  r.onend=()=>{if(voice.rec!==r)return;voice.rec=null;voice.kept=voiceText();voice.heard="";
+    if(voice.want){voice.quick=Date.now()-r.t0<1500&&!r.got?voice.quick+1:0;
+      if(voice.quick<4&&voiceListen())return;
+      voice.want=false;toast("The microphone keeps stopping. Tap the mic to try again.")}
+    voice.on=false;clearTimeout(voice.quiet);paintMic()};
+  try{r.start()}catch(e){return false}
+  voice.rec=r;return true;
+}
+function voiceToggle(){
+  if(!getSR()||(ag.busy&&!voice.on))return;
+  if(voice.on)return voiceStop();
+  const inp=$("#agInput");voice.kept=inp?inp.value.trim():"";voice.heard="";voice.quick=0;voice.want=true;
+  if(!voiceListen()){voice.want=false;return toast("Couldn't start the microphone. Try again.")}
+  voice.on=true;paintMic();voiceQuiet();
 }
 // "Paste SMS": reads the clipboard (the browser asks first); otherwise paste into the message box
 async function agPasteSms(){
@@ -2526,9 +2561,9 @@ function renderAgent(){
       <form class="ag-form" id="agForm">${getSR()?`<button type="button" class="ag-lang" id="agLang"></button>`:""}<textarea id="agInput" rows="1" maxlength="4000" placeholder="e.g. aj lunch e 250 taka khoroch" aria-label="Message"></textarea>${getSR()?`<button type="button" class="ag-mic" id="agMic" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button>`:""}<button class="btn" type="submit" id="agSendBtn">Send</button></form>
     </div>`;
     const inp=$("#agInput");inp.value=ag.input;
-    inp.oninput=()=>{ag.input=inp.value;inp.style.height="auto";inp.style.height=Math.min(inp.scrollHeight,120)+"px"};
+    inp.oninput=()=>{if(voice.on)voiceStop(true);ag.input=inp.value;inp.style.height="auto";inp.style.height=Math.min(inp.scrollHeight,120)+"px"};
     inp.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("#agForm").requestSubmit()}};
-    $("#agForm").onsubmit=e=>{e.preventDefault();const t=inp.value.trim();if(!t||ag.busy)return;inp.value="";ag.input="";inp.style.height="auto";agSend(t)};
+    $("#agForm").onsubmit=e=>{e.preventDefault();if(voice.on)voiceStop(true);const t=inp.value.trim();if(!t||ag.busy)return;inp.value="";ag.input="";inp.style.height="auto";agSend(t)};
     $("#agConnect").onclick=agConnect;
     if($("#agMic")){$("#agMic").onclick=voiceToggle;$("#agLang").onclick=()=>{voiceStop(true);
       try{localStorage.setItem("mota-voice-lang",voiceLang()==="bn-BD"?"en-US":"bn-BD")}catch(e){}paintMic();toast("Voice: "+VOICE_LANG[voiceLang()][1])};paintMic()}

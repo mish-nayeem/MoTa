@@ -227,25 +227,60 @@ test("gemini: not turned on or out of quota shows a clear status and keeps the m
   await page.waitForSelector(".preview");
   await page.click("#agNo");
 });
-test("voice: the mic hears Bangla or English, sends it to the agent, and the preview shows the expense",async()=>{
-  // a stand-in for the browser's speech recognition: says one sentence in whichever language it was asked for
-  await page.evaluate(()=>{window.SpeechRecognition=class{
-    start(){window.__srLang=this.lang;const t=this.lang==="bn-BD"?"আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো":"spent 120 on tea today";
-      setTimeout(()=>{this.onresult({results:[Object.assign([{transcript:t}],{isFinal:true})]});this.onend()},30)}
-    stop(){}abort(){this.onend()}}});
+test("voice: the mic keeps listening through pauses and nothing is sent until Send; Bangla or English",async()=>{
+  // a stand-in for the browser's speech recognition: each listening session says the next queued words;
+  // __sr.pause() is the browser stopping on its own after a pause
+  await page.evaluate(()=>{window.__sr={n:0,said:[],pause(){const r=this.cur;setTimeout(()=>r.onend&&r.onend(),10)}};
+    window.SpeechRecognition=class{
+      start(){const s=window.__sr;s.n++;s.lang=this.lang;s.cont=this.continuous;s.cur=this;const t=s.said.shift();
+        if(t)setTimeout(()=>this.onresult&&this.onresult({results:t.map(x=>Object.assign([{transcript:x}],{isFinal:true}))}),30)}
+      stop(){setTimeout(()=>this.onend&&this.onend(),10)}abort(){setTimeout(()=>this.onend&&this.onend(),10)}}});
   await page.click("nav button[data-tab=home]");await page.click("nav button[data-tab=agent]");
   await page.waitForSelector("#agMic");
   assert.equal(await page.textContent("#agLang"),"বাং");
+  const sent=()=>page.locator(".msg.user").count(),before=await sent();
+  // some phones repeat the earlier words in each new piece: they are not doubled
+  await page.evaluate(()=>{window.__sr.said=[["আজকে দুপুরের খাবারে","আজকে দুপুরের খাবারে ২৫০ টাকা"],["খরচ হলো"]]});
   await page.click("#agMic");
+  await page.waitForFunction(()=>document.querySelector("#agInput").value==="আজকে দুপুরের খাবারে ২৫০ টাকা");
+  assert.equal(await page.evaluate(()=>[window.__sr.lang,window.__sr.cont]).then(String),"bn-BD,true");
+  // a pause: the browser stops, the app listens again and nothing is sent
+  await page.evaluate(()=>window.__sr.pause());
+  await page.waitForFunction(()=>window.__sr.n===2&&document.querySelector("#agInput").value==="আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো");
+  await page.waitForTimeout(150);
+  assert.equal(await sent(),before);
+  assert.ok(await page.locator("#agMic.rec").count(),"still listening after the pause");
+  await page.click("#agSendBtn");
   await page.waitForSelector(".preview");
-  assert.equal(await page.evaluate(()=>window.__srLang),"bn-BD");
   assert.equal(await page.locator(".msg.user").last().innerText(),"আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো");
+  assert.equal(await page.locator("#agMic.rec").count(),0);
+  assert.equal(await page.inputValue("#agInput"),"");
   assert.match(await page.locator(".preview").innerText(),/৳250/);
   await page.click("#agNo");
+  // English; tapping the mic stops listening and leaves the words in the box to fix, still not sent
   await page.click("#agLang");assert.equal(await page.textContent("#agLang"),"EN");
+  const mid=await sent();
+  await page.evaluate(()=>{window.__sr.said=[["spent 120 on tea"]]});
   await page.click("#agMic");
+  await page.waitForFunction(()=>document.querySelector("#agInput").value==="spent 120 on tea");
+  assert.equal(await page.evaluate(()=>window.__sr.lang),"en-US");
+  await page.click("#agMic");
+  await page.waitForSelector("#agMic:not(.rec)");
+  await page.waitForTimeout(150);
+  assert.equal(await sent(),mid);
+  await page.focus("#agInput");await page.keyboard.type(" today");
+  assert.equal(await page.inputValue("#agInput"),"spent 120 on tea today");
+  // typing while it listens stops it, and the typed words stay
+  await page.evaluate(()=>{window.__sr.said=[["and 40 rickshaw"]]});
+  await page.click("#agMic");
+  await page.waitForFunction(()=>document.querySelector("#agInput").value==="spent 120 on tea today and 40 rickshaw");
+  await page.focus("#agInput");await page.keyboard.press("Backspace");
+  assert.equal(await page.locator("#agMic.rec").count(),0);
+  assert.equal(await page.inputValue("#agInput"),"spent 120 on tea today and 40 ricksha");
+  await page.fill("#agInput","spent 120 on tea today");
+  await page.keyboard.press("Enter");
   await page.waitForFunction(()=>document.querySelector(".preview")&&document.querySelector(".preview").innerText.includes("৳120"));
-  assert.equal(await page.evaluate(()=>window.__srLang),"en-US");
+  assert.equal(await page.locator(".msg.user").last().innerText(),"spent 120 on tea today");
   await page.click("#agNo");
   await page.click("#agLang");   // back to Bangla for whoever comes next
 });
