@@ -970,8 +970,9 @@ test("features: a new user starts with the basics; Choose features adds or remov
   assert.deepEqual(await tiles("Split with others"),["Split bill","Mess & meals","Projects"]);
   await close();
   await p.click("nav button[data-tab=project]");await p.click("#fab");await p.waitForSelector("[data-split=meals]");await close();
-  // remembered after a reload
-  await p.reload();await p.waitForSelector("[data-page=accounts]");
+  // remembered after a reload (which stays on the page you were on)
+  await p.reload();await p.waitForSelector("nav button[data-tab=project][aria-current=page]");
+  await p.click("nav button[data-tab=home]");await p.waitForSelector("[data-page=accounts]");
   assert.deepEqual(await tabs(),["home","earning","expense","loan","project","more"]);
   // the account form offers only the kinds that are on
   await more();await p.click("[data-more='acct:mfs']");await p.waitForSelector("#f-now");

@@ -70,7 +70,7 @@ Two themes; switch with the round half-filled button at the top right (remembere
 
 Fonts: Outfit (Latin), Hind Siliguri (Bangla), Kalam (logo). The History PDF looks the same in either theme.
 
-Back: the phone's Back button (or the back swipe) goes to the page you came from, at the spot you left it. An open form, menu or the Add menu closes first. On Home, the first Back says so and the next one leaves MoTa. A page's own ‹ button works the same way.
+Back: the phone's Back button (or the back swipe) goes to the page you came from, at the spot you left it. An open form, menu or the Add menu closes first. On Home, the first Back says so and the next one leaves MoTa. A page's own ‹ button works the same way, and reloading stays on the page you were on.
 
 Motion: pages slide in from the side you're heading, the active tab and segment pills slide between choices, sheets rise and sink (the row you tapped stays lit underneath), and buttons give under the finger. Tap the open tab again to glide back to the top. Also:
 - **Pages you open** (History, a project, an account) zoom toward you from where you tapped. Page titles spring in letter by letter, and the tab pill leaves a short trail.
