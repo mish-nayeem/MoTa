@@ -1138,6 +1138,72 @@ test("agent memory and coaching: a kind of spending remembered, a savings plan, 
   const rep=d.find(x=>x.id===loan.id).f.repayments.arrayValue.values[0].mapValue.fields;
   assert.equal(str(rep.accountId),bk);
 });
+test("agent extras: bKash kept apart from the main total and back, what counts, a month forecast, everything with a person, a page opened",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  const all=()=>firestoreDocs(uid);
+  const until=async(fn,what)=>{for(let i=0;i<60;i++){const d=await all();if(fn(d))return d;await page.waitForTimeout(100)}assert.fail("timed out waiting for "+what)};
+  const say=async t=>{const n=await page.locator(".msg.agent:not(.typing)").count();await page.fill("#agInput",t);await page.press("#agInput","Enter");
+    await page.waitForFunction(n=>document.querySelectorAll(".msg.agent:not(.typing)").length>n&&!document.querySelector(".msg.typing"),n)};
+  const str=f=>f&&f.stringValue,num=f=>f&&Number(f.integerValue??f.doubleValue);
+  const taka=s=>Number(String(s).replace(/[^\d.]/g,""));
+  const month=await page.evaluate(()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")});
+  Object.assign(SCRIPT,{
+    "bKash e 700 pelam aj":blank({action:"add_earning",amount:700,date:"today",description:"Received",account:"bKash"}),
+    "bKash er hisab main total theke alada koro":blank({action:"set_account_total",account:"bKash",in_main:false}),
+    "bKash e taka receive korle ki amar total change hobe?":blank({action:"query",query_kind:"how_counted",account:"bKash",target_type:"earning"}),
+    "bKash e 300 pelam aj":blank({action:"add_earning",amount:300,date:"today",account:"bKash"}),
+    "mash sheshe koto thakbe?":blank({action:"query",query_kind:"forecast",period:"this_month"}),
+    "Rahul er sathe sob hisab":blank({action:"query",query_kind:"person",person:"Rahul"}),
+    "bKash er page khulo":blank({action:"open_page",page:"accounts",account:"bKash"})});
+  await page.click("nav button[data-tab=agent]");
+  await say("bKash e 700 pelam aj");
+  await page.click("#agOk");
+  let d=await until(d=>d.some(x=>str(x.f.type)==="earning"&&num(x.f.amount)===700&&str(x.f.source)==="ai_agent"),"the bKash earning");
+  const bk=str(d.find(x=>str(x.f.type)==="earning"&&num(x.f.amount)===700).f.accountId);
+  const inBk=t=>d.filter(x=>str(x.f.type)===t&&str(x.f.accountId)===bk&&(str(x.f.date)||"").startsWith(month)).reduce((s,x)=>s+num(x.f.amount),0);
+  const bkIn=inBk("earning"),bkOut=inBk("micro")+inBk("macro");
+  await page.click("nav button[data-tab=home]");
+  const earned0=taka(await page.locator(".fcard.in b").innerText()),spent0=taka(await page.locator(".fcard.out b").innerText());
+  assert.equal(await page.locator(".hero .apartnote").count(),0);
+  // kept apart: Home leaves its earnings and spending out and says so
+  await page.click("nav button[data-tab=agent]");
+  await say("bKash er hisab main total theke alada koro");
+  assert.match(await lastAgentMsg(),/bKash is now kept apart from your main total/);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("mota-apart"))),[bk]);
+  await page.click("nav button[data-tab=home]");
+  await page.waitForSelector(".hero .apartnote:has-text('Not counting bKash')");
+  const p=x=>Math.round(x*100);
+  assert.equal(p(taka(await page.locator(".fcard.in b").innerText())),p(earned0-bkIn));
+  assert.equal(p(taka(await page.locator(".fcard.out b").innerText())),p(spent0-bkOut));
+  await page.click("nav button[data-tab=earning]");
+  await page.waitForSelector(".item:has-text('Received') .pill.apart");
+  // what counts, a preview that says it won't, a forecast and a person, all from the ledger on the device
+  await page.click("nav button[data-tab=agent]");
+  await say("bKash e taka receive korle ki amar total change hobe?");
+  assert.match(await lastAgentMsg(),/^bKash is kept apart from your main total/);
+  await say("bKash e 300 pelam aj");
+  assert.match(await page.locator(".preview").innerText(),/bKash is kept apart from your main total, so this doesn't count in Earned on Home\./);
+  await page.click("#agNo");
+  await say("mash sheshe koto thakbe?");
+  let msg=await lastAgentMsg();
+  assert.match(msg,/So far: earned ৳[\d,.]+, spent/);assert.match(msg,/By the end of|last day/);
+  assert.match(await page.locator(".msg.agent").last().locator(".basis").innerText(),/Not counting bKash/);
+  await say("Rahul er sathe sob hisab");
+  assert.match(await lastAgentMsg(),/^Rahul:\nYou lent ৳500 · all paid back/);
+  // opened on request; its switch counts it again; Back comes back to the chat
+  await say("bKash er page khulo");
+  assert.match(await lastAgentMsg(),/^Opening bKash\./);
+  await page.waitForSelector(".accthead h1:has-text('bKash')");
+  const sw=page.locator("input[data-apart]");
+  assert.equal(await sw.isChecked(),false);
+  await sw.click();
+  await page.waitForSelector(".toast:has-text('bKash counts in the main total')");
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("mota-apart"))),[]);
+  await page.goBack();
+  await page.waitForSelector("#agentRoot");
+  await page.click("nav button[data-tab=home]");
+  await page.waitForFunction(e=>!document.querySelector(".hero .apartnote")&&document.querySelector(".fcard.in b").textContent.replace(/[^\d.]/g,"")==String(e),earned0);
+});
 test("back: goes to the page you came from at the same spot; closes a sheet first; the page's own ‹ button doesn't grow the history; on Home it asks once",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:700}}),p=await ctx.newPage();
   p.on("pageerror",e=>{throw e});

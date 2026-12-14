@@ -339,6 +339,10 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
 .sw:checked::after{transform:translateX(18px);background:var(--on-accent)}
 .sw:disabled{opacity:.6;cursor:default}
 .sw:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+/* an account kept apart from the main total: a tag on its rows, a line under the totals, a switch on its page */
+.pill.apart{margin-left:6px;background:transparent;border-color:var(--line);color:var(--muted)}
+.apartnote{margin:2px 0 0;font-size:12.5px}
+.item.feat.apartsw{grid-template-columns:1fr auto}
 /* accounts */
 .ai{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:var(--tile);box-shadow:var(--raise);color:var(--blue)}
 .ai svg,.acts svg{stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -999,6 +1003,7 @@ html[data-theme="glass"]::before{background:
 [data-theme="glass"] .pill.ok{background:transparent;border-color:rgba(24,112,61,.45)}
 [data-theme="glass"] .pill.v{background:transparent;border-color:rgba(110,95,54,.45)}
 [data-theme="glass"] .pill.line{background:transparent;border-color:var(--line)}
+[data-theme="glass"] .pill.apart{background:transparent;border-color:var(--line);color:var(--muted)}
 [data-theme="glass"] .daytotal,[data-theme="glass"] .cat-h,[data-theme="glass"] .stmt .grp th{background:rgba(24,34,52,.04)}
 [data-theme="glass"] .banner{border-color:rgba(133,84,10,.3)}
 [data-theme="glass"] .col{border-color:rgba(24,34,52,.18)}
@@ -1633,6 +1638,22 @@ function featLock(k){
 function featOn(k){return !!featLock(k)||(k in featPref?!!featPref[k]:k==="agent")}   // the agent starts on; the rest start off
 const anyAcct=()=>ACCT_KINDS.some(featOn);
 function setFeat(k,on){featPref[k]=on;try{localStorage.setItem("mota-features",JSON.stringify(featPref))}catch(e){}}
+/* accounts kept apart from the main total ("bKash alada rakho"): their earnings and expenses don't count in Earned, Spent,
+   Left or budgets. Balances, the account's page and History still show everything. On this device only, like features. */
+let apartIds=[];try{apartIds=(JSON.parse(localStorage.getItem("mota-apart")||"[]")||[]).filter(x=>typeof x==="string")}catch(e){}
+let apartNow=new Set();   // the ones that still exist, worked out on each render
+const apartLive=()=>{apartNow=new Set(apartIds.filter(id=>entries.some(e=>e.id===id&&e.type==="account")));return apartNow};
+function setApart(id,on){apartIds=apartIds.filter(x=>x!==id).concat(on?[id]:[]);try{localStorage.setItem("mota-apart",JSON.stringify(apartIds))}catch(e){}apartLive()}
+const isApart=e=>!!e.accountId&&(e.type==="earning"||e.type==="micro"||e.type==="macro")&&apartNow.has(e.accountId);
+const inMain=e=>!isApart(e);
+const mainEntries=()=>apartNow.size?entries.filter(inMain):entries;
+const apartTag=e=>isApart(e)?`<span class="pill apart" title="Kept apart from the main total">Apart</span>`:"";
+// "Not counting bKash" under a total, when something is kept apart
+function apartLine(list){
+  const names=[...apartNow].map(acctName).filter(Boolean);if(!names.length)return"";
+  const out=list?sum(list.filter(isApart)):0;
+  return `<p class="apartnote muted">Not counting ${esc(names.join(", "))}${out?` · <span class="num">${tk(out)}</span>`:""} · kept apart</p>`;
+}
 
 const TABS=[["home","Home"],["earning","Earning"],["expense","Expense"],["loan","Loan"],["project","Project"],["more","More"],["agent","Agent"]];
 const MORE_PAGES=["accounts","mess","tasks"];   // pages opened from More: the More tab stays lit
@@ -1685,7 +1706,7 @@ function banner(){
 }
 // month "YYYY-MM" moved by k months
 function addMonth(m,k){let[y,mo]=m.split("-").map(Number);mo+=k;while(mo<1){mo+=12;y--}while(mo>12){mo-=12;y++}return y+"-"+String(mo).padStart(2,"0")}
-function monthSums(m){const inM=e=>(e.date||"").startsWith(m);return{earn:sum(ofType("earning").filter(inM)),spent:sum(ofType("micro").filter(inM))+sum(ofType("macro").filter(inM))}}
+function monthSums(m){const inM=e=>(e.date||"").startsWith(m)&&inMain(e);return{earn:sum(ofType("earning").filter(inM)),spent:sum(ofType("micro").filter(inM))+sum(ofType("macro").filter(inM))}}
 // big amount with smaller decimals (৳31,970.50 → ৳31,970<small>.5</small>)
 function tkBig(n){const s=tk(n),i=s.indexOf(".");return i<0?s:s.slice(0,i)+"<small>"+s.slice(i)+"</small>"}
 // one-series trend line, last 6 months; values and month names are in the label and in per-point tooltips
@@ -1705,8 +1726,8 @@ function sparkline(vals,months,label){
 }
 const QA_ICONS={doc:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>'};
 function vHome(){
-  const earn=sum(ofType("earning").filter(inMonth));
-  const micro=sum(ofType("micro").filter(inMonth)),macro=sum(ofType("macro").filter(inMonth));
+  const earn=sum(ofType("earning").filter(inMonth).filter(inMain));
+  const micro=sum(ofType("micro").filter(inMonth).filter(inMain)),macro=sum(ofType("macro").filter(inMonth).filter(inMain));
   const spent=micro+macro,left=earn-spent;
   const owe=sumOpen(ofType("loanIn")),owed=sumOpen(ofType("loanOut"));
   const pct=earn>0?Math.min(100,spent/earn*100):(spent>0?100:0);
@@ -1726,6 +1747,7 @@ function vHome(){
     <div class="big num ${left<0?"neg":""}">${tkBig(left)}</div>
     <div class="bar" role="img" aria-label="Spent ${Math.round(pct)}% of earning"><i style="width:${pct}%"></i></div>
     <div class="row spread muted" style="font-size:13px"><span>Spent <span class="num">${tk(spent)}</span></span><span>Earned <span class="num">${tk(earn)}</span></span></div>
+    ${apartLine()}
   </section>
   <div class="quick">${st.readOnly?"":qa('data-add="earning"',ICONS.earning,"Earning")+qa('data-add="micro"',ICONS.expense,"Expense")+qa('data-pickloan',ICONS.loan,"Loan")}${qa('data-hist="all"',QA_ICONS.doc,"History")}</div>
   ${fv.length?`<div class="favs" role="group" aria-label="Favourites: tap to add again">${fv.map((f,i)=>`<button class="chip" data-fav="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg>${esc(f.desc||FORMS[f.type].title)}${+f.amount>0?` · <span class="num">${tk(+f.amount)}</span>`:""}</button>`).join("")}</div>`:""}
@@ -1754,7 +1776,7 @@ const EDIT_HINT=`<p class="listhint">Tap an entry to edit or delete it</p>`;
 function homePlans(){
   const A=window.MoTaAgent;if(!A)return"";
   const t=today(),due=A.recurringDue(entries,t),soon=A.upcomingList(entries,t,3).filter(x=>x.kind==="recurring"||x.kind==="emi");
-  const budgets=ofType("budget").map(b=>A.budgetStatus(b,entries,t)).sort((a,b)=>b.pct-a.pct);
+  const budgets=ofType("budget").map(b=>A.budgetStatus(b,mainEntries(),t)).sort((a,b)=>b.pct-a.pct);
   const nm=id=>{const a=entries.find(x=>x.id===id&&x.type==="account");return a?a.name:""};
   let h=homeWeek();
   if(due.length||soon.length){
@@ -1774,7 +1796,7 @@ function homePlans(){
 // this week so far against the same days last week, and the kinds of spending that went up the most
 function homeWeek(){
   const A=window.MoTaAgent,t=today();if(!A||st.month!==t.slice(0,7))return"";
-  const w=A.weekInsight(entries,t);if(!w.nowP&&!w.beforeP)return"";
+  const w=A.weekInsight(mainEntries(),t);if(!w.nowP&&!w.beforeP)return"";
   const diff=w.nowP-w.beforeP,pct=w.beforeP?Math.round(Math.abs(diff)*100/w.beforeP):0;
   const head=`<span class="num">${tk(w.nowP/100)}</span> spent in ${w.days===7?"the whole week":w.days+(w.days===1?" day":" days")}`+
     (w.beforeP?` · <span class="num">${tk(w.beforeP/100)}</span> the same days last week${pct?` (${diff>0?"up":"down"} ${pct}%)`:""}`:"");
@@ -1791,7 +1813,7 @@ async function autoRepeats(snap){
   const added=[];
   for(const x of due){
     autoTried.add(x.id);
-    const p=A.recurringDraft(x.rec,x.month,{entries,today:t});if(p.kind!=="preview")continue;
+    const p=A.recurringDraft(x.rec,x.month,{entries,today:t,apart:apartIds});if(p.kind!=="preview")continue;
     const op=A.draftToOp(p.draft,{uid:store.uid||"local",opId:p.opId,now:Date.now()});
     let r;if(await safe(async()=>{r=await recWrite(op)})&&!(r&&r.status==="duplicate"))added.push({id:p.opId,name:x.rec.name,p:p.draft.amount});
   }
@@ -1813,7 +1835,7 @@ async function recMonths(id,fn){
 }
 async function recAdd(key,btn){
   const[id,month]=key.split("|"),r=entries.find(x=>x.id===id&&x.type==="recurring");if(!r)return;
-  const x=A.recurringDraft(r,month,{entries,today:today()});
+  const x=A.recurringDraft(r,month,{entries,today:today(),apart:apartIds});
   if(x.kind!=="preview")return toast(x.text||"Couldn't add it.");
   btn.disabled=true;
   const op=A.draftToOp(x.draft,{uid:store.uid||"local",opId:x.opId,now:Date.now()});
@@ -1831,26 +1853,26 @@ function simpleRow(e){
   const label={earning:"Earning",micro:"Micro",macro:"Macro"}[e.type];
   const sign=e.type==="earning"?"pos":"";
   const sub=e.type==="earning"?(e.party?"From "+e.party:""):e.type==="micro"?(e.expr||""):"";
-  return `<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||label)}</div><div class="s">${esc(sub)} ${sub?"· ":""}<span class="pill">${label}</span></div></div><div class="amt num ${sign}">${e.type==="earning"?"+":""}${tk(+e.amount||0)}</div></button>`;
+  return `<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||label)}</div><div class="s">${esc(sub)} ${sub?"· ":""}<span class="pill">${label}</span>${apartTag(e)}</div></div><div class="amt num ${sign}">${e.type==="earning"?"+":""}${tk(+e.amount||0)}</div></button>`;
 }
 function vEarning(){
   const list=ofType("earning").filter(inMonth).sort(byDateDesc);
-  return `${banner()}<div class="row spread"><h1>Earning</h1><div class="num pos" style="font-size:20px;font-weight:600">${tk(sum(list))}</div></div>
-  ${list.length?`${EDIT_HINT}<div class="list">${list.map(e=>`<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||"Earning")}</div><div class="s">${esc(e.party||"")}</div></div><div class="amt num pos">${tk(+e.amount)}</div></button>`).join("")}</div>`
+  return `${banner()}<div class="row spread"><h1>Earning</h1><div class="num pos" style="font-size:20px;font-weight:600">${tk(sum(list.filter(inMain)))}</div></div>${apartLine(list)}
+  ${list.length?`${EDIT_HINT}<div class="list">${list.map(e=>`<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||"Earning")}</div><div class="s">${esc(e.party||"")}${apartTag(e)}</div></div><div class="amt num pos">${tk(+e.amount)}</div></button>`).join("")}</div>`
   :emptyBox("No earning this month","Salary, freelance payments, anything coming in. Note who it came from.",`<button class="btn" data-add="earning">Add earning</button>`)}`;
 }
 function vExpense(){
   const seg=st.expSeg,list=ofType(seg).filter(inMonth).sort(byDateDesc);
-  const tot=sum(list);
+  const tot=sum(list.filter(inMain));
   let body="";
   if(!list.length)body=emptyBox(seg==="micro"?"No daily spending yet":"No big expenses yet",
     seg==="micro"?"Small everyday costs. Write them like 20+300+40 and the total adds itself.":"Rent, bills, fees — the large fixed costs of the month.",
     `<button class="btn" data-add="${seg}">Add ${seg} expense</button>`);
   else if(seg==="micro"){
     const days={};list.forEach(e=>{(days[e.date]=days[e.date]||[]).push(e)});
-    body=`<div class="list">${Object.keys(days).sort().reverse().map(d=>days[d].map(e=>`<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||"Expense")}</div><div class="s num">${esc(e.expr||"")}</div></div><div class="amt num">${tk(+e.amount)}</div></button>`).join("")+(days[d].length>1?`<div class="daytotal"><span>Day total · ${fmtD(d)}</span><span class="num">${tk(sum(days[d]))}</span></div>`:"")).join("")}</div>`;
-  }else body=`<div class="list">${list.map(e=>`<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||"Expense")}</div></div><div class="amt num">${tk(+e.amount)}</div></button>`).join("")}</div>`;
-  return `${banner()}<div class="row spread"><h1>Expense</h1><div class="num" style="font-size:20px;font-weight:600">${tk(tot)}</div></div>
+    body=`<div class="list">${Object.keys(days).sort().reverse().map(d=>days[d].map(e=>`<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||"Expense")}</div><div class="s"><span class="num">${esc(e.expr||"")}</span>${apartTag(e)}</div></div><div class="amt num">${tk(+e.amount)}</div></button>`).join("")+(days[d].length>1?`<div class="daytotal"><span>Day total · ${fmtD(d)}</span><span class="num">${tk(sum(days[d].filter(inMain)))}</span></div>`:"")).join("")}</div>`;
+  }else body=`<div class="list">${list.map(e=>`<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||"Expense")}</div>${isApart(e)?`<div class="s">${apartTag(e)}</div>`:""}</div><div class="amt num">${tk(+e.amount)}</div></button>`).join("")}</div>`;
+  return `${banner()}<div class="row spread"><h1>Expense</h1><div class="num" style="font-size:20px;font-weight:600">${tk(tot)}</div></div>${apartLine(list)}
   <div class="seg" role="group" aria-label="Expense type"><button data-seg="micro" aria-pressed="${seg==="micro"}">Micro</button><button data-seg="macro" aria-pressed="${seg==="macro"}">Macro</button></div>${list.length?EDIT_HINT:""}${body}`;
 }
 function loanRow(l){
@@ -2158,6 +2180,7 @@ function acctRow(r){
     amt=tk(r.balP/100);cls=r.balP<0?"neg":"";
     sub=a.kind==="savings"&&a.maturity?"Matures "+fmtD(a.maturity):AC.KIND_LABEL[a.kind]===a.name?"":AC.KIND_LABEL[a.kind]||"";
   }
+  if(apartNow.has(a.id))sub+=`<span class="pill apart" title="Kept apart from the main total">Apart</span>`;
   return `<button class="item" data-acct="${esc(a.id)}">${acctIcon(a.kind)}<div class="main"><div class="t">${esc(a.name)}</div><div class="s">${sub}</div></div><div class="amt num ${cls}">${amt}</div></button>`;
 }
 function emiRow(m){
@@ -2221,11 +2244,15 @@ function vAccount(a){
     +(r.nextBill?stat("Next bill",shortD(r.nextBill),"","statement date"):"");
   else stats=stat("Balance",tk(r.balP/100),r.balP<0?"neg":"")+stat("Came in",tk(r.inP/100),"pos")+stat("Went out",tk(r.outP/100))
     +(a.kind==="savings"&&a.maturity?stat("Matures",fmtD(a.maturity)):"");
-  const cardEmis=s.emis.filter(m=>m.entry.cardId===a.id);
+  const cardEmis=s.emis.filter(m=>m.entry.cardId===a.id),on=!apartNow.has(a.id);
+  const sw=`<div class="list"><label class="item feat apartsw"><span class="main"><span class="t">Count in main total</span>
+    <span class="s">${on?"Its earnings and expenses count in Earned, Spent and Left on Home, and in budgets.":"Kept apart: its earnings and expenses don't count in Earned, Spent or Left on Home, or in budgets. Its balance still adds up here."} Saved on this device.</span></span>
+    <input type="checkbox" class="sw" role="switch" data-apart="${esc(a.id)}" ${on?"checked":""} aria-label="Count ${esc(a.name)} in the main total"></label></div>`;
   return `<button class="back" data-acctback>‹ All accounts</button>
   <div class="row spread" style="align-items:center"><div class="accthead">${acctIcon(a.kind)}<div style="min-width:0"><h1>${esc(a.name)}</h1><div class="muted pmeta">${AC.KIND_LABEL[a.kind]||""}</div></div></div>
     ${ro?"":`<button class="btn ghost sm" data-editacct="${esc(a.id)}">Edit</button>`}</div>
   <div class="stats">${stats}</div>
+  ${sw}
   ${ro?"":`<div class="row" style="gap:8px;flex-wrap:wrap">${a.kind==="card"?`<button class="btn sm" data-tr="card:${esc(a.id)}">Pay bill</button><button class="btn ghost sm" data-addemi="${esc(a.id)}">+ EMI on this card</button>`
     :`<button class="btn sm" data-tr="from:${esc(a.id)}">Transfer from here</button>`}</div>`}
   ${cardEmis.length?`<section class="psec"><h2>EMI on this card</h2><div class="list">${cardEmis.map(emiRow).join("")}</div></section>`:""}
@@ -2264,6 +2291,8 @@ function openAccount(existing,kind){
       <div class="field"><label for="f-dueDay">Pay by (day)</label><input id="f-dueDay" name="dueDay" inputmode="numeric" autocomplete="off" value="${esc(existing?.dueDay??"")}" placeholder="1–31, e.g. 25"></div></div>
     <div data-for="card" class="hint muted" style="font-size:12.5px;margin-top:-4px">The statement comes on the bill date each month; pay by the pay-by date. MoTa shows a reminder on Home in the last 7 days.</div>
     <div data-for="savings" class="field"><label for="f-maturity">Matures on (optional)</label><input type="date" id="f-maturity" name="maturity" value="${esc(existing?.maturity||"")}"></div>
+    <div class="list"><label class="item feat apartsw"><span class="main"><span class="t">Count in main total</span><span class="s">Off keeps it apart, like a separate wallet: its earnings and expenses don't count in Earned, Spent or Left on Home. Saved on this device.</span></span>
+      <input type="checkbox" class="sw" role="switch" id="f-main" name="main" ${existing&&apartNow.has(existing.id)?"":"checked"} aria-label="Count in main total"></label></div>
     ${uses?`<div class="hint muted" style="font-size:12.5px">${uses} ${uses===1?"entry uses":"entries use"} this account. If you delete it, they stay but no longer count in any account.</div>`:""}
     <div class="err" id="ferr"></div>
     <div class="row spread">${existing?delBtnHtml("account"):"<span></span>"}<button class="btn" type="submit">${existing?"Save changes":"Save"}</button></div>
@@ -2298,7 +2327,8 @@ function openAccount(existing,kind){
         for(const f of["billDay","dueDay"])if(fd[f].trim()){const d=+fd[f];if(!Number.isInteger(d)||d<1||d>31)return err.textContent="Bill date and pay-by date are days of the month, 1 to 31.";data[f]=d}
       }
       if(k==="savings"&&fd.maturity)data.maturity=fd.maturity;
-      let id;if(await safe(async()=>{id=await store.put(existing?.id,data)})){closeSheet();toast(existing?"Saved":"Account added",{ok:true});
+      let id;if(await safe(async()=>{id=await store.put(existing?.id,data)})){const aid=existing?existing.id:id;if(aid&&apartIds.includes(aid)!==!fd.main){setApart(aid,!fd.main);render()}
+        closeSheet();toast(existing?"Saved":"Account added",{ok:true});
         if(!existing&&st.tab==="accounts"&&!st.account){const el=document.getElementById("k-"+k);if(el)el.scrollIntoView({block:"start"})}}
     };
   });
@@ -2684,7 +2714,7 @@ function render(){
   if(!st.ready){v.innerHTML=SKELETON;st.skel=true;$("#fab").hidden=true;return}
   const first=st.skel;st.skel=false;if(!first)v.classList.remove("reveal");   // the rise-in is only for the first page after loading
   if({agent:!featOn("agent"),mess:!featOn("mess"),accounts:!anyAcct()&&!featOn("emi")}[st.tab]){st.tab="home";st.project=null;st.account=null;renderTabs()}
-  navSync(slide);
+  navSync(slide);apartLive();
   if(st.tab==="agent"){$("#fab").hidden=true;renderAgent();if(first)revealView(v);if(slide||first)kinetic(v.querySelector("h1"));return slideIn(v,slide)}
   voiceStop(true);
   v.innerHTML={home:vHome,earning:vEarning,expense:vExpense,loan:vLoan,project:vProjects,mess:vMess,tasks:vTasks,history:vHistory,accounts:vAccounts}[st.tab]();
@@ -2750,6 +2780,8 @@ $("#view").addEventListener("click",e=>{
 $("#view").addEventListener("toggle",e=>{if(e.target.id==="projGuide")st.projGuide=e.target.open},true);
 $("#view").addEventListener("change",e=>{
   if(e.target.id==="mealDate"){st.mealDate=e.target.value||today();render();return}
+  if(e.target.dataset.apart){const id=e.target.dataset.apart,on=e.target.checked;setApart(id,!on);render();
+    toast(on?acctName(id)+" counts in the main total":acctName(id)+" kept apart from the main total");return}
   if(e.target.id==="h-from"||e.target.id==="h-to"){st.hist[e.target.id==="h-from"?"from":"to"]=e.target.value;render()}
 });
 $("#fab").onclick=()=>{const ty=$("#fab").dataset.type;if(ty!=="pick")sheetFrom={r:$("#fab").getBoundingClientRect(),t:performance.now()};if(ty==="pick")openDial();else if(ty==="account")openAccount();else if(ty==="emi")openEmi();else if(ty==="mess")openForm("project",null,{split:"meals"});else if(ty==="item")openItem(entries.find(x=>x.id===st.project),-1);else openForm(ty)};
@@ -3136,11 +3168,12 @@ function agApply(intent,text,prev){
     const left=ag.smsQ.length;ag.smsQ=[];
     if(prev){ag.pending=null;agSay("Cancelled. Nothing was saved."+(left?" The other "+left+" SMS "+(left===1?"is":"are")+" skipped too.":""))}else agSay("There's nothing to cancel.");return;
   }
-  const isQuery=["query","help"].includes(intent.action);
+  // a question, opening a page or keeping an account apart leaves the draft being worked on as it was
+  const isQuery=["query","help","open_page"].includes(intent.action);
   const same=prev&&prev.intent.action===intent.action&&!isQuery;
   const p=same?Object.assign({},prev,{intent:A.mergeIntent(prev.intent,intent),texts:prev.texts.concat([text])})
     :{intent,texts:[text],extras:{confirmedDates:[]},from:ag.msgs.length-1,opId:null};
-  agPlan(p,isQuery?prev:null);
+  agPlan(p,isQuery||(intent.action==="set_account_total"&&!same)?prev:null);
 }
 /* SMS: one at a time. Each is planned like a chat message (preview, then Confirm); the next one starts when
    this one is saved, cancelled or needs nothing. */
@@ -3150,7 +3183,7 @@ function agSmsStart(list){
   agSmsOne(list[0]);
 }
 function agSmsOne(s){
-  const r=A.fromSms(s,{entries,today:today()});
+  const r=A.fromSms(s,{entries,today:today(),apart:apartIds});
   if(r.answer){agSay(r.answer);return agSmsNext()}
   agPlan({intent:r.intent,texts:[s.raw],extras:r.extras,from:ag.msgs.length-1,opId:r.opId});
   if(!ag.pending)agSmsNext();
@@ -3173,9 +3206,14 @@ function agSmsFollow(p,value){
   if(!ag.pending)agSmsNext();
 }
 function agPlan(p,keep){
-  const r=A.plan(p.intent,Object.assign({entries,today:today(),texts:p.texts},p.extras));
+  const r=A.plan(p.intent,Object.assign({entries,today:today(),texts:p.texts,apart:apartIds},p.extras));
   if(r.kind==="cancel"){ag.pending=null;agSay("Cancelled. Nothing was saved.");return}
-  if(r.kind==="answer"){ag.pending=keep||null;agSay(r.text,{basis:r.basis});return}
+  if(r.kind==="answer"){ag.pending=keep||null;
+    const off=r.nav&&agNavOff(r.nav);if(off){agSay(off);return}
+    if(r.apply&&r.apply.apart)setApart(r.apply.apart.id,r.apply.apart.on);   // a setting on this device, not an entry
+    agSay(r.text,{basis:r.basis});
+    if(r.nav)agOpen(r.nav);
+    return}
   if(r.loanId)p.extras.loanId=r.loanId;
   if(r.extras)Object.assign(p.extras,r.extras); // e.g. the account, mess or entry a question is about
   if(r.kind==="ask"){ag.pending=Object.assign(p,{stage:"ask",field:r.field,choices:r.choices,draft:null});agSay(r.question);return}
@@ -3185,6 +3223,24 @@ function agPlan(p,keep){
   agSay(agIsDelete(d)?"Here's what I'll delete. Check it, then confirm.":d.type==="edit"||d.type==="bulk"?"Here's the change. Check it, then confirm.":"Here's what I'll save. Check it, then confirm.");
 }
 const agIsDelete=d=>d.type==="delete"||d.type==="bulk"&&d.mode==="delete";
+// "expense page khulo": a page the agent opens, unless that feature is turned off
+function agNavOff(n){
+  const off=n.tab==="mess"&&!featOn("mess")?"Mess":n.tab==="accounts"&&!anyAcct()&&!featOn("emi")?"Accounts":"";
+  return off?off+" is turned off. Turn it on in More → Choose features, and I'll open it.":"";
+}
+function agOpen(n){
+  // the reply shows first; then the page opens, and Back comes back here
+  setTimeout(()=>{
+    if(st.tab!=="agent")return;
+    go(PAGE_ORDER.indexOf(n.tab)<PAGE_ORDER.indexOf(st.tab)?"back":"next");
+    st.tab=n.tab;st.project=n.project||null;st.account=n.account||null;
+    if(n.month)st.month=n.month;
+    if(n.seg)st.expSeg=n.seg;
+    if(n.loanSeg)st.loanSeg=n.loanSeg;
+    if(n.hist)Object.assign(st.hist,{period:n.hist.period,from:n.hist.from||"",to:n.hist.to||""});
+    window.scrollTo(0,0);render();
+  },motionOff()?0:450);
+}
 function agChoose(value,label){
   const p=ag.pending;if(!p||p.stage!=="ask"||ag.busy)return;
   ag.msgs.push({role:"user",text:label});
@@ -3211,6 +3267,7 @@ function agChoose(value,label){
   else if(f==="months")T.months=num;
   else if(f==="day")T.day=num;
   else if(f==="amount"&&value==="full")set({repay_full:true});
+  else if(f==="in_main")set({in_main:value==="true"});
   else if(f==="amount"&&value==="due")T.payDue=true;
   else if(["expense_kind","category","person","to_person","account_kind","target_type","recurring_type","paid_by"].includes(f))set({[f]:value});
   agPlan(p);agSave();renderAgent();
@@ -3458,7 +3515,7 @@ function renderAgent(){
   let html=ag.msgs.map(m=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}">${okText(m)}${m.basis?`<span class="basis">${esc(m.basis)}</span>`:""}</div>`).join("");
   if(!ag.msgs.length)html=`<div class="card empty"><div class="h">Tell me what happened</div><div>Add, change or delete anything, one at a time or many at once: money, accounts, transfers, EMIs, projects and your mess. Set budgets and monthly bills, and ask about any of it. Write in Bangla, Banglish or English${getSR()?", or tap the mic and say it":""}, or paste an SMS from bKash, Nagad, Rocket or your bank. I'll show a preview before anything is saved.</div>
     <div>${moreLink(DOCS+"AGENT.md","How the agent works")}</div>
-    <div class="examples">${["আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো","aj bhat 120, rickshaw 40, cha 20","Food e mash e 5000 budget","proti mash er 1 tarikh e basa bhara 8000","kothay beshi khoroch holo?","6 mash e 50000 takar phone kinte chai, kivabe save korbo?","help"].map(x=>`<button class="chip" data-example="${esc(x)}">${esc(x)}</button>`).join("")}<button class="chip" data-paste>Paste a bKash, Nagad or bank SMS</button></div></div>`;
+    <div class="examples">${["আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো","aj bhat 120, rickshaw 40, cha 20","Food e mash e 5000 budget","proti mash er 1 tarikh e basa bhara 8000","kothay beshi khoroch holo?","mash sheshe koto thakbe?","6 mash e 50000 takar phone kinte chai, kivabe save korbo?","help"].map(x=>`<button class="chip" data-example="${esc(x)}">${esc(x)}</button>`).join("")}<button class="chip" data-paste>Paste a bKash, Nagad or bank SMS</button></div></div>`;
   if(p&&p.stage==="ask"&&p.choices&&p.choices.length)html+=`<div class="chips">${p.choices.map(c=>`<button class="chip" data-choice="${esc(c.value)}">${esc(c.label)}</button>`).join("")}</div>`;
   if(p&&(p.stage==="preview"||p.stage==="saving")){
     const d=p.draft,del=agIsDelete(d),editable=AG_EDITABLE.includes(d.type);

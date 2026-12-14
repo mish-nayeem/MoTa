@@ -163,8 +163,6 @@ All existing kinds of entries still pass, as tested in `tests/rules.test.js`.
 
 ## What the agent can do
 
-| You say | It does |
-|---|---|
 The agent can add, change and delete everything in MoTa. Every change shows a preview first and is saved only when you confirm.
 
 | You say | It does |
@@ -207,6 +205,11 @@ The agent can add, change and delete everything in MoTa. Every change shows a pr
 | "আমি আগামী ৬ মাসে ৫০,০০০ টাকার একটা বাইক কিনতে চাই, কীভাবে সেভ করব?", "1 bochore 120000 jomate chai" | A savings plan from your last 3 full months: what you earn and spend on average, what you need to put aside each month, and how much less to spend on which kinds (fun, shopping and eating out first; rent, bills, health and education stay). If the goal can't be reached in time, it says how many months it would take |
 | "Bashundhara te 3000 shopping korlam", "Bashundhara er sob khoroch Fun e dhoro" | Saves the kind of spending with the expense, or changes it on one or many. Next time the same place is mentioned, that kind is used |
 | "budget er ki obostha?", "samne ki ki dite hobe?" | Shows each budget this month, or what's due soon: repeats, EMIs, loans to return and card bills |
+| "bKash er hisab main total theke alada koro", "bKash abar main total e rakho" | Keeps an account apart from the main total: its earnings and expenses no longer count in Earned, Spent and Left on Home, in budgets or in the agent's answers about your month. The reply shows how this month's numbers change. Its balance, its page and History still show everything, and moving money to or from it (cash out, send money) is still a transfer. It's a setting on this device, like Choose features, and also a *Count in main total* switch on the account's page and in its form |
+| "bKash e taka receive korle ki total change hobe?", "dhar deya taka ferot pele total bade?" | Says whether that changes the main total, for one account or one kind of money (earning, expense, loan, transfer, project cost, EMI), with this month's numbers |
+| "ei vabe khoroch korle mash sheshe koto thakbe?" | Where the month is heading: earned and spent so far, the daily pace of micro spending (last month's in the first week), monthly repeats still to come, what's left at the end, and the most you can spend a day without going below zero |
+| "Rahim er sathe amar sob hisab" | Everything with one person: loans both ways (what's left, overdue days), money they paid you, expenses that name them, their share in projects and the mess, and who owes whom in all. An exact name wins over a longer one ("Rahim" leaves out "Rahim Uddin") |
+| "bKash er page khulo", "last month er macro khoroch dekhao", "3 mash er history" | Opens that page (Home, Earning, Expense, Loan, Projects, Mess, Accounts or History), an account, a project or the mess, for a month or a period. Back comes back to the chat |
 | "cancel", "thak" | Drops the current draft |
 
 To find an entry to change or delete, say what it was (a word from it, a name), its date or its amount. If several fit, it lists the newest six to pick from. To change or delete many at once, say which ones (a period, a date, an amount or a word); "delete everything" with nothing to narrow it down is refused.
@@ -260,6 +263,8 @@ An entry added from a monthly repeat gets an id made from the repeat and the mon
 
 Every entry the agent makes (and each project cost or payment it adds) also stores `source: "ai_agent"`, `operationId` and `createdBy` (your uid). A transfer's fee entry doesn't, because its id is the transfer's id + `_fee`. Changes and deletes keep the entry as it was otherwise; they add no stamp. Your message text is never stored in Firestore.
 
+**Kept apart** (an account left out of the main total) is not stored in Firestore: it's a list of account ids in this browser's `localStorage` (`mota-apart`), sent to the planner as `ctx.apart`. So no rules change; set it on each device you use.
+
 **Migration:** none needed. All new fields are optional and old entries work as before.
 **Rollback:** deploy the previous `index.html` and the earlier simple rules. Agent-made entries stay valid normal entries. Older app versions ignore `projectId`, `repayments` and the audit fields. Note that an older version shows a partly repaid loan at its full amount.
 
@@ -305,7 +310,7 @@ Every entry the agent makes (and each project cost or payment it adds) also stor
 
 ```bash
 npm install
-npm test                 # 117 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts
+npm test                 # 126 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages
 npm run test:firebase    # 40 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 

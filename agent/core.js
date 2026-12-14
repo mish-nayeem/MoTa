@@ -67,13 +67,16 @@ function resolveDate(tok,texts,today){
 /* ---------- intent schema (AI-003) ---------- */
 const ACTIONS=["add_earning","add_expense","add_loan_given","add_loan_taken","loan_repayment","add_project_cost","add_project_income",
   "add_transfer","add_account","set_balance","add_emi","add_project","add_meals","add_payment","mess_next_month","edit_entry","delete_entry",
-  "add_many","set_budget","add_recurring","bulk_edit","bulk_delete",
+  "add_many","set_budget","add_recurring","bulk_edit","bulk_delete","set_account_total","open_page",
   "query","cancel","help","unsupported"];
 const MORE_ACTIONS=["add_transfer","add_account","set_balance","add_emi","add_project","add_meals","add_payment","mess_next_month","edit_entry","delete_entry",
   "set_budget","add_recurring","bulk_edit","bulk_delete"];
 const PERIODS=["today","yesterday","this_week","last_week","this_month","last_month","last_3_months","last_6_months","this_year","all","custom"];
 const UNSUPPORTED=["task","receivable","bulk","other"];
-const QUERY_KINDS=["summary","money_left","loans","project_profit","balances","emis","project_status","list","top_spending","compare","budget","upcoming","savings_plan"];
+const QUERY_KINDS=["summary","money_left","loans","project_profit","balances","emis","project_status","list","top_spending","compare","budget","upcoming","savings_plan",
+  "how_counted","forecast","person"];
+// pages the agent can open ("expense page khulo", "bKash er page dekhao")
+const PAGES=["home","earning","expense","loan","project","mess","accounts","history"];
 const TARGET_KINDS=["earning","expense","loan","project_cost","transfer","emi","account","project","budget","recurring"];
 // what one line of a message with several entries can be ("lunch 120, rickshaw 40, Rahim ke 1000 dhar")
 const ITEM_ACTIONS=["add_expense","add_earning","add_loan_given","add_loan_taken","loan_repayment","add_project_cost","add_project_income","add_transfer"];
@@ -127,6 +130,8 @@ const FIELDS={
   target_date:{type:"string",max:20},
   target_amount:{type:"number"},
   query_kind:{enum:QUERY_KINDS},
+  in_main:{type:"boolean"},
+  page:{enum:PAGES},
   period:{enum:PERIODS},
   period_from:{type:"string",max:10},
   period_to:{type:"string",max:10},
@@ -229,7 +234,8 @@ const Q={
   day:"Which day of the month? (মাসের কত তারিখে?)",
   recurring_type:"Is this money you pay every month, or money you get?",
   rec_name:"What is it for? Like House rent, Wi-Fi or Salary.",
-  paid_by:"Who paid for these? (কে দিয়েছিল?)"
+  paid_by:"Who paid for these? (কে দিয়েছিল?)",
+  in_main:"Should it count in your main total?"
 };
 const dateChoices=today=>[{label:"Today",value:today},{label:"Yesterday",value:addDays(today,-1)}];
 const ask=(intent,field,extra)=>Object.assign({kind:"ask",field,question:Q[field],choices:[],intent},extra||{});
@@ -254,6 +260,10 @@ const HELP_TEXT=["I can add, change and delete anything in MoTa. I always show a
   "• Saving for something: \"6 mash e 50000 takar bike kinte chai, kivabe save korbo?\"",
   "• Change or delete one entry: \"gotokal er lunch 250 na, 200 hobe\", \"Rahim er loan ta delete koro\"",
   "• Change or delete many: \"gotokal er sob micro ke macro koro\", \"ei mash er sob Uber Cox trip e dao, Nayeem dise\"",
+  "• Keep an account out of your main total: \"bKash alada rakho\". Ask what counts: \"bKash e taka ashle total bodlabe?\", \"loan ferot pele total bade?\"",
+  "• Where the month is heading: \"mash sheshe koto thakbe?\"",
+  "• Everything with one person: \"Rahim er sathe sob hisab\"",
+  "• Open a page: \"bKash er page khulo\", \"last month er expense dekhao\"",
   "• Questions: \"ei mashe koto khoroch?\", \"kothay beshi khoroch holo?\", \"last month er sathe compare koro\", \"Foodpanda te 3 mash e koto gese?\", \"bKash e koto ache?\", \"ke koto pabe?\", \"samne ki ki dite hobe?\""].join("\n");
 
 // which account money came into or went out of: the one the user named, or the one they picked
@@ -296,6 +306,8 @@ function plan(intent,ctx){
   if(a==="help")return{kind:"answer",text:HELP_TEXT};
   if(a==="unsupported")return{kind:"answer",text:UNSUPPORTED_TEXT[intent.unsupported_kind]||UNSUPPORTED_TEXT.other};
   if(a==="add_many")return planMany(intent,ctx);
+  if(a==="set_account_total")return planApart(intent,ctx);
+  if(a==="open_page")return planOpen(intent,ctx);
   if(a==="query"){
     const k=intent.query_kind;
     if(k==="project_profit"||k==="project_status"){
@@ -410,6 +422,10 @@ function preview(draft,ctx){
   if(ctx.sms)smsCheck(draft,ctx);
   if(!ctx.noBudget&&["micro","macro","batch"].includes(draft.type))budgetCheck(draft,ctx);
   if(!draft.recurring)linkRecurring(draft,ctx);
+  // money into or out of an account the user keeps apart: say so before it's saved
+  const ap=apartOf(ctx),apart=(draft.type==="batch"?draft.items:[draft]).filter(x=>isApartIn(x,ap));
+  if(apart.length){const nm=andList([...new Set(apart.map(x=>nameOf(ctx.entries,x.accountId)))]);
+    draft.warnings.push(nm+(apart.length>1||/ and /.test(nm)?" are":" is")+" kept apart from your main total, so "+(apart.length>1?"these don't":"this doesn't")+" count in "+(apart.every(x=>x.type==="earning")?"Earned":apart.every(x=>x.type!=="earning")?"Spent":"Earned or Spent")+" on Home.")}
   return{kind:"preview",draft};
 }
 
@@ -923,11 +939,11 @@ function budgetStatus(b,entries,today){
 }
 // this month's budgets that the new expenses count against, before and after them
 function budgetRows(list,ctx){
-  const m=ctx.today.slice(0,7),out=[];
+  const m=ctx.today.slice(0,7),out=[],ap=apartOf(ctx),main=mainOnly(ctx.entries,ctx);
   for(const b of ctx.entries.filter(e=>e.type==="budget")){
-    const add=list.filter(x=>(x.date||"").slice(0,7)===m&&budgetHits(b.name,x)).reduce((t,x)=>t+x.amount,0);
+    const add=list.filter(x=>(x.date||"").slice(0,7)===m&&budgetHits(b.name,x)&&!(x.accountId&&ap.has(x.accountId))).reduce((t,x)=>t+x.amount,0);
     if(!add)continue;
-    const st=budgetStatus(b,ctx.entries,ctx.today);
+    const st=budgetStatus(b,main,ctx.today);
     out.push({name:b.name,limitP:st.limitP,beforeP:st.spentP,afterP:st.spentP+add});
   }
   return out;
@@ -1598,7 +1614,7 @@ function savingsPlan(q,ctx){
       L.push(can>0?(cuts.length?"Even with these cuts":"At this rate")+" you'd save about "+fmtTk(can)+" a month, so plan for "+Math.ceil(goalP/can)+" months instead (by "+by_(Math.ceil(goalP/can))+"), or a smaller goal."
         :"Right now you spend more than you earn, so the first step is bringing spending under "+fmtTk(earnP)+" a month.")}
   }
-  const ac=getAC().summarize(entries,today);
+  const ac=getAC().summarize(ctx.allEntries||entries,today);
   if(ac.rows.length&&ac.spendP>0)L.push("You also have "+fmtTk(ac.spendP)+" in cash, mobile banking and bank now. Using part of it gets you there sooner.");
   if(cuts.length)L.push("Tip: say \""+cuts[0].c+" e mash e "+Math.round((cuts[0].have-cuts[0].cut)/100)+" budget\" and MoTa warns you before you go over.");
   return{text:L.join("\n"),basis:"From your earnings and expenses in "+base.map(monthName).join(", ")+". Worked out on your phone from your entries; the AI only read your question. Loans, transfers and EMIs aren't counted."};
@@ -1613,7 +1629,167 @@ function weekInsight(entries,today){
     else if(y<20000&&x>=100000)up.push({cat:c,nowP:x,beforeP:y,pct:null})}
   return{from,days:Math.round((Date.parse(today)-Date.parse(from))/864e5)+1,nowP:sumPoisha(now),beforeP:sumPoisha(before),up:up.sort((p,q)=>(q.nowP-q.beforeP)-(p.nowP-p.beforeP)).slice(0,2)};
 }
+/* ---------- accounts kept apart from the main total ("bKash alada rakho") ----------
+   A setting on the user's device; the app sends the ids in ctx.apart. Their earnings and expenses don't count in
+   Earned, Spent or Left, budgets or the month's answers. Their balances, their pages and History still show everything. */
+function apartOf(ctx){const ids=(ctx&&ctx.apart)||[],ents=(ctx&&ctx.entries)||[];return new Set(ids.filter(id=>ents.some(e=>e.id===id&&e.type==="account")))}
+const isApartIn=(e,set)=>!!e.accountId&&set.has(e.accountId)&&(e.type==="earning"||e.type==="micro"||e.type==="macro");
+function mainOnly(entries,ctx){const s=apartOf(ctx);return s.size?entries.filter(e=>!isApartIn(e,s)):entries}
+const andList=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a[a.length-1];
+const apartNames=ctx=>[...apartOf(ctx)].map(id=>nameOf(ctx.entries,id)).filter(Boolean);
+const apartNote=ctx=>{const n=apartNames(ctx);return n.length?" Not counting "+andList(n)+" (kept apart from your main total).":""};
+function monthTotals(entries,m){
+  const of=t=>sumPoisha(entries.filter(e=>e.type===t&&(e.date||"").slice(0,7)===m));
+  const earnP=of("earning"),microP=of("micro"),macroP=of("macro");
+  return{earnP,microP,macroP,spentP:microP+macroP,leftP:earnP-microP-macroP};
+}
+function planApart(intent,ctx){
+  const{entries,today}=ctx,accts=entries.filter(e=>e.type==="account");
+  if(!accts.length)return{kind:"answer",text:"You have no accounts yet. Add one first, like \"bKash account khulo, 5000 ache\". Then I can keep it apart from your main total."};
+  let acc=ctx.accountId?accts.find(a=>a.id===ctx.accountId)||null:null;
+  if(!acc){
+    const r=resolveAccount(entries,intent.account);
+    if(r.status==="one")acc=r.item;
+    else return ask(intent,"account",{question:r.status==="none"&&intent.account?"There's no account called “"+intent.account+"”. Which one?":"Which account?",choices:acctChoices(r.status==="many"?r.matches:accts)});
+  }
+  const ap=apartOf(ctx),now=!ap.has(acc.id),want=intent.in_main;
+  if(typeof want!=="boolean")return ask(intent,"in_main",{question:now?acc.name+" counts in your main total now (Earned, Spent and Left on Home). Keep it apart?":acc.name+" is kept apart from your main total now. Count it again?",
+    choices:now?[{label:"Keep it apart",value:"false"},{label:"Leave it counted",value:"true"}]:[{label:"Count it again",value:"true"},{label:"Keep it apart",value:"false"}],extras:{accountId:acc.id}});
+  const undo="\""+acc.name+(now?" alada rakho":" main total e rakho")+"\"";
+  if(want===now)return{kind:"answer",text:acc.name+(now?" already counts in your main total.":" is already kept apart from your main total.")+" To change it, say "+undo+" or use the switch on its page."};
+  const next=[...ap].filter(id=>id!==acc.id).concat(want?[]:[acc.id]),m=today.slice(0,7);
+  const b=monthTotals(mainOnly(entries,ctx),m),a=monthTotals(mainOnly(entries,Object.assign({},ctx,{apart:next})),m);
+  const L=[want?acc.name+" counts in your main total again.":acc.name+" is now kept apart from your main total.",
+    want?"Its earnings and expenses count in Earned, Spent and Left on Home, in budgets and in my answers about your month."
+      :"Its earnings and expenses no longer count in Earned, Spent and Left on Home, in budgets or in my answers about your month. Its balance is still kept, and its entries still show on its page and in History."];
+  if(b.earnP!==a.earnP||b.spentP!==a.spentP)L.push(monthName(m)+": earned "+fmtTk(b.earnP)+" → "+fmtTk(a.earnP)+", spent "+fmtTk(b.spentP)+" → "+fmtTk(a.spentP)+", left "+sign(b.leftP)+" → "+sign(a.leftP)+".");
+  if(!want)L.push("Moving money between "+acc.name+" and your other accounts (cash out, send money) still isn't earning or spending.");
+  L.push("To undo, say \""+acc.name+(want?" alada rakho":" main total e rakho")+"\" or use the switch on its page.");
+  return{kind:"answer",text:L.join("\n"),apply:{apart:{id:acc.id,name:acc.name,on:!want}},basis:"A setting on this device only, like your feature choices. No entry was changed."};
+}
+/* ---------- "does this change my total?": the rules Home uses, for the user's own accounts ---------- */
+const COUNT_RULES={
+  earning:"• An earning (salary, money you receive) adds to Earned, so Left goes up. A bKash or Nagad “received” SMS is saved as an earning.",
+  expense:"• An expense adds to Spent, so Left goes down.",
+  loan:"• A loan you give or take, and money paid back on it, doesn't change Earned, Spent or Left. It changes the account's balance and Owed to you or You owe.",
+  transfer:"• A transfer (cash out, cash in, bank → bKash, paying a card bill) only moves your own money, so the totals stay the same. Only its fee counts as Spent.",
+  project_cost:"• Project and mess costs stay in the project; they don't count in your month.",
+  emi:"• An EMI installment adds to the card's due, not to Spent.",
+  budget:"• Budgets count this month's expenses, the same ones as Spent.",
+  recurring:"• A monthly repeat counts once it's added for that month, as an earning or an expense."
+};
+function howCounted(q,ctx){
+  const{entries,today}=ctx,ap=apartOf(ctx),m=today.slice(0,7),L=[];
+  let acc=null;
+  if(q.account){const r=resolveAccount(entries,q.account);
+    if(r.status==="one")acc=r.item;
+    else return{text:r.status==="many"?"Which account? "+r.matches.map(a=>a.name).join(", ")+".":"There's no account called “"+q.account+"”."}}
+  if(acc){
+    const apart=ap.has(acc.id),t=monthTotals(entries.filter(e=>e.accountId===acc.id),m);
+    L.push(apart?acc.name+" is kept apart from your main total. Money that comes into it or goes out of it doesn't change Earned, Spent or Left on Home."
+      :acc.name+" counts in your main total. An earning into it adds to Earned and spending from it adds to Spent, the same as cash.");
+    if(t.earnP||t.spentP)L.push(monthName(m)+" in "+acc.name+": earned "+fmtTk(t.earnP)+", spent "+fmtTk(t.spentP)+(apart?" (not counted).":" (counted)."));
+    L.push(apart?"To count it again, say \""+acc.name+" main total e rakho\".":"To keep it apart, say \""+acc.name+" alada rakho\".");
+  }else if(ap.size)L.push("Kept apart from your main total: "+andList(apartNames(ctx))+".");
+  const key=q.target_type&&COUNT_RULES[q.target_type]?q.target_type:null;
+  const keys=key?[key]:acc?["earning","expense","loan","transfer"]:["earning","expense","loan","transfer","project_cost","emi"];
+  L.push(acc||key?"How it counts:":"What changes your main total (Earned, Spent, Left on Home):",...keys.map(k=>COUNT_RULES[k]));
+  const t=monthTotals(mainOnly(entries,ctx),m);
+  L.push(monthName(m)+" so far: earned "+fmtTk(t.earnP)+", spent "+fmtTk(t.spentP)+", left "+sign(t.leftP)+".");
+  return{text:L.join("\n"),basis:"The rules MoTa uses for the totals on Home, with this month's entries by date."+apartNote(ctx)};
+}
+/* ---------- where this month is heading: today's pace plus the repeats still to come ---------- */
+function forecast(q,ctx){
+  const{today}=ctx,entries=mainOnly(ctx.entries,ctx),ap=apartOf(ctx),m=today.slice(0,7),D=monthDays(m),d=+today.slice(8,10),rest=D-d;
+  const t=monthTotals(entries,m),micro=entries.filter(e=>e.type==="micro"&&(e.date||"").slice(0,7)===m&&e.date<=today);
+  // small daily costs set the pace; in the first week last month's pace is steadier
+  const taka=p=>Math.round(p/100)*100;
+  let pace=taka(sumPoisha(micro)/d),from="";
+  if(d<7){const pm=shiftMonth(m,-1),p=sumPoisha(entries.filter(e=>e.type==="micro"&&(e.date||"").slice(0,7)===pm));if(p){pace=taka(p/monthDays(pm));from=monthName(pm)}}
+  // monthly repeats not added or skipped yet this month (rent, Wi-Fi, salary)
+  const reps=ctx.entries.filter(r=>r.type==="recurring"&&!(r.accountId&&ap.has(r.accountId))).map(r=>({r,date:dueIn(m,+r.day),p:entryPoisha(r)}))
+    .filter(x=>x.date>=(x.r.date||"")&&!(x.r.done||[]).includes(m)&&!ctx.entries.some(e=>e.id===occId(x.r,m))).sort((a,b)=>a.date.localeCompare(b.date));
+  const repOut=reps.filter(x=>x.r.entryType!=="earning").reduce((s,x)=>s+x.p,0),repIn=reps.filter(x=>x.r.entryType==="earning").reduce((s,x)=>s+x.p,0);
+  if(!t.earnP&&!t.spentP&&!reps.length&&!pace)return{text:"I need some of "+monthName(m)+"'s earnings and expenses to see where the month is heading. Add them and ask again."};
+  const more=pace*rest,spendEnd=t.spentP+more+repOut,earnEnd=t.earnP+repIn,leftEnd=earnEnd-spendEnd;
+  const L=[monthName(m)+(rest?", "+rest+" day"+(rest===1?"":"s")+" to go:":", last day:"),
+    "So far: earned "+fmtTk(t.earnP)+", spent "+fmtTk(t.spentP)+" (micro "+fmtTk(t.microP)+", macro "+fmtTk(t.macroP)+"), left "+sign(t.leftP)+"."];
+  if(rest&&pace)L.push("Daily spending: about "+fmtTk(pace)+" a day"+(from?" (from "+from+")":"")+", so about "+fmtTk(more)+" more by the "+ordinal(D)+".");
+  if(reps.length)L.push("Still to come this month:",...reps.map(x=>"• "+shortDay(x.date)+" · "+(x.r.name||"Repeat")+" "+(x.r.entryType==="earning"?"+":"−")+fmtTk(x.p)+(x.date<=today?" (due now)":"")));
+  if(rest||reps.length){
+    L.push("By the end of "+MONTH_NAMES[+m.slice(5)-1]+": earned about "+fmtTk(earnEnd)+", spent about "+fmtTk(spendEnd)+", so "+(leftEnd>=0?"about "+fmtTk(leftEnd)+" left.":"about "+fmtTk(-leftEnd)+" more spent than earned."));
+    if(rest){const room=earnEnd-t.spentP-repOut,day=Math.floor(Math.max(0,room)/rest/100)*100;
+      L.push(room<=0?"Even with no more daily spending, this month spends more than it earns.":leftEnd<0?"To not go below zero, keep daily spending under "+fmtTk(day)+" for the rest of the month."
+        :"You can spend up to about "+fmtTk(day)+" a day and still not go below zero.")}
+  }
+  return{text:L.join("\n"),basis:"Worked out on your phone: micro spending so far ÷ "+(from?monthDays(shiftMonth(m,-1))+" days of "+from:d+" day"+(d===1?"":"s"))+" × "+rest+" days left, plus monthly repeats not yet added. Macro costs count only when written or set to repeat. Loans, transfers, EMIs and project costs aren't counted."+apartNote(ctx)};
+}
+/* ---------- everything with one person: loans both ways, money from them, expenses naming them, projects they're in ---------- */
+function personQuery(q,ctx){
+  const{entries,today}=ctx,name=String(q.person||q.target_text||"").trim(),n=low(name);
+  if(n.length<2)return{text:"Whose? Say it like \"Rahim er sathe sob hisab\"."};
+  const near=s=>{const v=low(s);return!!v&&(v===n||v.includes(n)||(v.length>=3&&n.includes(v)))};
+  const withParty=entries.filter(e=>["loanIn","loanOut","earning"].includes(e.type)&&near(e.party));
+  // when someone is named exactly ("Rahim"), "Rahim Uddin" isn't mixed in
+  const exact=withParty.filter(e=>low(e.party)===n),pl=exact.length?exact:withParty,who=pl.length?pl[0].party:name;
+  const names=[...new Set(pl.map(e=>e.party))];
+  const loans=t=>pl.filter(e=>e.type===t).sort(byRecent),gave=loans("loanOut"),took=loans("loanIn"),earn=pl.filter(e=>e.type==="earning").sort(byRecent);
+  const spent=entries.filter(e=>(e.type==="micro"||e.type==="macro")&&n.length>=3&&low(e.desc).includes(n)).sort(byRecent);
+  const PJ=getPJ(),proj=[];
+  for(const p of entries.filter(e=>e.type==="project").sort(byRecent)){
+    const c=PJ.calc(p),r=c.rows.find(x=>low(x.name)===n)||c.rows.find(x=>near(x.name));
+    if(r)proj.push({p,r,ok:c.pctOk})}
+  if(!pl.length&&!spent.length&&!proj.length)return{text:"I found nothing with “"+name+"”: no loans, earnings, expenses or projects."};
+  const L=[who+":"],loanLine=l=>{const o=outstandingPoisha(l),r=repaidPoisha(l),d=l.returnDate?Math.round((Date.parse(l.returnDate)-Date.parse(today))/864e5):null;
+    return"• "+shortDay(l.date)+" · "+fmtTk(entryPoisha(l))+(o===0?" · paid back":(r?" · "+fmtTk(r)+" paid back · "+fmtTk(o)+" left":"")+(l.returnDate?" · due "+shortDay(l.returnDate)+(d<0?" ("+(-d)+" days overdue)":""):""))};
+  const sum=l=>l.reduce((s,x)=>s+outstandingPoisha(x),0),owedP=sum(gave),oweP=sum(took);
+  if(gave.length)L.push("You lent "+fmtTk(sumPoisha(gave))+(gave.length>1?" in "+gave.length+" loans":"")+" · "+(owedP?fmtTk(owedP)+" still owed to you":"all paid back"),...gave.slice(0,5).map(loanLine));
+  if(took.length)L.push("You borrowed "+fmtTk(sumPoisha(took))+(took.length>1?" in "+took.length+" loans":"")+" · "+(oweP?"you still owe "+fmtTk(oweP):"all paid back"),...took.slice(0,5).map(loanLine));
+  if(earn.length)L.push("Money from "+who+": "+fmtTk(sumPoisha(earn))+" in "+earn.length+" "+plural("earning",earn.length)+" (last "+shortDay(earn[0].date)+")");
+  if(spent.length)L.push("Expenses that mention "+name+": "+fmtTk(sumPoisha(spent))+" in "+spent.length+" "+plural("entry",spent.length)+" (last "+shortDay(spent[0].date)+", "+(spent[0].desc||"")+")");
+  if(proj.length)L.push("Projects:",...proj.slice(0,5).map(({p,r,ok})=>"• "+p.name+(p.split==="meals"?" (mess)":"")+": "+(!ok?"share not worked out yet":r.balP===0?"even":r.balP>0?r.name+" gets back "+fmtTk(r.balP):r.name+" owes "+fmtTk(-r.balP))));
+  if(gave.length||took.length){const net=owedP-oweP;L.push(net>0?"In all, "+who+" owes you "+fmtTk(net)+".":net<0?"In all, you owe "+who+" "+fmtTk(-net)+".":"You're even on loans with "+who+".")}
+  if(names.length>1)L.push("Names that matched: "+names.join(", ")+".");
+  return{text:L.join("\n"),basis:"Loans and earnings with "+andList(names.length?names:[name])+" as the person, expenses with “"+name+"” in the description, and projects they're in. Loan amounts are what's left after repayments; interest isn't tracked."};
+}
+/* ---------- opening a page ("expense page khulo", "bKash er page dekhao", "last month er history") ---------- */
+const PAGE_NAME={home:"Home",earning:"Earning",expense:"Expense",loan:"Loan",project:"Projects",mess:"Mess",accounts:"Accounts",history:"History"};
+function planOpen(intent,ctx){
+  const{entries,today}=ctx;
+  let page=intent.page||(intent.account||ctx.accountId?"accounts":intent.project||ctx.projectId?"project":null);
+  if(!page)return{kind:"answer",text:"Which page? Home, Earning, Expense, Loan, Projects, Mess, Accounts or History."};
+  const nav={tab:page};let what=PAGE_NAME[page];
+  if(page==="accounts"&&(intent.account||ctx.accountId)){
+    const accts=entries.filter(e=>e.type==="account");let acc=ctx.accountId?accts.find(a=>a.id===ctx.accountId)||null:null;
+    if(!acc){const r=resolveAccount(entries,intent.account);
+      if(r.status==="one")acc=r.item;
+      else if(r.status==="many")return ask(intent,"account",{choices:acctChoices(r.matches)});
+      else return{kind:"answer",text:"There's no account called “"+intent.account+"”."+(accts.length?" Your accounts: "+accts.map(a=>a.name).join(", ")+".":"")}}
+    nav.account=acc.id;what=acc.name;
+  }
+  if((page==="project"||page==="mess")&&(intent.project||ctx.projectId)){
+    const pr=projectFor(intent,ctx,page==="mess");if(pr.ask)return pr.ask;
+    nav.tab=pr.project.split==="meals"?"mess":"project";nav.project=pr.project.id;what=pr.project.name;
+  }
+  if(page==="expense"&&intent.expense_kind){nav.seg=intent.expense_kind;what=(intent.expense_kind==="micro"?"Micro":"Macro")+" expenses"}
+  if(page==="loan"&&intent.loan_direction){nav.loanSeg=intent.loan_direction==="given"?"loanOut":"loanIn";what=intent.loan_direction==="given"?"Loans you gave":"Loans you took"}
+  const p=intent.period,m0=today.slice(0,7);
+  if((p==="this_month"||p==="last_month")&&["home","earning","expense","history"].includes(page)){nav.month=p==="this_month"?m0:shiftMonth(m0,-1);what+=" for "+monthName(nav.month)}
+  if(page==="history"){
+    if(nav.month)nav.hist={period:"month"};
+    else{const r=p&&p!=="all"?periodRange(p,today,intent.period_from,intent.period_to):null;
+      nav.hist=r?{period:"custom",from:r[0],to:r[1]}:{period:"all"};if(r)what+=", "+r[2]}
+  }
+  return{kind:"answer",text:"Opening "+what+".",nav};
+}
 function runQuery(q,ctx){
+  const k=q.query_kind;
+  if(k==="how_counted")return howCounted(q,ctx);
+  if(k==="forecast")return forecast(q,ctx);
+  if(k==="person")return personQuery(q,ctx);
+  // the month's numbers leave out accounts kept apart; a named account's own spending is still answered in full
+  const note=["summary","money_left","compare","budget","savings_plan"].includes(k)||(k==="top_spending"&&!q.account)?apartNote(ctx):"";
+  if(note){const r=runQuery(q,Object.assign({},ctx,{apart:null,allEntries:ctx.entries,entries:mainOnly(ctx.entries,ctx)}));if(r.basis)r.basis+=note;return r}
   const{entries,today}=ctx,of=t=>entries.filter(e=>e.type===t);
   if(q.query_kind==="savings_plan")return savingsPlan(q,ctx);
   if(q.query_kind==="top_spending"){
@@ -1755,5 +1931,6 @@ return{MAX_POISHA,toPoisha,entryPoisha,sumPoisha,parseExprPoisha,fmtTk,normDigit
   ACTIONS,FIELDS,INTENT_JSON_SCHEMA,validateIntent,mergeIntent,matchByName,outstandingPoisha,repaidPoisha,projectCats,
   plan,validateDraft,describeDraft,doneText,newOperationId,draftToOp,commitOp,OpError,periodRange,runQuery,TYPE_LABEL,KIND_NAME,guessKind,resolveAccount,
   blankIntent,smsOpId,fromSms,smsFollowUp,ITEM_FIELDS,ITEM_ACTIONS,hashId,spendCat,budgetName,budgetHits,budgetStatus,budgetWhat,
-  recurringDue,recurringNext,recurringDraft,upcomingList,occId,skipOp,ordinal,monthName,itemSig,knownCat,recall,consensus,weekInsight,SPEND_CATS};
+  recurringDue,recurringNext,recurringDraft,upcomingList,occId,skipOp,ordinal,monthName,itemSig,knownCat,recall,consensus,weekInsight,SPEND_CATS,
+  PAGES,QUERY_KINDS,mainOnly,apartOf,monthTotals};
 });
