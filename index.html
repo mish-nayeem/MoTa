@@ -24,6 +24,7 @@ document.documentElement.setAttribute("data-theme","glass");m("theme-color").con
    Either way the History page prints as a light A4 statement. */
 :root{
   color-scheme:dark;
+  --pen:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 21h8'/%3E%3Cpath d='M16.4 3.6a2.2 2.2 0 0 1 3.1 3.1L7.6 18.6 3 20l1.4-4.6Z'/%3E%3C/svg%3E");
   --paper:#1A1E1C; --sheet:#222725; --sheet-2:#2A2F2B; --ink:#E6EBE4; --muted:#A3ABA1; --line:rgba(230,235,228,.09);
   --blue:#A6C4A3; --blue-soft:rgba(166,196,163,.13); --sage-2:#667767; --on-accent:#16201A; --margin:#D7C9A3;
   --pos:#A9DBA3; --neg:#F2A594; --warn:#E3B868; --warn-soft:rgba(227,184,104,.13);
@@ -120,6 +121,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--mute
 /* lists: dark panels with raised date tiles */
 .panel{background:rgba(24,28,26,.92);border:1px solid var(--line);border-radius:26px;padding:16px 0 4px;box-shadow:0 20px 40px -22px rgba(0,0,0,.8)}
 .panel>.row{padding:0 16px 6px}
+.panel>.listhint{margin:-2px 0 0;padding:0 18px 8px}
 .panel .list{background:none;border:0;box-shadow:none}
 .list{background:var(--sheet);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:0 14px 30px -20px rgba(0,0,0,.7)}
 .item{display:grid;grid-template-columns:auto 1fr auto;gap:4px 13px;align-items:center;padding:12px 16px;border-top:1px solid var(--line);cursor:pointer;width:100%;text-align:left;background:none;border-left:0;border-right:0;border-bottom:0;color:var(--ink)}
@@ -241,6 +243,27 @@ input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px}
 .qchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
 .qchips .chip{padding:6px 12px;font-size:12.5px}
 .qchips .chip[aria-pressed="true"]{background:var(--blue);color:var(--on-accent);border-color:transparent}
+/* editing: every row you can change carries a pencil; tapping it opens the form with Save and Delete */
+.item[data-edit],.item[data-item]{grid-template-columns:auto 1fr auto 14px}
+.item.cost{grid-template-columns:1fr auto auto 14px}
+.item[data-edit]::after,.item[data-item]::after{content:"";width:14px;height:14px;color:var(--muted);background:currentColor;opacity:.8;
+  -webkit-mask:var(--pen) center/contain no-repeat;mask:var(--pen) center/contain no-repeat}
+.item[data-edit]:hover::after,.item[data-item]:hover::after{color:var(--blue);opacity:1}
+.ro .item[data-edit],.ro .item[data-item]{grid-template-columns:auto 1fr auto}.ro .item.cost{grid-template-columns:1fr auto auto}
+.ro .item::after,.ro .listhint{display:none}
+.listhint{display:flex;align-items:center;gap:6px;margin:-4px 2px 0;font-size:12.5px;color:var(--muted)}
+.listhint::before{content:"";width:13px;height:13px;flex:none;background:currentColor;-webkit-mask:var(--pen) center/contain no-repeat;mask:var(--pen) center/contain no-repeat}
+.btn.danger{display:inline-flex;align-items:center;gap:6px}
+.btn.danger svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.toast.act{display:flex;align-items:center;gap:12px;padding:6px 6px 6px 18px}
+.toast button{font:inherit;font-size:13.5px;font-weight:700;color:inherit;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);border-radius:99px;padding:6px 14px;cursor:pointer}
+.reps{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.rep{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-top:1px solid var(--line);font-size:14px}
+.rep:first-child{border-top:0}
+.rep .icon-btn{width:30px;height:30px;font-size:13px;color:var(--neg)}
+.reps .none{padding:10px 14px;font-size:13.5px;color:var(--muted)}
+.repadd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:center}
+.repadd input{min-width:0}
 
 /* history: lifetime statement; the same page prints as the PDF */
 .histlink{display:flex;align-items:center;gap:14px;width:100%;text-align:left;cursor:pointer;border:1px solid rgba(255,255,255,.08);border-radius:var(--r);padding:14px 16px;color:var(--ink);
@@ -378,6 +401,7 @@ button{touch-action:manipulation}
   @keyframes sheet-up{from{transform:translate3d(0,100%,0)}}
   @keyframes sheet-down{to{transform:translate3d(0,100%,0)}}
   .toast{animation:toast-in .35s cubic-bezier(.2,.9,.25,1),toast-out .3s ease-in 2.9s forwards}
+  .toast.act{animation:toast-in .35s cubic-bezier(.2,.9,.25,1),toast-out .3s ease-in 5.7s forwards}
   @keyframes toast-in{from{opacity:0;transform:translate(-50%,16px) scale(.96)}}
   @keyframes toast-out{to{opacity:0;transform:translate(-50%,8px)}}
 }
@@ -664,7 +688,14 @@ async function safe(fn){
     else toast("Couldn't save. Check your connection and try again.");
     return false}
 }
-function toast(msg){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),3200)}
+/* toast(msg) tells; toast(msg,{label,run}) also offers one action (like Undo) and stays a little longer */
+function toast(msg,act){
+  if(act)document.querySelectorAll(".toast.act").forEach(x=>x.remove());
+  const t=document.createElement("div");t.className="toast"+(act?" act":"");t.setAttribute("role","status");
+  const m=document.createElement("span");m.textContent=msg;t.appendChild(m);
+  if(act){const b=document.createElement("button");b.type="button";b.textContent=act.label;b.onclick=()=>{t.remove();act.run()};t.appendChild(b)}
+  document.body.appendChild(t);setTimeout(()=>t.remove(),act?6000:3200);
+}
 
 /* ---------- helpers ---------- */
 const ofType=t=>entries.filter(e=>e.type===t);
@@ -787,9 +818,10 @@ function vHome(){
   <button class="histlink" data-hist="all"><svg viewBox="0 0 24 24">${QA_ICONS.doc}</svg><span><b>Full history</b><small>Every earning, expense and loan · PDF</small></span><span class="go" aria-hidden="true">›</span></button>
   ${due.length?`<section class="panel"><div class="row spread"><h2>Loan returns coming up</h2></div><div class="list">${due.map(loanRow).join("")}</div></section>`:""}
   <section class="panel"><div class="row spread"><h2>Recent this month</h2><button class="link" data-hist="month">See all ›</button></div>
-  ${recent.length?`<div class="list">${recent.map(simpleRow).join("")}</div>`:emptyBox("Nothing written yet","Add your first earning or expense for "+mName+".","")}
+  ${recent.length?`${EDIT_HINT}<div class="list">${recent.map(simpleRow).join("")}</div>`:emptyBox("Nothing written yet","Add your first earning or expense for "+mName+".","")}
   </section>`;
 }
+const EDIT_HINT=`<p class="listhint">Tap an entry to edit or delete it</p>`;
 function emptyBox(h,p,btn){return `<div class="card empty"><div class="h">${esc(h)}</div><div>${esc(p)}</div>${btn}</div>`}
 function simpleRow(e){
   const label={earning:"Earning",micro:"Micro",macro:"Macro"}[e.type];
@@ -800,7 +832,7 @@ function simpleRow(e){
 function vEarning(){
   const list=ofType("earning").filter(inMonth).sort(byDateDesc);
   return `${banner()}<div class="row spread"><h1>Earning</h1><div class="num pos" style="font-size:20px;font-weight:600">${tk(sum(list))}</div></div>
-  ${list.length?`<div class="list">${list.map(e=>`<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||"Earning")}</div><div class="s">${esc(e.party||"")}</div></div><div class="amt num pos">${tk(+e.amount)}</div></button>`).join("")}</div>`
+  ${list.length?`${EDIT_HINT}<div class="list">${list.map(e=>`<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||"Earning")}</div><div class="s">${esc(e.party||"")}</div></div><div class="amt num pos">${tk(+e.amount)}</div></button>`).join("")}</div>`
   :emptyBox("No earning this month","Salary, freelance payments, anything coming in. Note who it came from.",`<button class="btn" data-add="earning">Add earning</button>`)}`;
 }
 function vExpense(){
@@ -815,7 +847,7 @@ function vExpense(){
     body=`<div class="list">${Object.keys(days).sort().reverse().map(d=>days[d].map(e=>`<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||"Expense")}</div><div class="s num">${esc(e.expr||"")}</div></div><div class="amt num">${tk(+e.amount)}</div></button>`).join("")+(days[d].length>1?`<div class="daytotal"><span>Day total · ${fmtD(d)}</span><span class="num">${tk(sum(days[d]))}</span></div>`:"")).join("")}</div>`;
   }else body=`<div class="list">${list.map(e=>`<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||"Expense")}</div></div><div class="amt num">${tk(+e.amount)}</div></button>`).join("")}</div>`;
   return `${banner()}<div class="row spread"><h1>Expense</h1><div class="num" style="font-size:20px;font-weight:600">${tk(tot)}</div></div>
-  <div class="seg" role="group" aria-label="Expense type"><button data-seg="micro" aria-pressed="${seg==="micro"}">Micro</button><button data-seg="macro" aria-pressed="${seg==="macro"}">Macro</button></div>${body}`;
+  <div class="seg" role="group" aria-label="Expense type"><button data-seg="micro" aria-pressed="${seg==="micro"}">Micro</button><button data-seg="macro" aria-pressed="${seg==="macro"}">Macro</button></div>${list.length?EDIT_HINT:""}${body}`;
 }
 function loanRow(l){
   const d=daysUntil(l.returnDate);
@@ -834,7 +866,7 @@ function vLoan(){
   return `${banner()}<div class="row spread"><h1>Loan</h1><div style="text-align:right"><div class="num ${seg==="loanIn"?"neg":"pos"}" style="font-size:20px;font-weight:600">${tk(open)}</div><div class="muted" style="font-size:12px">${seg==="loanIn"?"still to pay back":"still to get back"}</div></div></div>
   <div class="seg" role="group" aria-label="Loan direction"><button data-lseg="loanIn" aria-pressed="${seg==="loanIn"}">Received</button><button data-lseg="loanOut" aria-pressed="${seg==="loanOut"}">Given</button></div>
   <div class="row" style="gap:6px">${["open","settled","all"].map(f=>`<button class="btn ${st.loanFilter===f?"":"ghost"}" style="padding:6px 14px;font-size:13px" data-lf="${f}">${{open:"Open",settled:"Returned",all:"All"}[f]}</button>`).join("")}</div>
-  ${list.length?`<div class="list">${list.map(loanRow).join("")}</div>`:emptyBox(seg==="loanIn"?"No loans taken":"No loans given",
+  ${list.length?`${EDIT_HINT}<div class="list">${list.map(loanRow).join("")}</div>`:emptyBox(seg==="loanIn"?"No loans taken":"No loans given",
     seg==="loanIn"?"Money you borrowed — who from, and roughly when you'll return it.":"Money you lent — who to, and when you expect it back.",
     `<button class="btn" data-add="${seg}">${seg==="loanIn"?"Add loan received":"Add loan given"}</button>`)}`;
 }
@@ -901,7 +933,7 @@ function vProject(p){
     pay.length?`<div class="list settle">${pay.map(t=>`<div class="sr"><span class="who">${esc(t.from)}</span><span class="pays">pays ${pjIcon("arrow")}</span><span class="who">${esc(t.to)}</span><b class="num">${tk(t.amount)}</b></div>`).join("")}</div>`
     :`<div class="card evenbox">${pjIcon("check")}<span>Everyone is even. Nobody needs to pay anyone.</span></div>`):""}
   ${sec(`Costs${c.count?` <span class="cnt">${c.count}</span>`:""}`,c.count?"Tap a cost to change or delete it.":"",ro?"":`<button class="btn ghost sm" data-addcost>+ Add cost</button>`,
-    c.cats.length?`<div class="list">${c.cats.map(k=>`<div class="cat"><div class="cat-h"><span>${esc(k.name)}</span><span class="num">${tk(k.total)}</span></div>${k.items.map(it=>`<button class="item" data-item="${it.i}" style="grid-template-columns:1fr auto auto"><div class="main"><div class="t">${esc(it.label)}</div></div><span class="pill">${esc(it.paidBy||"—")}</span><div class="amt num">${tk(+it.amount)}</div></button>`).join("")}</div>`).join("")}</div>`
+    c.cats.length?`<div class="list">${c.cats.map(k=>`<div class="cat"><div class="cat-h"><span>${esc(k.name)}</span><span class="num">${tk(k.total)}</span></div>${k.items.map(it=>`<button class="item cost" data-item="${it.i}"><div class="main"><div class="t">${esc(it.label)}</div></div><span class="pill">${esc(it.paidBy||"—")}</span><div class="amt num">${tk(+it.amount)}</div></button>`).join("")}</div>`).join("")}</div>`
     :`<div class="card empty" style="padding:18px"><div>No costs yet. Transport, food, rent, equipment: add each with who paid.</div></div>`)}
   ${sec("Who pays what",c.rows.length?"<b>Share</b> is each person's part of the total, <b>paid</b> is what they spent. On the right: who gets money back and who still owes.":"",
     `<span class="pill">${c.mode==="equal"?"Split equally":"Split by percentage"}</span>`,
@@ -986,7 +1018,7 @@ function printHistory(){
 }
 
 function render(){
-  const slide=st.slide;st.slide=null;
+  const slide=st.slide;st.slide=null;document.body.classList.toggle("ro",!!st.readOnly);
   renderTabs();
   $("#monthLbl").textContent=MONTHS_L[+st.month.slice(5)-1].slice(0,3)+" "+st.month.slice(0,4);
   $("#monthBox").hidden=!["home","earning","expense"].includes(st.tab);
@@ -1066,6 +1098,10 @@ function fieldHtml([k,l,type,ph],val){
   const im=type==="amt"||type==="amtexpr"?'inputmode="decimal" autocomplete="off"':'';
   return `<div class="field"><label for="${id}">${l}</label><input id="${id}" name="${k}" type="text" ${im} placeholder="${esc(ph||"")}" value="${esc(val)}">${type==="amtexpr"?`<div class="hint" id="exprTotal">Total ৳0</div>`:type==="amt"?`<div class="hint">You can type a sum like 1500+200</div>`:""}</div>`;
 }
+const TRASH=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>`;
+const delBtnHtml=what=>`<button type="button" class="btn danger" id="delBtn">${TRASH}<span>Delete${what?" "+what:""}</span></button>`;
+// first tap arms the button, the second deletes; returns true when it's armed and should go ahead
+const armed=b=>{if(b.classList.contains("armed"))return true;b.classList.add("armed");b.lastChild.textContent="Tap again to delete";return false};
 function openForm(type,existing,preset){
   const F=FORMS[type];if(!F)return;
   const vals=Object.assign({date:today()},preset||{},existing||{});
@@ -1073,23 +1109,49 @@ function openForm(type,existing,preset){
   if(type==="project"&&existing)vals.members=(existing.members||[]).map(m=>m.name+(m.pct!=null&&m.pct!==""?" "+m.pct:"")).join(", ");
   if(type==="micro"&&!vals.expr&&existing)vals.expr=String(existing.amount);
   const isLoan=type==="loanIn"||type==="loanOut";
+  const reps=isLoan&&existing?(existing.repayments||[]).filter(Boolean).map(r=>Object.assign({},r)):null;
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
     <div class="row spread"><h1 style="font-size:19px">${existing?"Edit":"New"} ${F.title.toLowerCase()}</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     ${F.fields.map(f=>fieldHtml(f,vals[f[0]]??"")).join("")}
     ${type==="project"?`<div class="splitprev" id="splitPrev" aria-live="polite"></div>
       <div class="hint muted" style="font-size:12.5px">Separate names with commas. To give someone a fixed share, add a number after the name: “Nayeem 10, Noman 25, Jinan” means Nayeem pays 10%, Noman 25% and Jinan the rest. No numbers = everyone pays the same.</div>`:""}
     ${projs.length?`<div class="field"><label for="f-projectId">Project (optional)</label><select id="f-projectId" name="projectId"><option value="">None</option>${projs.map(pr=>`<option value="${esc(pr.id)}" ${vals.projectId===pr.id?"selected":""}>${esc(pr.name)}</option>`).join("")}</select><div class="hint">Link income to a project to see its profit.</div></div>`:""}
+    ${reps?`<div class="field"><label for="r-amt">${type==="loanOut"?"Paid back to you":"You paid back"}</label><div class="reps" id="reps"></div>
+      <div class="repadd"><input type="date" id="r-date" aria-label="Repayment date" value="${today()}"><input id="r-amt" inputmode="decimal" autocomplete="off" placeholder="Amount"><button type="button" class="btn ghost sm" id="r-add">Add</button></div>
+      <div class="hint" id="r-sum"></div></div>`:""}
     ${isLoan&&existing?`<label class="row" style="gap:8px"><input type="checkbox" id="f-settled" ${existing.settled?"checked":""}> Returned in full</label>`:""}
     <div class="err" id="ferr"></div>
-    <div class="row spread">${existing?`<button type="button" class="btn danger" id="delBtn">Delete</button>`:"<span></span>"}<button class="btn" type="submit">${existing?"Save changes":"Save"}</button></div>
+    <div class="row spread">${existing?delBtnHtml(type==="project"?"project":""):"<span></span>"}<button class="btn" type="submit">${existing?"Save changes":"Save"}</button></div>
   </form>`,sh=>{
     sh.querySelector("[data-close]").onclick=closeSheet;
     const ex=sh.querySelector("#f-expr"),mb=sh.querySelector("#f-members");
     if(mb){const upd=()=>{const d=PJ.describeSplit(PJ.parseMembers(mb.value)),el=sh.querySelector("#splitPrev");el.textContent=d.text;el.classList.toggle("bad",!d.ok)};mb.oninput=upd;upd()}
     if(ex){const upd=()=>{const v=parseAmt(ex.value);sh.querySelector("#exprTotal").textContent=isNaN(v)?"Use numbers with + or −, like 20+300+40":"Total "+tk(v)};ex.oninput=upd;upd()}
+    if(reps){
+      const box=sh.querySelector("#reps"),amtIn=sh.querySelector("#f-amount"),setl=sh.querySelector("#f-settled"),rAmt=sh.querySelector("#r-amt");
+      const paidP=()=>reps.reduce((n,r)=>n+Math.round((+r.amount||0)*100),0),loanP=()=>{const a=parseAmt(amtIn.value);return isNaN(a)?NaN:Math.round(a*100)};
+      const paint=()=>{
+        box.innerHTML=reps.length?reps.map((r,i)=>`<div class="rep"><span>${fmtD(r.date)}</span><span class="num">${tk(+r.amount)}</span><button type="button" class="icon-btn" data-rmrep="${i}" aria-label="Remove repayment of ${tk(+r.amount)} on ${fmtD(r.date)}">✕</button></div>`).join("")
+          :`<div class="none">No repayments yet.</div>`;
+        const left=loanP()-paidP();
+        sh.querySelector("#r-sum").textContent=!reps.length?"Add one each time part of the loan is paid back.":"Paid back "+tk(paidP()/100)+(isNaN(left)?"":left>=0?" · "+tk(left/100)+" left":" · more than the loan");
+      };
+      // keep "Returned in full" in step when repayments reach the full amount, or stop reaching it
+      const change=fn=>{const wasFull=paidP()>=loanP();fn();const full=paidP()>=loanP();if(full)setl.checked=true;else if(wasFull)setl.checked=false;paint()};
+      box.addEventListener("click",e=>{const b=e.target.closest("[data-rmrep]");if(b)change(()=>reps.splice(+b.dataset.rmrep,1))});
+      const add=()=>{const d=sh.querySelector("#r-date").value,a=parseAmt(rAmt.value),err=sh.querySelector("#ferr");
+        if(!d)return err.textContent="Pick the date it was paid back.";
+        if(isNaN(a)||a<=0)return err.textContent="Enter how much was paid back, like 500.";
+        err.textContent="";change(()=>reps.push({date:d,amount:a,createdAt:Date.now()}));rAmt.value=""};
+      sh.querySelector("#r-add").onclick=add;
+      rAmt.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();add()}});
+      amtIn.addEventListener("input",paint);paint();
+    }
     const del=sh.querySelector("#delBtn");
-    if(del)del.onclick=async()=>{if(!del.classList.contains("armed")){del.classList.add("armed");del.textContent="Tap again to delete";return}
-      if(await safe(()=>store.del(existing.id))){closeSheet();if(type==="project"){go("back");st.project=null;render()}toast("Deleted")}};
+    if(del)del.onclick=async()=>{if(!armed(del))return;
+      const snap=Object.assign({},existing);delete snap.id;
+      if(await safe(()=>store.del(existing.id))){closeSheet();if(type==="project"){go("back");st.project=null;render()}
+        toast("Deleted",{label:"Undo",run:async()=>{if(await safe(()=>store.put(existing.id,snap)))toast("Restored")}})}};
     sh.querySelector("#frm").onsubmit=async e=>{
       e.preventDefault();const fd=Object.fromEntries(new FormData(e.target));const err=sh.querySelector("#ferr");
       const data=Object.assign({},existing||{},{type,createdAt:existing?.createdAt||Date.now()});delete data.id;
@@ -1105,7 +1167,10 @@ function openForm(type,existing,preset){
         if(type==="micro")data.expr=raw.replace(/\s+/g,"");
         if("party" in fd)data.party=fd.party.trim();
         if(type==="earning"){if(fd.projectId)data.projectId=fd.projectId;else delete data.projectId}
-        if(isLoan){data.returnDate=fd.returnDate||"";data.settled=!!sh.querySelector("#f-settled")?.checked}
+        if(isLoan){data.returnDate=fd.returnDate||"";data.settled=!!sh.querySelector("#f-settled")?.checked;
+          if(reps){const paid=reps.reduce((n,r)=>n+Math.round((+r.amount||0)*100),0);
+            if(paid>Math.round(amt*100))return err.textContent="Repayments add up to "+tk(paid/100)+", more than the loan amount.";
+            if(reps.length||existing.repayments)data.repayments=reps}}
       }
       let newId;const ok=await safe(async()=>{newId=await store.put(existing?.id,data)});
       if(ok){closeSheet();toast(existing?"Saved":"Added");if(type==="project"&&!existing){go("next");st.tab="project";st.project=newId;window.scrollTo(0,0);render()}}
@@ -1127,7 +1192,7 @@ function openItem(p,idx){
       ${names.length?`<div class="qchips" role="group" aria-label="People">${names.map(n=>`<button type="button" class="chip" data-fill="f-paid" aria-pressed="${n===it.paidBy}">${esc(n)}</button>`).join("")}</div>`:""}
       <div class="hint">Someone who isn't sharing the cost can pay too. They get all of it back.</div></div>
     <div class="err" id="ferr"></div>
-    <div class="row spread">${idx>=0?`<button type="button" class="btn danger" id="delBtn">Delete</button>`:"<span></span>"}<button class="btn" type="submit">Save</button></div>
+    <div class="row spread">${idx>=0?delBtnHtml("cost"):"<span></span>"}<button class="btn" type="submit">Save</button></div>
   </form>`,sh=>{
     sh.querySelector("[data-close]").onclick=closeSheet;
     sh.addEventListener("click",e=>{const b=e.target.closest("[data-fill]");if(!b)return;const inp=sh.querySelector("#"+b.dataset.fill);inp.value=b.textContent;
@@ -1135,8 +1200,12 @@ function openItem(p,idx){
     sh.querySelectorAll("#f-cat,#f-paid").forEach(inp=>inp.addEventListener("input",()=>sh.querySelectorAll(`[data-fill="${inp.id}"]`).forEach(x=>x.setAttribute("aria-pressed",String(x.textContent===inp.value)))));
     const write=async items=>{const d=Object.assign({},p,{items});delete d.id;return safe(()=>store.put(p.id,d))};
     const del=sh.querySelector("#delBtn");
-    if(del)del.onclick=async()=>{if(!del.classList.contains("armed")){del.classList.add("armed");del.textContent="Tap again to delete";return}
-      const items=p.items.slice();items.splice(idx,1);if(await write(items)){closeSheet();toast("Deleted")}};
+    if(del)del.onclick=async()=>{if(!armed(del))return;
+      const items=p.items.slice();items.splice(idx,1);
+      if(await write(items)){closeSheet();toast("Cost deleted",{label:"Undo",run:async()=>{
+        const cur=entries.find(x=>x.id===p.id);if(!cur)return toast("That project was deleted");
+        const back=(cur.items||[]).slice();back.splice(Math.min(idx,back.length),0,it);
+        const d=Object.assign({},cur,{items:back});delete d.id;if(await safe(()=>store.put(cur.id,d)))toast("Restored")}})}};
     sh.querySelector("#frm").onsubmit=async e=>{
       e.preventDefault();const fd=Object.fromEntries(new FormData(e.target)),err=sh.querySelector("#ferr");
       const amt=parseAmt(fd.amount);
