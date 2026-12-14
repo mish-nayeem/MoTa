@@ -361,6 +361,28 @@ test("theme: switches between Olive and Glass and is remembered after reload",as
   await page.reload();await page.waitForSelector(".hero");
   assert.equal((await look()).theme,null);
 });
+test("motion: pages slide by direction, tab and segment pills slide, sheets sink then go away",async()=>{
+  const pill=()=>page.evaluate(()=>getComputedStyle(document.querySelector("#tabs")).getPropertyValue("--i"));
+  await page.click("nav button[data-tab=home]");
+  await page.click("nav button[data-tab=loan]");
+  assert.equal(await page.getAttribute("#view","class"),"wrap in-next");
+  assert.equal(await pill(),"3");
+  await page.click("nav button[data-tab=earning]");
+  assert.equal(await page.getAttribute("#view","class"),"wrap in-prev");
+  await page.click("nav button[data-tab=loan]");
+  const seg=await page.locator(".seg").evaluate(s=>[s.className,s.style.getPropertyValue("--i"),s.style.getPropertyValue("--n")]);
+  const was=seg[1];
+  await page.click(`.seg button[aria-pressed=false]`);
+  const now=await page.locator(".seg").evaluate(s=>[s.style.getPropertyValue("--i"),s.style.getPropertyValue("--from")]);
+  assert.deepEqual([seg[0],seg[2],now[1]],["seg ind","2",was]);assert.notEqual(now[0],was);
+  await page.click("#fab");await page.waitForSelector("#frm");await page.click("[data-close]");
+  assert.equal(await page.locator(".overlay.closing").count(),1);
+  await page.waitForFunction(()=>document.querySelector("#modal").children.length===0);
+  await page.click("nav button[data-tab=home]");
+  await page.evaluate(()=>window.scrollTo(0,400));
+  await page.click("nav button[data-tab=home]");
+  await page.waitForFunction(()=>window.scrollY===0);
+});
 test("signed out: agent is disabled",async()=>{
   await page.click("#acct");
   await page.waitForSelector("#acct:has-text('Sign in')");

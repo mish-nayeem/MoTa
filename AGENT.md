@@ -224,7 +224,7 @@ Every agent-made entry or item also stores `source: "ai_agent"`, `operationId` a
 ```bash
 npm install
 npm test                 # 52 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history
-npm run test:firebase    # 22 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
+npm run test:firebase    # 23 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 
 The end-to-end test drives the real page in Chromium (phone size) against the real agent service and Firebase emulators. It uses scripted stand-ins for Ollama, Google's Gemini endpoint, reCAPTCHA and the App Check token exchange (the real Firebase 13.4.0 AI and App Check SDKs run in the page), so the tests check the app's handling of model answers, not the model's own accuracy. Use `npm run eval` for Ollama; for Gemini, try real messages in the app.

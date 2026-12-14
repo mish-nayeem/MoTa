@@ -42,6 +42,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .num{font-family:var(--f-num);font-variant-numeric:tabular-nums;font-weight:500;letter-spacing:-.01em}
 .wrap{max-width:720px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 
+header{transition:box-shadow .25s ease}
+header.scrolled{box-shadow:0 10px 26px -18px rgba(0,0,0,.9)}
 header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:rgba(56,64,57,.72);-webkit-backdrop-filter:saturate(1.2) blur(16px);backdrop-filter:saturate(1.2) blur(16px);border-bottom:1px solid var(--line)}
 header .wrap{display:flex;align-items:center;gap:8px;padding-block:10px;flex-wrap:wrap}
 .logo{font-family:var(--f-hand);font-size:27px;color:var(--blue);line-height:1;margin-right:auto;letter-spacing:.01em}
@@ -109,6 +111,11 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--mute
 .seg{display:flex;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:4px;gap:2px}
 .seg button{flex:1;border:0;background:none;padding:8px 12px;border-radius:999px;cursor:pointer;font-weight:500;color:var(--muted);white-space:nowrap}
 .seg button[aria-pressed="true"]{background:var(--blue);color:var(--on-accent);font-weight:600;box-shadow:0 4px 12px -6px rgba(166,196,163,.6)}
+/* with JS the chosen pill is one element that slides between buttons (--i chosen, --from previous, --n buttons; see syncSegs) */
+.seg.ind{position:relative;isolation:isolate}
+.seg.ind::before{content:"";position:absolute;z-index:-1;top:4px;bottom:4px;left:4px;width:calc((100% - 8px - 2px * (var(--n) - 1)) / var(--n));border-radius:999px;
+  transform:translateX(calc(var(--i)*(100% + 2px)));background:var(--blue);box-shadow:0 4px 12px -6px rgba(166,196,163,.6)}
+.seg.ind button[aria-pressed="true"],[data-theme="glass"] .seg.ind button[aria-pressed="true"]{background:none;box-shadow:none}
 
 /* lists: dark panels with raised date tiles */
 .panel{background:rgba(24,28,26,.92);border:1px solid var(--line);border-radius:26px;padding:16px 0 4px;box-shadow:0 20px 40px -22px rgba(0,0,0,.8)}
@@ -117,7 +124,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--mute
 .list{background:var(--sheet);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:0 14px 30px -20px rgba(0,0,0,.7)}
 .item{display:grid;grid-template-columns:auto 1fr auto;gap:4px 13px;align-items:center;padding:12px 16px;border-top:1px solid var(--line);cursor:pointer;width:100%;text-align:left;background:none;border-left:0;border-right:0;border-bottom:0;color:var(--ink)}
 .item:first-child{border-top:0}
-.item:hover{background:var(--blue-soft)}
+.item:hover,.item:active{background:var(--blue-soft)}
 .date{font-size:11px;color:var(--muted);line-height:1.05;text-align:center;width:46px;height:46px;border-radius:15px;display:grid;place-content:center;background:var(--tile);box-shadow:var(--raise);text-transform:uppercase;letter-spacing:.04em}
 .date b{display:block;font-size:17px;color:var(--ink);font-weight:600;letter-spacing:0}
 .item .main{min-width:0}
@@ -152,7 +159,12 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:0 10px calc(10px + 
 nav .wrap{pointer-events:auto;display:grid;grid-template-columns:repeat(7,1fr);gap:2px;padding:6px;max-width:560px;background:rgba(30,35,32,.9);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:26px;box-shadow:0 18px 40px -14px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.05)}
 nav button{border:0;background:none;padding:7px 0 6px;border-radius:19px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;min-width:0;font-weight:500;color:var(--muted);cursor:pointer}
 nav svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-nav button[aria-current="page"]{color:var(--blue);background:#141816;box-shadow:inset 0 1px 0 rgba(255,255,255,.04),inset 0 -1px 0 rgba(0,0,0,.4);font-weight:600}
+nav button[aria-current="page"]{color:var(--blue);font-weight:600}
+/* the active-tab pill is one element that slides under the buttons (--i = tab index, set by renderTabs) */
+nav .wrap{position:relative;isolation:isolate}
+nav .wrap::before{content:"";position:absolute;z-index:-1;top:6px;bottom:6px;left:6px;width:calc((100% - 24px)/7);border-radius:19px;
+  transform:translateX(calc(var(--i,0)*(100% + 2px)));background:#141816;box-shadow:inset 0 1px 0 rgba(255,255,255,.04),inset 0 -1px 0 rgba(0,0,0,.4)}
+nav .wrap.none::before{opacity:0}
 
 .fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:6;padding:13px 22px;box-shadow:0 14px 28px -10px rgba(0,0,0,.7),0 6px 16px -8px rgba(166,196,163,.8)}
 
@@ -292,7 +304,44 @@ input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px}
 .ag-form:focus-within{border-color:rgba(166,196,163,.55)}
 .examples{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(100px + env(safe-area-inset-bottom,0px));background:var(--blue);color:var(--on-accent);font-weight:600;padding:10px 18px;border-radius:999px;font-size:14px;z-index:30;max-width:calc(100% - 32px);box-shadow:0 12px 28px -10px rgba(0,0,0,.7)}
-@media (prefers-reduced-motion:no-preference){.sheet{animation:up .2s ease-out}@keyframes up{from{transform:translateY(28px);opacity:.6}}}
+/* motion (both themes): pages slide in from the side you're going, pills slide, sheets rise and sink, buttons give
+   under the finger. All of it is off when the phone asks for reduced motion. */
+main{overflow-x:clip}
+button{touch-action:manipulation}
+.sheet{overscroll-behavior:contain}
+.scroll,.stmt-box{overscroll-behavior-x:contain}
+@media (prefers-reduced-motion:no-preference){
+  #view.in-next{animation:in-next .36s cubic-bezier(.2,.85,.25,1)}
+  #view.in-prev{animation:in-prev .36s cubic-bezier(.2,.85,.25,1)}
+  @keyframes in-next{from{opacity:0;transform:translate3d(40px,0,0)}}
+  @keyframes in-prev{from{opacity:0;transform:translate3d(-40px,0,0)}}
+  nav .wrap::before{transition:transform .4s cubic-bezier(.3,1.2,.4,1),opacity .2s}
+  nav button{transition:color .25s}
+  nav button svg{transition:transform .2s cubic-bezier(.3,.7,.4,1)}
+  nav button:active svg{transform:scale(.86)}
+  .seg.ind::before{animation:seg-slide .36s cubic-bezier(.3,1.15,.4,1)}
+  @keyframes seg-slide{from{transform:translateX(calc(var(--from)*(100% + 2px)))}}
+  .seg button{transition:color .25s}
+  .btn,.chip,.icon-btn,.histlink,.item{transition:transform .18s cubic-bezier(.3,.7,.4,1),background-color .2s,border-color .2s,box-shadow .2s,color .2s,filter .2s}
+  .btn:active,.chip:active,.icon-btn:active{transform:scale(.95)}
+  .histlink:active{transform:scale(.985)}
+  .overlay{animation:fade-in .28s ease-out}
+  .sheet{animation:sheet-up .42s cubic-bezier(.2,.9,.25,1)}
+  .overlay.closing{animation:fade-out .26s ease-in forwards;pointer-events:none}
+  .overlay.closing .sheet{animation:sheet-down .26s cubic-bezier(.4,0,1,1) forwards}
+  @keyframes fade-in{from{opacity:0}}
+  @keyframes fade-out{to{opacity:0}}
+  @keyframes sheet-up{from{transform:translate3d(0,100%,0)}}
+  @keyframes sheet-down{to{transform:translate3d(0,100%,0)}}
+  .toast{animation:toast-in .35s cubic-bezier(.2,.9,.25,1),toast-out .3s ease-in 2.9s forwards}
+  @keyframes toast-in{from{opacity:0;transform:translate(-50%,16px) scale(.96)}}
+  @keyframes toast-out{to{opacity:0;transform:translate(-50%,8px)}}
+}
+@media (prefers-reduced-motion:no-preference) and (min-width:640px){
+  .sheet{animation-name:sheet-pop}.overlay.closing .sheet{animation-name:sheet-drop}
+  @keyframes sheet-pop{from{opacity:0;transform:translate3d(0,24px,0) scale(.98)}}
+  @keyframes sheet-drop{to{opacity:0;transform:translate3d(0,24px,0)}}
+}
 /* ===== Glass theme: white & sky-blue liquid glass. Screen only: print keeps the light statement above. ===== */
 html[data-theme="glass"]{
   color-scheme:light;
@@ -318,11 +367,12 @@ html[data-theme="glass"]::before{background:
 [data-theme="glass"] body::before{background:rgba(246,248,251,.9)}
 [data-theme="glass"] header{background:rgba(248,250,253,.58);border-bottom-color:rgba(255,255,255,.8);box-shadow:0 1px 0 var(--edge);-webkit-backdrop-filter:saturate(1.8) blur(20px);backdrop-filter:saturate(1.8) blur(20px)}
 
-/* glass surfaces: frosted white, bright inner rim, thin outer edge */
+/* glass surfaces: frosted white, bright inner rim, thin outer edge. Real backdrop blur only on the layers that float
+   over moving content (header, bottom bar, sheets, chat box): blur on every card makes scrolling heavy on phones. */
 [data-theme="glass"] .card,[data-theme="glass"] .stat,[data-theme="glass"] .list,[data-theme="glass"] .stmt-box,[data-theme="glass"] .preview,
 [data-theme="glass"] .msg.agent,[data-theme="glass"] .fcard,[data-theme="glass"] .panel{
-  background:var(--glass);border:1px solid var(--edge);box-shadow:var(--drop),var(--rim);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6)}
-[data-theme="glass"] .panel .list,[data-theme="glass"] .panel .empty{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  background:var(--glass);border:1px solid var(--edge);box-shadow:var(--drop),var(--rim)}
+[data-theme="glass"] .panel .list,[data-theme="glass"] .panel .empty{background:none;border:0;box-shadow:none}
 [data-theme="glass"] .panel{border-radius:26px}
 
 /* balance card: sky-blue glass */
@@ -366,7 +416,10 @@ html[data-theme="glass"]::before{background:
 [data-theme="glass"] nav .wrap{background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.85);box-shadow:0 18px 40px -16px rgba(32,52,90,.42),0 0 0 1px var(--edge),inset 0 1px 0 #fff;
   -webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8)}
 [data-theme="glass"] nav button{color:#596171}
-[data-theme="glass"] nav button[aria-current="page"]{color:#163564;background:var(--sky);box-shadow:var(--sky-lift)}
+[data-theme="glass"] nav button[aria-current="page"]{color:#163564}
+[data-theme="glass"] nav .wrap::before{background:var(--sky);box-shadow:var(--sky-lift)}
+[data-theme="glass"] header.scrolled{box-shadow:0 1px 0 var(--edge),0 10px 26px -18px rgba(32,52,90,.5)}
+[data-theme="glass"] .seg.ind::before{background:var(--sky);box-shadow:var(--sky-lift)}
 
 /* sheets and fields (search-bar style) */
 [data-theme="glass"] .overlay{background:rgba(40,56,84,.24);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
@@ -448,7 +501,7 @@ function parseAmt(str){
 }
 
 /* ---------- state ---------- */
-const st={tab:"home",month:today().slice(0,7),expSeg:"micro",loanSeg:"loanIn",loanFilter:"open",project:null,hist:{period:"all",from:"",to:"",type:"all",order:"desc"},ready:false,local:false,readOnly:false};
+const st={tab:"home",month:today().slice(0,7),expSeg:"micro",loanSeg:"loanIn",loanFilter:"open",project:null,hist:{period:"all",from:"",to:"",type:"all",order:"desc"},slide:null,ready:false,local:false,readOnly:false};
 let entries=[];
 
 /* ---------- storage: Firebase (Google sign-in) or Claude db, local fallback ---------- */
@@ -563,12 +616,31 @@ const ICONS={
   project:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>',
   tasks:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
   agent:'<path d="M4 5h16v11H9l-5 4z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/>'};
+/* ---------- motion: page slides, sliding tab/segment indicators, sheets slide down ---------- */
+const RM=window.matchMedia?matchMedia("(prefers-reduced-motion: reduce)"):{matches:false};
+const motionOff=()=>RM.matches;
+const PAGE_ORDER=["home","history","earning","expense","loan","project","tasks","agent"];
+const go=dir=>{st.slide=dir};   // the next render() slides the page in from this side
+function slideIn(el,dir){if(!dir||motionOff())return;el.classList.remove("in-next","in-prev");void el.offsetWidth;el.classList.add(dir==="back"?"in-prev":"in-next")}
+const segMem={};   // last chosen button per segmented control, so the pill can slide from it
+function syncSegs(root){root.querySelectorAll(".seg").forEach(s=>{
+  const bs=[...s.children].filter(b=>b.tagName==="BUTTON"),i=bs.findIndex(b=>b.getAttribute("aria-pressed")==="true"),k=s.getAttribute("aria-label")||"";
+  if(i<0)return;const from=k in segMem?segMem[k]:i;segMem[k]=i;
+  s.style.setProperty("--n",bs.length);s.style.setProperty("--i",i);s.style.setProperty("--from",from);s.classList.add("ind")})}
+let hdrTick=false;
+window.addEventListener("scroll",()=>{if(hdrTick)return;hdrTick=true;requestAnimationFrame(()=>{hdrTick=false;$("header").classList.toggle("scrolled",window.scrollY>4)})},{passive:true});
+
 const TABS=[["home","Home"],["earning","Earning"],["expense","Expense"],["loan","Loan"],["project","Project"],["tasks","Tasks"],["agent","Agent"]];
 function renderTabs(){
-  $("#tabs").innerHTML=TABS.map(([k,l])=>`<button data-tab="${k}" ${st.tab===k?'aria-current="page"':""}><svg viewBox="0 0 24 24">${ICONS[k]}</svg>${l}</button>`).join("");
+  const t=$("#tabs"),i=TABS.findIndex(([k])=>k===st.tab);
+  if(i>=0)t.style.setProperty("--i",i);t.classList.toggle("none",i<0);
+  t.innerHTML=TABS.map(([k,l])=>`<button data-tab="${k}" ${st.tab===k?'aria-current="page"':""}><svg viewBox="0 0 24 24">${ICONS[k]}</svg>${l}</button>`).join("");
 }
-$("#tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-tab]");if(!b)return;st.tab=b.dataset.tab;st.project=null;render();window.scrollTo(0,0)});
-function shiftMonth(n){let[y,m]=st.month.split("-").map(Number);m+=n;if(m<1){m=12;y--}if(m>12){m=1;y++}st.month=y+"-"+String(m).padStart(2,"0");render()}
+$("#tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-tab]");if(!b)return;const k=b.dataset.tab;
+  if(k===st.tab&&!st.project){window.scrollTo({top:0,behavior:motionOff()?"auto":"smooth"});return}   // tap the open tab again: glide to the top
+  go(k===st.tab||PAGE_ORDER.indexOf(k)<PAGE_ORDER.indexOf(st.tab)?"back":"next");
+  st.tab=k;st.project=null;window.scrollTo(0,0);render()});
+function shiftMonth(n){let[y,m]=st.month.split("-").map(Number);m+=n;if(m<1){m=12;y--}if(m>12){m=1;y++}st.month=y+"-"+String(m).padStart(2,"0");go(n>0?"next":"back");render()}
 $("#prevM").onclick=()=>shiftMonth(-1);$("#nextM").onclick=()=>shiftMonth(1);
 
 /* ---------- theme: olive (default) or glass, remembered on this device ---------- */
@@ -814,13 +886,15 @@ function printHistory(){
 }
 
 function render(){
+  const slide=st.slide;st.slide=null;
   renderTabs();
   $("#monthLbl").textContent=MONTHS_L[+st.month.slice(5)-1].slice(0,3)+" "+st.month.slice(0,4);
   $("#monthBox").hidden=!["home","earning","expense"].includes(st.tab);
   const v=$("#view");
   if(!st.ready){v.innerHTML=`<div class="card empty"><div class="h">Opening your ledger…</div><div>Your earnings, expenses, loans and projects will show here.</div></div>`;$("#fab").hidden=true;return}
-  if(st.tab==="agent"){$("#fab").hidden=true;return renderAgent()}
+  if(st.tab==="agent"){$("#fab").hidden=true;renderAgent();return slideIn(v,slide)}
   v.innerHTML={home:vHome,earning:vEarning,expense:vExpense,loan:vLoan,project:vProjects,tasks:vTasks,history:vHistory}[st.tab]();
+  syncSegs(v);slideIn(v,slide);
   const fabType={home:"pick",earning:"earning",expense:st.expSeg,loan:st.loanSeg,project:st.project?"item":"project"}[st.tab];
   $("#fab").hidden=!fabType||st.readOnly;$("#fab").dataset.type=fabType||"";
   $("#fab").textContent=fabType==="item"?"+ Add cost":fabType==="project"?"+ New project":"+ Add";
@@ -828,22 +902,22 @@ function render(){
 
 $("#view").addEventListener("click",e=>{
   const t=e.target.closest("button");if(!t)return;
-  if(t.dataset.hist){st.tab="history";st.hist.period=t.dataset.hist;render();window.scrollTo(0,0)}
+  if(t.dataset.hist){go("next");st.tab="history";st.hist.period=t.dataset.hist;window.scrollTo(0,0);render()}
   else if(t.hasAttribute("data-pickloan"))openPicker(["loanIn","loanOut"]);
   else if(t.dataset.hp){st.hist.period=t.dataset.hp;if(t.dataset.hp==="custom"&&!st.hist.from&&!st.hist.to){st.hist.from=st.month+"-01";st.hist.to=today()}render()}
   else if(t.dataset.ht){st.hist.type=t.dataset.ht;render()}
   else if(t.hasAttribute("data-ho")){st.hist.order=st.hist.order==="desc"?"asc":"desc";render()}
   else if(t.dataset.hm){shiftMonth(+t.dataset.hm)}
-  else if(t.hasAttribute("data-home")){st.tab="home";render();window.scrollTo(0,0)}
-  else if(t.dataset.gproj){st.tab="project";st.project=t.dataset.gproj;render();window.scrollTo(0,0)}
+  else if(t.hasAttribute("data-home")){go("back");st.tab="home";window.scrollTo(0,0);render()}
+  else if(t.dataset.gproj){go("next");st.tab="project";st.project=t.dataset.gproj;window.scrollTo(0,0);render()}
   else if(t.id==="pdfBtn")printHistory();
   else if(t.dataset.seg){st.expSeg=t.dataset.seg;render()}
   else if(t.dataset.lseg){st.loanSeg=t.dataset.lseg;render()}
   else if(t.dataset.lf){st.loanFilter=t.dataset.lf;render()}
   else if(t.dataset.add)openForm(t.dataset.add);
   else if(t.dataset.edit){const en=entries.find(x=>x.id===t.dataset.edit);if(en)openForm(en.type,en)}
-  else if(t.dataset.open){st.project=t.dataset.open;render();window.scrollTo(0,0)}
-  else if(t.hasAttribute("data-back")){st.project=null;render()}
+  else if(t.dataset.open){go("next");st.project=t.dataset.open;window.scrollTo(0,0);render()}
+  else if(t.hasAttribute("data-back")){go("back");st.project=null;render()}
   else if(t.dataset.editproj){openForm("project",entries.find(x=>x.id===t.dataset.editproj))}
   else if(t.dataset.item!=null){const p=entries.find(x=>x.id===st.project);openItem(p,+t.dataset.item)}
   else if(t.id==="loadExample")loadExample();
@@ -875,7 +949,14 @@ function showSheet(html,bind){
   bind&&bind(ov.firstChild);const f=ov.querySelector("input");f&&f.focus({preventScroll:true});
 }
 function escClose(e){if(e.key==="Escape")closeSheet()}
-function closeSheet(){$("#modal").innerHTML="";document.removeEventListener("keydown",escClose)}
+function closeSheet(){
+  document.removeEventListener("keydown",escClose);
+  const m=$("#modal"),ov=m.firstElementChild;if(!ov)return;
+  if(motionOff()){m.innerHTML="";return}
+  ov.classList.add("closing");ov.setAttribute("inert","");   // slides down; a new sheet replaces it at once
+  const done=()=>{if(ov.parentNode===m)ov.remove()};
+  ov.addEventListener("animationend",e=>{if(e.target===ov)done()});setTimeout(done,400);
+}
 function fieldHtml([k,l,type,ph],val){
   const id="f-"+k;
   if(type==="date")return `<div class="field"><label for="${id}">${l}</label><input id="${id}" name="${k}" type="date" value="${esc(val)}"></div>`;
@@ -901,7 +982,7 @@ function openForm(type,existing){
     if(ex){const upd=()=>{const v=parseAmt(ex.value);sh.querySelector("#exprTotal").textContent=isNaN(v)?"Use numbers with + or −, like 20+300+40":"Total "+tk(v)};ex.oninput=upd;upd()}
     const del=sh.querySelector("#delBtn");
     if(del)del.onclick=async()=>{if(!del.classList.contains("armed")){del.classList.add("armed");del.textContent="Tap again to delete";return}
-      if(await safe(()=>store.del(existing.id))){closeSheet();if(type==="project"){st.project=null;render()}toast("Deleted")}};
+      if(await safe(()=>store.del(existing.id))){closeSheet();if(type==="project"){go("back");st.project=null;render()}toast("Deleted")}};
     sh.querySelector("#frm").onsubmit=async e=>{
       e.preventDefault();const fd=Object.fromEntries(new FormData(e.target));const err=sh.querySelector("#ferr");
       const data=Object.assign({},existing||{},{type,createdAt:existing?.createdAt||Date.now()});delete data.id;
@@ -919,7 +1000,7 @@ function openForm(type,existing){
         if(isLoan){data.returnDate=fd.returnDate||"";data.settled=!!sh.querySelector("#f-settled")?.checked}
       }
       let newId;const ok=await safe(async()=>{newId=await store.put(existing?.id,data)});
-      if(ok){closeSheet();toast(existing?"Saved":"Added");if(type==="project"&&!existing){st.tab="project";st.project=newId;render()}}
+      if(ok){closeSheet();toast(existing?"Saved":"Added");if(type==="project"&&!existing){go("next");st.tab="project";st.project=newId;window.scrollTo(0,0);render()}}
     };
   });
 }
@@ -1186,7 +1267,7 @@ function agConnect(){
 }
 
 function renderAgent(){
-  const v=$("#view");
+  const v=$("#view"),fresh=!$("#agentRoot");
   if(!agentReady()){
     v.innerHTML=`${banner()}<div class="row spread"><h1>Agent</h1></div>${emptyBox("Sign in to use the agent",
       store.auth?"The agent saves to your account, so it needs Google sign-in. Use the Sign in button at the top.":"The agent needs the online version of MoTa with Google sign-in.","")}`;return;
@@ -1228,7 +1309,7 @@ function renderAgent(){
   if(ag.retry&&!ag.busy)html+=`<div class="chips"><button class="chip" id="agRetry">Retry</button></div>`;
   $("#agMsgs").innerHTML=html;
   $("#agSendBtn").disabled=ag.busy;
-  if(ag.msgs.length)window.scrollTo(0,document.body.scrollHeight);
+  if(ag.msgs.length)window.scrollTo({top:document.body.scrollHeight,behavior:fresh||motionOff()?"auto":"smooth"});
 }
 
 render();store.init();
