@@ -306,7 +306,7 @@ Every entry the agent makes (and each project cost or payment it adds) also stor
 ```bash
 npm install
 npm test                 # 117 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts
-npm run test:firebase    # 39 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
+npm run test:firebase    # 40 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 
 The end-to-end test drives the real page in Chromium (phone size) against the real agent service and Firebase emulators. It uses scripted stand-ins for Ollama, Google's Gemini endpoint, reCAPTCHA, the App Check token exchange, the browser's speech recognition and Google Drive (the real Firebase 13.4.0 AI and App Check SDKs run in the page), so the tests check the app's handling of model answers, not the model's own accuracy. Use `npm run eval` for Ollama; for Gemini, try real messages in the app.

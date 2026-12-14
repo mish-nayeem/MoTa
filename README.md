@@ -15,7 +15,8 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
 - **The choice is remembered on that device**, like the theme. On another device, add-ons with saved entries are on by themselves.
 - **New users see an *Add what you use* link on Home** until they open Choose features once.
 
-- **Home** – monthly earning, spending, money left, loan totals, upcoming loan returns
+- **Home** – monthly earning, spending, money left, loan totals, upcoming loan returns. The **+ Add** button opens the six kinds of entry right above it. Tap the month at the top to jump to any month.
+- **Favourites** – tap the heart in an earning or expense form to keep it (say *Rickshaw ৳40*) as a chip on Home. One tap opens it filled in with today's date; tap the heart again to remove it. Favourites stay on that device.
 - **Earning** – date, amount, description, person/company
 - **Expense** – Micro (type `20+300+40`, total is calculated) and Macro (rent, bills)
 - **Loan** – received and given, with approx. return date, overdue tags, mark as returned. Open a loan to see what has been paid back: remove a wrong repayment or add one (*Returned in full* ticks itself when repayments reach the amount)
@@ -61,6 +62,8 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
   - **Voice**: tap the mic and say it, like "আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো" or "spent 120 on tea today". The button left of the box switches between **বাং** (Bangla) and **EN** (English). The words appear in the box as you speak, and the mic keeps listening when you pause: nothing is sent until you tap **Send**. Tap the mic to stop listening and fix the words first (typing in the box also stops it). It stops by itself after a minute of quiet, and the words stay in the box. The preview still waits for *Confirm*. Voice typing uses the browser's speech recognition: Chrome on Android or desktop and Safari on iPhone, with internet. The first time, allow the microphone
 
 ## Look & install as an app
+Totals pop in when they change, cards lean toward your finger, saves end with a check that draws itself, and a loan paid back in full gets confetti. With **Reduce motion** on in the phone's settings, MoTa keeps still.
+
 Two themes; switch with the round half-filled button at the top right (remembered on that device):
 - **Olive** (default): dark olive & sage with raised icon buttons, a floating bottom bar and 6-month trend lines on Home
 - **Glass**: white & sky-blue liquid glass, with frosted cards, a glass bottom bar and sky-blue glass buttons
