@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="MoTa">
 <script>/* pick the saved theme before the first paint: olive (default) or glass */
 (function(){var t;try{t=localStorage.getItem("mota-theme")}catch(e){}if(t!=="glass")return;var m=function(n){return document.querySelector('meta[name="'+n+'"]')};
-document.documentElement.setAttribute("data-theme","glass");m("theme-color").content="#E8EBEF";m("color-scheme").content="light";m("apple-mobile-web-app-status-bar-style").content="default"})();</script>
+document.documentElement.setAttribute("data-theme","glass");m("theme-color").content="#E3ECF8";m("color-scheme").content="light";m("apple-mobile-web-app-status-bar-style").content="default"})();</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -135,7 +135,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--mute
 .list{background:var(--sheet);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:0 14px 30px -20px rgba(0,0,0,.7)}
 .item{display:grid;grid-template-columns:auto 1fr auto;gap:4px 13px;align-items:center;padding:12px 16px;border-top:1px solid var(--line);cursor:pointer;width:100%;text-align:left;background:none;border-left:0;border-right:0;border-bottom:0;color:var(--ink)}
 .item:first-child{border-top:0}
-.item:hover,.item:active{background:var(--blue-soft)}
+.item:hover,.item:active,.item.lit{background:var(--blue-soft)}
 .date{font-size:11px;color:var(--muted);line-height:1.05;text-align:center;width:46px;height:46px;border-radius:15px;display:grid;place-content:center;background:var(--tile);box-shadow:var(--raise);text-transform:uppercase;letter-spacing:.04em}
 .date b{display:block;font-size:17px;color:var(--ink);font-weight:600;letter-spacing:0}
 .item .main{min-width:0}
@@ -179,7 +179,7 @@ nav .wrap.none::before{opacity:0}
 
 .fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:6;padding:13px 22px;box-shadow:0 14px 28px -10px rgba(0,0,0,.7),0 6px 16px -8px rgba(166,196,163,.8)}
 
-.overlay{position:fixed;inset:0;z-index:20;background:rgba(8,10,9,.58);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center}
+.overlay{position:fixed;inset:0;z-index:20;background:rgba(8,10,9,.62);display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:#242926;border:1px solid var(--line);border-bottom:0;width:100%;max-width:560px;border-radius:26px 26px 0 0;padding:14px max(18px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px));max-height:90%;overflow:auto;display:flex;flex-direction:column;gap:12px;box-shadow:0 -20px 50px -20px rgba(0,0,0,.7)}
 .sheet::before{content:"";align-self:center;flex:none;width:42px;height:4px;border-radius:4px;background:rgba(230,235,228,.2)}
 @media (min-width:640px){.overlay{align-items:center}.sheet{border-radius:26px;border-bottom:1px solid var(--line)}.sheet::before{display:none}}
@@ -446,7 +446,9 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
 }
 
 /* agent */
-.ag-root{display:flex;flex-direction:column;gap:12px;min-height:calc(100vh - 230px)}
+/* the chat box rests 11px above the bottom bar: sticky while you scroll, and the same spot at the end of the chat
+   (body's 104px bottom room + the page's 18px padding - 88px = the 34px pulled back) or when it is empty */
+.ag-root{display:flex;flex-direction:column;gap:12px;min-height:calc(100vh - 159px - env(safe-area-inset-bottom,0px));margin-bottom:-34px}
 .ag-status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}
 .dot.ok{background:var(--pos);box-shadow:0 0 0 3px rgba(169,219,163,.18)} .dot.warn{background:var(--warn)} .dot.bad{background:var(--neg)}
@@ -467,9 +469,11 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
 .preview td:first-child{color:var(--muted);width:40%;padding-right:10px}
 .preview.del{border-color:rgba(242,165,148,.55)}
 .preview .note{font-size:12.5px;color:var(--warn);background:var(--warn-soft);border-radius:10px;padding:7px 11px}
-.ag-form{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;align-items:flex-end;padding:6px;border-radius:28px;background:rgba(26,30,28,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:0 14px 34px -14px rgba(0,0,0,.8)}
+.ag-form{position:sticky;bottom:calc(88px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;align-items:flex-end;padding:6px;border-radius:28px;background:rgba(26,30,28,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:0 14px 34px -14px rgba(0,0,0,.8)}
 .ag-form textarea{flex:1;min-width:0;resize:none;border:0;background:transparent;color:var(--ink);border-radius:22px;padding:10px 12px;font:inherit;max-height:120px}
 .ag-form textarea:focus{outline:none}
+.ag-form textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:374px){.ag-form textarea{padding-inline:8px}.ag-form .btn{padding-inline:14px}}
 .ag-form:focus-within{border-color:rgba(166,196,163,.55)}
 .ag-mic,.ag-lang{flex:none;height:42px;border-radius:21px;border:1px solid var(--line);background:var(--paper);cursor:pointer;display:grid;place-items:center}
 .ag-mic{width:42px;color:var(--blue)}
@@ -503,6 +507,8 @@ button{touch-action:manipulation}
   .sheet{animation:sheet-up .42s cubic-bezier(.2,.9,.25,1)}
   .overlay.closing{animation:fade-out .26s ease-in forwards;pointer-events:none}
   .overlay.closing .sheet{animation:sheet-down .26s cubic-bezier(.4,0,1,1) forwards}
+  [data-theme="glass"] .overlay:not(.still) .sheet,[data-theme="glass"] .overlay.closing .sheet{-webkit-backdrop-filter:none;backdrop-filter:none;
+    background:linear-gradient(180deg,rgba(248,250,253,.985),rgba(236,240,246,.975))}
   @keyframes fade-in{from{opacity:0}}
   @keyframes fade-out{to{opacity:0}}
   @keyframes sheet-up{from{transform:translate3d(0,100%,0)}}
@@ -725,16 +731,17 @@ html[data-theme="glass"]{
   --raise:inset 0 0 0 1.5px rgba(255,255,255,.9),inset 0 -5px 7px -4px rgba(90,102,124,.16),0 1px 0 rgba(255,255,255,.8),0 12px 20px -12px rgba(28,38,58,.5),0 3px 5px -2px rgba(28,38,58,.12);
 }
 @media screen{
-html[data-theme="glass"]{background:#E1E4E8}
+html[data-theme="glass"]{background:#DAE4F1}
 html[data-theme="glass"]::before{background:
   radial-gradient(70% 38% at 100% 0%,rgba(140,180,240,.4) 0%,transparent 70%),
   radial-gradient(55% 34% at 0% 42%,rgba(156,192,244,.36) 0%,transparent 70%),
   radial-gradient(60% 34% at 100% 92%,rgba(166,198,244,.4) 0%,transparent 72%),
   radial-gradient(45% 28% at 25% 12%,rgba(255,255,255,.75) 0%,transparent 70%),
   radial-gradient(45% 28% at 70% 60%,rgba(255,255,255,.55) 0%,transparent 70%),
-  linear-gradient(180deg,#EBEDF0 0%,#DDE0E5 100%)}
-[data-theme="glass"] body::before{background:rgba(236,239,243,.9)}
-[data-theme="glass"] header{background:rgba(240,243,247,.55);border-bottom-color:rgba(255,255,255,.85);box-shadow:0 1px 0 rgba(92,100,114,.18);-webkit-backdrop-filter:saturate(1.8) blur(20px);backdrop-filter:saturate(1.8) blur(20px)}
+  linear-gradient(160deg,rgba(176,208,250,.42) 0%,rgba(204,224,252,.22) 48%,rgba(166,200,246,.4) 100%),
+  linear-gradient(180deg,#E7EDF5 0%,#D8E1EC 100%)}
+[data-theme="glass"] body::before{background:rgba(228,237,249,.9)}
+[data-theme="glass"] header{background:rgba(236,243,252,.55);border-bottom-color:rgba(255,255,255,.85);box-shadow:0 1px 0 rgba(92,100,114,.18);-webkit-backdrop-filter:saturate(1.8) blur(20px);backdrop-filter:saturate(1.8) blur(20px)}
 [data-theme="glass"] header.scrolled{box-shadow:0 1px 0 rgba(92,100,114,.18),0 10px 26px -18px rgba(28,38,58,.5)}
 
 /* clear glass slabs. Real backdrop blur only on the layers that float over moving content (header, bottom bar,
@@ -806,7 +813,7 @@ html[data-theme="glass"]::before{background:
 [data-theme="glass"] nav .wrap::before{background:var(--sky);border:1px solid var(--sky-line);box-shadow:var(--sky-lift)}
 
 /* sheets and fields (search-bar style) */
-[data-theme="glass"] .overlay{background:rgba(40,56,84,.24);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+[data-theme="glass"] .overlay{background:rgba(40,56,84,.3)}
 [data-theme="glass"] .sheet{background:linear-gradient(180deg,rgba(248,250,253,.9),rgba(236,240,246,.86));border-color:var(--edge);
   box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.95),inset 0 0 0 3.5px rgba(255,255,255,.35),0 -20px 50px -20px rgba(28,38,58,.4);
   -webkit-backdrop-filter:blur(28px) saturate(1.6);backdrop-filter:blur(28px) saturate(1.6)}
@@ -1303,7 +1310,7 @@ function shiftMonth(n){let[y,m]=st.month.split("-").map(Number);m+=n;if(m<1){m=1
 $("#prevM").onclick=()=>shiftMonth(-1);$("#nextM").onclick=()=>shiftMonth(1);
 
 /* ---------- theme: olive (default) or glass, remembered on this device ---------- */
-const THEMES={olive:{label:"Olive",meta:"#3B443C",scheme:"dark",bar:"black-translucent"},glass:{label:"Glass",meta:"#E8EBEF",scheme:"light",bar:"default"}};
+const THEMES={olive:{label:"Olive",meta:"#3B443C",scheme:"dark",bar:"black-translucent"},glass:{label:"Glass",meta:"#E3ECF8",scheme:"light",bar:"default"}};
 const curTheme=()=>document.documentElement.getAttribute("data-theme")==="glass"?"glass":"olive";
 function paintThemeBtn(){const cur=THEMES[curTheme()],next=THEMES[curTheme()==="glass"?"olive":"glass"],b=$("#themeBtn");
   iconSwap(b,curTheme(),`<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 ${curTheme()==="glass"?0:1} 0 17z" fill="currentColor" stroke="none"/>`);
@@ -2293,7 +2300,7 @@ $("#view").addEventListener("click",e=>{
   else if(t.dataset.lseg){st.loanSeg=t.dataset.lseg;render()}
   else if(t.dataset.lf){st.loanFilter=t.dataset.lf;render()}
   else if(t.dataset.add)openForm(t.dataset.add);
-  else if(t.dataset.edit)openEntry(entries.find(x=>x.id===t.dataset.edit));
+  else if(t.dataset.edit){if(t.classList.contains("item"))t.classList.add("lit");openEntry(entries.find(x=>x.id===t.dataset.edit))}
   else if(t.dataset.acct){go("next");st.account=t.dataset.acct;window.scrollTo(0,0);render()}
   else if(t.hasAttribute("data-acctback")){go("back");st.account=null;render()}
   else if(t.dataset.editacct)openAccount(entries.find(x=>x.id===t.dataset.editacct));
@@ -2305,7 +2312,7 @@ $("#view").addEventListener("click",e=>{
   else if(t.dataset.open){go("next");st.project=t.dataset.open;window.scrollTo(0,0);render()}
   else if(t.hasAttribute("data-back")){go("back");st.project=null;render()}
   else if(t.dataset.editproj){openForm("project",entries.find(x=>x.id===t.dataset.editproj))}
-  else if(t.dataset.item!=null){const p=entries.find(x=>x.id===st.project);openItem(p,+t.dataset.item)}
+  else if(t.dataset.item!=null){t.classList.add("lit");const p=entries.find(x=>x.id===st.project);openItem(p,+t.dataset.item)}
   else if(t.hasAttribute("data-addcost"))openItem(entries.find(x=>x.id===st.project),-1);
   else if(t.hasAttribute("data-addinc"))openForm("earning",null,{projectId:st.project});
   else if(t.dataset.paid!=null)markPaid(entries.find(x=>x.id===st.project),+t.dataset.paid);
@@ -2341,13 +2348,19 @@ function openPicker(only){
 }
 function showSheet(html,bind,opt){
   const m=$("#modal");m.innerHTML=`<div class="overlay"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
-  const ov=m.firstChild;ov.addEventListener("click",e=>{if(e.target===ov)closeSheet()});
+  const ov=m.firstChild,sh=ov.firstChild;ov.addEventListener("click",e=>{if(e.target===ov)closeSheet()});
   document.addEventListener("keydown",escClose);
+  // the frosted glass comes on once the sheet has stopped rising (blurring while it moves drops frames on phones);
+  // its contents follow it up one after another
+  const still=()=>ov.classList.add("still");sh.addEventListener("animationend",e=>{if(e.target===sh)still()});setTimeout(still,600);
+  if(!motionOff())[...sh.querySelectorAll(":scope>:not(form),:scope>form>*")].slice(0,8).forEach((el,i)=>
+    el.animate([{opacity:0,transform:"translate3d(0,14px,0)"},{opacity:1,transform:"none"}],{duration:380,delay:70+i*26,easing:"cubic-bezier(.2,.9,.25,1)",fill:"backwards"}));
   bind&&bind(ov.firstChild);const f=ov.querySelector(opt&&opt.noFocus?"[data-close]":"input");f&&f.focus({preventScroll:true});
 }
 function escClose(e){if(e.key==="Escape")closeSheet()}
 function closeSheet(){
   document.removeEventListener("keydown",escClose);
+  document.querySelectorAll(".item.lit").forEach(x=>x.classList.remove("lit"));
   const m=$("#modal"),ov=m.firstElementChild;if(!ov)return;
   if(motionOff()){m.innerHTML="";return}
   ov.classList.add("closing");ov.setAttribute("inert","");   // slides down; a new sheet replaces it at once
@@ -2891,7 +2904,7 @@ function agConnect(){
    it needs internet). The words fill the message box and the mic keeps listening through pauses: nothing goes to the
    agent until you tap Send (or tap the mic to stop listening and fix the words first). Then preview, then Confirm. */
 const getSR=()=>window.SpeechRecognition||window.webkitSpeechRecognition;
-const VOICE_LANG={"bn-BD":["বাং","বাংলা","বলুন… শেষ হলে Send চাপুন"],"en-US":["EN","English","Listening… tap Send when done"]};
+const VOICE_LANG={"bn-BD":["বাং","বাংলা","বলুন, তারপর Send"],"en-US":["EN","English","Speak, then Send"]};
 const VOICE_QUIET=60000;   // stop listening after a minute with nothing new heard (the words stay in the box)
 // rec: the browser's listener; want: keep listening (it restarts when the browser stops after a pause);
 // kept: the box's words before this listening session; heard: this session's words
@@ -2903,7 +2916,7 @@ function paintMic(){
   iconSwap(b,voice.on?"stop":"mic",voice.on?'<rect x="7" y="7" width="10" height="10" rx="2.6" fill="currentColor" stroke="none"/>':'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/>');
   b.setAttribute("aria-label",voice.on?"Stop listening":"Speak a message in "+L[1]);
   l.textContent=L[0];l.setAttribute("aria-label","Voice language: "+L[1]+". Switch");
-  if(inp)inp.placeholder=voice.on?L[2]:"e.g. aj lunch e 250 taka khoroch";
+  if(inp)inp.placeholder=voice.on?L[2]:"aj lunch 250 taka";
 }
 // one session's words in order. Some phones repeat the earlier words in each new piece ("aj", "aj lunch e 250"),
 // so a piece that starts with everything before it replaces it instead of being added again
@@ -2986,7 +2999,7 @@ function renderAgent(){
       <div class="row spread"><h1>Agent</h1><button class="btn ghost" style="padding:6px 14px;font-size:13px" id="agConnect">Settings</button></div>
       <div class="ag-status" id="agStatus" aria-live="polite"></div>
       <div class="msgs" id="agMsgs" aria-live="polite"></div>
-      <form class="ag-form" id="agForm">${getSR()?`<button type="button" class="ag-lang" id="agLang"></button>`:""}<textarea id="agInput" rows="1" maxlength="4000" placeholder="e.g. aj lunch e 250 taka khoroch" aria-label="Message"></textarea>${getSR()?`<button type="button" class="ag-mic isw" id="agMic" aria-pressed="false"></button>`:""}<button class="btn" type="submit" id="agSendBtn">Send</button></form>
+      <form class="ag-form" id="agForm">${getSR()?`<button type="button" class="ag-lang" id="agLang"></button>`:""}<textarea id="agInput" rows="1" maxlength="4000" placeholder="aj lunch 250 taka" aria-label="Message"></textarea>${getSR()?`<button type="button" class="ag-mic isw" id="agMic" aria-pressed="false"></button>`:""}<button class="btn" type="submit" id="agSendBtn">Send</button></form>
     </div>`;
     const inp=$("#agInput");inp.value=ag.input;
     inp.oninput=()=>{if(voice.on)voiceStop(true);ag.input=inp.value;inp.style.height="auto";inp.style.height=Math.min(inp.scrollHeight,120)+"px"};
