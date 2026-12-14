@@ -770,44 +770,105 @@ nav .trail{position:absolute;z-index:-1;top:6px;bottom:6px;left:6px;border-radiu
   html::before{bottom:-90px;animation:bg-par linear both;animation-timeline:scroll(root)}
   @keyframes bg-par{to{transform:translate3d(0,-90px,0)}}
 }}
-/* ===== landing: the first screen for someone who isn't signed in. Continue with Google, or use MoTa without an
-   account on this phone (remembered until the next sign-out). The app behind it is hidden, not just covered. ===== */
+/* ===== landing: the first screen for someone who isn't signed in. Get started (Google sign-in), or try MoTa without an
+   account on this phone (remembered until the next sign-out). The app behind it is hidden, not just covered.
+   Colours come from the theme, so it's sage on olive and blue on glass. ===== */
 body.lp-on>header,body.lp-on>main,body.lp-on>nav,body.lp-on>#fab{display:none!important}
 body.lp-on{padding-bottom:0}
-.lp{max-width:520px;display:flex;flex-direction:column;gap:22px;padding-top:14px;padding-bottom:calc(26px + env(safe-area-inset-bottom,0px));
-  min-height:calc(100vh - env(safe-area-inset-top,0px));min-height:calc(100svh - env(safe-area-inset-top,0px))}
-.lp-top{display:flex;align-items:center;gap:10px}
-.lp-top img{width:36px;height:36px;border-radius:11px;box-shadow:var(--raise)}
-.lp-top .logo{font-size:30px}
-.lp h1{font-size:clamp(34px,10.4vw,46px);line-height:1.04;letter-spacing:-.035em;font-weight:600}
+.lp{max-width:1080px;position:relative;display:flex;flex-direction:column;gap:56px;padding-top:12px;padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));
+  min-height:calc(100vh - env(safe-area-inset-top,0px));min-height:calc(100svh - env(safe-area-inset-top,0px));overflow-x:clip}
+.lp-bar{display:flex;align-items:center;gap:10px}
+.lp-bar img{width:36px;height:36px;border-radius:11px;box-shadow:var(--raise)}
+.lp-bar .logo{font-size:30px;margin-right:auto}
+.lp-links{display:none;gap:6px;margin-right:auto}
+.lp-links button{background:none;border:0;color:var(--ink);font:inherit;font-weight:500;font-size:15px;padding:8px 14px;border-radius:999px;cursor:pointer}
+.lp-links button:hover{background:var(--blue-soft)}
+.lp .btn{display:inline-flex;align-items:center;justify-content:center;gap:9px}
+.lp .btn.big{padding:14px 22px;font-size:16px;flex:1 1 auto}
+.lp .btn.big.ghost{border-width:1.5px;border-color:var(--blue);color:var(--ink)}
+.lp .btn svg.ar{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.lp-g{width:24px;height:24px;padding:4px;border-radius:50%;background:#fff;flex:none;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.lp-hero{position:relative;display:grid;gap:30px}
+.lp-badge{display:inline-flex;align-items:center;gap:8px;align-self:start;justify-self:start;padding:7px 14px 7px 11px;border-radius:999px;font-size:13.5px;font-weight:600;
+  color:var(--blue);background:var(--blue-soft);border:1px solid var(--line)}
+.lp-badge svg{width:17px;height:17px;fill:currentColor}
+.lp-copy{display:flex;flex-direction:column;gap:16px}
+.lp h1{font-size:clamp(38px,11vw,64px);line-height:1.02;letter-spacing:-.04em;font-weight:700}
 .lp h1 em{font-style:normal;color:var(--blue)}
-.lp-sub{margin:12px 0 0;color:var(--muted);font-size:16px;line-height:1.5;max-width:36ch}
-.lp-demo{display:flex;flex-direction:column;gap:6px}
-.lp-demo .hero{margin-bottom:-14px}
-.lp-says{display:flex;flex-direction:column;gap:6px;padding:0 10px;position:relative}
-.lp-says .msg{font-size:14px;padding:9px 14px;max-width:80%;box-shadow:0 14px 26px -14px rgba(0,0,0,.75);min-height:39px}
-.lp-says .msg.pre{visibility:hidden}
-.lp-cta{display:flex;flex-direction:column;gap:10px}
-.lp .btn.wide{width:100%;padding:14px 20px;font-size:16px;display:flex;align-items:center;justify-content:center;gap:10px}
-.lp-g{width:26px;height:26px;padding:4px;border-radius:50%;background:#fff;flex:none;box-shadow:0 1px 2px rgba(0,0,0,.25)}
-.lp-note{margin:0;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.45}
-.lp-install{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;padding:14px 16px}
-.lp-install p{margin:0}
-.lp .qi{width:48px;height:48px;border-radius:17px}
+.lp-sub{margin:0;color:var(--muted);font-size:16.5px;line-height:1.5;max-width:40ch}
+.lp-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.lp-note{margin:0;color:var(--muted);font-size:12.5px;line-height:1.45}
+/* the picture: soft waves, rising bars, an arrow, and Plan · Save · Grow */
+.lp-art{position:relative;aspect-ratio:1.12;max-width:460px;width:100%;justify-self:center;margin-top:-6px}
+.lp-art svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.lp-art svg.lp-waves{left:-18%;top:-14%;width:136%;height:128%;
+  -webkit-mask-image:radial-gradient(closest-side,#000 45%,transparent);mask-image:radial-gradient(closest-side,#000 45%,transparent)}
+.lp-art .wave{fill:var(--blue)}
+.lp-art .bars rect{fill:url(#lpBarFill)}
+.lp-art .arrow{fill:none;stroke:var(--blue);stroke-width:9;stroke-linecap:round}
+.lp-art .head{fill:var(--blue)}
+.lp-art .bars rect,.lp-art .head{transform-box:fill-box}
+.lp-pill{position:absolute;left:50%;bottom:6%;translate:-50% 0;white-space:nowrap;padding:12px 22px;border-radius:18px;font-weight:600;font-size:17px;
+  background:var(--sheet);border:1px solid var(--line);box-shadow:0 16px 30px -16px rgba(0,0,0,.7)}
+.lp-pill i{font-style:normal;color:var(--blue);margin:0 8px}
+/* features, about, FAQ */
+.lp-sec{display:flex;flex-direction:column;gap:22px;scroll-margin-top:16px}
+.lp-h{display:flex;align-items:center;gap:16px;font-size:clamp(24px,7vw,34px);font-weight:700;letter-spacing:-.02em;text-transform:none;color:var(--ink);justify-content:center;text-align:center}
+.lp-h::before,.lp-h::after{content:"";flex:1;max-width:160px;height:1.5px;background:linear-gradient(90deg,transparent,var(--blue))}
+.lp-h::after{background:linear-gradient(270deg,transparent,var(--blue))}
+.lp-lead{margin:-12px auto 0;text-align:center;color:var(--muted);font-size:15px;max-width:44ch}
+.lp-feats{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.lp-feats li{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start;padding:16px}
+.lp .qi{width:48px;height:48px;border-radius:17px;flex:none}
 .lp .qi svg{width:23px;height:23px}
-.lp b{display:block;font-weight:600;font-size:15.5px}
-.lp li small,.lp-install small{display:block;color:var(--muted);font-size:13.5px;line-height:1.45;margin-top:2px}
-.lp-h{margin-top:8px}
-.lp-feats{list-style:none;margin:-6px 0 0;padding:0;display:flex;flex-direction:column;gap:16px}
-.lp-feats li{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
-.lp-foot{margin:auto 0 0;text-align:center;color:var(--muted);font-size:12.5px}
+.lp-feats b{display:block;font-weight:600;font-size:16px}
+.lp-feats small{display:block;color:var(--muted);font-size:14px;line-height:1.45;margin-top:3px}
+.lp-chat{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.lp-chat .msg{font-size:13.5px;padding:7px 12px;max-width:none}
+.lp-about{padding:22px 20px}
+.lp-about p{margin:0;color:var(--muted);font-size:15px;line-height:1.6}
+.lp-about p+p{margin-top:10px}
+.lp-about b{color:var(--ink);font-weight:600}
+.lp-faq{display:flex;flex-direction:column;gap:10px}
+.lp-faq details{padding:0}
+.lp-faq summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;font-weight:600;font-size:15.5px;border-radius:inherit}
+.lp-faq summary::-webkit-details-marker{display:none}
+.lp-faq summary::after{content:"";width:9px;height:9px;flex:none;border-right:2px solid var(--blue);border-bottom:2px solid var(--blue);rotate:45deg;translate:0 -3px;transition:rotate .25s,translate .25s}
+.lp-faq details[open] summary::after{rotate:225deg;translate:0 2px}
+.lp-faq summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.lp-faq p{margin:-4px 18px 16px;color:var(--muted);font-size:14.5px;line-height:1.55}
+.lp-end{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:30px 20px}
+.lp-end h2{font-size:clamp(22px,6.4vw,30px);font-weight:700;letter-spacing:-.02em;text-transform:none;color:var(--ink)}
+.lp-end .btn{min-width:min(280px,100%)}
+.lp-foot{margin:-30px 0 0;text-align:center;color:var(--muted);font-size:12.5px}
+@media (min-width:600px){
+  .lp-links{display:flex}.lp-bar .logo{margin-right:18px}
+  .lp-acts{flex-wrap:nowrap}.lp .btn.big{flex:0 0 auto}
+  .lp-feats{grid-template-columns:1fr 1fr}
+}
+@media (min-width:900px){
+  .lp{gap:84px;padding-top:22px}
+  .lp-hero{grid-template-columns:1.08fr .92fr;align-items:center;gap:40px;min-height:540px}
+  .lp-feats{grid-template-columns:repeat(3,1fr)}
+  #lp-about,#lp-faq{max-width:760px;margin-inline:auto;width:100%}
+  .lp-art svg.lp-waves{left:-34%;width:134%}   /* the page is narrower than the window here: keep the waves inside it */
+}
 @media screen and (prefers-reduced-motion:no-preference){
-  .lp.enter>*{animation:rise .6s cubic-bezier(.2,.9,.25,1) both;animation-delay:calc(min(var(--n,0),8)*70ms)}
-  .lp.enter h1 .w{display:inline-block;animation:lp-word .7s cubic-bezier(.2,.9,.25,1) both;animation-delay:calc(90ms + var(--w)*80ms)}
-  @keyframes lp-word{from{opacity:0;transform:translateY(.5em) rotate(3deg)}}
-  .lp-says .msg.pop{animation:lp-pop .5s cubic-bezier(.3,1.5,.5,1) both;transform-origin:100% 100%}
-  .lp-says .msg.agent.pop{transform-origin:0 100%}
-  @keyframes lp-pop{from{opacity:0;transform:translateY(8px) scale(.86)}}
+  .lp.enter .lp-bar,.lp.enter .lp-copy>*{animation:rise .6s cubic-bezier(.2,.9,.25,1) both;animation-delay:calc(min(var(--n,0),8)*70ms)}
+  .lp.enter h1 .w{display:inline-block;animation:lp-word .7s cubic-bezier(.2,.9,.25,1) both;animation-delay:calc(160ms + var(--w)*70ms)}
+  @keyframes lp-word{from{opacity:0;transform:translateY(.45em) rotate(3deg)}}
+  .lp.enter .lp-art .wave{animation:lp-fade 1.1s ease both .1s}
+  @keyframes lp-fade{from{opacity:0;transform:translateY(16px)}}
+  .lp.enter .lp-art .bars rect{transform-origin:50% 100%;animation:lp-grow .7s cubic-bezier(.3,1.35,.5,1) both;animation-delay:calc(420ms + var(--b)*110ms)}
+  @keyframes lp-grow{from{transform:scaleY(0)}}
+  .lp.enter .lp-art .arrow{stroke-dasharray:1;stroke-dashoffset:1;animation:lp-draw .9s cubic-bezier(.5,0,.2,1) both .95s}
+  @keyframes lp-draw{0%{opacity:0}1%{opacity:1}to{opacity:1;stroke-dashoffset:0}}   /* hidden until it starts: a round cap would show as a dot */
+  .lp.enter .lp-art .head{transform-origin:30% 70%;animation:lp-head .45s cubic-bezier(.3,1.6,.5,1) both 1.75s}
+  @keyframes lp-head{from{opacity:0;transform:scale(.2) translate(-14px,14px)}}
+  .lp.enter .lp-pill{animation:lp-pill .55s cubic-bezier(.3,1.5,.5,1) both 1.2s}
+  @keyframes lp-pill{from{opacity:0;transform:translateY(12px) scale(.9)}}
+  .lp-io .lp-rv{transition:opacity .6s ease,transform .6s cubic-bezier(.2,.9,.25,1);transition-delay:calc(var(--d,0)*70ms)}
+  .lp-io .lp-rv:not(.in){opacity:0;transform:translateY(22px)}
   .lp.leaving{animation:lp-out .34s cubic-bezier(.4,0,1,1) both}
   @keyframes lp-out{to{opacity:0;transform:translateY(-14px) scale(.98)}}
 }
@@ -1022,63 +1083,94 @@ function likelySignedIn(){const h=lsGet(LP_IN);if(h!=null)return h==="1";
 const G_LOGO='<svg class="lp-g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 const LP_ICONS={
   month:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  wallet:'<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="4" y="8" width="16" height="11" rx="2.5"/><path d="M16 13.5h.01"/>',
   people:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.6a3.2 3.2 0 0 1 0 6.3M18 14.3c1.9.8 3 2.8 3 5.7"/>',
-  cloud:'<path d="M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z"/><path d="M9.5 13.6l2 2 3.5-3.6"/>',
-  share:'<path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M7 11H5v10h14V11h-2"/>'};
+  cloud:'<path d="M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z"/><path d="M9.5 13.6l2 2 3.5-3.6"/>'};
+const LP_ARROW='<svg class="ar" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+// the picture beside the headline: soft waves, four rising bars and an arrow climbing over them
+const LP_ART=`<div class="lp-art" aria-hidden="true"><svg class="lp-waves" viewBox="0 0 400 360" preserveAspectRatio="none">
+  <path class="wave" fill-opacity=".1" d="M40 360C20 290 70 230 140 210C230 185 240 110 300 70C350 38 400 40 420 50V360Z"/>
+  <path class="wave" fill-opacity=".09" d="M-10 300C70 250 150 300 220 250C290 200 320 150 420 160V360H-10Z"/>
+  <path class="wave" fill-opacity=".07" d="M180 30C250-10 360 0 420 40V120C360 90 300 110 250 90C210 75 190 55 180 30Z"/></svg><svg viewBox="0 0 400 360">
+  <defs><linearGradient id="lpBarFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--blue)"/><stop offset="1" style="stop-color:var(--blue);stop-opacity:.5"/></linearGradient></defs>
+  <g class="bars">${[[70,200,80],[140,165,115],[210,130,150],[280,80,200]].map(([x,y,h],i)=>`<rect x="${x}" y="${y}" width="52" height="${h}" rx="12" style="--b:${i}"/>`).join("")}</g>
+  <path class="arrow" pathLength="1" d="M30 170C120 160 220 120 300 60"/>
+  <polygon class="head" points="324,42 286,48 308,77" stroke="var(--blue)" stroke-width="6" stroke-linejoin="round"/>
+</svg><div class="lp-pill card">Plan<i>·</i>Save<i>·</i>Grow</div></div>`;
 function landingHtml(){
   const ic=p=>`<span class="qi"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg></span>`;
-  const f=(p,t,s)=>`<li>${ic(p)}<div><b>${t}</b><small>${s}</small></div></li>`;
+  const f=(i,p,t,s,extra="")=>`<li class="card lp-rv" style="--d:${i%3}">${ic(p)}<div><b>${t}</b><small>${s}</small>${extra}</div></li>`;
+  const q=(t,a)=>`<details class="card lp-rv"><summary>${t}</summary><p>${a}</p></details>`;
   const ios=/iP(hone|od|ad)/.test(navigator.userAgent)&&navigator.standalone===false;
-  const words="Every taka, in its".split(" ").map((w,i)=>`<span class="w" style="--w:${i}">${w}</span>`).join(" ");
-  return `<div class="lp-top"><img src="icons/icon-192.png" alt="" width="36" height="36"><span class="logo">MoTa</span></div>
-  <div><h1 id="lpTitle">${words} <em class="w" style="--w:4">place.</em></h1>
-    <p class="lp-sub">Earnings, spending, loans and shared costs in one simple ledger. Just say what happened and MoTa writes it down.</p></div>
-  <div class="lp-demo" aria-hidden="true">
-    <section class="card hero"><h2>Left this month</h2><div class="big num" id="lpBig">৳18,200</div><div class="bar"><i style="width:43%"></i></div>
-      <div class="row spread muted" style="font-size:13px"><span>Spent <span class="num" id="lpSpent">৳13,800</span></span><span>Earned <span class="num">৳32,000</span></span></div></section>
-    <div class="lp-says"><div class="msg user" id="lpSay">aj lunch 250 taka</div><div class="msg agent" id="lpOk">Saved ✓ Lunch · ৳250</div></div>
-  </div>
-  <div class="lp-cta">
-    <button class="btn wide" data-lp="google">${G_LOGO}Continue with Google</button>
-    <button class="btn ghost wide" data-lp="local">Use without an account</button>
-    <p class="lp-note">Without an account, entries stay on this phone only. Sign in any time to sync them.</p>
-  </div>
-  ${ios?`<div class="card lp-install">${ic(LP_ICONS.share)}<p><b>Install on iPhone</b><small>In Safari, tap Share, then Add to Home Screen.</small></p></div>`:""}
-  <h2 class="lp-h">What MoTa does</h2>
-  <ul class="lp-feats">
-    ${f(ICONS.agent,"Just say it","Type or speak “aj lunch 250 taka”, in Bangla or English. MoTa fills it in, you confirm.")}
-    ${f(LP_ICONS.month,"Your month at a glance","What’s left, what came in, what went out, and the last 6 months.")}
-    ${f(ICONS.loan,"Loans, kept straight","Who owes you, what you owe, and what’s been paid back.")}
-    ${f(LP_ICONS.people,"Trips, shoots and the mess","Share costs fairly and see who pays whom at the end.")}
-    ${f(LP_ICONS.cloud,"Safe on every device","Synced with your Google account and works offline. PDF statements and Drive backups.")}
-  </ul>
-  <button class="btn wide" data-lp="google">${G_LOGO}Get started with Google</button>
-  <p class="lp-foot">Only you can see your entries.</p>`;
+  const words="Take control of your".split(" ").map((w,i)=>`<span class="w" style="--w:${i}">${w}</span>`).join(" ");
+  const google=(label,cls="")=>`<button class="btn ${cls}" data-lp="google">${cls.includes("big")?G_LOGO:""}${label}${cls.includes("big")?LP_ARROW:""}</button>`;
+  return `<div class="lp-bar"><img src="icons/icon-192.png" alt="" width="36" height="36"><span class="logo">MoTa</span>
+    <div class="lp-links"><button data-lp-go="lp-features">Features</button><button data-lp-go="lp-about">About</button><button data-lp-go="lp-faq">FAQ</button></div>
+    ${google("Sign in","sm")}</div>
+  <section class="lp-hero">
+    <div class="lp-copy">
+      <span class="lp-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="13" width="4.5" height="8" rx="1.2"/><rect x="9.75" y="8" width="4.5" height="13" rx="1.2"/><rect x="16.5" y="3" width="4.5" height="18" rx="1.2"/></svg>Smart money manager</span>
+      <h1 id="lpTitle">${words} <em class="w" style="--w:4">finances</em></h1>
+      <p class="lp-sub">Track spending, set budgets, keep loans straight and split shared costs. Say it in Bangla or English, and MoTa writes it down.</p>
+      <div class="lp-acts">${google("Get started","big")}<button class="btn ghost big" data-lp="local">Try without an account</button></div>
+      <p class="lp-note">Get started signs you in with Google. Without an account, entries stay on this phone.${ios?"<br>On iPhone, tap Share, then Add to Home Screen to install it.":""}</p>
+    </div>
+    ${LP_ART}
+  </section>
+  <section class="lp-sec" id="lp-features" aria-labelledby="lpF">
+    <h2 class="lp-h" id="lpF">Powerful features</h2>
+    <p class="lp-lead">Everything you need to manage your money, in one place.</p>
+    <ul class="lp-feats">
+      ${f(0,ICONS.agent,"Just say it","Type or speak, in Bangla or English. MoTa fills it in, you confirm.",
+        `<div class="lp-chat" aria-hidden="true"><div class="msg user">aj lunch 250 taka</div><div class="msg agent">Saved ✓ Lunch · ৳250</div></div>`)}
+      ${f(1,LP_ICONS.month,"Your month at a glance","What’s left, what came in and went out, budgets that fill up, and 6-month trends.")}
+      ${f(2,LP_ICONS.wallet,"Every account","Cash, bKash, Nagad, bank and cards, with transfers and EMIs. Paste an SMS and it’s added.")}
+      ${f(3,ICONS.loan,"Loans, kept straight","Who owes you, what you owe, and what’s been paid back.")}
+      ${f(4,LP_ICONS.people,"Trips, shoots and the mess","Split shared costs, count mess meals and bazar, and see who pays whom.")}
+      ${f(5,LP_ICONS.cloud,"Safe on every device","Synced with Google sign-in and works offline. PDF statements, CSV and Drive backups.")}
+    </ul>
+  </section>
+  <section class="lp-sec" id="lp-about" aria-labelledby="lpA">
+    <h2 class="lp-h" id="lpA">About MoTa</h2>
+    <div class="card lp-about lp-rv"><p><b>MoTa is a money ledger made for everyday life in Bangladesh:</b> taka, bKash and Nagad, the mess bazar, trips with friends, and the money you lent a cousin.</p>
+      <p>Write it the way you’d say it, in Bangla, Banglish or English. MoTa shows a preview first and saves only when you confirm.</p></div>
+  </section>
+  <section class="lp-sec" id="lp-faq" aria-labelledby="lpQ">
+    <h2 class="lp-h" id="lpQ">FAQ</h2>
+    <div class="lp-faq">
+      ${q("Do I need an account?","No. Tap Try without an account and your entries stay on this phone. Sign in with Google any time to sync them across your devices; what’s already on the phone is copied to your account.")}
+      ${q("Who can see my entries?","Only you. They’re saved under your own Google account, and the database doesn’t let anyone else read them.")}
+      ${q("What does the AI see?","Only the message you send it. Totals and answers about your money are worked out on your phone, a pasted SMS is read on your phone, and nothing is saved until you confirm.")}
+      ${q("Can I install it like an app?","Yes. On iPhone, open MoTa in Safari, tap Share, then Add to Home Screen. On Android, open it in Chrome and tap ⋮, then Install app.")}
+      ${q("Does it work offline?","Yes. Add entries without internet and they sync when you’re back online.")}
+    </div>
+  </section>
+  <section class="card lp-end lp-rv"><h2>Ready to take control?</h2>${google("Get started","big")}</section>
+  <p class="lp-foot">Made for every taka.</p>`;
 }
-let lpOn=false,lpTimers=[];
+let lpOn=false,lpTimers=[],lpIO=null;
 function landing(show){
   const el=$("#landing");if(!el||show===lpOn)return;lpOn=show;lpTimers.forEach(clearTimeout);lpTimers=[];
-  if(show){el.classList.remove("leaving","enter");el.innerHTML=landingHtml();el.hidden=false;document.body.classList.add("lp-on");window.scrollTo(0,0);lpPlay(el);return}
-  const done=()=>{if(lpOn)return;el.hidden=true;el.replaceChildren();el.classList.remove("leaving","enter");
+  if(lpIO){lpIO.disconnect();lpIO=null}
+  if(show){el.classList.remove("leaving","enter","lp-io");el.innerHTML=landingHtml();el.hidden=false;document.body.classList.add("lp-on");window.scrollTo(0,0);lpPlay(el);return}
+  const done=()=>{if(lpOn)return;el.hidden=true;el.replaceChildren();el.classList.remove("leaving","enter","lp-io");
     document.body.classList.remove("lp-on");window.scrollTo(0,0);revealView($("#view"))};
   if(motionOff()||el.hidden)return done();
   el.classList.add("leaving");lpTimers.push(setTimeout(done,330));
 }
-// the little demo: the balance counts up, "aj lunch 250 taka" is typed, MoTa answers and the numbers move.
-// The page holds the end state, so with motion off it simply shows that.
+// the top rises in word by word, the bars grow and the arrow draws itself; further down, cards rise as they scroll in.
+// With motion off everything is simply there.
 function lpPlay(el){
   if(motionOff())return;
-  [...el.children].forEach((c,i)=>c.style.setProperty("--n",i));el.classList.add("enter");
-  const big=el.querySelector("#lpBig"),spent=el.querySelector("#lpSpent"),say=el.querySelector("#lpSay"),ok=el.querySelector("#lpOk"),line=say.textContent;
-  big.textContent="৳18,450";spent.textContent="৳13,550";say.textContent="";say.classList.add("pre");ok.classList.add("pre");
-  const at=(ms,fn)=>lpTimers.push(setTimeout(()=>{if(lpOn&&el.isConnected)fn()},ms));
-  at(300,()=>countUp(big,0,18450));
-  let n=0;const type=()=>{say.textContent=line.slice(0,++n);if(n<line.length)at(55,type)};
-  const t1=1350,t2=t1+55*line.length+500;
-  at(t1,()=>{say.classList.remove("pre");say.classList.add("pop");type()});
-  at(t2,()=>{ok.classList.remove("pre");ok.classList.add("pop");big.textContent="৳18,200";countUp(big,18450,18200);spent.textContent="৳13,800";swapText(spent,"৳13,550")});
+  [el.querySelector(".lp-bar"),...el.querySelector(".lp-copy").children].forEach((c,i)=>c.style.setProperty("--n",i));el.classList.add("enter");
+  if(!("IntersectionObserver" in window))return;
+  el.classList.add("lp-io");
+  lpIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");lpIO&&lpIO.unobserve(e.target)}}),{rootMargin:"0px 0px -6% 0px"});
+  el.querySelectorAll(".lp-rv").forEach(x=>lpIO.observe(x));
 }
-$("#landing").addEventListener("click",e=>{const b=e.target.closest("[data-lp]");if(!b)return;
+$("#landing").addEventListener("click",e=>{
+  const g=e.target.closest("[data-lp-go]");if(g){const t=document.getElementById(g.dataset.lpGo);if(t)t.scrollIntoView({behavior:motionOff()?"auto":"smooth"});return}
+  const b=e.target.closest("[data-lp]");if(!b)return;
   if(b.dataset.lp==="google")store.signIn();else{lsSet(LP_SKIP,"1");landing(false)}});
 
 /* ---------- storage: Firebase (Google sign-in) or Claude db, local fallback ---------- */

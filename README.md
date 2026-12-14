@@ -92,9 +92,9 @@ Open `index.html` in a browser, or host it with GitHub Pages:
 Settings → Pages → Deploy from branch → `main` / root.
 
 ## Data
-If you aren't signed in, MoTa opens on a landing page first: what the app does, a short demo, **Continue with Google** and **Use without an account**. Choosing to go on without an account is remembered on that device until you next sign out. If you're signed in, the app opens straight to Home.
+If you aren't signed in, MoTa opens on a landing page first: a headline with a rising-bars picture, **Get started** (Google sign-in) and **Try without an account**, then Features, About and FAQ. It follows the theme (sage on Olive, blue on Glass), and on a wide screen the picture sits beside the headline with Features / About / FAQ links at the top. Choosing to go on without an account is remembered on that device until you next sign out. If you're signed in, the app opens straight to Home.
 
-Sign in with Google (on the landing page, or the top-right button) to save your data in Firebase Firestore under `users/<uid>/entries`. It syncs across all your devices and works offline.
+Sign in with Google (Get started or Sign in on the landing page, or the top-right button in the app) to save your data in Firebase Firestore under `users/<uid>/entries`. It syncs across all your devices and works offline.
 The first time you sign in, entries already saved in that browser are copied to your account.
 
 Without signing in, data stays in the browser's localStorage on that device only. Clearing browser data deletes it.

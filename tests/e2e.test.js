@@ -1143,12 +1143,18 @@ test("landing: signed out shows it first; without an account goes on to Home and
   await routeGoogle(p);
   await p.goto(origin+"/?emulators");
   await p.waitForSelector("#landing h1");
-  assert.match(await p.locator("#landing").innerText(),/Every taka, in its place[\s\S]*Continue with Google[\s\S]*Use without an account[\s\S]*What MoTa does/i);
+  assert.match(await p.locator("#landing").innerText(),/Take control of your finances[\s\S]*Get started[\s\S]*Try without an account[\s\S]*Powerful features[\s\S]*About MoTa[\s\S]*FAQ/i);
   assert.equal(await p.locator("header").isVisible(),false,"the app is hidden behind it");assert.equal(await p.locator("nav").isVisible(),false);
-  // the demo plays through and ends on its final numbers
-  await p.waitForFunction(()=>!lpOk.classList.contains("pre")&&lpSay.textContent==="aj lunch 250 taka"&&lpBig.textContent==="৳18,200"&&!lpBig.classList.contains("counting"),null,{timeout:8000});
+  assert.equal(await p.locator("#landing [data-lp=google]").count(),3,"Sign in, Get started, and Get started at the end");
+  // the picture draws itself: the arrow ends fully drawn and shown
+  await p.waitForFunction(()=>{const a=getComputedStyle(document.querySelector(".lp-art .arrow"));return parseFloat(a.strokeDashoffset)===0&&a.opacity==="1"},null,{timeout:8000});
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390,"no sideways scroll");
   const b=await p.locator("[data-lp=local]").boundingBox();assert.ok(b.y+b.height<=844,"both buttons are on the first screen");
+  // cards rise in as they scroll into view; a FAQ answer opens
+  await p.locator("#lp-faq").scrollIntoViewIfNeeded();
+  await p.waitForFunction(()=>[...document.querySelectorAll("#lp-faq .lp-rv")].every(x=>x.classList.contains("in")));
+  await p.click("#lp-faq summary:has-text('Who can see my entries')");
+  assert.match(await p.locator("#lp-faq details[open]").innerText(),/Only you/);
   await p.click("[data-lp=local]");
   await p.waitForSelector("#landing",{state:"hidden"});
   await p.waitForSelector("#view .hero");assert.ok(await p.locator("nav").isVisible());
