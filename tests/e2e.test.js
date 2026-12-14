@@ -383,6 +383,44 @@ test("motion: pages slide by direction, tab and segment pills slide, sheets sink
   await page.click("nav button[data-tab=home]");
   await page.waitForFunction(()=>window.scrollY===0);
 });
+test("projects: guide, split preview, tap-to-fill costs, settle up, linked income and profit",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  const flat=s=>s.replace(/\s+/g," ").trim();
+  await page.click("nav button[data-tab=project]");
+  const g=page.locator("#projGuide"),wasOpen=await g.evaluate(d=>d.open);
+  await page.click("#projGuide summary");
+  assert.equal(await g.evaluate(d=>d.open),!wasOpen);
+  await page.click("#fab");await page.waitForSelector("#f-members");
+  await page.fill("#f-name","Rooftop shoot");
+  await page.fill("#f-members","Asha 60, Babu 50");
+  assert.match(await page.textContent("#splitPrev"),/add up to 110%/);
+  await page.fill("#f-members","Asha 50, Babu, Chhoto");
+  assert.equal(await page.textContent("#splitPrev"),"Split: Asha 50% · Babu 25% · Chhoto 25%");
+  await page.click("#frm button[type=submit]");
+  await page.waitForSelector(".nextstep:has-text('Add the first cost')");
+  const addCost=async(cat,label,amt,who,typed)=>{
+    await page.click(".psec [data-addcost]");await page.waitForSelector("#f-cat");
+    await page.click(`.qchips .chip[data-fill=f-cat]:text-is("${cat}")`);
+    await page.fill("#f-label",label);await page.fill("#f-amount",amt);
+    if(typed)await page.fill("#f-paid",who);else await page.click(`.qchips .chip[data-fill=f-paid]:text-is("${who}")`);
+    await page.click("#frm button[type=submit]");await page.waitForSelector(`.item:has-text("${label}")`);
+  };
+  await addCost("Transportation","Bus","400","Asha");
+  await addCost("Food","Lunch","500+100","Babu");
+  await addCost("Equipment","Light","200","Dulal",true);
+  assert.equal(await page.locator(".nextstep").count(),0);
+  assert.deepEqual((await page.locator(".settle .sr").allInnerTexts()).map(flat),["Chhoto pays Babu ৳300","Asha pays Dulal ৳200"]);
+  assert.match(flat(await page.locator(".prow:has-text('Dulal')").innerText()),/Dulal not sharing Share ৳0 \(0%\) · paid ৳200 gets ৳200/);
+  const proj=(await firestoreDocs(uid)).find(d=>d.f.name&&d.f.name.stringValue==="Rooftop shoot");
+  await page.click("[data-addinc]");await page.waitForSelector("#f-projectId");
+  assert.equal(await page.inputValue("#f-projectId"),proj.id);
+  await page.fill("#f-amount","2000");await page.fill("#f-desc","Shoot fee");
+  await page.click("#frm button[type=submit]");
+  await page.waitForSelector(".psec .item:has-text('Shoot fee')");
+  assert.equal(await page.locator(".stat:has-text('Profit') b").innerText(),"৳800");
+  let e;for(let i=0;i<50&&!e;i++){e=(await firestoreDocs(uid)).find(d=>d.f.desc&&d.f.desc.stringValue==="Shoot fee");if(!e)await page.waitForTimeout(100)}
+  assert.equal(e.f.projectId.stringValue,proj.id);
+});
 test("signed out: agent is disabled",async()=>{
   await page.click("#acct");
   await page.waitForSelector("#acct:has-text('Sign in')");

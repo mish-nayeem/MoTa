@@ -186,10 +186,6 @@ input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px}
 .cat{display:flex;flex-direction:column}
 .cat-h{display:flex;justify-content:space-between;align-items:baseline;padding:10px 16px;font-weight:600;border-top:1px solid var(--line);background:rgba(0,0,0,.18)}
 .cat:first-child .cat-h{border-top:0}
-.split{width:100%;border-collapse:collapse;font-size:14px}
-.split th,.split td{padding:10px 12px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
-.split th:first-child,.split td:first-child{text-align:left}
-.split thead th{border-top:0;font-size:11.5px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.08em}
 .scroll{overflow-x:auto}
 .back{border:0;background:none;color:var(--blue);font-weight:600;cursor:pointer;padding:0;align-self:flex-start}
 
@@ -197,6 +193,54 @@ input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px}
 @media (max-width:480px){.tasks{grid-template-columns:1fr}}
 .col{border:1.5px dashed rgba(230,235,228,.16);border-radius:var(--r);padding:12px;min-height:120px;display:flex;flex-direction:column;gap:8px}
 .ghostcard{height:34px;border-radius:10px;background:var(--tile);box-shadow:var(--raise);opacity:.8}
+
+/* projects: guide, next step, settle up, sections, tap-to-fill chips */
+.btn.sm{padding:7px 14px;font-size:13px}
+.guide{padding:0;overflow:hidden}
+.guide summary{display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;list-style:none;font-size:15.5px}
+.guide summary::-webkit-details-marker{display:none}
+.guide summary:focus-visible{outline:2px solid var(--blue);outline-offset:-2px;border-radius:var(--r)}
+.gq{width:30px;height:30px;border-radius:11px;display:grid;place-items:center;flex:none;font-weight:700;background:var(--blue);color:var(--on-accent)}
+.guide .chev{margin-left:auto;font-size:22px;line-height:1;color:var(--muted);transition:transform .25s ease}
+.guide[open] .chev{transform:rotate(90deg)}
+.steps{list-style:none;counter-reset:st;margin:0;padding:2px 16px 6px;display:flex;flex-direction:column;gap:12px}
+.steps li{counter-increment:st;display:grid;grid-template-columns:30px 1fr;column-gap:12px;align-items:start}
+.steps li::before{content:counter(st);grid-row:span 2;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:14px;background:var(--tile);box-shadow:var(--raise);color:var(--blue)}
+.steps b{font-weight:600}
+.steps span{font-size:13.5px;color:var(--muted)}
+.know{margin:8px 16px 16px;padding-top:12px;border-top:1px dashed var(--line)}
+.know ul{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13.5px;color:var(--muted)}
+.know li b{color:var(--ink);font-weight:600}
+.nextstep{display:flex;align-items:center;gap:12px;padding:14px}
+.nextstep>div{flex:1;min-width:0}
+.nextstep b{display:block;font-weight:600}
+.nextstep small{display:block;color:var(--muted);font-size:13px}
+.ni{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;flex:none;background:var(--tile);box-shadow:var(--raise);color:var(--blue)}
+.ni svg,.pays svg,.evenbox svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pmeta{font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+.psec{display:flex;flex-direction:column;gap:8px}
+.phelp{margin:-2px 0 2px;font-size:13px;color:var(--muted)}
+.phelp b{color:var(--ink);font-weight:600}
+.cnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:99px;background:var(--blue-soft);color:var(--blue);font-size:11px;letter-spacing:0;text-align:center}
+.settle .sr{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:13px 16px;border-top:1px solid var(--line)}
+.settle .sr:first-child{border-top:0}
+.settle .who{font-weight:600;overflow-wrap:anywhere}
+.settle .sr .who:nth-child(3){text-align:right}
+.settle .pays{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
+.settle .pays svg{width:16px;height:16px;color:var(--blue)}
+.settle b{text-align:right;font-weight:600;min-width:76px}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line)}
+.prow:first-child{border-top:0}
+.prow .t{font-weight:600;overflow-wrap:anywhere}
+.prow .s{font-size:13px;color:var(--muted)}
+.prow .bal{font-weight:600;text-align:right;white-space:nowrap}
+.evenbox{display:flex;align-items:center;gap:10px;padding:13px 16px;color:var(--pos);font-weight:500}
+.item .amt small{display:block;font-size:11px;font-weight:400}
+.splitprev{font-size:13px;font-weight:500;color:var(--pos);margin-top:-6px;padding-left:4px}
+.splitprev.bad{color:var(--neg)}
+.qchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.qchips .chip{padding:6px 12px;font-size:12.5px}
+.qchips .chip[aria-pressed="true"]{background:var(--blue);color:var(--on-accent);border-color:transparent}
 
 /* history: lifetime statement; the same page prints as the PDF */
 .histlink{display:flex;align-items:center;gap:14px;width:100%;text-align:left;cursor:pointer;border:1px solid rgba(255,255,255,.08);border-radius:var(--r);padding:14px 16px;color:var(--ink);
@@ -430,6 +474,9 @@ html[data-theme="glass"]::before{background:
 [data-theme="glass"] .chip:hover{border-color:rgba(53,97,176,.5)}
 [data-theme="glass"] .chip.on{background:var(--sky);color:var(--on-accent);border-color:var(--sky-line);box-shadow:var(--sky-lift)}
 [data-theme="glass"] .chip.plain{background:transparent;box-shadow:none}
+[data-theme="glass"] .qchips .chip[aria-pressed="true"]{background:var(--sky);color:var(--on-accent);border-color:var(--sky-line);box-shadow:var(--sky-lift)}
+[data-theme="glass"] .gq{background:var(--sky);border:1px solid var(--sky-line);box-shadow:var(--sky-lift)}
+[data-theme="glass"] .steps li::before,[data-theme="glass"] .ni{border:1px solid rgba(92,100,114,.26)}
 
 /* floating glass bar */
 [data-theme="glass"] nav .wrap{background:linear-gradient(180deg,rgba(255,255,255,.62),rgba(255,255,255,.38));border:1px solid var(--edge);
@@ -504,6 +551,7 @@ html[data-theme="glass"]::before{background:
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="agent/core.js"></script>
 <script src="lib/history.js"></script>
+<script src="lib/project.js"></script>
 <script src="agent/prompt.js"></script>
 <script src="agent/gemini.js"></script>
 <script>
@@ -791,48 +839,79 @@ function vLoan(){
     `<button class="btn" data-add="${seg}">${seg==="loanIn"?"Add loan received":"Add loan given"}</button>`)}`;
 }
 
-/* projects */
-function calcProject(p){
-  const items=p.items||[],total=sum(items);
-  const cats=[];items.forEach((it,i)=>{let c=cats.find(c=>c.name===it.cat);if(!c){c={name:it.cat,items:[],total:0};cats.push(c)}c.items.push(Object.assign({i},it));c.total+=+it.amount||0});
-  const members=p.members||[];
-  const fixed=members.filter(m=>m.pct!=null&&m.pct!==""),rest=members.filter(m=>m.pct==null||m.pct==="");
-  const mode=fixed.length?"percent":"equal";
-  const fixedPct=fixed.reduce((s,m)=>s+(+m.pct),0);
-  const restPct=rest.length?(100-fixedPct)/rest.length:0;
-  const people={};
-  members.forEach(m=>{const pc=mode==="equal"?100/members.length:(m.pct!=null&&m.pct!==""?+m.pct:restPct);people[m.name.toLowerCase()]={name:m.name,pct:pc,paid:0,member:true}});
-  items.forEach(it=>{const k=(it.paidBy||"").trim().toLowerCase();if(!k)return;if(!people[k])people[k]={name:it.paidBy.trim(),pct:0,paid:0,member:false};people[k].paid+=+it.amount||0});
-  const rows=Object.values(people).map(r=>Object.assign(r,{share:total*r.pct/100,bal:r.paid-total*r.pct/100}));
-  const pctOk=mode==="equal"||(rest.length?fixedPct<=100:Math.abs(fixedPct-100)<0.01);
-  return{total,cats,rows,mode,pctOk,fixedPct};
+/* projects: shared costs for a shoot, trip or event (maths in lib/project.js) */
+const PJ=window.MoTaProject;
+const calcProject=p=>PJ.calc(p);
+const PJ_ICON={
+  add:'<path d="M12 5v14M5 12h14"/>',
+  people:'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.8 14.2c2.3.2 3.9 1.8 4.4 4.8"/>',
+  arrow:'<path d="M5 12h13M13 6l6 6-6 6"/>',
+  check:'<path d="M5 12.5l4.2 4.2L19 7"/>'};
+const pjIcon=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${PJ_ICON[k]}</svg>`;
+function projGuide(open){
+  const steps=[
+    ["Create a project","A shoot, trip or event. Give it a name, a date and the people sharing the cost, like Nayeem, Noman, Jinan."],
+    ["Add every cost","What it was, how much, and who paid. Put each one in a category: transport, food, rent, equipment…"],
+    ["See the split","Everyone's share (equal, or by percentage) next to what they actually paid."],
+    ["Settle up","MoTa lists the fewest payments that make everyone even, like “Jinan pays Nayeem ৳1,970”."],
+    ["Add income (optional)","Got paid for the project? Add it as income here to see the profit after costs."]];
+  return `<details class="card guide" id="projGuide" ${open?"open":""}>
+    <summary><span class="gq" aria-hidden="true">?</span><b>How projects work</b><span class="chev" aria-hidden="true">›</span></summary>
+    <ol class="steps">${steps.map(([h,t])=>`<li><b>${h}</b><span>${t}</span></li>`).join("")}</ol>
+    <div class="know"><h2>Good to know</h2><ul>
+      <li><b>Percentages:</b> “Nayeem 10, Noman 25, Jinan” gives Nayeem 10%, Noman 25% and Jinan the rest (65%). No numbers means everyone pays the same.</li>
+      <li><b>Someone outside the split paid?</b> Pick them under “Paid by” anyway. They get all of it back.</li>
+      <li><b>Your monthly totals stay clean:</b> project costs aren't counted in “Spent”. Add your own share as an expense if you want it there.</li>
+    </ul></div>
+  </details>`;
 }
 function vProjects(){
   if(st.project){const p=entries.find(e=>e.id===st.project);if(p)return vProject(p);st.project=null}
   const list=ofType("project").sort(byDateDesc);
+  const open=st.projGuide??!list.length;
   return `${banner()}<div class="row spread"><h1>Projects</h1></div>
-  <p class="muted" style="margin:0">Shoots, trips, events — log who paid for what, then see who owes whom.</p>
-  ${list.length?`<div class="list">${list.map(p=>{const c=calcProject(p);return `<button class="item" data-open="${p.id}">${dateCell(p.date)}<div class="main"><div class="t">${esc(p.name)}</div><div class="s">${(p.items||[]).length} items · ${(p.members||[]).map(m=>esc(m.name)).join(", ")||"no members yet"}</div></div><div class="amt num">${tk(c.total)}</div></button>`}).join("")}</div>`
-  :emptyBox("No projects yet","Start one, add each cost with who paid, and the split works itself out.",`<div class="row" style="justify-content:center"><button class="btn" data-add="project">New project</button><button class="btn ghost" id="loadExample">Load example from my notes</button></div>`)}`;
+  <p class="muted" style="margin:0">Shared costs for a shoot, trip or event: who paid for what, each person's share, and who pays whom at the end.</p>
+  ${list.length?`<div class="list">${list.map(p=>{const c=calcProject(p),n=(p.members||[]).length;
+    const flag=!n?`<span class="pill line">Add people</span>`:!c.pctOk?`<span class="pill warn">Fix %</span>`:"";
+    return `<button class="item" data-open="${p.id}">${dateCell(p.date)}<div class="main"><div class="t">${esc(p.name)}</div>
+      <div class="s">${n?`${n} ${n===1?"person":"people"}`:"No people yet"} · ${c.count} ${c.count===1?"cost":"costs"} ${flag}</div></div>
+      <div class="amt num">${tk(c.total)}<small class="muted">total cost</small></div></button>`}).join("")}</div>`
+  :emptyBox("No projects yet","Start with the people and the costs. The split and who-pays-whom work themselves out.",st.readOnly?"":`<div class="row" style="justify-content:center"><button class="btn" data-add="project">New project</button><button class="btn ghost" id="loadExample">See an example</button></div>`)}
+  ${projGuide(open)}`;
 }
 function vProject(p){
-  const c=calcProject(p),inc=ofType("earning").filter(e=>e.projectId===p.id),incT=sum(inc);
+  const c=calcProject(p),inc=ofType("earning").filter(e=>e.projectId===p.id).sort(byDateDesc),incT=sum(inc);
+  const mem=p.members||[],ro=st.readOnly,pay=c.pctOk?PJ.settle(c.rows):[];
+  const next=!mem.length?["Add the people sharing the cost","Tap Edit and write their names, like “Nayeem, Noman, Jinan”.",ro?"":`<button class="btn sm" data-editproj="${p.id}">Add people</button>`]
+    :!c.count?["Add the first cost","What it was, how much, and who paid. Add each one as it happens.",ro?"":`<button class="btn sm" data-addcost>+ Add cost</button>`]:null;
+  const sec=(title,help,right,body)=>`<section class="psec"><div class="row spread"><h2>${title}</h2>${right||""}</div>${help?`<p class="phelp">${help}</p>`:""}${body}</section>`;
   return `<button class="back" data-back>‹ All projects</button>
-  <div class="row spread"><div><h1>${esc(p.name)}</h1><div class="muted" style="font-size:13px">${fmtD(p.date)}</div></div><button class="btn ghost" data-editproj="${p.id}">Edit</button></div>
+  <div class="row spread" style="align-items:flex-start;flex-wrap:nowrap"><div style="min-width:0"><h1>${esc(p.name)}</h1>
+    <div class="muted pmeta">${fmtD(p.date)} · ${mem.length?`${mem.length} ${mem.length===1?"person":"people"}: ${mem.map(m=>esc(m.name)).join(", ")}`:"no people yet"}</div></div>
+    ${ro?"":`<button class="btn ghost sm" data-editproj="${p.id}">Edit</button>`}</div>
+  ${next?`<div class="card nextstep"><span class="ni">${pjIcon(mem.length?"add":"people")}</span><div><b>Next: ${next[0]}</b><small>${next[1]}</small></div>${next[2]}</div>`:""}
+  ${!c.pctOk?`<div class="banner" style="margin:0">Percentages add up to ${Math.round(c.fixedPct*10)/10}%. Tap Edit and make them 100%, or leave someone without a number to take the rest.</div>`:""}
   <div class="stats">
-    <div class="stat"><small>Total cost</small><b class="num">${tk(c.total)}</b></div>
-    ${inc.length?`<div class="stat"><small>Income linked</small><b class="num pos">${tk(incT)}</b></div><div class="stat"><small>Net</small><b class="num ${incT-c.total<0?"neg":"pos"}">${tk(incT-c.total)}</b></div>`:""}
-    ${c.cats.map(k=>`<div class="stat"><small>${esc(k.name)}</small><b class="num">${tk(k.total)}</b></div>`).join("")}
+    <div class="stat"><small>Total cost</small><b class="num">${tk(c.total)}</b><span class="sub">${c.count} ${c.count===1?"cost":"costs"}</span></div>
+    ${c.mode==="equal"&&mem.length?`<div class="stat"><small>Each person</small><b class="num">${tk(c.total/mem.length)}</b><span class="sub">split equally</span></div>`:""}
+    ${inc.length?`<div class="stat"><small>Income</small><b class="num pos">${tk(incT)}</b><span class="sub">${inc.length} linked</span></div>
+      <div class="stat"><small>Profit</small><b class="num ${incT-c.total<0?"neg":"pos"}">${tk(incT-c.total)}</b><span class="sub">income − costs</span></div>`:""}
   </div>
-  ${c.cats.length?`<div class="list">${c.cats.map(k=>`<div class="cat"><div class="cat-h"><span>${esc(k.name)}</span><span class="num">${tk(k.total)}</span></div>${k.items.map(it=>`<button class="item" data-item="${it.i}" style="grid-template-columns:1fr auto auto"><div class="main"><div class="t">${esc(it.label)}</div></div><span class="pill">${esc(it.paidBy||"—")}</span><div class="amt num">${tk(+it.amount)}</div></button>`).join("")}</div>`).join("")}</div>`
-  :emptyBox("No costs yet","Add transport, food, rent — each with who paid.","")}
-  <section style="display:flex;flex-direction:column;gap:8px">
-    <div class="row spread"><h2>Who pays what</h2><span class="pill">${c.mode==="equal"?"Split equally":"Split by percentage"}</span></div>
-    ${!c.pctOk?`<div class="banner" style="margin:0">Percentages add up to ${c.fixedPct}%. Fix them in Edit so they total 100%, or leave someone blank to take the rest.</div>`:""}
-    ${c.rows.length?`<div class="list scroll"><table class="split"><thead><tr><th>Person</th><th>Share</th><th>Paid</th><th>Should pay</th><th>Balance</th></tr></thead><tbody>
-    ${c.rows.map(r=>`<tr><td>${esc(r.name)}${r.member?"":` <span class="muted" style="font-size:12px">(not splitting)</span>`}</td><td class="num">${Math.round(r.pct*10)/10}%</td><td class="num">${tk(r.paid)}</td><td class="num">${tk(r.share)}</td><td class="num ${r.bal>0.005?"pos":r.bal<-0.005?"neg":"muted"}">${Math.abs(r.bal)<0.005?"settled":r.bal>0?"gets "+tk(r.bal):"pays "+tk(-r.bal)}</td></tr>`).join("")}
-    </tbody></table></div>`:`<div class="muted" style="font-size:14px">Add members in Edit to see the split.</div>`}
-  </section>`;
+  ${c.count&&mem.length&&c.pctOk?sec("Settle up","The fewest payments that make everyone even.","",
+    pay.length?`<div class="list settle">${pay.map(t=>`<div class="sr"><span class="who">${esc(t.from)}</span><span class="pays">pays ${pjIcon("arrow")}</span><span class="who">${esc(t.to)}</span><b class="num">${tk(t.amount)}</b></div>`).join("")}</div>`
+    :`<div class="card evenbox">${pjIcon("check")}<span>Everyone is even. Nobody needs to pay anyone.</span></div>`):""}
+  ${sec(`Costs${c.count?` <span class="cnt">${c.count}</span>`:""}`,c.count?"Tap a cost to change or delete it.":"",ro?"":`<button class="btn ghost sm" data-addcost>+ Add cost</button>`,
+    c.cats.length?`<div class="list">${c.cats.map(k=>`<div class="cat"><div class="cat-h"><span>${esc(k.name)}</span><span class="num">${tk(k.total)}</span></div>${k.items.map(it=>`<button class="item" data-item="${it.i}" style="grid-template-columns:1fr auto auto"><div class="main"><div class="t">${esc(it.label)}</div></div><span class="pill">${esc(it.paidBy||"—")}</span><div class="amt num">${tk(+it.amount)}</div></button>`).join("")}</div>`).join("")}</div>`
+    :`<div class="card empty" style="padding:18px"><div>No costs yet. Transport, food, rent, equipment: add each with who paid.</div></div>`)}
+  ${sec("Who pays what",c.rows.length?"<b>Share</b> is each person's part of the total, <b>paid</b> is what they spent. On the right: who gets money back and who still owes.":"",
+    `<span class="pill">${c.mode==="equal"?"Split equally":"Split by percentage"}</span>`,
+    c.rows.length?`<div class="list">${c.rows.map(r=>`<div class="prow"><div class="main"><div class="t">${esc(r.name)}${r.member?"":` <span class="pill line">not sharing</span>`}</div>
+      <div class="s">Share <span class="num">${tk(r.share)}</span> (${Math.round(r.pct*10)/10}%) · paid <span class="num">${tk(r.paid)}</span></div></div>
+      <div class="bal num ${r.balP>0?"pos":r.balP<0?"neg":"muted"}">${r.balP===0?"even":r.balP>0?"gets "+tk(r.bal):"owes "+tk(-r.bal)}</div></div>`).join("")}</div>`
+    :`<div class="muted" style="font-size:14px">Add people in Edit to see the split.</div>`)}
+  ${sec("Income","Money you were paid for this project. MoTa shows the profit after costs.",ro?"":`<button class="btn ghost sm" data-addinc>+ Add income</button>`,
+    inc.length?`<div class="list">${inc.map(e=>`<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||"Income")}</div><div class="s">${esc(e.party||"")}</div></div><div class="amt num pos">+${tk(+e.amount)}</div></button>`).join("")}</div>`
+    :`<div class="muted" style="font-size:14px">No income linked yet.</div>`)}`;
 }
 function vTasks(){
   return `<div class="row spread"><h1>Tasks</h1><span class="pill">Coming soon</span></div>
@@ -941,8 +1020,11 @@ $("#view").addEventListener("click",e=>{
   else if(t.hasAttribute("data-back")){go("back");st.project=null;render()}
   else if(t.dataset.editproj){openForm("project",entries.find(x=>x.id===t.dataset.editproj))}
   else if(t.dataset.item!=null){const p=entries.find(x=>x.id===st.project);openItem(p,+t.dataset.item)}
+  else if(t.hasAttribute("data-addcost"))openItem(entries.find(x=>x.id===st.project),-1);
+  else if(t.hasAttribute("data-addinc"))openForm("earning",null,{projectId:st.project});
   else if(t.id==="loadExample")loadExample();
 });
+$("#view").addEventListener("toggle",e=>{if(e.target.id==="projGuide")st.projGuide=e.target.open},true);
 $("#view").addEventListener("change",e=>{
   if(e.target.id==="h-from"||e.target.id==="h-to"){st.hist[e.target.id==="h-from"?"from":"to"]=e.target.value;render()}
 });
@@ -955,7 +1037,7 @@ const FORMS={
   macro:{title:"Macro expense",fields:[["date","Date","date"],["desc","Description","text","e.g. Home rent"],["amount","Amount","amt"]]},
   loanIn:{title:"Loan received",fields:[["date","Date received","date"],["amount","Amount","amt"],["party","From (person / company)","text"],["desc","Description","text","e.g. For paying coaching fee"],["returnDate","Approx. return date","date"]]},
   loanOut:{title:"Loan given",fields:[["date","Date given","date"],["amount","Amount","amt"],["party","To (person)","text"],["desc","Description","text"],["returnDate","Approx. return date","date"]]},
-  project:{title:"Project",fields:[["name","Name of production","text","e.g. Sunday 1st Shoot"],["date","Date","date"],["members","People splitting the cost","text","e.g. Nayeem 10, Noman 25, Jinan"]]}
+  project:{title:"Project",fields:[["name","Project name","text","e.g. Sunday 1st Shoot"],["date","Date","date"],["members","People sharing the cost","text","e.g. Nayeem, Noman, Jinan"]]}
 };
 function openPicker(only){
   const all=[["earning","Earning"],["micro","Micro expense"],["macro","Macro expense"],["loanIn","Loan received"],["loanOut","Loan given"],["project","Project"]];
@@ -984,22 +1066,26 @@ function fieldHtml([k,l,type,ph],val){
   const im=type==="amt"||type==="amtexpr"?'inputmode="decimal" autocomplete="off"':'';
   return `<div class="field"><label for="${id}">${l}</label><input id="${id}" name="${k}" type="text" ${im} placeholder="${esc(ph||"")}" value="${esc(val)}">${type==="amtexpr"?`<div class="hint" id="exprTotal">Total ৳0</div>`:type==="amt"?`<div class="hint">You can type a sum like 1500+200</div>`:""}</div>`;
 }
-function openForm(type,existing){
+function openForm(type,existing,preset){
   const F=FORMS[type];if(!F)return;
-  const vals=Object.assign({date:today()},existing||{});
+  const vals=Object.assign({date:today()},preset||{},existing||{});
+  const projs=type==="earning"?ofType("project").sort(byDateDesc):[];
   if(type==="project"&&existing)vals.members=(existing.members||[]).map(m=>m.name+(m.pct!=null&&m.pct!==""?" "+m.pct:"")).join(", ");
   if(type==="micro"&&!vals.expr&&existing)vals.expr=String(existing.amount);
   const isLoan=type==="loanIn"||type==="loanOut";
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
     <div class="row spread"><h1 style="font-size:19px">${existing?"Edit":"New"} ${F.title.toLowerCase()}</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     ${F.fields.map(f=>fieldHtml(f,vals[f[0]]??"")).join("")}
-    ${type==="project"?`<div class="hint muted" style="font-size:12.5px">Add a number for a fixed percentage. People without one share the rest equally. No numbers at all = split equally.</div>`:""}
+    ${type==="project"?`<div class="splitprev" id="splitPrev" aria-live="polite"></div>
+      <div class="hint muted" style="font-size:12.5px">Separate names with commas. To give someone a fixed share, add a number after the name: “Nayeem 10, Noman 25, Jinan” means Nayeem pays 10%, Noman 25% and Jinan the rest. No numbers = everyone pays the same.</div>`:""}
+    ${projs.length?`<div class="field"><label for="f-projectId">Project (optional)</label><select id="f-projectId" name="projectId"><option value="">None</option>${projs.map(pr=>`<option value="${esc(pr.id)}" ${vals.projectId===pr.id?"selected":""}>${esc(pr.name)}</option>`).join("")}</select><div class="hint">Link income to a project to see its profit.</div></div>`:""}
     ${isLoan&&existing?`<label class="row" style="gap:8px"><input type="checkbox" id="f-settled" ${existing.settled?"checked":""}> Returned in full</label>`:""}
     <div class="err" id="ferr"></div>
     <div class="row spread">${existing?`<button type="button" class="btn danger" id="delBtn">Delete</button>`:"<span></span>"}<button class="btn" type="submit">${existing?"Save changes":"Save"}</button></div>
   </form>`,sh=>{
     sh.querySelector("[data-close]").onclick=closeSheet;
-    const ex=sh.querySelector("#f-expr");
+    const ex=sh.querySelector("#f-expr"),mb=sh.querySelector("#f-members");
+    if(mb){const upd=()=>{const d=PJ.describeSplit(PJ.parseMembers(mb.value)),el=sh.querySelector("#splitPrev");el.textContent=d.text;el.classList.toggle("bad",!d.ok)};mb.oninput=upd;upd()}
     if(ex){const upd=()=>{const v=parseAmt(ex.value);sh.querySelector("#exprTotal").textContent=isNaN(v)?"Use numbers with + or −, like 20+300+40":"Total "+tk(v)};ex.oninput=upd;upd()}
     const del=sh.querySelector("#delBtn");
     if(del)del.onclick=async()=>{if(!del.classList.contains("armed")){del.classList.add("armed");del.textContent="Tap again to delete";return}
@@ -1009,7 +1095,7 @@ function openForm(type,existing){
       const data=Object.assign({},existing||{},{type,createdAt:existing?.createdAt||Date.now()});delete data.id;
       if(type==="project"){
         if(!fd.name.trim())return err.textContent="Give the project a name.";
-        const members=fd.members.split(",").map(s=>s.trim()).filter(Boolean).map(s=>{const m=s.match(/^(.*?)\s*(\d+(?:\.\d+)?)\s*%?$/);return m&&m[1]?{name:m[1].trim(),pct:+m[2]}:{name:s,pct:null}});
+        const members=PJ.parseMembers(fd.members);
         Object.assign(data,{name:fd.name.trim(),date:fd.date,members,items:existing?.items||[]});
       }else{
         if(!fd.date)return err.textContent="Pick a date.";
@@ -1018,6 +1104,7 @@ function openForm(type,existing){
         Object.assign(data,{date:fd.date,amount:amt,desc:(fd.desc||"").trim()});
         if(type==="micro")data.expr=raw.replace(/\s+/g,"");
         if("party" in fd)data.party=fd.party.trim();
+        if(type==="earning"){if(fd.projectId)data.projectId=fd.projectId;else delete data.projectId}
         if(isLoan){data.returnDate=fd.returnDate||"";data.settled=!!sh.querySelector("#f-settled")?.checked}
       }
       let newId;const ok=await safe(async()=>{newId=await store.put(existing?.id,data)});
@@ -1031,14 +1118,21 @@ function openItem(p,idx){
   const names=[...new Set([...(p.members||[]).map(m=>m.name),...(p.items||[]).map(i=>i.paidBy).filter(Boolean)])];
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
     <div class="row spread"><h1 style="font-size:19px">${idx>=0?"Edit cost":"Add cost"}</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
-    <div class="field"><label for="f-cat">Category</label><input id="f-cat" name="cat" list="catList" value="${esc(it.cat)}" placeholder="Transportation, Food, Rent…"><datalist id="catList">${cats.map(c=>`<option value="${esc(c)}">`).join("")}</datalist></div>
-    <div class="grid2"><div class="field"><label for="f-label">Item</label><input id="f-label" name="label" value="${esc(it.label)}" placeholder="e.g. Uber"></div>
-    <div class="field"><label for="f-amount">Amount</label><input id="f-amount" name="amount" inputmode="decimal" value="${esc(it.amount)}" placeholder="870"></div></div>
-    <div class="field"><label for="f-paid">Paid by</label><input id="f-paid" name="paidBy" list="nameList" value="${esc(it.paidBy)}" placeholder="Who paid"><datalist id="nameList">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist></div>
+    <div class="hint muted" style="font-size:12.5px;margin-top:-4px">One cost at a time: what it was, how much, and who paid for it.</div>
+    <div class="field"><label for="f-cat">Category</label><input id="f-cat" name="cat" value="${esc(it.cat)}" placeholder="Pick one below or type your own" autocomplete="off">
+      <div class="qchips" role="group" aria-label="Categories">${cats.map(c=>`<button type="button" class="chip" data-fill="f-cat" aria-pressed="${c===it.cat}">${esc(c)}</button>`).join("")}</div></div>
+    <div class="grid2"><div class="field"><label for="f-label">What was it</label><input id="f-label" name="label" value="${esc(it.label)}" placeholder="e.g. Uber, Lunch"></div>
+    <div class="field"><label for="f-amount">Amount</label><input id="f-amount" name="amount" inputmode="decimal" autocomplete="off" value="${esc(it.amount)}" placeholder="e.g. 870 or 500+370"></div></div>
+    <div class="field"><label for="f-paid">Paid by</label><input id="f-paid" name="paidBy" value="${esc(it.paidBy)}" placeholder="Who paid for it" autocomplete="off">
+      ${names.length?`<div class="qchips" role="group" aria-label="People">${names.map(n=>`<button type="button" class="chip" data-fill="f-paid" aria-pressed="${n===it.paidBy}">${esc(n)}</button>`).join("")}</div>`:""}
+      <div class="hint">Someone who isn't sharing the cost can pay too. They get all of it back.</div></div>
     <div class="err" id="ferr"></div>
     <div class="row spread">${idx>=0?`<button type="button" class="btn danger" id="delBtn">Delete</button>`:"<span></span>"}<button class="btn" type="submit">Save</button></div>
   </form>`,sh=>{
     sh.querySelector("[data-close]").onclick=closeSheet;
+    sh.addEventListener("click",e=>{const b=e.target.closest("[data-fill]");if(!b)return;const inp=sh.querySelector("#"+b.dataset.fill);inp.value=b.textContent;
+      b.parentNode.querySelectorAll("[data-fill]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)))});
+    sh.querySelectorAll("#f-cat,#f-paid").forEach(inp=>inp.addEventListener("input",()=>sh.querySelectorAll(`[data-fill="${inp.id}"]`).forEach(x=>x.setAttribute("aria-pressed",String(x.textContent===inp.value)))));
     const write=async items=>{const d=Object.assign({},p,{items});delete d.id;return safe(()=>store.put(p.id,d))};
     const del=sh.querySelector("#delBtn");
     if(del)del.onclick=async()=>{if(!del.classList.contains("armed")){del.classList.add("armed");del.textContent="Tap again to delete";return}
@@ -1060,7 +1154,7 @@ async function loadExample(){
     members:[{name:"Nayeem",pct:10},{name:"Noman",pct:25},{name:"Jinan",pct:null}],
     items:[{cat:T,label:"Uber",amount:870,paidBy:"Nayeem"},{cat:T,label:"Sabit",amount:240,paidBy:"Noman"},{cat:T,label:"Rickshaw",amount:60,paidBy:"Nayeem"},
       {cat:F,label:"Breakfast",amount:370,paidBy:"Nayeem"},{cat:F,label:"Breakfast",amount:150,paidBy:"Noman"},{cat:F,label:"Lunch",amount:1270,paidBy:"Nayeem"},{cat:F,label:"Cold drink",amount:70,paidBy:"Akbar"}]};
-  let id;if(await safe(async()=>{id=await store.put(null,data)})){st.project=id;render()}
+  let id;if(await safe(async()=>{id=await store.put(null,data)})){go("next");st.project=id;window.scrollTo(0,0);render()}
 }
 
 /* ---------- finance agent ---------- */
