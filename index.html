@@ -456,6 +456,7 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
 .preview td{padding:6px 0;border-top:1px solid var(--line);vertical-align:top}
 .preview tr:first-child td{border-top:0}
 .preview td:first-child{color:var(--muted);width:40%;padding-right:10px}
+.preview.del{border-color:rgba(242,165,148,.55)}
 .preview .note{font-size:12.5px;color:var(--warn);background:var(--warn-soft);border-radius:10px;padding:7px 11px}
 .ag-form{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;align-items:flex-end;padding:6px;border-radius:28px;background:rgba(26,30,28,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:0 14px 34px -14px rgba(0,0,0,.8)}
 .ag-form textarea{flex:1;min-width:0;resize:none;border:0;background:transparent;color:var(--ink);border-radius:22px;padding:10px 12px;font:inherit;max-height:120px}
@@ -647,6 +648,7 @@ html[data-theme="glass"]::before{background:
 [data-theme="glass"] .msg.user{background:var(--sky);color:var(--on-accent);border:1px solid var(--sky-line);box-shadow:var(--sky-lift)}
 [data-theme="glass"] .msg.err{border-color:rgba(176,56,31,.45)}
 [data-theme="glass"] .preview{border-color:rgba(60,96,160,.4)}
+[data-theme="glass"] .preview.del{border-color:rgba(176,56,31,.45)}
 [data-theme="glass"] .ag-form{background:linear-gradient(180deg,rgba(255,255,255,.66),rgba(255,255,255,.42));border-color:var(--edge);
   box-shadow:var(--glass-rim-sm),0 1px 0 rgba(255,255,255,.8),0 16px 34px -16px rgba(28,38,58,.45);
   -webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6)}
@@ -2184,20 +2186,30 @@ function agPlan(p,keep){
   if(r.kind==="cancel"){ag.pending=null;agSay("Cancelled. Nothing was saved.");return}
   if(r.kind==="answer"){ag.pending=keep||null;agSay(r.text,{basis:r.basis});return}
   if(r.loanId)p.extras.loanId=r.loanId;
+  if(r.extras)Object.assign(p.extras,r.extras); // e.g. the account, mess or entry a question is about
   if(r.kind==="ask"){ag.pending=Object.assign(p,{stage:"ask",field:r.field,choices:r.choices,draft:null});agSay(r.question);return}
   p.opId=p.opId||A.newOperationId();
   ag.pending=Object.assign(p,{stage:"preview",draft:r.draft,choices:[]});
-  agSay("Here's what I'll save. Check it, then confirm.");
+  agSay(r.draft.type==="delete"?"Here's what I'll delete. Check it, then confirm.":r.draft.type==="edit"?"Here's the change. Check it, then confirm.":"Here's what I'll save. Check it, then confirm.");
 }
 function agChoose(value,label){
   const p=ag.pending;if(!p||p.stage!=="ask"||ag.busy)return;
   ag.msgs.push({role:"user",text:label});
   const f=p.field;
-  if(f==="date"){p.intent=Object.assign({},p.intent,{date:value});p.extras.confirmedDates.push(value)}
-  else if(f==="project")p.extras.projectId=value;
-  else if(f==="loan")p.extras.loanId=value;
+  // a chip answers the question with a value the app made, so nothing here comes from the model
+  const X=p.extras,num=+value;
+  if(f==="date"){p.intent=Object.assign({},p.intent,{date:value});X.confirmedDates.push(value)}
+  else if(f==="project")X.projectId=value;
+  else if(f==="loan")X.loanId=value;
+  else if(f==="account")X.accountId=value;
+  else if(f==="to_account")X.toAccountId=value;
+  else if(f==="target")X.targetKey=value;
+  else if(f==="fee")X.feeP=num;
+  else if(f==="balance")X.balanceP=num;
+  else if(f==="months")X.months=num;
   else if(f==="amount"&&value==="full")p.intent=Object.assign({},p.intent,{repay_full:true});
-  else if(["expense_kind","category","person"].includes(f))p.intent=Object.assign({},p.intent,{[f]:value});
+  else if(f==="amount"&&value==="due")X.payDue=true;
+  else if(["expense_kind","category","person","to_person","account_kind","target_type"].includes(f))p.intent=Object.assign({},p.intent,{[f]:value});
   agPlan(p);agSave();renderAgent();
 }
 async function agConfirm(){
@@ -2210,11 +2222,24 @@ async function agConfirm(){
     const col=store.col,fs=store.fs;
     const r=await A.commitOp(op,{runTransaction:f=>fs.runTransaction(f),doc:id=>col.doc(id)});
     ag.pending=null;
-    agSay(r.status==="duplicate"?"This was already saved earlier, so I didn't save it again.":"Saved ✓ "+A.TYPE_LABEL[p.draft.type]+" "+A.fmtTk(p.draft.amount)+".");
+    agSay(r.status==="duplicate"?(p.draft.type==="delete"?"That was already deleted.":"This was already saved earlier, so I didn't save it again."):A.doneText(p.draft));
+    if(r.status==="saved"&&p.draft.type==="delete")agUndoToast(p.draft);
   }catch(e){
     p.stage="preview";
     agSay("Couldn't save: "+(e.code==="unavailable"?"you seem to be offline.":e.message||"something went wrong.")+" Nothing was changed. Your draft is still here — try Confirm again.",{err:true});
   }finally{ag.busy=false;agSave();renderAgent()}
+}
+// a delete from the chat can be undone like one from a list: the entries come back as they were
+function agUndoToast(d){
+  const strip=x=>{const c=Object.assign({},x);delete c.id;return c};
+  toast(A.doneText(d).replace(" ✓",""),{label:"Undo",run:async()=>{
+    if(d.idx!=null){
+      const cur=entries.find(x=>x.id===d.targetId);if(!cur)return toast("That project was deleted");
+      const back=(cur.items||[]).slice();back.splice(Math.min(d.idx,back.length),0,d.entry);
+      if(await safe(()=>store.put(cur.id,Object.assign(strip(cur),{items:back}))))toast("Restored");return;
+    }
+    if(await safe(async()=>{for(const x of[Object.assign({},d.entry,{id:d.targetId}),...(d.also||[])])await store.put(x.id,strip(x))}))toast("Restored");
+  }});
 }
 function agCancel(){if(!ag.pending||ag.busy)return;ag.pending=null;agSay("Cancelled. Nothing was saved.");renderAgent()}
 function agEdit(){
@@ -2228,6 +2253,7 @@ function agEdit(){
   if(t==="loanIn"||t==="loanOut")f.push(["returnDate","Approx. return date","date",d.returnDate]);
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
     <div class="row spread"><h1 style="font-size:19px">Edit draft</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    ${t==="projectItem"&&d.even!=null?`<div class="field"><label for="f-even">Share this cost</label><select id="f-even" name="even"><option value="0" ${d.even?"":"selected"}>By meals</option><option value="1" ${d.even?"selected":""}>Equally (fixed bill)</option></select></div>`:""}
     ${t==="micro"||t==="macro"?`<div class="field"><label for="f-kind">Expense type</label><select id="f-kind" name="kind"><option value="micro" ${t==="micro"?"selected":""}>Micro (daily)</option><option value="macro" ${t==="macro"?"selected":""}>Macro (rent, bills)</option></select></div>`:""}
     ${f.map(([k,l,ty,v])=>fieldHtml([k,l,ty==="amt"?"text":ty],v??"")).join("")}
     <div class="err" id="ferr"></div>
@@ -2241,7 +2267,9 @@ function agEdit(){
       if(fd.kind)nd.type=fd.kind;
       nd.expr=nd.type==="micro"?fd.amount.replace(/\s+/g,""):null;
       for(const k of["date","desc","party","returnDate","category","label","paidBy"])if(k in fd)nd[k]=fd[k].trim();
-      if(nd.type==="projectItem"){const pr=entries.find(x=>x.id===nd.projectId);nd.newCategory=!!pr&&!A.projectCats(pr).some(c=>c.toLowerCase()===nd.category.toLowerCase())}
+      if(nd.type==="projectItem"){const pr=entries.find(x=>x.id===nd.projectId);nd.newCategory=!!pr&&!A.projectCats(pr).some(c=>c.toLowerCase()===nd.category.toLowerCase());
+        if(fd.even!=null)nd.even=fd.even==="1"}
+      if(nd.acctBefore)nd.acctAfter={kind:nd.acctBefore.kind,balP:nd.acctBefore.balP+(nd.accountDir==="in"?amt:-amt)};
       const errs=A.validateDraft(nd,{entries});
       if(errs.length)return sh.querySelector("#ferr").textContent=errs.join(" ");
       p.draft=nd;closeSheet();agSay("Updated. Check it again, then confirm.");renderAgent();
@@ -2326,6 +2354,8 @@ function voiceToggle(){
     el.value="";ag.input="";el.style.height="auto";agSend(t.trim())};
   try{r.start();voice.rec=r;voice.on=true;voice.drop=false;paintMic()}catch(e){toast("Couldn't start the microphone. Try again.")}
 }
+// drafts the Edit sheet can change; the rest are changed by telling the agent
+const AG_EDITABLE=["earning","micro","macro","loanIn","loanOut","repayment","projectItem"];
 function renderAgent(){
   const v=$("#view"),fresh=!$("#agentRoot");
   if(!agentReady()){
@@ -2358,14 +2388,14 @@ function renderAgent(){
   $("#agStatus").innerHTML=`<span class="dot ${cls}"></span><span>${esc(label)}${ag.model&&!ag.busy&&ag.status!=="service_offline"?" · "+esc(ag.model):""}</span>`;
   const p=ag.pending;
   let html=ag.msgs.map(m=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}">${esc(m.text)}${m.basis?`<span class="basis">${esc(m.basis)}</span>`:""}</div>`).join("");
-  if(!ag.msgs.length)html=`<div class="card empty"><div class="h">Tell me what happened</div><div>Write in Bangla, Banglish or English${getSR()?", or tap the mic and say it":""}. I'll show a preview before anything is saved.</div>
-    <div class="examples">${["আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো","aj lunch e 250 taka khoroch","Got salary 45000 today","Rahim ke 2000 dhar dilam aj","ei mashe koto khoroch holo?"].map(x=>`<button class="chip" data-example="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>`;
+  if(!ag.msgs.length)html=`<div class="card empty"><div class="h">Tell me what happened</div><div>Add, change or delete anything: money, accounts, transfers, EMIs, projects and your mess. Ask about any of it too. Write in Bangla, Banglish or English${getSR()?", or tap the mic and say it":""}. I'll show a preview before anything is saved.</div>
+    <div class="examples">${["আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো","aj lunch e 250 taka khoroch","bKash theke 2000 cash out korlam","gotokal er lunch 250 na, 200 hobe","ei mashe koto khoroch holo?","help"].map(x=>`<button class="chip" data-example="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>`;
   if(p&&p.stage==="ask"&&p.choices&&p.choices.length)html+=`<div class="chips">${p.choices.map(c=>`<button class="chip" data-choice="${esc(c.value)}">${esc(c.label)}</button>`).join("")}</div>`;
   if(p&&(p.stage==="preview"||p.stage==="saving")){
-    const d=p.draft;
-    html+=`<div class="preview"><h2>Preview — not saved yet</h2><table>${A.describeDraft(d).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="${k==="Amount"?"num":""}">${esc(v)}</td></tr>`).join("")}</table>
+    const d=p.draft,del=d.type==="delete",editable=AG_EDITABLE.includes(d.type);
+    html+=`<div class="preview${del?" del":""}"><h2>${del?"Delete — not deleted yet":"Preview — not saved yet"}</h2><table>${A.describeDraft(d).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="${k==="Amount"?"num":""}">${esc(v)}</td></tr>`).join("")}</table>
       ${(d.warnings||[]).map(w=>`<div class="note">${esc(w)}</div>`).join("")}
-      <div class="row spread"><button class="btn danger" id="agNo" ${ag.busy?"disabled":""}>Cancel</button><div class="row"><button class="btn ghost" id="agEditBtn" ${ag.busy?"disabled":""}>Edit</button><button class="btn" id="agOk" ${ag.busy?"disabled":""}>${p.stage==="saving"?"Saving…":"Confirm & save"}</button></div></div></div>`;
+      <div class="row spread"><button class="btn ${del?"ghost":"danger"}" id="agNo" ${ag.busy?"disabled":""}>Cancel</button><div class="row">${editable?`<button class="btn ghost" id="agEditBtn" ${ag.busy?"disabled":""}>Edit</button>`:""}<button class="btn${del?" danger":""}" id="agOk" ${ag.busy?"disabled":""}>${p.stage==="saving"?(del?"Deleting…":"Saving…"):(del?"Delete":"Confirm & save")}</button></div></div></div>`;
   }
   if(ag.busy&&!(p&&p.stage==="saving"))html+=`<div class="msg agent typing">Thinking…</div>`;
   if(ag.retry&&!ag.busy)html+=`<div class="chips"><button class="chip" id="agRetry">Retry</button></div>`;

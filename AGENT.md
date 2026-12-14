@@ -31,7 +31,7 @@ MoTa in your browser ──► agent service on your PC (127.0.0.1:8787) ──�
 - **The app checks everything the model says** (`agent/core.js`):
   - An amount you didn't type is thrown away.
   - A date is kept only if you said "today/aj/আজ", "yesterday/gotokal/গতকাল" or the day number.
-  - People and projects are matched against your own data.
+  - People, accounts, projects and the entry you want to change are matched against your own data. If more than one fits, it asks which.
   - Anything missing or unclear becomes one short question.
 - **Totals in answers come from your saved entries.** The model never estimates them, and each answer says how it was calculated.
 
@@ -161,17 +161,40 @@ All existing kinds of entries still pass, as tested in `tests/rules.test.js`.
 
 | You say | It does |
 |---|---|
-| "aj lunch e 250 taka khoroch", "বাসা ভাড়া ১২০০০ দিলাম" | Adds a micro or macro expense. It asks if the date or type is unclear |
-| "salary 45k pelam aj" | Adds an earning |
+The agent can add, change and delete everything in MoTa. Every change shows a preview first and is saved only when you confirm.
+
+| You say | It does |
+|---|---|
+| "aj lunch e 250 taka khoroch", "বাসা ভাড়া ১২০০০ দিলাম bKash থেকে" | Adds a micro or macro expense, paid from the account you name. It asks if the date or type is unclear |
+| "salary 45k pelam aj City Bank e" | Adds an earning, received in that account |
 | "Rahim ke 2000 dhar dilam", "mamar kach theke 10000 dhar nilam" | Adds a loan given or loan received |
 | "Rahim 500 ferot dilo", "Karim er puro taka shodh korlam" | Records a repayment on that open loan; partial or full |
+| "bKash theke 2000 cash out korlam, 37 taka charge" | Adds a transfer between your accounts. The charge is a small expense from the sending account. For a cash out it asks the charge (1.85%, 1.5% or none) if you didn't say it |
+| "card bill dilam bank theke" | Pays the card from the bank; it offers the full due |
+| "Nagad account khulo, 3000 ache", "EBL card, 12000 due" | Adds an account. The kind is worked out from the name (bKash/Nagad → mobile banking, card, bank, FDR/DPS → savings) or asked |
+| "bKash e ekhon 4500 ache" | Sets the balance now. The account's opening amount changes so the balance comes out right; past entries stay |
+| "phone EMI 2500 taka 12 mash, City card e" | Adds an EMI, on a card if you name one |
+| "notun project Cox trip, Nayeem, Noman, Jinan" | Makes a project (split equally, or by the percentages you give) |
 | "Sunday shoot e uber 870, Nayeem dise" | Adds a cost to that project |
 | "Sunday shoot er 5000 payment pelam" | Adds an earning linked to the project |
+| "notun mess Basa December, Rafi, Sabbir, Nayeem" | Makes a mess month (costs shared by meals) |
+| "aj Rafi 2, Sabbir 3 meal" | Writes that day's meals; the month total follows |
+| "mess e bazar 850 Rafi dise", "bua 1500 Sabbir dise" | Adds a mess cost. Bazar is shared by meals; rent, bua, Wi-Fi, electricity, gas and water are shared equally |
+| "Sabbir manager ke 2000 dise" | Adds a deposit. With no name it goes to the manager (whoever has paid the most), and the preview says so |
+| "mess er next month shuru koro" | Starts the next month: same people, fixed bills copied, what's still owed carried over |
+| "gotokal er lunch 250 na, 200 hobe", "bKash er transfer e charge 20 chilo" | Changes one entry: amount, date, description, person, account, category, paid by, return date, months or a transfer's fee |
+| "Rahim er loan ta delete koro" | Deletes one entry (with its transfer fee or repayments). The toast has *Undo* |
 | "ei mashe koto khoroch holo?", "last month e koto income?" | Gives totals for a period and explains how they were calculated |
 | "koto taka baki?" | Gives money left for a period |
+| "aj ki ki khoroch korsi?", "bKash e ei mashe ki ki" | Lists the entries in a period, by kind or account |
+| "bKash e koto ache?", "amar net worth koto?" | Gives account balances (with recent moves for one account) and net worth, also with loans |
+| "EMI koto baki?" | Lists EMIs with installments paid, what's left and the next date |
 | "ke amar kache taka pabe?" | Lists open loans with what's left and overdue days |
 | "Sunday shoot e lav koto?" | Shows project income, costs and net |
+| "mess er hisab", "Cox trip e ke koto dibe?" | Shows the meal rate, each person's share and who pays whom |
 | "cancel", "thak" | Drops the current draft |
+
+To find an entry to change or delete, say what it was (a word from it, a name), its date or its amount. If several fit, it lists the newest six to pick from. It changes or deletes one entry at a time; "delete everything" is refused.
 
 **Voice:** tap the mic next to the message box and speak in Bangla (**বাং**, the default) or English (**EN**; tap the language button to switch). The browser turns speech into text, which goes to the agent like a typed message, so the preview and *Confirm* step stay the same. Bangla digits (২৫০) are read as numbers. Voice typing needs Chrome or Safari with internet and microphone permission; the speech itself is handled by the browser (Google or Apple), not by MoTa.
 
@@ -187,16 +210,19 @@ MoTa keeps everything in one collection, `users/{uid}/entries`, with a `type` fi
 | `loanIn`, `loanOut` | `date, amount, party, desc, returnDate, settled, createdAt` | `repayments: [{date, amount, ...}]`; open amount = `amount − sum(repayments)` |
 | `project` | `name, date, members[], items[{cat,label,amount,paidBy}]` | Items added by the agent also carry the audit fields |
 
-Every agent-made entry or item also stores `source: "ai_agent"`, `operationId` and `createdBy` (your uid). Your message text is never stored in Firestore.
+The agent also writes the app's own `account`, `transfer` (with its `_fee` expense), `emi` and mess entries (`split: "meals"`, `members[].days`, `payments[]`) exactly as the app's forms do.
+
+Every entry the agent makes (and each project cost or payment it adds) also stores `source: "ai_agent"`, `operationId` and `createdBy` (your uid). A transfer's fee entry doesn't, because its id is the transfer's id + `_fee`. Changes and deletes keep the entry as it was otherwise; they add no stamp. Your message text is never stored in Firestore.
 
 **Migration:** none needed. All new fields are optional and old entries work as before.
 **Rollback:** deploy the previous `index.html` and the earlier simple rules. Agent-made entries stay valid normal entries. Older app versions ignore `projectId`, `repayments` and the audit fields. Note that an older version shows a partly repaid loan at its full amount.
 
 ## Safety features
 
-- **Confirmation:** nothing is saved without pressing *Confirm & save* on the preview. *Edit* re-checks the draft and shows it again. *Cancel* writes nothing.
+- **Confirmation:** nothing is saved, changed or deleted without pressing *Confirm & save* (or *Delete*) on the preview. *Edit* re-checks the draft and shows it again. *Cancel* writes nothing. A delete from the chat can be undone from the toast, like one from a list.
+- **No stale changes:** a change or delete remembers what the entry looked like in the preview. If it changed in between (on another device, say), nothing is written and the agent asks you to try again.
 - **No double saves:** each draft gets a random operation id when it is created. The id is stored with the draft (also across a page reload) and used as the document id. Saving runs in a Firestore transaction that first checks the id. A retry or double click finds the id and doesn't save again.
-- **All-or-nothing writes:** each action changes one document inside one transaction. Repayments re-read the loan in the transaction, so two repayments at once can't take it below zero.
+- **All-or-nothing writes:** each action runs in one Firestore transaction, also when it touches more than one document (a transfer and its fee, a new mess month and the old one's carried dues). Repayments re-read the loan in the transaction, so two repayments at once can't take it below zero.
 - **Money:** all agent math uses whole poisha (integers). Amounts with more than 2 decimals are rejected.
 - **Isolation:**
   - Firestore rules: you can only reach `users/<your uid>`.
@@ -219,17 +245,18 @@ Every agent-made entry or item also stores `source: "ai_agent"`, `operationId` a
 - **Ollama, same PC only:** a phone's `localhost` is the phone, not your PC. The agent works only in a browser on the PC running Ollama and the service. To use it from a phone you'd need a private encrypted network such as Tailscale, with `HOST` and `ALLOWED_HOSTS` set for it. That setup is not tested. **Never expose Ollama (port 11434) or the service to the internet.**
 - **PC must be on:** the PC and the service must be running. If the service is stopped, the Agent tab says so and the rest of MoTa works as normal.
 - **Reconnect after restart:** restarting the service forgets paired browsers, so Connect again with the new code.
-- **Not tracked by the agent:** accounts and balances (cash, bKash, bank; see More → Accounts in the app), transfers, interest, budgets, recurring items, tasks and statement matching. The agent explains this instead of guessing. An account you mention is shown as a note and not saved.
+- **Not done by the agent:** interest, budgets, recurring items, tasks, statement matching and changing many entries at once. The agent explains this instead of guessing. An account name it can't find is shown as a note and the entry is saved without one.
+- **Cards and limits:** a card added by the agent has no limit or bill dates yet; add them in More → Accounts. A saved expense can't switch between micro and macro (delete it and add it again).
 - **Model mistakes:** small models misread messages sometimes. That's why every save has a preview and why amounts and dates are cross-checked with your text. Run `npm run eval` to see how your model does.
-- **Free tier (Spark):** each confirmed save costs 1 read + 1 write. Chat and drafts live in your browser and cost nothing. The existing app reads all your entries once each time it opens. Spark has daily limits on reads and writes; check the current numbers at https://firebase.google.com/pricing. When a limit is hit, saves fail with an error and the draft stays, so you can confirm again the next day.
+- **Free tier (Spark):** each confirmed save costs 1 read + 1 write (2 of each for a transfer with a fee or a new mess month). Chat and drafts live in your browser and cost nothing. The existing app reads all your entries once each time it opens. Spark has daily limits on reads and writes; check the current numbers at https://firebase.google.com/pricing. When a limit is hit, saves fail with an error and the draft stays, so you can confirm again the next day.
 - **Dates:** your browser's time zone is used, like the rest of MoTa. Weeks start on Saturday.
 
 ## Tests
 
 ```bash
 npm install
-npm test                 # 75 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV
-npm run test:firebase    # 32 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
+npm test                 # 87 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV
+npm run test:firebase    # 33 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 
 The end-to-end test drives the real page in Chromium (phone size) against the real agent service and Firebase emulators. It uses scripted stand-ins for Ollama, Google's Gemini endpoint, reCAPTCHA, the App Check token exchange, the browser's speech recognition and Google Drive (the real Firebase 13.4.0 AI and App Check SDKs run in the page), so the tests check the app's handling of model answers, not the model's own accuracy. Use `npm run eval` for Ollama; for Gemini, try real messages in the app.
