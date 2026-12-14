@@ -70,7 +70,16 @@ Two themes; switch with the round half-filled button at the top right (remembere
 
 Fonts: Outfit (Latin), Hind Siliguri (Bangla), Kalam (logo). The History PDF looks the same in either theme.
 
-Motion: pages slide in from the side you're heading, the active tab and segment pills slide between choices, sheets rise and sink (the row you tapped stays lit underneath), and buttons give under the finger. Tap the open tab again to glide back to the top. If the phone is set to reduce motion, all of this is off.
+Motion: pages slide in from the side you're heading, the active tab and segment pills slide between choices, sheets rise and sink (the row you tapped stays lit underneath), and buttons give under the finger. Tap the open tab again to glide back to the top. Also:
+- **Pages you open** (History, a project, an account) zoom toward you from where you tapped. Page titles spring in letter by letter, and the tab pill leaves a short trail.
+- **A new month** turns in like a calendar page. The big number counts up to its total, the trend lines draw themselves and a band of light crosses the card.
+- **The background** drifts slower than the page as you scroll.
+- **Saving:** + Add opens its form out of the button's own shape. The saved row pops into its list, and the success check bursts.
+- **Errors and Delete:** a failed save or agent error glitches, and Delete takes a hit when it's armed.
+- **Theme:** a new theme wipes in from the theme button.
+- **Agent:** the empty agent box types out things you can say.
+
+If the phone is set to reduce motion, all of this is off.
 
 MoTa has a web app manifest and icons (`manifest.webmanifest`, `icons/`), so it opens full screen like an app:
 - **Android (Chrome):** open the site → ⋮ menu → **Install app** / **Add to Home screen**

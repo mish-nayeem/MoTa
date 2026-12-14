@@ -180,6 +180,7 @@ test("Ollama offline: clear error, message kept, Retry works once it's back",asy
   await page.fill("#agInput","aj 900 taka pelam");await page.press("#agInput","Enter");
   await page.waitForSelector("#agRetry");
   assert.match(await lastAgentMsg(),/Ollama isn't running|Can't reach/);
+  assert.match(await page.locator(".msg.agent.err").last().getAttribute("data-text"),/Ollama isn't running|Can't reach/,"the error glitches");
   assert.match(await page.locator(".msg.user").last().innerText(),/aj 900 taka pelam/);
   assert.match(await page.locator("#agStatus").innerText(),/Ollama isn't running/);
   ollamaUp=true;
@@ -421,6 +422,7 @@ test("theme: switches between Olive and Glass and is remembered after reload",as
   await page.reload();await page.waitForSelector(".hero");
   assert.equal((await look()).theme,"glass");
   await page.click("#themeBtn");
+  await page.waitForFunction(()=>!document.documentElement.hasAttribute("data-theme"));
   assert.deepEqual(await look(),olive);
   await page.reload();await page.waitForSelector(".hero");
   assert.equal((await look()).theme,null);
@@ -460,6 +462,41 @@ test("smooth sheets and the chat box: the tapped row stays lit, no blur behind t
     return {gap:Math.round(n.top-f.bottom),fits:t.scrollHeight<=t.clientHeight+1}});
   assert.ok(m.gap>=4&&m.gap<=16,"the chat box rests just above the bottom bar, gap "+m.gap);
   assert.equal(m.fits,true,"the hint fits on one line");
+});
+test("more motion: typed hints, kinetic titles, a tab trail, a liquid pill, Add grows into its form, delete impact, zoom through, count-up",async()=>{
+  // the empty agent box types out things you can say
+  await page.evaluate(()=>document.activeElement&&document.activeElement.blur());
+  const ph=await page.getAttribute("#agInput","placeholder");await page.waitForTimeout(800);
+  assert.notEqual(await page.getAttribute("#agInput","placeholder"),ph,"the hint types itself");
+  // a new page: its title's letters spring in (the text stays the same) and the tab pill leaves a trail
+  await page.click("nav button[data-tab=expense]");
+  const k=await page.evaluate(()=>({kt:document.querySelectorAll("#view h1 .kt").length,text:document.querySelector("#view h1").textContent,trail:document.querySelectorAll("nav .trail").length}));
+  assert.ok(k.kt>0);assert.equal(k.text,"Expense");assert.equal(k.trail,3);
+  await page.waitForFunction(()=>!document.querySelector("nav .trail")&&!document.querySelector("#view h1 .kt"));
+  // the segment pill stretches on its way
+  await page.click(".seg button[aria-pressed=false]");
+  assert.match(await page.getAttribute(".seg","class"),/moved/);
+  // + Add opens its form out of the button's own shape
+  await page.click("#fab");await page.waitForSelector("#frm");
+  assert.equal(await page.evaluate(()=>document.querySelector(".sheet").getAnimations().some(a=>a.effect.getKeyframes().some(f=>f.clipPath))),true);
+  await page.click("[data-close]");await page.waitForFunction(()=>document.querySelector("#modal").children.length===0);
+  // Delete, once armed, takes a hit
+  await page.click(".seg button[aria-pressed=false]");
+  await page.locator(".item[data-edit]").first().click();await page.waitForSelector("#delBtn");await page.click("#delBtn");
+  assert.match(await page.getAttribute("#delBtn","class"),/armed/);assert.match(await page.getAttribute("#delBtn","class"),/impact/);
+  await page.click("[data-close]");await page.waitForFunction(()=>document.querySelector("#modal").children.length===0);
+  // a page you open zooms toward you from where you tapped; its back button settles it from in front
+  await page.click("nav button[data-tab=home]");await page.click(".histlink[data-hist=all]");
+  assert.match(await page.getAttribute("#view","class"),/zoom-in/);
+  await page.click("[data-home]");assert.match(await page.getAttribute("#view","class"),/zoom-out/);
+  // a new month: the big number counts to its total; the page text is the real total all along
+  const was=await page.locator(".hero .big").textContent();
+  await page.click("#prevM");
+  const c=await page.evaluate(()=>{const b=document.querySelector(".hero .big");return {counting:b.classList.contains("counting"),cu:b.dataset.cu||"",text:b.textContent}});
+  if(c.text!==was){assert.equal(c.counting,true);assert.match(c.cu,/^৳/)}
+  await page.waitForFunction(()=>!document.querySelector(".hero .big.counting"));
+  assert.equal(await page.locator(".hero .big").textContent(),c.text);
+  await page.click("#nextM");await page.waitForFunction(()=>!document.querySelector(".hero .big.counting"));
 });
 test("craft motion: gooey Add menu, month menu, favourites, error shake, success check, digits pop in",async()=>{
   await page.click("nav button[data-tab=home]");
