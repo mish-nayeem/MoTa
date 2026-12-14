@@ -488,7 +488,7 @@ test("more motion: typed hints, kinetic titles, a tab trail, a liquid pill, Add 
   // a page you open zooms toward you from where you tapped; its back button settles it from in front
   await page.click("nav button[data-tab=home]");await page.click(".histlink[data-hist=all]");
   assert.match(await page.getAttribute("#view","class"),/zoom-in/);
-  await page.click("[data-home]");assert.match(await page.getAttribute("#view","class"),/zoom-out/);
+  await page.click("[data-home]");await page.waitForSelector("#view.zoom-out");   // ‹ Home is a step back in the history, so it lands a moment later
   // a new month: the big number counts to its total; the page text is the real total all along
   const was=await page.locator(".hero .big").textContent();
   await page.click("#prevM");
@@ -970,8 +970,9 @@ test("features: a new user starts with the basics; Choose features adds or remov
   assert.deepEqual(await tiles("Split with others"),["Split bill","Mess & meals","Projects"]);
   await close();
   await p.click("nav button[data-tab=project]");await p.click("#fab");await p.waitForSelector("[data-split=meals]");await close();
-  // remembered after a reload
-  await p.reload();await p.waitForSelector("[data-page=accounts]");
+  // remembered after a reload (which stays on the page you were on)
+  await p.reload();await p.waitForSelector("nav button[data-tab=project][aria-current=page]");
+  await p.click("nav button[data-tab=home]");await p.waitForSelector("[data-page=accounts]");
   assert.deepEqual(await tabs(),["home","earning","expense","loan","project","more"]);
   // the account form offers only the kinds that are on
   await more();await p.click("[data-more='acct:mfs']");await p.waitForSelector("#f-now");
@@ -1136,6 +1137,38 @@ test("agent memory and coaching: a kind of spending remembered, a savings plan, 
   d=await until(d=>{const l=d.find(x=>x.id===loan.id);return l&&l.f.settled.booleanValue},"the repayment");
   const rep=d.find(x=>x.id===loan.id).f.repayments.arrayValue.values[0].mapValue.fields;
   assert.equal(str(rep.accountId),bk);
+});
+test("back: goes to the page you came from at the same spot; closes a sheet first; the page's own ‹ button doesn't grow the history; on Home it asks once",async()=>{
+  const ctx=await browser.newContext({viewport:{width:390,height:700}}),p=await ctx.newPage();
+  p.on("pageerror",e=>{throw e});
+  await routeGoogle(p);
+  const d=new Date(),T=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-";
+  const E=[...Array(40)].map((_,i)=>({id:"m"+i,type:"micro",date:T+String(1+i%27).padStart(2,"0"),amount:50+i,desc:"Cha "+i,expr:String(50+i),createdAt:i}));
+  await p.addInitScript(e=>{if(!localStorage.getItem("hisab-local-v1")){localStorage.setItem("hisab-local-v1",JSON.stringify(e));localStorage.setItem("mota-lp-skip","1")}},E);
+  await p.goto(origin+"/?emulators");await p.waitForSelector("#view .hero");
+  const at=()=>p.evaluate(()=>({h1:document.querySelector("#view h1")?.textContent||"Home",y:Math.round(scrollY),n:history.state.n,base:!!history.state.base}));
+  const back=async()=>{await p.goBack();await p.waitForTimeout(150)};
+  await p.click("nav button[data-tab=expense]");await p.waitForSelector("#view h1:text-is('Expense')");
+  await p.evaluate(()=>scrollTo(0,400));await p.waitForTimeout(100);
+  await p.click("nav button[data-tab=loan]");await p.waitForSelector("#view h1:text-is('Loan')");
+  await back();
+  let w=await at();assert.equal(w.h1,"Expense");assert.equal(w.y,400,"back at the same spot");
+  // an open sheet closes first, and the page stays
+  await p.click(".item[data-edit] >> nth=2");await p.waitForSelector("#frm");
+  const y=(await at()).y;
+  await back();await p.waitForSelector("#modal .overlay",{state:"detached"});
+  w=await at();assert.equal(w.h1,"Expense");assert.equal(w.y,y);
+  // History and its ‹ Home: back where we were, without a new step
+  await p.click("nav button[data-tab=home]");await p.waitForSelector("#view .hero");
+  const n=(await at()).n;
+  await p.click("[data-hist=all]");await p.waitForSelector("[data-home]");
+  await p.click("[data-home]");await p.waitForSelector("#view .hero");
+  assert.equal((await at()).n,n,"‹ Home went back a step");
+  // back to the very first page, then one more Back says how to leave
+  for(let i=0;i<8&&!(await at()).base;i++)await back();
+  w=await at();assert.equal(w.base,true);assert.equal(w.h1,"Home");
+  await p.waitForSelector(".toast:has-text('Go back once more to leave MoTa')");
+  await ctx.close();
 });
 test("landing: signed out shows it first; without an account goes on to Home and is remembered; signing out brings it back",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:844}}),p=await ctx.newPage();

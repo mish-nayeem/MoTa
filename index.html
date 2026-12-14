@@ -2282,7 +2282,7 @@ function openAccount(existing,kind){
     sh.addEventListener("click",e=>{const b=e.target.closest("[data-kind]");if(b&&!b.disabled){k=b.dataset.kind;paint()}});
     paint();
     const del=sh.querySelector("#delBtn");
-    if(del)del.onclick=async()=>{if(!armed(del))return;if(await deleteWithUndo([existing],"Account deleted")&&st.account===existing.id){go("back");st.account=null;render()}};
+    if(del)del.onclick=async()=>{if(!armed(del))return;if(await deleteWithUndo([existing],"Account deleted")&&st.account===existing.id)navUp({account:null},"back")};
     sh.querySelector("#frm").onsubmit=async e=>{
       e.preventDefault();const fd=Object.fromEntries(new FormData(e.target)),err=sh.querySelector("#ferr");
       const name=fd.name.trim();if(!name)return err.textContent="Give it a name, like "+(ACCT_NAMES[k][0]||"City Bank Visa")+".";
@@ -2608,6 +2608,70 @@ function printHistory(){
   try{window.print()}catch(e){done();toast("This browser can't print. Open MoTa in Chrome or Safari.")}
 }
 
+/* ---------- Back (the phone's Back button or back swipe): every page is a step in the browser's history, so Back goes
+   to the page you came from, at the spot you left it. An open sheet, menu or the Add dial closes first. On Home, the
+   first Back says so, and the next one leaves MoTa. ---------- */
+const navKey=()=>({tab:st.tab,project:st.project||null,account:st.account||null});
+const samePage=(a,b)=>!!a&&!!b&&a.tab===b.tab&&(a.project||null)===(b.project||null)&&(a.account||null)===(b.account||null);
+// iPhone Safari draws its own slide for the back swipe, so ours would play twice
+const IOS=/iP(hone|od|ad)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+let navN=0,navPopping=false,navAnim=null,navReady=false;
+const navStack=[];   // navStack[n]: the page at history step n, how it was opened (via) and how far down it was (y)
+const navState=()=>Object.assign({mota:1,n:navN},navKey());
+function navInit(){
+  try{history.scrollRestoration="manual"}catch(e){}
+  const s=history.state;
+  if(s&&s.mota&&!s.base&&PAGE_ORDER.includes(s.tab)){navN=s.n;st.tab=s.tab;st.project=s.project||null;st.account=s.account||null}   // a reload: stay on that page
+  else{try{history.replaceState({mota:1,base:1,n:0},"");navN=1;history.pushState(navState(),"")}catch(e){navN=0}}
+  navStack[0]={tab:"home",project:null,account:null};navStack[navN]=navKey();navReady=true;
+}
+window.addEventListener("scroll",()=>{if(!navPopping&&navStack[navN])navStack[navN].y=window.scrollY},{passive:true});
+// render() calls this: a new page is a new step (the spot on the one we're leaving is kept with it)
+function navSync(via){
+  if(navPopping||!navReady)return;const k=navKey(),cur=navStack[navN];
+  if(samePage(k,cur))return;
+  try{history.replaceState(Object.assign({},history.state,{y:Math.round(cur&&cur.y||0)}),"")}catch(e){}
+  navN++;navStack.length=navN;k.y=0;k.via=via||null;navStack[navN]=k;
+  try{history.pushState(navState(),"")}catch(e){}
+}
+function closeOverlays(){
+  let any=false;
+  if($("#modal .overlay:not(.closing)")){closeSheet();any=true}
+  if(dial){closeDial();any=true}
+  if(mmenu){closeMonthMenu();any=true}
+  return any;
+}
+const UNDO_SLIDE={in:"out",out:"in",next:"back",back:"next"};
+function navGo(s){
+  const from=navKey(),to={tab:s.tab,project:s.project||null,account:s.account||null},back=s.n<navN;
+  const leaving=navStack[navN],landing=navStack[s.n];navN=s.n;
+  const y=landing&&samePage(landing,to)&&landing.y!=null?landing.y:(s.y||0);
+  let a=navAnim;navAnim=null;
+  if(!a&&!IOS&&!samePage(from,to)){const v=back?leaving&&UNDO_SLIDE[leaving.via]:landing&&landing.via;
+    a=v||(from.tab===to.tab?(back?"out":"in"):PAGE_ORDER.indexOf(to.tab)<PAGE_ORDER.indexOf(from.tab)?"back":"next")}
+  go(a);navPopping=true;
+  st.tab=to.tab;st.project=to.project;st.account=to.account;
+  render();window.scrollTo(0,y);
+  navStack[navN]=Object.assign(navKey(),{y,via:landing&&landing.via||null});   // what the page shows may have changed (a project deleted)
+  navPopping=false;
+}
+window.addEventListener("popstate",e=>{
+  const s=e.state;if(!s||!s.mota)return;
+  const stay=()=>{try{history.pushState(navState(),"")}catch(err){}};   // put back the step Back just took
+  if(closeOverlays()){navAnim=null;stay();return}
+  if(s.base){
+    if(samePage(navKey(),navStack[0])){navN=0;navAnim=null;toast("Go back once more to leave MoTa");return}
+    navGo(Object.assign({},navStack[0],{n:0}));navN=1;navStack[1]=Object.assign(navKey(),{y:0});navStack.length=2;stay();return;
+  }
+  navGo(s);
+});
+// a page's own ‹ back button: the same as Back when it leads where we came from, so the history doesn't keep growing
+function navUp(to,anim){
+  to=Object.assign(navKey(),to);
+  if(navN>1&&samePage(navStack[navN-1],to)){navAnim=anim||"out";history.back();return}
+  go(anim||"out");st.tab=to.tab;st.project=to.project;st.account=to.account;window.scrollTo(0,0);render();
+}
+
 function render(){
   const slide=st.slide,flip=st.flip;st.slide=null;st.flip=0;document.body.classList.toggle("ro",!!st.readOnly);
   renderTabs();
@@ -2620,6 +2684,7 @@ function render(){
   if(!st.ready){v.innerHTML=SKELETON;st.skel=true;$("#fab").hidden=true;return}
   const first=st.skel;st.skel=false;if(!first)v.classList.remove("reveal");   // the rise-in is only for the first page after loading
   if({agent:!featOn("agent"),mess:!featOn("mess"),accounts:!anyAcct()&&!featOn("emi")}[st.tab]){st.tab="home";st.project=null;st.account=null;renderTabs()}
+  navSync(slide);
   if(st.tab==="agent"){$("#fab").hidden=true;renderAgent();if(first)revealView(v);if(slide||first)kinetic(v.querySelector("h1"));return slideIn(v,slide)}
   voiceStop(true);
   v.innerHTML={home:vHome,earning:vEarning,expense:vExpense,loan:vLoan,project:vProjects,mess:vMess,tasks:vTasks,history:vHistory,accounts:vAccounts}[st.tab]();
@@ -2650,7 +2715,7 @@ $("#view").addEventListener("click",e=>{
   else if(t.dataset.ht){st.hist.type=t.dataset.ht;render()}
   else if(t.hasAttribute("data-ho")){st.hist.order=st.hist.order==="desc"?"asc":"desc";render()}
   else if(t.dataset.hm){shiftMonth(+t.dataset.hm)}
-  else if(t.hasAttribute("data-home")){go("out");st.tab="home";window.scrollTo(0,0);render()}
+  else if(t.hasAttribute("data-home"))navUp({tab:"home",project:null,account:null});
   else if(t.dataset.gproj){zoomFrom(t);st.tab="project";st.project=t.dataset.gproj;window.scrollTo(0,0);render()}
   else if(t.id==="pdfBtn")printHistory();
   else if(t.id==="csvBtn")csvHistory();
@@ -2660,7 +2725,7 @@ $("#view").addEventListener("click",e=>{
   else if(t.dataset.add)openForm(t.dataset.add);
   else if(t.dataset.edit){if(t.classList.contains("item"))t.classList.add("lit");openEntry(entries.find(x=>x.id===t.dataset.edit))}
   else if(t.dataset.acct){zoomFrom(t);st.account=t.dataset.acct;window.scrollTo(0,0);render()}
-  else if(t.hasAttribute("data-acctback")){go("out");st.account=null;render()}
+  else if(t.hasAttribute("data-acctback"))navUp({account:null});
   else if(t.dataset.editacct)openAccount(entries.find(x=>x.id===t.dataset.editacct));
   else if(t.dataset.addacct!=null)openAccount(null,t.dataset.addacct||undefined);
   else if(t.dataset.tr!=null)openTransfer(null,t.dataset.tr);
@@ -2668,7 +2733,7 @@ $("#view").addEventListener("click",e=>{
   else if(t.dataset.addemi!=null)openEmi(null,t.dataset.addemi);
   else if(t.dataset.page)goPage(t.dataset.page);
   else if(t.dataset.open){zoomFrom(t);st.project=t.dataset.open;window.scrollTo(0,0);render()}
-  else if(t.hasAttribute("data-back")){go("out");st.project=null;render()}
+  else if(t.hasAttribute("data-back"))navUp({project:null});
   else if(t.dataset.editproj){openForm("project",entries.find(x=>x.id===t.dataset.editproj))}
   else if(t.dataset.item!=null){t.classList.add("lit");const p=entries.find(x=>x.id===st.project);openItem(p,+t.dataset.item)}
   else if(t.hasAttribute("data-addcost"))openItem(entries.find(x=>x.id===st.project),-1);
@@ -2823,7 +2888,7 @@ function openForm(type,existing,preset){
     const del=sh.querySelector("#delBtn");
     if(del)del.onclick=async()=>{if(!armed(del))return;
       const snap=Object.assign({},existing);delete snap.id;
-      if(await safe(()=>store.del(existing.id))){closeSheet();if(type==="project"){go("back");st.project=null;render()}
+      if(await safe(()=>store.del(existing.id))){closeSheet();if(type==="project")navUp({project:null},"back");
         toast("Deleted",{label:"Undo",run:async()=>{if(await safe(()=>store.put(existing.id,snap)))toast("Restored")}})}};
     sh.querySelector("#frm").onsubmit=async e=>{
       e.preventDefault();const fd=Object.fromEntries(new FormData(e.target));const err=sh.querySelector("#ferr");
@@ -3415,7 +3480,7 @@ function renderAgent(){
   if(ag.msgs.length)window.scrollTo({top:document.body.scrollHeight,behavior:fresh||motionOff()?"auto":"smooth"});
 }
 
-render();store.init();
+navInit();render();store.init();
 })();
 </script>
 
