@@ -81,6 +81,15 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--mute
 .hero .neg{color:#8E2C20}
 .bar{height:8px;border-radius:99px;background:var(--blue-soft);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--blue);border-radius:99px}
+/* Home: monthly repeats that are due (Add / Skip), what's coming up, budgets */
+.panel .item.rem,.panel .item.bud,.panel .item.soon{cursor:default}
+.panel .item.rem:hover,.panel .item.bud:hover,.panel .item.soon:hover,.panel .item.rem:active,.panel .item.bud:active,.panel .item.soon:active{background:none}
+.item.rem .acts{grid-column:2/-1;display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
+.panel .item.bud{grid-template-columns:1fr auto}
+.item.bud .bar{margin-top:8px;height:6px}
+.panel .item.bud .bar.warn i{background:var(--warn)}
+.panel .item.bud .bar.neg i{background:var(--neg)}
+.item .amt.warn{color:var(--warn)}
 
 /* raised quick actions */
 .quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
@@ -468,7 +477,7 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
 .ag-mic.rec{background:var(--neg);border-color:transparent;color:#fff}
 .ag-lang{min-width:42px;padding:0 9px;color:var(--muted);font-weight:600;font-size:12.5px}
 .examples{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(100px + env(safe-area-inset-bottom,0px));background:var(--blue);color:var(--on-accent);font-weight:600;padding:10px 18px;border-radius:999px;font-size:14px;z-index:30;max-width:calc(100% - 32px);box-shadow:0 12px 28px -10px rgba(0,0,0,.7)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(100px + env(safe-area-inset-bottom,0px));background:var(--blue);color:var(--on-accent);font-weight:600;padding:10px 18px;border-radius:999px;font-size:14px;z-index:30;width:max-content;max-width:calc(100% - 32px);box-shadow:0 12px 28px -10px rgba(0,0,0,.7)}
 /* motion (both themes): pages slide in from the side you're going, pills slide, sheets rise and sink, buttons give
    under the finger. Screen only (a PDF never catches a page mid-slide), and off when the phone asks for reduced motion. */
 main{overflow-x:clip}
@@ -977,6 +986,7 @@ function vHome(){
   ${anyAcct()?`<button class="histlink" data-page="accounts"><svg viewBox="0 0 24 24">${AC_ICON.all}</svg><span><b>Accounts</b><small>${acs.rows.length?`Net worth <span class="num">${tk(net)}</span> · ${acs.rows.length} ${acs.rows.length===1?"account":"accounts"}`:"Your balances and net worth"}</small></span><span class="go" aria-hidden="true">›</span></button>`
     :featOn("emi")?`<button class="histlink" data-page="accounts"><svg viewBox="0 0 24 24">${AC_ICON.emi}</svg><span><b>EMI</b><small>Installments: what's paid and what's left</small></span><span class="go" aria-hidden="true">›</span></button>`:""}
   ${!anyAcct()&&!featPref.seen&&!st.readOnly?`<button class="histlink" data-feats><svg viewBox="0 0 24 24">${AC_ICON.features}</svg><span><b>Add what you use</b><small>bKash, bank, cards, EMI or a mess. MoTa starts simple; turn on only what you need</small></span><span class="go" aria-hidden="true">›</span></button>`:""}
+  ${homePlans()}
   ${bills.length?`<section class="panel"><div class="row spread"><h2>Card bills coming up</h2></div><div class="list">${bills.map(acctRow).join("")}</div></section>`:""}
   ${due.length?`<section class="panel"><div class="row spread"><h2>Loan returns coming up</h2></div><div class="list">${due.map(loanRow).join("")}</div></section>`:""}
   <section class="panel"><div class="row spread"><h2>Recent this month</h2><button class="link" data-hist="month">See all ›</button></div>
@@ -984,6 +994,56 @@ function vHome(){
   </section>`;
 }
 const EDIT_HINT=`<p class="listhint">Tap an entry to edit or delete it</p>`;
+/* monthly repeats that are due (Add saves it, Skip passes that month), what's due in the next 3 days, and this month's budgets.
+   The agent sets them up ("proti mash er 1 tarikh e basa bhara 8000", "Food e mash e 5000 budget"). */
+function homePlans(){
+  const A=window.MoTaAgent;if(!A)return"";
+  const t=today(),due=A.recurringDue(entries,t),soon=A.upcomingList(entries,t,3).filter(x=>x.kind==="recurring"||x.kind==="emi");
+  const budgets=ofType("budget").map(b=>A.budgetStatus(b,entries,t)).sort((a,b)=>b.pct-a.pct);
+  const nm=id=>{const a=entries.find(x=>x.id===id&&x.type==="account");return a?a.name:""};
+  let h="";
+  if(due.length||soon.length){
+    const dueRow=x=>{const r=x.rec,d=daysUntil(x.date),acc=nm(r.accountId),inc=r.entryType==="earning";
+      return `<div class="item rem">${dateCell(x.date)}<div class="main"><div class="t">${esc(r.name)}</div><div class="s">${esc(A.TYPE_LABEL[r.entryType])}${acc?" · "+(inc?"into ":"from ")+esc(acc):""} · <span class="pill warn">${d===0?"due today":"due "+(-d)+(d===-1?" day":" days")+" ago"}</span></div></div><div class="amt num ${inc?"pos":""}">${tk(x.amountP/100)}</div>${st.readOnly?"":`<div class="acts"><button class="btn ghost sm" data-recskip="${esc(r.id)}|${x.month}">Skip</button><button class="btn sm" data-recadd="${esc(r.id)}|${x.month}">Add</button></div>`}</div>`};
+    const soonRow=x=>{const d=daysUntil(x.date);
+      return `<div class="item soon">${dateCell(x.date)}<div class="main"><div class="t">${esc(x.label)}</div><div class="s">${x.card?"On "+esc(x.card)+" · ":""}<span class="pill line">${d===0?"today":d===1?"tomorrow":"in "+d+" days"}</span></div></div><div class="amt num">${tk(x.amountP/100)}</div></div>`};
+    h+=`<section class="panel"><div class="row spread"><h2>${due.length&&soon.length?"Due and coming up":due.length?"Due now":"Coming up"}</h2></div><div class="list">${due.map(dueRow).join("")}${soon.map(soonRow).join("")}</div></section>`;
+  }
+  if(budgets.length){
+    const row=b=>{const over=b.leftP<0,cls=over?"neg":b.pct>=80?"warn":"";
+      return `<div class="item bud"><div class="main"><div class="t">${esc(b.name)}</div><div class="s"><span class="num">${tk(b.spentP/100)}</span> of <span class="num">${tk(b.limitP/100)}</span> · ${over?`over by <span class="num">${tk(-b.leftP/100)}</span>`:`<span class="num">${tk(b.leftP/100)}</span> left`}</div><div class="bar ${cls}" role="img" aria-label="${b.pct}% of the ${esc(b.name)} budget used"><i style="width:${Math.min(100,b.pct)}%"></i></div></div><div class="amt num ${cls}">${b.pct}%</div></div>`};
+    h+=`<section class="panel"><div class="row spread"><h2>Budgets this month</h2></div><div class="list">${budgets.map(row).join("")}</div><p class="listhint">To change one, tell the agent, like "Food budget 6000 koro"</p></section>`;
+  }
+  return h;
+}
+// a repeat's month from Home: the tap is the confirmation (the card shows what will be saved)
+function recWrite(op){
+  if(store.fs&&store.col)return A.commitOp(op,{runTransaction:f=>store.fs.runTransaction(f),doc:id=>store.col.doc(id)});
+  return(async()=>{for(const s of op.steps){
+    if(s.do==="create"&&!entries.some(e=>e.id===s.id))await store.put(s.id,s.data);
+    else if(s.do==="addTo")await recMonths(s.id,m=>m.concat([s.value]));
+  }})();
+}
+async function recMonths(id,fn){
+  const cur=entries.find(e=>e.id===id);if(!cur)return;
+  const c=Object.assign({},cur);delete c.id;c.done=[...new Set(fn((c.done||[]).slice()))].slice(-600);
+  await store.put(id,c);
+}
+async function recAdd(key,btn){
+  const[id,month]=key.split("|"),r=entries.find(x=>x.id===id&&x.type==="recurring");if(!r)return;
+  const x=A.recurringDraft(r,month,{entries,today:today()});
+  if(x.kind!=="preview")return toast(x.text||"Couldn't add it.");
+  btn.disabled=true;
+  const op=A.draftToOp(x.draft,{uid:store.uid||"local",opId:x.opId,now:Date.now()});
+  if(await safe(()=>recWrite(op)))toast("Added "+r.name+" "+tk(x.draft.amount/100),{label:"Undo",run:async()=>{
+    if(await safe(async()=>{await store.del(x.opId);await recMonths(id,m=>m.filter(v=>v!==month))}))toast("Undone")}});
+  else btn.disabled=false;
+}
+async function recSkip(key){
+  const[id,month]=key.split("|"),r=entries.find(x=>x.id===id&&x.type==="recurring");if(!r)return;
+  if(await safe(()=>recMonths(id,m=>m.concat([month]))))toast("Skipped "+r.name+" for "+A.monthName(month),{label:"Undo",run:async()=>{
+    if(await safe(()=>recMonths(id,m=>m.filter(v=>v!==month))))toast("Undone")}});
+}
 function emptyBox(h,p,btn){return `<div class="card empty"><div class="h">${esc(h)}</div><div>${esc(p)}</div>${btn}</div>`}
 function simpleRow(e){
   const label={earning:"Earning",micro:"Micro",macro:"Macro"}[e.type];
@@ -1785,6 +1845,8 @@ function render(){
 $("#view").addEventListener("click",e=>{
   const t=e.target.closest("button");if(!t)return;
   if(t.dataset.hist){go("next");st.tab="history";st.hist.period=t.dataset.hist;window.scrollTo(0,0);render()}
+  else if(t.dataset.recadd)recAdd(t.dataset.recadd,t);
+  else if(t.dataset.recskip)recSkip(t.dataset.recskip);
   else if(t.hasAttribute("data-pickloan"))openPicker(["loanIn","loanOut"]);
   else if(t.hasAttribute("data-feats"))openFeatures();
   else if(t.dataset.hp){st.hist.period=t.dataset.hp;if(t.dataset.hp==="custom"&&!st.hist.from&&!st.hist.to){st.hist.from=st.month+"-01";st.hist.to=today()}render()}
@@ -2225,8 +2287,10 @@ function agPlan(p,keep){
   if(r.kind==="ask"){ag.pending=Object.assign(p,{stage:"ask",field:r.field,choices:r.choices,draft:null});agSay(r.question);return}
   p.opId=p.opId||A.newOperationId();
   ag.pending=Object.assign(p,{stage:"preview",draft:r.draft,choices:[]});
-  agSay(r.draft.type==="delete"?"Here's what I'll delete. Check it, then confirm.":r.draft.type==="edit"?"Here's the change. Check it, then confirm.":"Here's what I'll save. Check it, then confirm.");
+  const d=r.draft;
+  agSay(agIsDelete(d)?"Here's what I'll delete. Check it, then confirm.":d.type==="edit"||d.type==="bulk"?"Here's the change. Check it, then confirm.":"Here's what I'll save. Check it, then confirm.");
 }
+const agIsDelete=d=>d.type==="delete"||d.type==="bulk"&&d.mode==="delete";
 function agChoose(value,label){
   const p=ag.pending;if(!p||p.stage!=="ask"||ag.busy)return;
   ag.msgs.push({role:"user",text:label});
@@ -2234,18 +2298,27 @@ function agChoose(value,label){
   // a chip answers the question with a value the app made, so nothing here comes from the model
   const X=p.extras,num=+value;
   if(f==="sms_balance"||f==="sms_account"){agSmsFollow(p,value);agSave();return renderAgent()}
-  if(f==="date"){p.intent=Object.assign({},p.intent,{date:value});X.confirmedDates.push(value)}
-  else if(f==="project")X.projectId=value;
-  else if(f==="loan")X.loanId=value;
-  else if(f==="account")X.accountId=value;
-  else if(f==="to_account")X.toAccountId=value;
-  else if(f==="target")X.targetKey=value;
-  else if(f==="fee")X.feeP=num;
-  else if(f==="balance")X.balanceP=num;
-  else if(f==="months")X.months=num;
-  else if(f==="amount"&&value==="full")p.intent=Object.assign({},p.intent,{repay_full:true});
-  else if(f==="amount"&&value==="due")X.payDue=true;
-  else if(["expense_kind","category","person","to_person","account_kind","target_type"].includes(f))p.intent=Object.assign({},p.intent,{[f]:value});
+  // a question about one line of several: the answer belongs to that line only
+  const i=X.askItem;delete X.askItem;
+  let T=X,set=o=>{p.intent=Object.assign({},p.intent,o)};
+  if(i!=null&&p.intent.items&&p.intent.items[i]){
+    const items=p.intent.items.slice(),sig=A.itemSig(items[i]);
+    X.itemExtras=Object.assign({},X.itemExtras);T=X.itemExtras[sig]=Object.assign({confirmedDates:[]},X.itemExtras[sig]);
+    set=o=>{items[i]=Object.assign({},items[i],o);p.intent=Object.assign({},p.intent,{items})};
+  }
+  if(f==="date"){set({date:value});(T.confirmedDates=T.confirmedDates||[]).push(value)}
+  else if(f==="project")T.projectId=value;
+  else if(f==="loan")T.loanId=value;
+  else if(f==="account")T.accountId=value;
+  else if(f==="to_account")T.toAccountId=value;
+  else if(f==="target")T.targetKey=value;
+  else if(f==="fee")T.feeP=num;
+  else if(f==="balance")T.balanceP=num;
+  else if(f==="months")T.months=num;
+  else if(f==="day")T.day=num;
+  else if(f==="amount"&&value==="full")set({repay_full:true});
+  else if(f==="amount"&&value==="due")T.payDue=true;
+  else if(["expense_kind","category","person","to_person","account_kind","target_type","recurring_type","paid_by"].includes(f))set({[f]:value});
   agPlan(p);agSave();renderAgent();
 }
 async function agConfirm(){
@@ -2258,9 +2331,10 @@ async function agConfirm(){
     const col=store.col,fs=store.fs;
     const r=await A.commitOp(op,{runTransaction:f=>fs.runTransaction(f),doc:id=>col.doc(id)});
     ag.pending=null;
-    agSay(r.status==="duplicate"?(p.draft.type==="delete"?"That was already deleted.":"This was already saved earlier, so I didn't save it again."):A.doneText(p.draft));
-    if(r.status==="saved"&&p.draft.type==="delete")agUndoToast(p.draft);
-    if(p.draft.type!=="delete")ag.saved=op.docId;
+    const del=agIsDelete(p.draft);
+    agSay(r.status==="duplicate"?(del?"That was already deleted.":"This was already saved earlier, so I didn't save it again."):A.doneText(p.draft));
+    if(r.status==="saved"&&del)agUndoToast(p.draft);
+    if(!del)ag.saved=op.docId;
     // after an SMS: offer to match its balance or add its account
     const f=p.draft.sms&&r.status==="saved"?A.smsFollowUp(p.draft):null;
     if(f){ag.pending={intent:A.blankIntent({action:"help"}),texts:p.texts,extras:{confirmedDates:[],follow:f},from:ag.msgs.length,opId:null,stage:"ask",field:f.field,choices:f.choices,draft:null};agSay(f.question)}
@@ -2274,6 +2348,7 @@ async function agConfirm(){
 function agUndoToast(d){
   const strip=x=>{const c=Object.assign({},x);delete c.id;return c};
   toast(A.doneText(d).replace(" ✓",""),{label:"Undo",run:async()=>{
+    if(d.type==="bulk"){if(await safe(()=>store.putMany([...d.entries,...(d.also||[])])))toast("Restored "+d.count+" "+(d.count===1?"entry":"entries"));return}
     if(d.idx!=null){
       const cur=entries.find(x=>x.id===d.targetId);if(!cur)return toast("That project was deleted");
       const back=(cur.items||[]).slice();back.splice(Math.min(d.idx,back.length),0,d.entry);
@@ -2437,11 +2512,11 @@ function renderAgent(){
   $("#agStatus").innerHTML=`<span class="dot ${cls}"></span><span>${esc(label)}${ag.model&&!ag.busy&&ag.status!=="service_offline"?" · "+esc(ag.model):""}</span>`;
   const p=ag.pending;
   let html=ag.msgs.map(m=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}">${esc(m.text)}${m.basis?`<span class="basis">${esc(m.basis)}</span>`:""}</div>`).join("");
-  if(!ag.msgs.length)html=`<div class="card empty"><div class="h">Tell me what happened</div><div>Add, change or delete anything: money, accounts, transfers, EMIs, projects and your mess. Ask about any of it too. Write in Bangla, Banglish or English${getSR()?", or tap the mic and say it":""}, or paste an SMS from bKash, Nagad, Rocket or your bank. I'll show a preview before anything is saved.</div>
-    <div class="examples">${["আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো","aj lunch e 250 taka khoroch","bKash theke 2000 cash out korlam","gotokal er lunch 250 na, 200 hobe","ei mashe koto khoroch holo?","help"].map(x=>`<button class="chip" data-example="${esc(x)}">${esc(x)}</button>`).join("")}<button class="chip" data-paste>Paste a bKash, Nagad or bank SMS</button></div></div>`;
+  if(!ag.msgs.length)html=`<div class="card empty"><div class="h">Tell me what happened</div><div>Add, change or delete anything, one at a time or many at once: money, accounts, transfers, EMIs, projects and your mess. Set budgets and monthly bills, and ask about any of it. Write in Bangla, Banglish or English${getSR()?", or tap the mic and say it":""}, or paste an SMS from bKash, Nagad, Rocket or your bank. I'll show a preview before anything is saved.</div>
+    <div class="examples">${["আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো","aj bhat 120, rickshaw 40, cha 20","Food e mash e 5000 budget","proti mash er 1 tarikh e basa bhara 8000","kothay beshi khoroch holo?","help"].map(x=>`<button class="chip" data-example="${esc(x)}">${esc(x)}</button>`).join("")}<button class="chip" data-paste>Paste a bKash, Nagad or bank SMS</button></div></div>`;
   if(p&&p.stage==="ask"&&p.choices&&p.choices.length)html+=`<div class="chips">${p.choices.map(c=>`<button class="chip" data-choice="${esc(c.value)}">${esc(c.label)}</button>`).join("")}</div>`;
   if(p&&(p.stage==="preview"||p.stage==="saving")){
-    const d=p.draft,del=d.type==="delete",editable=AG_EDITABLE.includes(d.type);
+    const d=p.draft,del=agIsDelete(d),editable=AG_EDITABLE.includes(d.type);
     html+=`<div class="preview${del?" del":""}"><h2>${del?"Delete — not deleted yet":"Preview — not saved yet"}</h2><table>${A.describeDraft(d).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="${k==="Amount"?"num":""}">${esc(v)}</td></tr>`).join("")}</table>
       ${(d.warnings||[]).map(w=>`<div class="note">${esc(w)}</div>`).join("")}
       <div class="row spread"><button class="btn ${del?"ghost":"danger"}" id="agNo" ${ag.busy?"disabled":""}>Cancel</button><div class="row">${editable?`<button class="btn ghost" id="agEditBtn" ${ag.busy?"disabled":""}>Edit</button>`:""}<button class="btn${del?" danger":""}" id="agOk" ${ag.busy?"disabled":""}>${p.stage==="saving"?(del?"Deleting…":"Saving…"):(del?"Delete":"Confirm & save")}</button></div></div></div>`;

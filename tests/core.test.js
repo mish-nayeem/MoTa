@@ -122,11 +122,12 @@ test("plan: micro expression total, account note, future date warning",()=>{
   assert.match(r.draft.warnings.join(" "),/future/);
 });
 test("plan: unsupported requests explain instead of acting",()=>{
-  for(const k of["task","recurring","budget","receivable","bulk","other"]){
+  for(const k of["task","receivable","bulk","other"]){
     const r=A.plan(I({action:"unsupported",unsupported_kind:k}),ctx([],["x"]));
     assert.equal(r.kind,"answer");assert.ok(r.text.length>20);
   }
-  assert.match(A.plan(I({action:"unsupported",unsupported_kind:"bulk"}),ctx([],["sob delete koro"])).text,/one entry at a time/);
+  assert.match(A.plan(I({action:"unsupported",unsupported_kind:"bulk"}),ctx([],["sob delete koro"])).text,/won't change or delete everything/);
+  assert.equal(A.validateIntent(blank({action:"unsupported",unsupported_kind:"budget"})).ok,false,"budgets are an action now");
   assert.equal(A.validateIntent(blank({action:"unsupported",unsupported_kind:"transfer"})).ok,false,"transfers are an action now");
 });
 test("plan: project lookup — exact, partial, ambiguous, missing",()=>{

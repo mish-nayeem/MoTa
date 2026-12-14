@@ -864,6 +864,93 @@ test("features: a new user starts with the basics; Choose features adds or remov
   assert.equal(await p.isChecked("[data-feat=emi]"),false);assert.equal(await p.isDisabled("[data-feat=emi]"),false);
   await ctx.close();
 });
+test("agent power: several at once, a budget, a monthly bill added from Home, many changed and deleted at once with Undo",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  const all=()=>firestoreDocs(uid);
+  const until=async(fn,what)=>{for(let i=0;i<60;i++){const d=await all();if(fn(d))return d;await page.waitForTimeout(100)}assert.fail("timed out waiting for "+what)};
+  const say=async t=>{const n=await page.locator(".msg.agent:not(.typing)").count();await page.fill("#agInput",t);await page.press("#agInput","Enter");
+    await page.waitForFunction(n=>document.querySelectorAll(".msg.agent:not(.typing)").length>n&&!document.querySelector(".msg.typing"),n)};
+  const agentSaid=t=>page.waitForFunction(t=>[...document.querySelectorAll(".msg.agent")].some(m=>m.textContent.includes(t)),t);
+  const today=await page.evaluate(()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")});
+  const day=+today.slice(8),month=today.slice(0,7),str=f=>f&&f.stringValue,num=f=>f&&Number(f.integerValue??f.doubleValue);
+  const spends=d=>d.filter(x=>["micro","macro"].includes(str(x.f.type))&&str(x.f.date)===today);
+  Object.assign(SCRIPT,{
+    "aj nasta 80, bus 30, dupure bhat 150":blank({action:"add_many",date:"today",items:[{action:"add_expense",amount:80,description:"Nasta",expense_kind:"micro"},
+      {action:"add_expense",amount:30,description:"Bus"},{action:"add_expense",amount:150,description:"Bhat",expense_kind:"micro"}]}),
+    "Food e mash e 500 budget":blank({action:"set_budget",category:"Food",amount:500}),
+    ["proti mash er "+day+" tarikh e wifi bill 1000"]:blank({action:"add_recurring",description:"Wi-Fi",amount:1000,day,recurring_type:"expense",expense_kind:"macro"}),
+    "ajker sob micro ke macro koro":blank({action:"bulk_edit",target_type:"expense",target_date:"today",expense_kind:"macro"}),
+    "ajker sob khoroch delete koro":blank({action:"bulk_delete",target_type:"expense",target_date:"today"}),
+    "kothay beshi khoroch holo?":blank({action:"query",query_kind:"top_spending",period:"this_month"})});
+  await page.click("nav button[data-tab=agent]");
+  // three at once: the line without micro/macro is asked about by name, then one preview and one Confirm
+  await say("aj nasta 80, bus 30, dupure bhat 150");
+  assert.match(await lastAgentMsg(),/^Bus ৳30 — Is this a micro \(daily\) or macro/);
+  await page.click(".chip[data-choice='micro']");
+  await page.waitForSelector(".preview");
+  let prev=await page.locator(".preview").innerText();
+  assert.match(prev,/3 entries/);assert.match(prev,/1\. Micro expense\s+Nasta · ৳80/);assert.match(prev,/2\. Micro expense\s+Bus · ৳30/);assert.match(prev,/Total\s+Spent ৳260/);
+  await page.click("#agOk");
+  await agentSaid("Saved ✓ 3 entries: Spent ৳260.");
+  await until(d=>["Nasta","Bus","Bhat"].every(n=>d.some(x=>str(x.f.desc)===n&&str(x.f.source)==="ai_agent")),"three entries");
+  // a budget, then an expense's preview shows how much of it is used
+  await say("Food e mash e 500 budget");
+  prev=await page.locator(".preview").innerText();
+  assert.match(prev,/Budget for\s+Food/);assert.match(prev,/Each month\s+৳500/);assert.match(prev,/Spent so far/);
+  await page.click("#agOk");
+  await agentSaid("Saved ✓ Food budget: ৳500 a month.");
+  await say("spent 120 on tea today");
+  assert.match(await page.locator(".preview").innerText(),/Budget\s+Food: ৳[\d,]+ of ৳500 this month/);
+  await page.click("#agNo");
+  // a monthly bill due today: Home shows it; Add saves it once, Undo takes it back, Skip passes this month
+  await say("proti mash er "+day+" tarikh e wifi bill 1000");
+  prev=await page.locator(".preview").innerText();
+  assert.match(prev,/Every month on the \d+(st|nd|rd|th)/);assert.match(prev,new RegExp("First\\s+"+today));
+  await page.click("#agOk");
+  await agentSaid("Saved ✓ Wi-Fi, ৳1,000 every month");
+  await page.click("nav button[data-tab=home]");
+  await page.waitForSelector(".item.rem:has-text('Wi-Fi')");
+  assert.match(await page.locator(".panel:has(.item.rem) h2").innerText(),/due/i);
+  assert.match(await page.locator(".item.bud:has-text('Food')").innerText(),/of ৳500/);
+  await page.click(".item.rem:has-text('Wi-Fi') [data-recadd]");
+  await page.waitForSelector(".toast.act:has-text('Added Wi-Fi ৳1,000')");
+  let d=await until(d=>d.some(x=>str(x.f.desc)==="Wi-Fi"&&str(x.f.type)==="macro"),"the Wi-Fi bill");
+  const rec=d.find(x=>str(x.f.type)==="recurring"),bill=d.find(x=>str(x.f.desc)==="Wi-Fi"&&str(x.f.type)==="macro");
+  assert.match(bill.id,/^ag_[0-9a-f]{24}$/);assert.equal(num(bill.f.amount),1000);
+  assert.deepEqual((rec.f.done.arrayValue.values||[]).map(str),[month]);
+  await page.waitForSelector(".item.rem",{state:"detached"});
+  await page.click(".toast.act button");
+  await until(d=>!d.some(x=>x.id===bill.id),"undo of the bill");
+  await page.waitForSelector(".item.rem:has-text('Wi-Fi')");
+  await page.click(".item.rem:has-text('Wi-Fi') [data-recskip]");
+  await page.waitForSelector(".toast.act:has-text('Skipped Wi-Fi')");
+  await page.waitForSelector(".item.rem",{state:"detached"});
+  d=await until(d=>(d.find(x=>x.id===rec.id).f.done.arrayValue.values||[]).length===1,"the skip");
+  assert.ok(!d.some(x=>str(x.f.desc)==="Wi-Fi"&&str(x.f.type)==="macro"),"a skip adds nothing");
+  // today's micro expenses become macro (transfer fees stay), then today's spending is deleted and Undo brings it all back
+  await page.click("nav button[data-tab=agent]");
+  d=await all();
+  const micro=spends(d).filter(x=>str(x.f.type)==="micro"&&!x.f.transferId),total=spends(d).length;
+  assert.ok(micro.length>=3);
+  await say("ajker sob micro ke macro koro");
+  prev=await page.locator(".preview").innerText();
+  assert.match(prev,new RegExp("Change "+micro.length+" expenses"));assert.match(prev,new RegExp("Kind\\s+Micro → Macro \\("+micro.length+"\\)"));
+  await page.click("#agOk");
+  await agentSaid("Changed ✓ "+micro.length+" expenses.");
+  d=await until(d=>!spends(d).some(x=>str(x.f.type)==="micro"&&!x.f.transferId)&&spends(d).length===total,"micro → macro");
+  assert.ok(micro.every(m=>!d.some(x=>x.id===m.id)),"saved again under new ids");
+  await say("ajker sob khoroch delete koro");
+  await page.waitForSelector(".preview.del");
+  assert.match(await page.locator(".preview").innerText(),new RegExp("Delete "+total+" expenses"));
+  await page.click("#agOk");
+  await page.waitForSelector(".toast.act:has-text('Deleted "+total+" expenses')");
+  await until(d=>spends(d).length===0,"the delete");
+  await page.click(".toast.act button");
+  await until(d=>spends(d).length===total,"the undo");
+  // where the money went, from the ledger
+  await say("kothay beshi khoroch holo?");
+  assert.match(await lastAgentMsg(),/By kind:/);
+});
 test("signed out: agent is disabled",async()=>{
   await page.click("#acct");
   await page.waitForSelector("#acct:has-text('Sign in')");

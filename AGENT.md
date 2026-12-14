@@ -147,15 +147,18 @@ No secrets go in this file. None are needed.
 ### Firestore rules
 
 Publish `firestore.rules` from this repo in the Firebase console (**Firestore → Rules**, paste, **Publish**). These rules replace the simple rules from the README. They still let you read and write only your own data, and they also check every entry on the server:
-- only known entry types (earnings, expenses, loans, projects, accounts, transfers, EMIs)
+- only known entry types (earnings, expenses, loans, projects, accounts, transfers, EMIs, budgets, monthly repeats)
 - amounts must be above zero (an account's opening balance can be any number)
 - a transfer must name two different accounts; only expenses, earnings and loans can name an account
 - only a project can be split by meals or keep settle-up payments
+- only a monthly repeat can keep a day of the month, the kind it saves as and the months already done
 - dates must be valid
 - no unknown fields
 - the agent's audit stamp must name you
 
 All existing kinds of entries still pass, as tested in `tests/rules.test.js`.
+
+**Budgets and monthly repeats need the latest rules.** Until you publish them, saving one says "The database refused this". Everything else keeps working.
 
 ## What the agent can do
 
@@ -192,9 +195,18 @@ The agent can add, change and delete everything in MoTa. Every change shows a pr
 | "ke amar kache taka pabe?" | Lists open loans with what's left and overdue days |
 | "Sunday shoot e lav koto?" | Shows project income, costs and net |
 | "mess er hisab", "Cox trip e ke koto dibe?" | Shows the meal rate, each person's share and who pays whom |
+| "aj nasta 80, bus 30, dupure bhat 150", "lunch 120, Rahim ke 1000 dhar dilam" | Adds several entries from one message (up to 20): one preview with every line and the totals, one *Confirm*. If a line is unclear it asks about that line by name ("Bus ৳30 — micro or macro?"). A line it can't use is left out, and the preview says so |
+| "Food e mash e 5000 budget", "mash e total khoroch 30000 budget" | Sets a monthly budget for all spending, for one kind (Food, Groceries, Transport, Rent, Bills, Shopping, Health, Education, Fun, Fees, micro or macro) or for a word like "Foodpanda". An expense's preview shows how much of the budget is used, and Home shows a bar for each |
+| "proti mash er 1 tarikh e basa bhara 8000", "mash er 5 tarikh salary 45000 City Bank e" | Sets a monthly repeat. From its day, Home shows it under *Due now* with *Add* (saves that month's entry, with *Undo*) and *Skip*. If you add it yourself ("basa bhara 8000 dilam"), that month counts as done |
+| "ajker sob micro ke macro koro", "gotokal er sob khoroch bKash e dao", "ei mash er Uber gula Cox trip e dao" | Changes many entries at once (up to 100): micro or macro, account, description, person or project. Say which ones by a period, a date, an amount or a word |
+| "ajker sob khoroch delete koro" | Deletes many at once. The toast's *Undo* brings all of them back |
+| "kothay beshi khoroch holo?", "last month er sathe compare koro" | Shows spending by kind for a period, or compares two periods |
+| "budget er ki obostha?", "samne ki ki dite hobe?" | Shows each budget this month, or what's due soon: repeats, EMIs, loans to return and card bills |
 | "cancel", "thak" | Drops the current draft |
 
-To find an entry to change or delete, say what it was (a word from it, a name), its date or its amount. If several fit, it lists the newest six to pick from. It changes or deletes one entry at a time; "delete everything" is refused.
+To find an entry to change or delete, say what it was (a word from it, a name), its date or its amount. If several fit, it lists the newest six to pick from. To change or delete many at once, say which ones (a period, a date, an amount or a word); "delete everything" with nothing to narrow it down is refused.
+
+**Kinds of spending** (for budgets and "kothay beshi khoroch") are worked out on your device from each expense's description, like lunch or biriyani → Food, uber or rickshaw → Transport. An expense whose description doesn't fit any kind is counted under *Other*.
 
 **Paste an SMS:** copy a bKash, Nagad, Rocket, Upay, bank or credit card SMS and paste it in the message box (or tap *Paste a bKash, Nagad or bank SMS* in an empty chat). Several SMS at once are fine; they come up one by one.
 
@@ -230,8 +242,12 @@ MoTa keeps everything in one collection, `users/{uid}/entries`, with a `type` fi
 | `macro` | `date, amount, desc, createdAt` | none |
 | `loanIn`, `loanOut` | `date, amount, party, desc, returnDate, settled, createdAt` | `repayments: [{date, amount, ...}]`; open amount = `amount − sum(repayments)` |
 | `project` | `name, date, members[], items[{cat,label,amount,paidBy}]` | Items added by the agent also carry the audit fields |
+| `budget` | new | `name, amount, createdAt`: a monthly limit; `name` is "All spending", a kind of spending, "Micro" or "Macro" |
+| `recurring` | new | `name, amount, entryType (micro/macro/earning), day (1–31), date (first one), done[] ("YYYY-MM" months added or skipped), accountId, createdAt` |
 
 The agent also writes the app's own `account`, `transfer` (with its `_fee` expense), `emi` and mess entries (`split: "meals"`, `members[].days`, `payments[]`) exactly as the app's forms do.
+
+An entry added from a monthly repeat gets an id made from the repeat and the month, so the same month can't be added twice. Changing a saved expense between micro and macro saves it again under a new id (the type of a saved entry never changes) and deletes the old one, in one transaction.
 
 Every entry the agent makes (and each project cost or payment it adds) also stores `source: "ai_agent"`, `operationId` and `createdBy` (your uid). A transfer's fee entry doesn't, because its id is the transfer's id + `_fee`. Changes and deletes keep the entry as it was otherwise; they add no stamp. Your message text is never stored in Firestore.
 
@@ -243,7 +259,7 @@ Every entry the agent makes (and each project cost or payment it adds) also stor
 - **Confirmation:** nothing is saved, changed or deleted without pressing *Confirm & save* (or *Delete*) on the preview. *Edit* re-checks the draft and shows it again. *Cancel* writes nothing. A delete from the chat can be undone from the toast, like one from a list.
 - **No stale changes:** a change or delete remembers what the entry looked like in the preview. If it changed in between (on another device, say), nothing is written and the agent asks you to try again.
 - **No double saves:** each draft gets a random operation id when it is created. The id is stored with the draft (also across a page reload) and used as the document id. Saving runs in a Firestore transaction that first checks the id. A retry or double click finds the id and doesn't save again.
-- **All-or-nothing writes:** each action runs in one Firestore transaction, also when it touches more than one document (a transfer and its fee, a new mess month and the old one's carried dues). Repayments re-read the loan in the transaction, so two repayments at once can't take it below zero.
+- **All-or-nothing writes:** each action runs in one Firestore transaction, also when it touches more than one document (a transfer and its fee, a new mess month and the old one's carried dues, several entries from one message, a change to many at once). If any one of them changed since the preview, nothing is written. Repayments re-read the loan in the transaction, so two repayments at once can't take it below zero.
 - **Money:** all agent math uses whole poisha (integers). Amounts with more than 2 decimals are rejected.
 - **Isolation:**
   - Firestore rules: you can only reach `users/<your uid>`.
@@ -266,18 +282,20 @@ Every entry the agent makes (and each project cost or payment it adds) also stor
 - **Ollama, same PC only:** a phone's `localhost` is the phone, not your PC. The agent works only in a browser on the PC running Ollama and the service. To use it from a phone you'd need a private encrypted network such as Tailscale, with `HOST` and `ALLOWED_HOSTS` set for it. That setup is not tested. **Never expose Ollama (port 11434) or the service to the internet.**
 - **PC must be on:** the PC and the service must be running. If the service is stopped, the Agent tab says so and the rest of MoTa works as normal.
 - **Reconnect after restart:** restarting the service forgets paired browsers, so Connect again with the new code.
-- **Not done by the agent:** interest, budgets, recurring items, tasks, statement matching and changing many entries at once. The agent explains this instead of guessing. An account name it can't find is shown as a note and the entry is saved without one.
-- **Cards and limits:** a card added by the agent has no limit or bill dates yet; add them in More → Accounts. A saved expense can't switch between micro and macro (delete it and add it again).
+- **Not done by the agent:** interest, tasks, money others will pay you later (receivables) and statement matching. The agent explains this instead of guessing.
+- **Nothing saves by itself:** a monthly repeat never adds an entry on its own; you tap *Add* on Home (or tell the agent). Budgets only warn; they never block a save.
+- **Many at once:** at most 20 lines in one message and 100 entries in one change or delete. A transfer's fee isn't changed with "all expenses"; change the transfer instead. An account name it can't find is shown as a note and the entry is saved without one.
+- **Cards and limits:** a card added by the agent has no limit or bill dates yet; add them in More → Accounts.
 - **Model mistakes:** small models misread messages sometimes. That's why every save has a preview and why amounts and dates are cross-checked with your text. Run `npm run eval` to see how your model does.
-- **Free tier (Spark):** each confirmed save costs 1 read + 1 write (2 of each for a transfer with a fee or a new mess month). Chat and drafts live in your browser and cost nothing. The existing app reads all your entries once each time it opens. Spark has daily limits on reads and writes; check the current numbers at https://firebase.google.com/pricing. When a limit is hit, saves fail with an error and the draft stays, so you can confirm again the next day.
+- **Free tier (Spark):** each confirmed save costs 1 read + 1 write (2 of each for a transfer with a fee or a new mess month; one of each per entry for several entries or a change to many). Chat and drafts live in your browser and cost nothing. The existing app reads all your entries once each time it opens. Spark has daily limits on reads and writes; check the current numbers at https://firebase.google.com/pricing. When a limit is hit, saves fail with an error and the draft stays, so you can confirm again the next day.
 - **Dates:** your browser's time zone is used, like the rest of MoTa. Weeks start on Saturday.
 
 ## Tests
 
 ```bash
 npm install
-npm test                 # 94 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV
-npm run test:firebase    # 34 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
+npm test                 # 106 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once
+npm run test:firebase    # 37 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 
 The end-to-end test drives the real page in Chromium (phone size) against the real agent service and Firebase emulators. It uses scripted stand-ins for Ollama, Google's Gemini endpoint, reCAPTCHA, the App Check token exchange, the browser's speech recognition and Google Drive (the real Firebase 13.4.0 AI and App Check SDKs run in the page), so the tests check the app's handling of model answers, not the model's own accuracy. Use `npm run eval` for Ollama; for Gemini, try real messages in the app.
