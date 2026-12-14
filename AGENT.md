@@ -2,6 +2,7 @@
 
 The Agent tab lets you add entries and ask questions in Bangla, Banglish or English, for example
 "aj lunch e 250 taka khoroch", "Rahim ke 2000 dhar dilam" or "ei mashe koto khoroch holo?".
+The agent is on to begin with. To hide it, turn off **Agent & voice** in **More → Choose features**; the Agent tab then leaves the bottom bar.
 It can use one of two free AI engines (choose in **Agent → Settings**):
 
 | Engine | Works on | Where your message goes | Setup |
@@ -228,7 +229,7 @@ Every agent-made entry or item also stores `source: "ai_agent"`, `operationId` a
 ```bash
 npm install
 npm test                 # 75 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV
-npm run test:firebase    # 31 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
+npm run test:firebase    # 32 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 
 The end-to-end test drives the real page in Chromium (phone size) against the real agent service and Firebase emulators. It uses scripted stand-ins for Ollama, Google's Gemini endpoint, reCAPTCHA, the App Check token exchange, the browser's speech recognition and Google Drive (the real Firebase 13.4.0 AI and App Check SDKs run in the page), so the tests check the app's handling of model answers, not the model's own accuracy. Use `npm run eval` for Ollama; for Gemini, try real messages in the app.

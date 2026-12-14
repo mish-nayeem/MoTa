@@ -5,6 +5,16 @@ A personal money management app. Single file, no build step.
 **Live:** https://mish-nayeem.github.io/MoTa/
 
 ## Features
+MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus History and Backup, are always there. Everything else is an add-on, so someone without a bank account or a credit card never sees them:
+- **Turn on what you use** in More → **Choose features**, or tap a tile under **Add to MoTa** (it turns on and opens). The add-ons are:
+  - Cash, Mobile banking, Bank, Credit card, Savings & FDR: each one separately, so you only see the ones you have.
+  - EMI, Mess & meals and the Agent & voice. The agent is on to begin with.
+- **When an add-on is on**, it appears everywhere it belongs: More, the Home *Accounts* link with net worth, *Received in / Paid from* on forms, *Cash out* or *Pay card bill*, and *By meals* on a project.
+- **An add-on with saved entries stays on**, so nothing you saved is ever hidden. For example, a bKash account keeps Mobile banking on; delete the account to turn it off.
+- **A credit card brings EMI with it.**
+- **The choice is remembered on that device**, like the theme. On another device, add-ons with saved entries are on by themselves.
+- **New users see an *Add what you use* link on Home** until they open Choose features once.
+
 - **Home** – monthly earning, spending, money left, loan totals, upcoming loan returns
 - **Earning** – date, amount, description, person/company
 - **Expense** – Micro (type `20+300+40`, total is calculated) and Macro (rent, bills)
@@ -15,9 +25,9 @@ A personal money management app. Single file, no build step.
   3. **Settle up**: the project shows the fewest payments that make everyone even ("Jinan pays Nayeem ৳1,970"), plus each person's share, what they paid and what they get back or owe.
   4. **Add income** (optional): link an earning to the project (from the project, or the *Project* box on the earning form) to see the profit after costs.
   Project costs are kept out of your monthly *Spent*.
-- **Split bill** (More → *Split with others*) – projects work like Splitwise for a trip with friends or a bachelor mess:
+- **Split bill** (More → *Split with others*, always on) – projects work like Splitwise for a trip with friends or a bachelor mess:
   - **Mark paid** under *Settle up* records that payment; the list then shows only what's still owed, and **Undo** takes it back. *+ Record payment* saves part of a payment, like ৳500 of ৳1,200. Tap a payment to change or delete it
-- **Mess** (More → *Mess & meals*) – a meal manager for a mess or shared flat, one entry per month:
+- **Mess** (add-on; More → *Mess & meals*) – a meal manager for a mess or shared flat, one entry per month:
   1. **Start a mess**: its name and everyone living there. Meals start at 0.
   2. **Count meals every day**: on the month's page, tap **+ / −** next to each person for today, or pick another day to fill in one you missed. A guest's meal counts for whoever brought them. Each person's month total adds up by itself. **Meal chart** shows every day in a table.
   3. **Add bazar and bills**:
@@ -32,8 +42,13 @@ A personal money management app. Single file, no build step.
   You can also type meal totals in *Edit* (`Rafi 30, Sabbir 26.5`). The day-by-day counts are kept, and anything typed beyond them shows as *Not by day* in the chart.
 - **Backup & export** (More) – **Excel (CSV)** of every entry (History also has an *Excel (CSV)* button for the rows on screen), the PDF statement, a **backup file** (.json) to download or share, **Restore from a file** (shows what will be added or updated first and never deletes anything), and **Save to Google Drive** into a *MoTa backups* folder. Drive needs one setup step, below
 - **History** – Home → *Full history*: every earning, expense, loan, repayment and project in one statement table, grouped by month, for all time, one month or a custom date range, filtered by type. **Download PDF** opens the print dialog: choose *Save as PDF* (on iPhone: Print → Share → Save to Files)
-- **More** (bottom bar) – a grid of everything else, by section, with search and ✕ to close: Accounts, Move money (Transfer, Cash out, Pay card bill, EMI), Split with others (Split bill, Mess & meals, Projects), History & PDF, Backup & export, the agent, Theme. *Paste SMS* and *Tasks* are marked *Soon*
-- **Accounts** – Cash, Mobile banking (bKash, Nagad, Rocket, Upay), Bank, Credit card and Savings/FDR/DPS, with **Net worth** (accounts + savings − card dues − EMI still to pay + money owed to you − money you owe)
+- **More** (bottom bar) – a grid of everything else, by section, with search and ✕ to close. It shows only what's on:
+  - Accounts and Move money (Transfer, Cash out, Pay card bill, EMI);
+  - Split with others (Split bill, Mess & meals, Projects);
+  - History & PDF, Backup & export, the agent, Theme and **Choose features**.
+
+  Add-ons that are off are listed under **Add to MoTa**. *Paste SMS* and *Tasks* are marked *Soon*
+- **Accounts** (add-ons, one per kind) – Cash, Mobile banking (bKash, Nagad, Rocket, Upay), Bank, Credit card and Savings/FDR/DPS, with **Net worth** (accounts + savings − card dues − EMI still to pay + money owed to you − money you owe)
   - Add an account with its balance today. Then pick it in *Received in* / *Paid from* when you add an earning, expense or loan, and its balance follows. If a balance is ever off, edit the account and type the real one
   - **Transfer** moves money between your accounts. It isn't income or spending, so totals don't change. A fee (chips for 1.85% / 1.5%, or type it) is added to Spent as *Transaction fee*. *Cash out* and *Pay card bill* are transfers with the accounts filled in
   - **Credit card**: due now, limit, available (limit − due − EMI still to be billed), bill date and pay-by date. Home shows *Card bills coming up* in the last 7 days before the pay-by date (inside the app; there are no phone notifications)
@@ -41,7 +56,7 @@ A personal money management app. Single file, no build step.
   - Tap an account to see everything that went in and out of it
 - **Tasks** – placeholder, coming soon (in More)
 - **Edit & delete** – every entry has a pencil: tap the row to change it and *Save changes*, or *Delete* (tap twice to confirm). After a delete, **Undo** in the message at the bottom brings it back for a few seconds. Project costs work the same; a whole project is deleted from its *Edit* button
-- **Agent** – add entries and ask questions in Bangla, Banglish or English using free AI (Gemini via Firebase, or a local Ollama model). Always shows a preview before saving. Setup: [AGENT.md](AGENT.md)
+- **Agent** (on unless you turn it off in Choose features; then the bottom bar has 6 tabs) – add entries and ask questions in Bangla, Banglish or English using free AI (Gemini via Firebase, or a local Ollama model). Always shows a preview before saving. Setup: [AGENT.md](AGENT.md)
   - **Voice**: tap the mic and say it, like "আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো" or "spent 120 on tea today". The button left of the box switches between **বাং** (Bangla) and **EN** (English). The words appear in the box as you speak and are sent when you stop; the preview still waits for *Confirm*. Voice typing uses the browser's speech recognition: Chrome on Android or desktop and Safari on iPhone, with internet. The first time, allow the microphone
 
 ## Look & install as an app
