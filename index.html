@@ -420,7 +420,7 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
   html::before{display:none!important}
   body{padding:0!important;font-size:11.5px;color:var(--ink)}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact;box-shadow:none!important}
-  body::before,header,nav,#fab,#modal,.toast,.no-print,.banner,.dial,.mmenu,.mm-shade,.confetti,.hero .sheen,.hero .glare{display:none!important}
+  body::before,header,nav,#fab,#modal,.toast,.no-print,.banner,.dial,.mmenu,.mm-shade,.confetti,.hero .sheen,.hero .glare,.hero .lsw,nav .trail{display:none!important}
   .print-only{display:block!important}
   main .wrap{max-width:none;padding:0!important;gap:10px}
   .card,.stat,.stmt-box{border-radius:6px;border-color:var(--line)!important}
@@ -704,6 +704,72 @@ input[type=checkbox]:not(.sw):focus-visible{outline:2px solid var(--blue);outlin
 [data-theme="glass"] .favs .chip svg{fill:#D9503A}
 [data-theme="glass"] input[type=checkbox]:not(.sw)::before{background:#fff}
 [data-theme="glass"] .dissolve{color:var(--ink)}
+/* ===== more motion: zoom through, count-up, kinetic titles, parallax, glitch, burst, the Add button growing into its
+   form, typed hints, a motion trail, a calendar flip, liquid pills, lines that draw, overshoot, a light sweep, the theme
+   wiping in from its button and an impact when Delete is armed. The looks need JS to start; the movement only runs when
+   the phone allows motion. ===== */
+.hero .big{position:relative}
+.hero .big.counting{-webkit-text-fill-color:transparent}
+/* the counting digits and a drawing line get their own layer, so only they repaint each frame, not the whole card */
+.hero .big.counting::after{content:attr(data-cu);position:absolute;left:0;top:0;white-space:nowrap;-webkit-text-fill-color:currentColor;will-change:transform}
+.okc{position:relative}
+.glitch{position:relative}
+.glitch::before,.glitch::after{content:attr(data-text);position:absolute;inset:0;padding:inherit;white-space:inherit;pointer-events:none;opacity:0}
+.lsw{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none}
+.lsw::before,.sweep::after{content:"";position:absolute;top:-30%;bottom:-30%;left:0;width:34%;pointer-events:none;opacity:0;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-140%) skewX(-18deg)}
+.btn.sweep{position:relative;overflow:hidden}
+nav .trail{position:absolute;z-index:-1;top:6px;bottom:6px;left:6px;border-radius:19px;background:#141816;pointer-events:none}
+[data-theme="glass"] nav .trail{background:#9AB7E6}
+.spark .end{transform-box:fill-box;transform-origin:center}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+@media screen and (prefers-reduced-motion:no-preference){
+  /* zoom through: a page you open comes toward you from where you tapped; going back it settles from in front */
+  #view.zoom-in{animation:zoom-in .46s cubic-bezier(.2,.85,.25,1)}
+  #view.zoom-out{animation:zoom-out .42s cubic-bezier(.2,.85,.25,1)}
+  @keyframes zoom-in{from{opacity:0;transform:scale(.86)}}
+  @keyframes zoom-out{from{opacity:0;transform:scale(1.08)}}
+  /* kinetic titles: each letter springs up into place */
+  .kt{display:inline-block;animation:kt-in .56s cubic-bezier(.2,1.5,.45,1) both;animation-delay:calc(var(--i)*30ms)}
+  @keyframes kt-in{from{opacity:0;transform:translateY(.6em) rotate(12deg) scale(.7)}}
+  /* glitch: a system error flickers in red and cyan for half a second */
+  .glitch{animation:gl-jit .5s steps(1,end)}
+  .glitch::before{color:#FF3B6B;animation:gl-a .5s steps(1,end)}
+  .glitch::after{color:#22D3EE;animation:gl-b .5s steps(1,end)}
+  @keyframes gl-jit{0%{transform:translate(2px,0)}20%{transform:translate(-2px,1px)}40%{transform:translate(1px,-1px)}60%{transform:translate(-1px,0)}80%,100%{transform:none}}
+  @keyframes gl-a{0%{opacity:.9;transform:translateX(-3px);clip-path:inset(8% 0 62% 0)}25%{opacity:.9;transform:translateX(3px);clip-path:inset(55% 0 18% 0)}
+    50%{opacity:.9;transform:translateX(-2px);clip-path:inset(30% 0 44% 0)}75%{opacity:.9;clip-path:inset(72% 0 4% 0)}100%{opacity:0}}
+  @keyframes gl-b{0%{opacity:.9;transform:translateX(3px);clip-path:inset(60% 0 14% 0)}25%{opacity:.9;transform:translateX(-3px);clip-path:inset(4% 0 70% 0)}
+    50%{opacity:.9;transform:translateX(2px);clip-path:inset(40% 0 30% 0)}75%{opacity:.9;clip-path:inset(14% 0 60% 0)}100%{opacity:0}}
+  /* burst: short rays fly out of a success check */
+  .toast .okc::after,.fresh .okc::after{content:"";position:absolute;inset:-7px;border-radius:50%;pointer-events:none;
+    background:repeating-conic-gradient(currentColor 0 7deg,transparent 7deg 45deg);
+    -webkit-mask:radial-gradient(circle,transparent 55%,#000 56% 72%,transparent 73%);mask:radial-gradient(circle,transparent 55%,#000 56% 72%,transparent 73%);
+    animation:burst .55s .34s cubic-bezier(.2,.8,.3,1) both}
+  @keyframes burst{from{transform:scale(.5);opacity:1}to{transform:scale(1.5);opacity:0}}
+  /* liquid: a segment pill stretches like a drop on its way and settles round */
+  .seg.ind.moved::before{animation:seg-liquid .52s cubic-bezier(.3,1,.4,1)}
+  @keyframes seg-liquid{from{transform:translateX(calc(var(--from)*(100% + 2px)))}
+    45%{transform:translateX(calc((var(--from) + var(--i))*.5*(100% + 2px))) scale(1.3,.8)}}
+  /* line draw: the 6-month trend lines draw themselves, then their end dot pops */
+  .fcards.drawing .spark{will-change:transform}
+  .fcards.drawing .spark path{stroke-dasharray:1;animation:line-draw 1s .15s cubic-bezier(.4,0,.2,1) both}
+  .fcards.drawing .spark .end{animation:end-pop .45s 1s cubic-bezier(.3,1.7,.5,1) both}
+  @keyframes line-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+  @keyframes end-pop{from{transform:scale(0)}}
+  /* light sweep: one band of light crosses the card (or the Confirm button) */
+  .sweeping>.lsw::before{animation:lsweep 1.1s .55s cubic-bezier(.45,0,.2,1)}
+  .btn.sweep::after{animation:lsweep 1s .35s cubic-bezier(.45,0,.2,1)}
+  @keyframes lsweep{from{opacity:1;transform:translateX(-140%) skewX(-18deg)}to{opacity:1;transform:translateX(420%) skewX(-18deg)}}
+  /* impact: Delete, once armed, takes a hit */
+  .impact{animation:impact .5s cubic-bezier(.36,.07,.19,.97)}
+  @keyframes impact{12%{transform:scale(.88)}28%{transform:translateX(-7px) scale(1.05)}44%{transform:translateX(6px)}60%{transform:translateX(-4px)}76%{transform:translateX(2px)}}
+}
+/* parallax: the background drifts slower than the page as you scroll (runs off the scroll itself, no script) */
+@supports (animation-timeline:scroll()){@media screen and (prefers-reduced-motion:no-preference){
+  html::before{bottom:-90px;animation:bg-par linear both;animation-timeline:scroll(root)}
+  @keyframes bg-par{to{transform:translate3d(0,-90px,0)}}
+}}
 /* ===== Glass theme: white & sky-blue liquid glass. Screen only: print keeps the light statement above.
    Every glass piece is a slab: a thin dark outer line, a bright white rim with a faint inner hairline (the glass
    edge), light gathering along the bottom lip, and a soft shadow under it. Clear glass lets the background show;
@@ -999,14 +1065,15 @@ const store={col:null,unsub:null,auth:null,user:null,fs:null,uid:null,
 };
 async function safe(fn){
   try{await fn();return true}catch(e){
-    if(e&&e.code==="invalid_argument")toast("This couldn't be saved. Ask the owner for Contributor access.");
-    else if(e&&e.code==="quota_exceeded")toast("Storage is full. Delete some old entries first.");
-    else if(e&&e.code==="permission-denied")toast("The database refused this. Publish the new Firestore rules (see README), then try again.");
-    else toast("Couldn't save. Check your connection and try again.");
+    const E={err:true};
+    if(e&&e.code==="invalid_argument")toast("This couldn't be saved. Ask the owner for Contributor access.",E);
+    else if(e&&e.code==="quota_exceeded")toast("Storage is full. Delete some old entries first.",E);
+    else if(e&&e.code==="permission-denied")toast("The database refused this. Publish the new Firestore rules (see README), then try again.",E);
+    else toast("Couldn't save. Check your connection and try again.",E);
     return false}
 }
 /* toast(msg) tells; toast(msg,{label,run}) also offers one action (like Undo) and stays a little longer;
-   toast(msg,{ok:true}) starts with a check that draws itself (something was saved) */
+   toast(msg,{ok:true}) starts with a check that draws itself (something was saved); toast(msg,{err:true}) glitches (it failed) */
 const OKC=`<span class="okc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5"/><path pathLength="1" d="M7.3 12.4l3.2 3.2 6.3-6.5"/></svg></span>`;
 function toast(msg,act){
   const btn=act&&act.label;
@@ -1014,7 +1081,7 @@ function toast(msg,act){
   document.querySelectorAll(btn?".toast":".toast:not(.act)").forEach(x=>x.remove());
   const t=document.createElement("div");t.className="toast"+(btn?" act":"");t.setAttribute("role","status");
   if(act&&act.ok)t.insertAdjacentHTML("beforeend",OKC);
-  const m=document.createElement("span");m.textContent=msg;t.appendChild(m);
+  const m=document.createElement("span");m.textContent=msg;t.appendChild(m);if(act&&act.err)setTimeout(()=>glitch(m),180);
   if(btn){const b=document.createElement("button");b.type="button";b.textContent=act.label;b.onclick=()=>{t.remove();act.run()};t.appendChild(b)}
   document.body.appendChild(t);setTimeout(()=>t.remove(),btn?6000:3200);
 }
@@ -1043,12 +1110,17 @@ const RM=window.matchMedia?matchMedia("(prefers-reduced-motion: reduce)"):{match
 const motionOff=()=>RM.matches;
 const PAGE_ORDER=["home","history","earning","expense","loan","project","mess","accounts","tasks","agent"];
 const go=dir=>{st.slide=dir};   // the next render() slides the page in from this side
-function slideIn(el,dir){if(!dir||motionOff())return;el.classList.remove("in-next","in-prev");void el.offsetWidth;el.classList.add(dir==="back"?"in-prev":"in-next")}
+function slideIn(el,dir){if(!dir||motionOff())return;el.classList.remove("in-next","in-prev","zoom-in","zoom-out");
+  if(dir==="in"||dir==="out"){const r=el.getBoundingClientRect(),at=st.zoomAt;st.zoomAt=null;
+    el.style.transformOrigin=at?`${Math.round(at.x-r.left)}px ${Math.round(at.y-r.top)}px`:"50% 30vh"}else el.style.transformOrigin="";
+  void el.offsetWidth;el.classList.add(dir==="in"?"zoom-in":dir==="out"?"zoom-out":dir==="back"?"in-prev":"in-next")}
+// opening a page from a row or card: remember where the finger was, so the page comes toward you from there
+const zoomFrom=el=>{const r=el.getBoundingClientRect();st.zoomAt={x:r.left+r.width/2,y:r.top+r.height/2};go("in")};
 const segMem={};   // last chosen button per segmented control, so the pill can slide from it
 function syncSegs(root){root.querySelectorAll(".seg").forEach(s=>{
   const bs=[...s.children].filter(b=>b.tagName==="BUTTON"),i=bs.findIndex(b=>b.getAttribute("aria-pressed")==="true"),k=s.getAttribute("aria-label")||"";
   if(i<0)return;const from=k in segMem?segMem[k]:i;segMem[k]=i;
-  s.style.setProperty("--n",bs.length);s.style.setProperty("--i",i);s.style.setProperty("--from",from);s.classList.add("ind")})}
+  s.style.setProperty("--n",bs.length);s.style.setProperty("--i",i);s.style.setProperty("--from",from);s.classList.add("ind");s.classList.toggle("moved",from!==i)})}
 let hdrTick=false;
 window.addEventListener("scroll",()=>{if(hdrTick)return;hdrTick=true;requestAnimationFrame(()=>{hdrTick=false;$("header").classList.toggle("scrolled",window.scrollY>4)})},{passive:true});
 
@@ -1060,7 +1132,8 @@ function shake(el){if(!el||motionOff())return;el.classList.remove("shake");void 
 const popMem={};
 function popNumbers(root,scope){
   root.querySelectorAll(".hero .big,.fcard b.num,.stat b.num,.tot").forEach((el,i)=>{
-    const k=scope+":"+i,t=el.textContent;if(popMem[k]===t)return;popMem[k]=t;if(!motionOff())popIn(el)});
+    const k=scope+":"+i,t=el.textContent,old=popMem[k];if(old===t)return;popMem[k]=t;if(motionOff())return;
+    if(el.matches(".hero .big"))countUp(el,numOf(old),numOf(t));else popIn(el)});
 }
 function popIn(el){
   const html=el.innerHTML;let n=0;
@@ -1140,7 +1213,7 @@ function openDial(){
       p.it.animate([{transform:p.from,opacity:0},{opacity:0,offset:.5},{transform:"none",opacity:1}],o)}
   }
   bg.onclick=()=>closeDial();
-  items.addEventListener("click",e=>{const b=e.target.closest("[data-pick]");if(b){closeDial(true);openForm(b.dataset.pick)}});
+  items.addEventListener("click",e=>{const b=e.target.closest("[data-pick]");if(b){sheetFrom={r:b.getBoundingClientRect(),t:performance.now()};closeDial(true);openForm(b.dataset.pick)}});
   document.addEventListener("keydown",dialKey);
   items.firstElementChild.focus({preventScroll:true});
 }
@@ -1200,7 +1273,7 @@ function revealView(v){
 }
 // hero cards lean toward the pointer (or where the finger presses); a glare follows it
 function bindTilt(root){root.querySelectorAll(".hero").forEach(h=>{
-  if(!h.querySelector(":scope>.sheen"))h.insertAdjacentHTML("afterbegin",'<i class="sheen" aria-hidden="true"></i><i class="glare" aria-hidden="true"></i>');
+  if(!h.querySelector(":scope>.sheen"))h.insertAdjacentHTML("afterbegin",'<i class="sheen" aria-hidden="true"></i><i class="glare" aria-hidden="true"></i><i class="lsw" aria-hidden="true"></i>');
   if(h._tilt||motionOff())return;h._tilt=1;
   const set=(e,press)=>{const r=h.getBoundingClientRect(),x=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height)),k=press?7:9;
     h.style.transition="transform .16s ease-out";
@@ -1212,6 +1285,69 @@ function bindTilt(root){root.querySelectorAll(".hero").forEach(h=>{
   h.addEventListener("pointerup",e=>{if(e.pointerType!=="mouse")reset()});
   h.addEventListener("pointerleave",reset);h.addEventListener("pointercancel",reset);
 })}
+/* ---------- more motion (the CSS of the same name has the looks) ---------- */
+// count-up: the big number runs from what it showed before (0 the first time) to the new total; the real text stays in the page
+function countUp(el,from,to){
+  if(motionOff()||!isFinite(from)||!isFinite(to)||from===to)return;
+  const t0=performance.now(),D=850,show=v=>"৳"+Math.round(v).toLocaleString("en-IN");
+  el.classList.add("counting");el.dataset.cu=show(from);
+  const step=now=>{if(!el.isConnected)return;const p=Math.min(1,(now-t0)/D),e=1-Math.pow(1-p,3);
+    el.dataset.cu=show(from+(to-from)*e);if(p<1)requestAnimationFrame(step);else{el.classList.remove("counting");delete el.dataset.cu}};
+  requestAnimationFrame(step);
+}
+const numOf=t=>t==null?0:+String(t).replace(/[^\d.-]/g,"")||0;
+// kinetic title: each letter springs up, then the title goes back to plain text
+function kinetic(el){
+  if(!el||motionOff()||el.children.length)return;const txt=el.textContent;if(!txt.trim()||txt.length>30)return;
+  el.textContent="";let i=0;
+  for(const ch of txt){if(ch===" "){el.append(" ");continue}const sp=document.createElement("span");sp.className="kt";sp.style.setProperty("--i",i++);sp.textContent=ch;el.appendChild(sp)}
+  setTimeout(()=>{if(el.isConnected&&el.querySelector(".kt"))el.textContent=txt},1200);
+}
+// glitch: the words of a system error flicker in red and cyan (the copies are drawn by CSS, not in the page text)
+function glitch(el){if(!el||motionOff())return;el.dataset.text=[...el.childNodes].filter(n=>!(n.classList&&n.classList.contains("basis"))).map(n=>n.textContent).join("");el.classList.remove("glitch");void el.offsetWidth;el.classList.add("glitch");
+  el.addEventListener("animationend",e=>{if(e.target===el)el.classList.remove("glitch")},{once:true})}
+function impact(el){if(!el||motionOff())return;el.classList.remove("impact");void el.offsetWidth;el.classList.add("impact");
+  el.addEventListener("animationend",()=>el.classList.remove("impact"),{once:true})}
+// motion trail: faint copies of the tab pill follow it to the new tab
+function tabTrail(w,from,to,n){
+  if(motionOff()||!w.clientWidth)return;const pw=(w.clientWidth-12-(n-1)*2)/n,x=k=>k*(pw+2);
+  [.34,.2,.1].forEach((o,k)=>{const g=document.createElement("i");g.className="trail";g.setAttribute("aria-hidden","true");g.style.width=pw+"px";w.appendChild(g);
+    g.animate([{transform:`translateX(${x(from)}px)`,opacity:o},{transform:`translateX(${x(to)}px)`,opacity:0}],
+      {duration:440+k*70,delay:k*50,easing:"cubic-bezier(.3,1,.4,1)",fill:"backwards"}).finished.then(()=>g.remove(),()=>g.remove())});
+}
+// flip: a new month turns in like a calendar page, card after card
+function flipIn(v,dir){
+  if(motionOff())return;const o=dir>0?"50% 0%":"50% 100%";
+  [...v.children].filter(c=>c.offsetHeight).slice(0,4).forEach((c,i)=>c.animate([{transform:`perspective(900px) rotateX(${dir>0?-70:70}deg)`,opacity:0,transformOrigin:o},{transform:"none",opacity:1,transformOrigin:o}],
+    {duration:480,delay:i*50,easing:"cubic-bezier(.2,.85,.3,1.08)",fill:"backwards"}));
+}
+// overshoot: things that arrive go a little past their place and settle back
+function overshoot(els,step){if(motionOff())return;els.forEach((el,i)=>el.animate([{transform:"translateY(14px) scale(.7)",opacity:0},{transform:"none",opacity:1}],
+  {duration:560,delay:60+i*(step||55),easing:"cubic-bezier(.3,1.55,.5,1)",fill:"backwards"}))}
+// pop-in: the row you just saved pops into its list
+let popRow=null;
+function markNew(id){if(!id||motionOff())return;popRow={id,t:performance.now()};requestAnimationFrame(tryPopRow)}
+function tryPopRow(){
+  if(!popRow)return;if(performance.now()-popRow.t>2500){popRow=null;return}
+  const el=$("#view").querySelector(`[data-edit="${CSS.escape(popRow.id)}"]`);if(!el)return;popRow=null;
+  const hi=getComputedStyle(document.documentElement).getPropertyValue("--blue-soft").trim()||"rgba(166,196,163,.2)";
+  el.animate([{transform:"scale(.93)",backgroundColor:hi},{transform:"scale(1.02)",backgroundColor:hi,offset:.55},{transform:"none",backgroundColor:"transparent"}],{duration:700,easing:"cubic-bezier(.3,1.2,.5,1)"});
+}
+// typewriter: while the agent box is empty, it types out things you can say
+const TYPE_HINTS=["aj lunch 250 taka","cha 20 taka","Rahim ke 2000 dilam","bKash e 4500 ache","basa bhara 8000"];
+let typing=null;
+function typeHints(){
+  if(typing||motionOff())return;let k=0,n=0,dir=1,hold=6,idle=false;
+  typing=setInterval(()=>{
+    const inp=$("#agInput");if(!inp){clearInterval(typing);typing=null;return}
+    if(voice.on)return;   // the mic owns the hint while it listens
+    if(inp.value||document.activeElement===inp){if(!idle){idle=true;inp.placeholder=TYPE_HINTS[0]}return}
+    idle=false;if(hold>0){hold--;return}
+    const w=TYPE_HINTS[k%TYPE_HINTS.length];n+=dir>0?1:-2;
+    if(n>=w.length){n=w.length;dir=-1;hold=26}else if(n<=0){n=0;dir=1;k++;hold=5}
+    inp.placeholder=w.slice(0,n)+(dir>0||hold?"|":"");
+  },65);
+}
 // the month menu grows out of the month pill in the header, and shrinks back into it
 let mmenu=null;
 function mmClip(R,left,W,H){const c=v=>Math.max(0,v).toFixed(1)+"px";return `inset(0px ${c(left+W-R.right)} ${c(H-R.height)} ${c(R.left-left)} round ${(R.height/2).toFixed(1)}px)`}
@@ -1233,7 +1369,7 @@ function openMonthMenu(){
   shade.onclick=()=>closeMonthMenu();
   m.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
     if(b.dataset.y){y+=+b.dataset.y;paint();return}
-    if(b.dataset.m){const was=st.month;closeMonthMenu();if(b.dataset.m!==was){st.month=b.dataset.m;go(b.dataset.m>was?"next":"back");render()}}});
+    if(b.dataset.m){const was=st.month;closeMonthMenu();if(b.dataset.m!==was){st.month=b.dataset.m;st.flip=b.dataset.m>was?1:-1;render()}}});
   (m.querySelector("[aria-current=true]")||m.querySelector("[data-m]")).focus({preventScroll:true});
 }
 function mmKey(e){if(e.key==="Escape"){closeMonthMenu();$("#monthLbl").focus()}}
@@ -1294,19 +1430,21 @@ function setFeat(k,on){featPref[k]=on;try{localStorage.setItem("mota-features",J
 
 const TABS=[["home","Home"],["earning","Earning"],["expense","Expense"],["loan","Loan"],["project","Project"],["more","More"],["agent","Agent"]];
 const MORE_PAGES=["accounts","mess","tasks"];   // pages opened from More: the More tab stays lit
+let tabWas=null;
 function renderTabs(){
   const tabs=TABS.filter(([k])=>k!=="agent"||featOn("agent"));
   const cur=MORE_PAGES.includes(st.tab)?"more":st.tab,t=$("#tabs"),i=tabs.findIndex(([k])=>k===cur);
   t.style.setProperty("--n",tabs.length);
   if(i>=0)t.style.setProperty("--i",i);t.classList.toggle("none",i<0);
   t.innerHTML=tabs.map(([k,l])=>`<button data-tab="${k}" ${cur===k?'aria-current="page"':""}${k==="more"?' aria-haspopup="dialog"':""}><svg viewBox="0 0 24 24">${ICONS[k]}</svg>${l}</button>`).join("");
+  if(i>=0){if(tabWas!=null&&tabWas!==i)tabTrail(t,tabWas,i,tabs.length);tabWas=i}
 }
 $("#tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-tab]");if(!b)return;const k=b.dataset.tab;
   if(k==="more")return openMore();
   if(k===st.tab&&!st.project){window.scrollTo({top:0,behavior:motionOff()?"auto":"smooth"});return}   // tap the open tab again: glide to the top
   go(k===st.tab||PAGE_ORDER.indexOf(k)<PAGE_ORDER.indexOf(st.tab)?"back":"next");
   st.tab=k;st.project=null;st.account=null;window.scrollTo(0,0);render()});
-function shiftMonth(n){let[y,m]=st.month.split("-").map(Number);m+=n;if(m<1){m=12;y--}if(m>12){m=1;y++}st.month=y+"-"+String(m).padStart(2,"0");go(n>0?"next":"back");render()}
+function shiftMonth(n){let[y,m]=st.month.split("-").map(Number);m+=n;if(m<1){m=12;y--}if(m>12){m=1;y++}st.month=y+"-"+String(m).padStart(2,"0");st.flip=n>0?1:-1;render()}
 $("#prevM").onclick=()=>shiftMonth(-1);$("#nextM").onclick=()=>shiftMonth(1);
 
 /* ---------- theme: olive (default) or glass, remembered on this device ---------- */
@@ -1322,7 +1460,14 @@ function setTheme(t){
   try{localStorage.setItem("mota-theme",t)}catch(e){}
   paintThemeBtn();
 }
-$("#themeBtn").onclick=()=>{setTheme(curTheme()==="glass"?"olive":"glass");toast(THEMES[curTheme()].label+" theme")};
+$("#themeBtn").onclick=()=>{
+  const next=curTheme()==="glass"?"olive":"glass",run=()=>{setTheme(next);toast(THEMES[next].label+" theme")};
+  if(!document.startViewTransition||motionOff())return run();
+  const r=$("#themeBtn").getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,R=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
+  const vt=document.startViewTransition(run);
+  vt.ready.then(()=>document.documentElement.animate({clipPath:[`circle(0px at ${x}px ${y}px)`,`circle(${R}px at ${x}px ${y}px)`]},
+    {duration:650,easing:"cubic-bezier(.3,.7,.2,1)",pseudoElement:"::view-transition-new(root)"})).catch(()=>{});
+};
 paintThemeBtn();
 
 /* ---------- views ---------- */
@@ -1348,7 +1493,7 @@ function sparkline(vals,months,label){
   const name=m=>MONTHS[+m.slice(5)-1]+" "+m.slice(0,4),last=pts[n-1];
   return `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label+", last 6 months: "+months.map((m,i)=>name(m)+" "+tk(vals[i])).join(", "))}">
     <line x1="${pad}" x2="${W-pad}" y1="${H-pad}" y2="${H-pad}" stroke="currentColor" stroke-opacity=".18" stroke-width="1"/>
-    <path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="${d}" pathLength="1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
     <circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="4" fill="currentColor" class="end" stroke-width="2"/>
     ${pts.map((p,i)=>`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="9" fill="transparent"><title>${esc(name(months[i])+": "+tk(vals[i]))}</title></circle>`).join("")}</svg>`;
 }
@@ -2258,7 +2403,7 @@ function printHistory(){
 }
 
 function render(){
-  const slide=st.slide;st.slide=null;document.body.classList.toggle("ro",!!st.readOnly);
+  const slide=st.slide,flip=st.flip;st.slide=null;st.flip=0;document.body.classList.toggle("ro",!!st.readOnly);
   renderTabs();
   const ml=$("#monthLbl"),mOld=ml.textContent,mNew=MONTHS_L[+st.month.slice(5)-1].slice(0,3)+" "+st.month.slice(0,4);
   if(mOld!==mNew){ml.textContent=mNew;swapText(ml,mOld)}
@@ -2269,21 +2414,28 @@ function render(){
   if(!st.ready){v.innerHTML=SKELETON;st.skel=true;$("#fab").hidden=true;return}
   const first=st.skel;st.skel=false;if(!first)v.classList.remove("reveal");   // the rise-in is only for the first page after loading
   if({agent:!featOn("agent"),mess:!featOn("mess"),accounts:!anyAcct()&&!featOn("emi")}[st.tab]){st.tab="home";st.project=null;st.account=null;renderTabs()}
-  if(st.tab==="agent"){$("#fab").hidden=true;renderAgent();if(first)revealView(v);return slideIn(v,slide)}
+  if(st.tab==="agent"){$("#fab").hidden=true;renderAgent();if(first)revealView(v);if(slide||first)kinetic(v.querySelector("h1"));return slideIn(v,slide)}
   voiceStop(true);
   v.innerHTML={home:vHome,earning:vEarning,expense:vExpense,loan:vLoan,project:vProjects,mess:vMess,tasks:vTasks,history:vHistory,accounts:vAccounts}[st.tab]();
-  syncSegs(v);slideIn(v,slide);if(first)revealView(v);
+  syncSegs(v);slideIn(v,slide);if(first)revealView(v);if(flip)flipIn(v,flip);
   popNumbers(v,st.tab+"|"+(st.project||"")+"|"+(st.account||""));swapTexts(v);bindTilt(v);
+  if(slide||first)kinetic(v.querySelector("h1"));
+  if(st.tab==="home"&&!motionOff()&&(slide||first||flip)){
+    if(!flip)overshoot([...v.querySelectorAll(".quick .qa")]);
+    const fc=v.querySelector(".fcards"),h=v.querySelector(".hero");if(fc)fc.classList.add("drawing");if(h)h.classList.add("sweeping");
+  }
+  tryPopRow();
   const fabType={home:"pick",earning:"earning",expense:st.expSeg,loan:st.loanSeg,project:st.project?"item":"project",mess:st.project?"item":"mess",accounts:st.account?null:anyAcct()?"account":"emi"}[st.tab];
   const fab=$("#fab"),shown=!fab.hidden;
   fab.hidden=!fabType||st.readOnly;fab.dataset.type=fabType||"";paintFab(fabType,shown&&!fab.hidden);
+  if(!shown&&!fab.hidden&&!first&&!motionOff())fab.animate([{transform:"scale(.3)",opacity:0},{transform:"none",opacity:1}],{duration:560,easing:"cubic-bezier(.3,1.6,.5,1)"});
   if(fabType==="pick")fab.setAttribute("aria-expanded",String(!!dial));else{fab.removeAttribute("aria-expanded");closeDial(true)}
 }
 
 $("#view").addEventListener("click",e=>{
   const t=e.target.closest("button");if(!t)return;
   if(t.dataset.fav!=null){const f=favs()[+t.dataset.fav];if(f)openForm(f.type,null,{desc:f.desc||"",amount:f.amount,expr:f.expr,accountId:f.accountId||""})}
-  else if(t.dataset.hist){go("next");st.tab="history";st.hist.period=t.dataset.hist;window.scrollTo(0,0);render()}
+  else if(t.dataset.hist){zoomFrom(t);st.tab="history";st.hist.period=t.dataset.hist;window.scrollTo(0,0);render()}
   else if(t.dataset.recadd)recAdd(t.dataset.recadd,t);
   else if(t.dataset.recskip)recSkip(t.dataset.recskip);
   else if(t.hasAttribute("data-pickloan"))openPicker(["loanIn","loanOut"]);
@@ -2292,8 +2444,8 @@ $("#view").addEventListener("click",e=>{
   else if(t.dataset.ht){st.hist.type=t.dataset.ht;render()}
   else if(t.hasAttribute("data-ho")){st.hist.order=st.hist.order==="desc"?"asc":"desc";render()}
   else if(t.dataset.hm){shiftMonth(+t.dataset.hm)}
-  else if(t.hasAttribute("data-home")){go("back");st.tab="home";window.scrollTo(0,0);render()}
-  else if(t.dataset.gproj){go("next");st.tab="project";st.project=t.dataset.gproj;window.scrollTo(0,0);render()}
+  else if(t.hasAttribute("data-home")){go("out");st.tab="home";window.scrollTo(0,0);render()}
+  else if(t.dataset.gproj){zoomFrom(t);st.tab="project";st.project=t.dataset.gproj;window.scrollTo(0,0);render()}
   else if(t.id==="pdfBtn")printHistory();
   else if(t.id==="csvBtn")csvHistory();
   else if(t.dataset.seg){st.expSeg=t.dataset.seg;render()}
@@ -2301,16 +2453,16 @@ $("#view").addEventListener("click",e=>{
   else if(t.dataset.lf){st.loanFilter=t.dataset.lf;render()}
   else if(t.dataset.add)openForm(t.dataset.add);
   else if(t.dataset.edit){if(t.classList.contains("item"))t.classList.add("lit");openEntry(entries.find(x=>x.id===t.dataset.edit))}
-  else if(t.dataset.acct){go("next");st.account=t.dataset.acct;window.scrollTo(0,0);render()}
-  else if(t.hasAttribute("data-acctback")){go("back");st.account=null;render()}
+  else if(t.dataset.acct){zoomFrom(t);st.account=t.dataset.acct;window.scrollTo(0,0);render()}
+  else if(t.hasAttribute("data-acctback")){go("out");st.account=null;render()}
   else if(t.dataset.editacct)openAccount(entries.find(x=>x.id===t.dataset.editacct));
   else if(t.dataset.addacct!=null)openAccount(null,t.dataset.addacct||undefined);
   else if(t.dataset.tr!=null)openTransfer(null,t.dataset.tr);
   else if(t.dataset.emi)openEmi(entries.find(x=>x.id===t.dataset.emi));
   else if(t.dataset.addemi!=null)openEmi(null,t.dataset.addemi);
   else if(t.dataset.page)goPage(t.dataset.page);
-  else if(t.dataset.open){go("next");st.project=t.dataset.open;window.scrollTo(0,0);render()}
-  else if(t.hasAttribute("data-back")){go("back");st.project=null;render()}
+  else if(t.dataset.open){zoomFrom(t);st.project=t.dataset.open;window.scrollTo(0,0);render()}
+  else if(t.hasAttribute("data-back")){go("out");st.project=null;render()}
   else if(t.dataset.editproj){openForm("project",entries.find(x=>x.id===t.dataset.editproj))}
   else if(t.dataset.item!=null){t.classList.add("lit");const p=entries.find(x=>x.id===st.project);openItem(p,+t.dataset.item)}
   else if(t.hasAttribute("data-addcost"))openItem(entries.find(x=>x.id===st.project),-1);
@@ -2329,7 +2481,7 @@ $("#view").addEventListener("change",e=>{
   if(e.target.id==="mealDate"){st.mealDate=e.target.value||today();render();return}
   if(e.target.id==="h-from"||e.target.id==="h-to"){st.hist[e.target.id==="h-from"?"from":"to"]=e.target.value;render()}
 });
-$("#fab").onclick=()=>{const ty=$("#fab").dataset.type;if(ty==="pick")openDial();else if(ty==="account")openAccount();else if(ty==="emi")openEmi();else if(ty==="mess")openForm("project",null,{split:"meals"});else if(ty==="item")openItem(entries.find(x=>x.id===st.project),-1);else openForm(ty)};
+$("#fab").onclick=()=>{const ty=$("#fab").dataset.type;if(ty!=="pick")sheetFrom={r:$("#fab").getBoundingClientRect(),t:performance.now()};if(ty==="pick")openDial();else if(ty==="account")openAccount();else if(ty==="emi")openEmi();else if(ty==="mess")openForm("project",null,{split:"meals"});else if(ty==="item")openItem(entries.find(x=>x.id===st.project),-1);else openForm(ty)};
 
 /* ---------- forms ---------- */
 const FORMS={
@@ -2346,13 +2498,23 @@ function openPicker(only){
   ${all.filter(([k])=>!only||only.includes(k)).map(([k,l])=>`<button class="btn ghost" data-pick="${k}">${l}</button>`).join("")}</div>`,
   sh=>sh.addEventListener("click",e=>{const b=e.target.closest("[data-pick]");if(b){closeSheet();openForm(b.dataset.pick)}}));
 }
+// where the next sheet grows from (the Add button or a menu choice), if it was just tapped
+let sheetFrom=null;
 function showSheet(html,bind,opt){
+  const from=sheetFrom&&performance.now()-sheetFrom.t<600?sheetFrom.r:null;sheetFrom=null;
   const m=$("#modal");m.innerHTML=`<div class="overlay"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
   const ov=m.firstChild,sh=ov.firstChild;ov.addEventListener("click",e=>{if(e.target===ov)closeSheet()});
   document.addEventListener("keydown",escClose);
   // the frosted glass comes on once the sheet has stopped rising (blurring while it moves drops frames on phones);
   // its contents follow it up one after another
   const still=()=>ov.classList.add("still");sh.addEventListener("animationend",e=>{if(e.target===sh)still()});setTimeout(still,600);
+  // shape transition: the sheet opens out of the button's own pill shape when the button sits inside it
+  if(from&&!motionOff()){sh.style.animation="none";const b=sh.getBoundingClientRect(),cs=getComputedStyle(sh);
+    if(from.top>=b.top&&from.bottom<=b.bottom+1&&from.left>=b.left-1&&from.right<=b.right+1){
+      const rad=[cs.borderTopLeftRadius,cs.borderTopRightRadius,cs.borderBottomRightRadius,cs.borderBottomLeftRadius].join(" ");
+      sh.animate([{clipPath:`inset(${from.top-b.top}px ${b.right-from.right}px ${b.bottom-from.bottom}px ${from.left-b.left}px round ${from.height/2}px)`},
+        {clipPath:`inset(0px 0px 0px 0px round ${rad})`}],{duration:540,easing:"cubic-bezier(.3,.85,.25,1)"}).finished.then(still,()=>{});
+    }else sh.style.animation=""}
   if(!motionOff())[...sh.querySelectorAll(":scope>:not(form),:scope>form>*")].slice(0,8).forEach((el,i)=>
     el.animate([{opacity:0,transform:"translate3d(0,14px,0)"},{opacity:1,transform:"none"}],{duration:380,delay:70+i*26,easing:"cubic-bezier(.2,.9,.25,1)",fill:"backwards"}));
   bind&&bind(ov.firstChild);const f=ov.querySelector(opt&&opt.noFocus?"[data-close]":"input");f&&f.focus({preventScroll:true});
@@ -2376,7 +2538,7 @@ function fieldHtml([k,l,type,ph],val){
 const TRASH=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>`;
 const delBtnHtml=what=>`<button type="button" class="btn danger" id="delBtn">${TRASH}<span>Delete${what?" "+what:""}</span></button>`;
 // first tap arms the button, the second deletes; returns true when it's armed and should go ahead
-const armed=b=>{if(b.classList.contains("armed"))return true;b.classList.add("armed");b.lastChild.textContent="Tap again to delete";return false};
+const armed=b=>{if(b.classList.contains("armed"))return true;b.classList.add("armed");b.lastChild.textContent="Tap again to delete";impact(b);return false};
 const SPLITS=[["","Equally or by %"],["meals","By meals (mess)"]];
 const SPLIT_TEXT={pct:["People sharing the cost","e.g. Nayeem, Noman, Jinan","Separate names with commas. To give someone a fixed share, add a number after the name: “Nayeem 10, Noman 25, Jinan” means Nayeem pays 10%, Noman 25% and Jinan the rest. No numbers = everyone pays the same."],
   meals:["People and their meals","e.g. Rafi 30, Sabbir 26, Nayeem 28","Write each person's meals after their name (2.5 is fine). Bazar is shared by meals; when you add rent, gas or a maid, choose “Equally”. You can also count meals with + on the project page."]};
@@ -2480,7 +2642,7 @@ function openForm(type,existing,preset){
             if(reps.length||existing.repayments)data.repayments=reps}}
       }
       let newId;const ok=await safe(async()=>{newId=await store.put(existing?.id,data)});
-      if(ok){closeSheet();toast(existing?"Saved":"Added",{ok:true});if(isLoan&&data.settled&&!(existing&&existing.settled))confetti();if(type==="project"&&!existing){go("next");if(st.tab!=="mess")st.tab="project";st.project=newId;window.scrollTo(0,0);render()}}
+      if(ok){closeSheet();toast(existing?"Saved":"Added",{ok:true});markNew(existing?existing.id:newId);if(isLoan&&data.settled&&!(existing&&existing.settled))confetti();if(type==="project"&&!existing){go("next");if(st.tab!=="mess")st.tab="project";st.project=newId;window.scrollTo(0,0);render()}}
     };
   });
 }
@@ -2979,7 +3141,7 @@ async function agPasteSms(){
 const AG_EDITABLE=["earning","micro","macro","loanIn","loanOut","repayment","projectItem"];
 function freshMsg(el){
   el.classList.add("fresh");
-  if(el.classList.contains("err"))return shake(el);
+  if(el.classList.contains("err"))return glitch(el);
   if(!el.classList.contains("agent")||motionOff())return;
   let i=0;const walk=node=>{for(const c of[...node.childNodes]){
     if(c.nodeType===3){const f=document.createDocumentFragment();
@@ -3001,7 +3163,7 @@ function renderAgent(){
       <div class="msgs" id="agMsgs" aria-live="polite"></div>
       <form class="ag-form" id="agForm">${getSR()?`<button type="button" class="ag-lang" id="agLang"></button>`:""}<textarea id="agInput" rows="1" maxlength="4000" placeholder="aj lunch 250 taka" aria-label="Message"></textarea>${getSR()?`<button type="button" class="ag-mic isw" id="agMic" aria-pressed="false"></button>`:""}<button class="btn" type="submit" id="agSendBtn">Send</button></form>
     </div>`;
-    const inp=$("#agInput");inp.value=ag.input;
+    const inp=$("#agInput");inp.value=ag.input;typeHints();
     inp.oninput=()=>{if(voice.on)voiceStop(true);ag.input=inp.value;inp.style.height="auto";inp.style.height=Math.min(inp.scrollHeight,120)+"px"};
     inp.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("#agForm").requestSubmit()}};
     $("#agForm").onsubmit=e=>{e.preventDefault();if(voice.on)voiceStop(true);const t=inp.value.trim();if(!t||ag.busy)return;dissolve(inp,inp.value);inp.value="";ag.input="";inp.style.height="auto";agSend(t)};
@@ -3041,6 +3203,7 @@ function renderAgent(){
   if(fresh||ag.shown==null||ag.msgs.length<ag.shown)ag.shown=ag.msgs.length;
   else if(ag.msgs.length>ag.shown){for(let i=ag.shown;i<ag.msgs.length;i++)if(nodes[i])freshMsg(nodes[i]);ag.shown=ag.msgs.length}
   if(!$("#agOk"))delete swapMem.agOk;   // a new preview's button starts fresh
+  else if(!("agOk" in swapMem)&&!motionOff())$("#agOk").classList.add("sweep");
   swapTexts($("#agentRoot"));
   $("#agSendBtn").disabled=ag.busy;if($("#agMic"))$("#agMic").disabled=ag.busy&&!voice.on;
   if(ag.msgs.length)window.scrollTo({top:document.body.scrollHeight,behavior:fresh||motionOff()?"auto":"smooth"});
