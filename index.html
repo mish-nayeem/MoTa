@@ -86,6 +86,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--mute
 .panel .item.rem:hover,.panel .item.bud:hover,.panel .item.soon:hover,.panel .item.rem:active,.panel .item.bud:active,.panel .item.soon:active{background:none}
 .item.rem .acts{grid-column:2/-1;display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
 .panel .item.bud{grid-template-columns:1fr auto}
+.panel .weekline{margin:0;padding:0 16px 12px;font-size:14px;line-height:1.45;color:var(--muted)}
 .item.bud .bar{margin-top:8px;height:6px}
 .panel .item.bud .bar.warn i{background:var(--warn)}
 .panel .item.bud .bar.neg i{background:var(--neg)}
@@ -735,7 +736,7 @@ const store={col:null,unsub:null,auth:null,user:null,fs:null,uid:null,
     if(db&&uid){
       this.col=db.collection("data/users/"+uid);
       try{if(user.can&&(await user.can("data.write"))===false)st.readOnly=true}catch(e){}
-      this.col.onSnapshot(s=>{entries=s.docs.map(d=>Object.assign({id:d.id},d.data()));st.ready=true;render()},
+      this.col.onSnapshot(s=>{entries=s.docs.map(d=>Object.assign({id:d.id},d.data()));st.ready=true;render();autoRepeats(s)},
         e=>{toast("Couldn't load your data. Reload the page.")});
     }else if(window.firebase&&location.protocol!=="file:"){
       firebase.initializeApp(FIREBASE_CONFIG);
@@ -752,7 +753,7 @@ const store={col:null,unsub:null,auth:null,user:null,fs:null,uid:null,
   },
   useLocal(){
     st.local=true;try{entries=JSON.parse(localStorage.getItem(LKEY)||"[]")}catch(e){entries=[]}
-    st.ready=true;render();
+    st.ready=true;render();autoRepeats();
   },
   async useUser(u,fs){
     if(this.unsub){this.unsub();this.unsub=null}
@@ -764,7 +765,7 @@ const store={col:null,unsub:null,auth:null,user:null,fs:null,uid:null,
     const col=fs.collection("users/"+u.uid+"/entries");
     await this.migrate(u.uid,col,fs);
     this.col=col;
-    this.unsub=col.onSnapshot(s=>{entries=s.docs.map(d=>Object.assign({id:d.id},d.data()));st.ready=true;render()},
+    this.unsub=col.onSnapshot(s=>{entries=s.docs.map(d=>Object.assign({id:d.id},d.data()));st.ready=true;render();autoRepeats(s)},
       e=>{toast("Couldn't load your data. Reload the page.")});
   },
   // copy this browser's local entries into the account once, keeping their ids so a retry can't duplicate them
@@ -1001,12 +1002,12 @@ function homePlans(){
   const t=today(),due=A.recurringDue(entries,t),soon=A.upcomingList(entries,t,3).filter(x=>x.kind==="recurring"||x.kind==="emi");
   const budgets=ofType("budget").map(b=>A.budgetStatus(b,entries,t)).sort((a,b)=>b.pct-a.pct);
   const nm=id=>{const a=entries.find(x=>x.id===id&&x.type==="account");return a?a.name:""};
-  let h="";
+  let h=homeWeek();
   if(due.length||soon.length){
     const dueRow=x=>{const r=x.rec,d=daysUntil(x.date),acc=nm(r.accountId),inc=r.entryType==="earning";
       return `<div class="item rem">${dateCell(x.date)}<div class="main"><div class="t">${esc(r.name)}</div><div class="s">${esc(A.TYPE_LABEL[r.entryType])}${acc?" · "+(inc?"into ":"from ")+esc(acc):""} · <span class="pill warn">${d===0?"due today":"due "+(-d)+(d===-1?" day":" days")+" ago"}</span></div></div><div class="amt num ${inc?"pos":""}">${tk(x.amountP/100)}</div>${st.readOnly?"":`<div class="acts"><button class="btn ghost sm" data-recskip="${esc(r.id)}|${x.month}">Skip</button><button class="btn sm" data-recadd="${esc(r.id)}|${x.month}">Add</button></div>`}</div>`};
     const soonRow=x=>{const d=daysUntil(x.date);
-      return `<div class="item soon">${dateCell(x.date)}<div class="main"><div class="t">${esc(x.label)}</div><div class="s">${x.card?"On "+esc(x.card)+" · ":""}<span class="pill line">${d===0?"today":d===1?"tomorrow":"in "+d+" days"}</span></div></div><div class="amt num">${tk(x.amountP/100)}</div></div>`};
+      return `<div class="item soon">${dateCell(x.date)}<div class="main"><div class="t">${esc(x.label)}</div><div class="s">${x.card?"On "+esc(x.card)+" · ":""}${x.rec&&x.rec.auto?"Adds itself · ":""}<span class="pill line">${d===0?"today":d===1?"tomorrow":"in "+d+" days"}</span></div></div><div class="amt num">${tk(x.amountP/100)}</div></div>`};
     h+=`<section class="panel"><div class="row spread"><h2>${due.length&&soon.length?"Due and coming up":due.length?"Due now":"Coming up"}</h2></div><div class="list">${due.map(dueRow).join("")}${soon.map(soonRow).join("")}</div></section>`;
   }
   if(budgets.length){
@@ -1015,6 +1016,33 @@ function homePlans(){
     h+=`<section class="panel"><div class="row spread"><h2>Budgets this month</h2></div><div class="list">${budgets.map(row).join("")}</div><p class="listhint">To change one, tell the agent, like "Food budget 6000 koro"</p></section>`;
   }
   return h;
+}
+// this week so far against the same days last week, and the kinds of spending that went up the most
+function homeWeek(){
+  const A=window.MoTaAgent,t=today();if(!A||st.month!==t.slice(0,7))return"";
+  const w=A.weekInsight(entries,t);if(!w.nowP&&!w.beforeP)return"";
+  const diff=w.nowP-w.beforeP,pct=w.beforeP?Math.round(Math.abs(diff)*100/w.beforeP):0;
+  const head=`<span class="num">${tk(w.nowP/100)}</span> spent in ${w.days===7?"the whole week":w.days+(w.days===1?" day":" days")}`+
+    (w.beforeP?` · <span class="num">${tk(w.beforeP/100)}</span> the same days last week${pct?` (${diff>0?"up":"down"} ${pct}%)`:""}`:"");
+  const row=u=>`<div class="item bud"><div class="main"><div class="t">${esc(u.cat)}</div><div class="s"><span class="num">${tk(u.nowP/100)}</span> this week · <span class="num">${tk(u.beforeP/100)}</span> last week</div></div><div class="amt num warn">${u.pct===null?"New":"+"+u.pct+"%"}</div></div>`;
+  return `<section class="panel"><div class="row spread"><h2>This week</h2></div><p class="weekline">${head}</p>${w.up.length?`<div class="list">${w.up.map(row).join("")}</div>`:""}</section>`;
+}
+// monthly repeats set to add themselves: added once their day comes, while MoTa is open. Each month's entry has a fixed id,
+// so two devices can't add it twice; Undo removes it and leaves that month skipped
+const autoTried=new Set();
+async function autoRepeats(snap){
+  const A=window.MoTaAgent;
+  if(!A||st.readOnly||(snap&&snap.metadata&&snap.metadata.fromCache))return;
+  const t=today(),due=A.recurringDue(entries,t).filter(x=>x.rec.auto&&!autoTried.has(x.id));if(!due.length)return;
+  const added=[];
+  for(const x of due){
+    autoTried.add(x.id);
+    const p=A.recurringDraft(x.rec,x.month,{entries,today:t});if(p.kind!=="preview")continue;
+    const op=A.draftToOp(p.draft,{uid:store.uid||"local",opId:p.opId,now:Date.now()});
+    let r;if(await safe(async()=>{r=await recWrite(op)})&&!(r&&r.status==="duplicate"))added.push({id:p.opId,name:x.rec.name,p:p.draft.amount});
+  }
+  if(added.length)toast("Added by itself: "+added.map(a=>a.name+" "+tk(a.p/100)).join(", "),{label:"Undo",run:async()=>{
+    if(await safe(async()=>{for(const a of added)await store.del(a.id)}))toast("Removed. "+(added.length===1?"That month is":"Those months are")+" skipped")}});
 }
 // a repeat's month from Home: the tap is the confirmation (the card shows what will be saved)
 function recWrite(op){
@@ -1424,6 +1452,7 @@ function vAccounts(){
 function moveRow(m,id){
   const e=m.entry,amt=`<div class="amt num ${m.p>0?"pos":""}">${m.p>0?"+":"−"}${tk(Math.abs(m.p)/100)}</div>`;
   if(e.type==="emi")return `<button class="item" data-emi="${esc(e.id)}">${dateCell(m.date)}<div class="main"><div class="t">${esc(e.name||"EMI")}</div><div class="s">Installment ${m.emi} of ${+e.months}</div></div>${amt}</button>`;
+  if(m.repay)return `<button class="item" data-edit="${esc(e.id)}">${dateCell(m.date)}<div class="main"><div class="t">${esc(e.type==="loanOut"?(e.party||"—")+" paid you back":"Paid back to "+(e.party||"—"))}</div><div class="s">Loan repayment</div></div>${amt}</button>`;
   const t=e.type==="transfer"?(e.to===id?"From "+acctName(e.from):"To "+acctName(e.to)):e.type==="loanIn"?"Loan from "+(e.party||"—"):e.type==="loanOut"?"Loan to "+(e.party||"—"):e.desc||(e.type==="earning"?"Earning":"Expense");
   const sub=e.type==="transfer"?"Transfer"+(e.desc?" · "+e.desc:""):e.type==="earning"?"Earning"+(e.party?" · "+e.party:""):e.type==="micro"||e.type==="macro"?(e.transferId?"Fee":"Expense"):"Loan";
   return `<button class="item" data-edit="${esc(e.id)}">${dateCell(m.date)}<div class="main"><div class="t">${esc(t)}</div><div class="s">${esc(sub)}</div></div>${amt}</button>`;
@@ -1975,11 +2004,15 @@ function openForm(type,existing,preset){
     if(reps){
       const box=sh.querySelector("#reps"),amtIn=sh.querySelector("#f-amount"),setl=sh.querySelector("#f-settled"),rAmt=sh.querySelector("#r-amt");
       const paidP=()=>reps.reduce((n,r)=>n+Math.round((+r.amount||0)*100),0),loanP=()=>{const a=parseAmt(amtIn.value);return isNaN(a)?NaN:Math.round(a*100)};
+      // a repayment goes back into (or out of) the account the loan uses, so its balance stays right
+      const repAcct=()=>{const v=(sh.querySelector("#f-accountId")||{}).value||"";return ofType("account").some(a=>a.id===v)?v:""};
       const paint=()=>{
         box.innerHTML=reps.length?reps.map((r,i)=>`<div class="rep"><span>${fmtD(r.date)}</span><span class="num">${tk(+r.amount)}</span><button type="button" class="icon-btn" data-rmrep="${i}" aria-label="Remove repayment of ${tk(+r.amount)} on ${fmtD(r.date)}">✕</button></div>`).join("")
           :`<div class="none">No repayments yet.</div>`;
         const left=loanP()-paidP();
-        sh.querySelector("#r-sum").textContent=!reps.length?"Add one each time part of the loan is paid back.":"Paid back "+tk(paidP()/100)+(isNaN(left)?"":left>=0?" · "+tk(left/100)+" left":" · more than the loan");
+        const an=repAcct()?acctName(repAcct()):"";
+        sh.querySelector("#r-sum").textContent=(!reps.length?"Add one each time part of the loan is paid back.":"Paid back "+tk(paidP()/100)+(isNaN(left)?"":left>=0?" · "+tk(left/100)+" left":" · more than the loan"))
+          +(an?(type==="loanOut"?" New ones go into ":" New ones come out of ")+an+".":"");
       };
       // keep "Returned in full" in step when repayments reach the full amount, or stop reaching it
       const change=fn=>{const wasFull=paidP()>=loanP();fn();const full=paidP()>=loanP();if(full)setl.checked=true;else if(wasFull)setl.checked=false;paint()};
@@ -1987,7 +2020,7 @@ function openForm(type,existing,preset){
       const add=()=>{const d=sh.querySelector("#r-date").value,a=parseAmt(rAmt.value),err=sh.querySelector("#ferr");
         if(!d)return err.textContent="Pick the date it was paid back.";
         if(isNaN(a)||a<=0)return err.textContent="Enter how much was paid back, like 500.";
-        err.textContent="";change(()=>reps.push({date:d,amount:a,createdAt:Date.now()}));rAmt.value=""};
+        err.textContent="";change(()=>reps.push(Object.assign({date:d,amount:a,createdAt:Date.now()},repAcct()?{accountId:repAcct()}:{})));rAmt.value=""};
       sh.querySelector("#r-add").onclick=add;
       rAmt.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();add()}});
       amtIn.addEventListener("input",paint);paint();
@@ -2376,7 +2409,7 @@ function agEdit(){
     <div class="row spread"><span></span><button class="btn" type="submit">Update draft</button></div></form>`,sh=>{
     sh.querySelector("[data-close]").onclick=closeSheet;
     sh.querySelector("#frm").onsubmit=e=>{
-      e.preventDefault();const fd=Object.fromEntries(new FormData(e.target)),nd=Object.assign({},d,{warnings:[]});
+      e.preventDefault();const fd=Object.fromEntries(new FormData(e.target)),nd=Object.assign({},d,{warnings:[],learned:null});
       const amt=A.parseExprPoisha(fd.amount);
       if(isNaN(amt)||amt<=0)return sh.querySelector("#ferr").textContent="Enter an amount above zero, like 500 or 20+300+40.";
       nd.amount=amt;
@@ -2513,7 +2546,7 @@ function renderAgent(){
   const p=ag.pending;
   let html=ag.msgs.map(m=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}">${esc(m.text)}${m.basis?`<span class="basis">${esc(m.basis)}</span>`:""}</div>`).join("");
   if(!ag.msgs.length)html=`<div class="card empty"><div class="h">Tell me what happened</div><div>Add, change or delete anything, one at a time or many at once: money, accounts, transfers, EMIs, projects and your mess. Set budgets and monthly bills, and ask about any of it. Write in Bangla, Banglish or English${getSR()?", or tap the mic and say it":""}, or paste an SMS from bKash, Nagad, Rocket or your bank. I'll show a preview before anything is saved.</div>
-    <div class="examples">${["আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো","aj bhat 120, rickshaw 40, cha 20","Food e mash e 5000 budget","proti mash er 1 tarikh e basa bhara 8000","kothay beshi khoroch holo?","help"].map(x=>`<button class="chip" data-example="${esc(x)}">${esc(x)}</button>`).join("")}<button class="chip" data-paste>Paste a bKash, Nagad or bank SMS</button></div></div>`;
+    <div class="examples">${["আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো","aj bhat 120, rickshaw 40, cha 20","Food e mash e 5000 budget","proti mash er 1 tarikh e basa bhara 8000","kothay beshi khoroch holo?","6 mash e 50000 takar phone kinte chai, kivabe save korbo?","help"].map(x=>`<button class="chip" data-example="${esc(x)}">${esc(x)}</button>`).join("")}<button class="chip" data-paste>Paste a bKash, Nagad or bank SMS</button></div></div>`;
   if(p&&p.stage==="ask"&&p.choices&&p.choices.length)html+=`<div class="chips">${p.choices.map(c=>`<button class="chip" data-choice="${esc(c.value)}">${esc(c.label)}</button>`).join("")}</div>`;
   if(p&&(p.stage==="preview"||p.stage==="saving")){
     const d=p.draft,del=agIsDelete(d),editable=AG_EDITABLE.includes(d.type);
