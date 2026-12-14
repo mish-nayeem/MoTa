@@ -685,6 +685,7 @@ html[data-theme="glass"]::before{background:
 <script src="lib/history.js"></script>
 <script src="lib/project.js"></script>
 <script src="lib/accounts.js"></script>
+<script src="lib/sms.js"></script>
 <script src="lib/backup.js"></script>
 <script src="agent/prompt.js"></script>
 <script src="agent/gemini.js"></script>
@@ -2075,10 +2076,10 @@ async function loadExample(){
 const A=window.MoTaAgent;
 const AG_DEFAULT_URL="http://127.0.0.1:8787";
 const AI_SDK="https://www.gstatic.com/firebasejs/13.4.0/"; // Firebase AI Logic (Gemini); loaded only when the agent is used
-const ag={msgs:[],pending:null,busy:false,status:"unknown",model:"",retry:null,input:""};
+const ag={msgs:[],pending:null,busy:false,status:"unknown",model:"",retry:null,input:"",smsQ:[],saved:null};
 const agKey=k=>"mota-agent-"+k+"-"+store.uid;
 function agLoad(k,d){try{const v=JSON.parse(localStorage.getItem(agKey(k))||"null");return v??d}catch(e){return d}}
-function agSave(){try{localStorage.setItem(agKey("chat"),JSON.stringify(ag.msgs.slice(-40)));localStorage.setItem(agKey("draft"),JSON.stringify(ag.pending))}catch(e){}}
+function agSave(){try{localStorage.setItem(agKey("chat"),JSON.stringify(ag.msgs.slice(-40)));localStorage.setItem(agKey("draft"),JSON.stringify(ag.pending));localStorage.setItem(agKey("smsq"),JSON.stringify(ag.smsQ))}catch(e){}}
 // engine "gemini" works anywhere (phones too); "ollama" needs the local agent service on this computer
 function agConn(){return Object.assign({engine:"gemini",model:window.MoTaGemini?MoTaGemini.DEFAULT_MODEL:"",url:AG_DEFAULT_URL,token:null},agLoad("conn",{}))}
 function agSetConn(patch){try{localStorage.setItem(agKey("conn"),JSON.stringify(Object.assign(agConn(),patch)))}catch(_){}}
@@ -2116,7 +2117,7 @@ async function agGemini(){
 }
 function agentReset(){
   ag.busy=false;ag.retry=null;ag.status="unknown";
-  ag.msgs=store.uid?agLoad("chat",[]):[];ag.pending=store.uid?agLoad("draft",null):null;
+  ag.msgs=store.uid?agLoad("chat",[]):[];ag.pending=store.uid?agLoad("draft",null):null;ag.smsQ=store.uid?agLoad("smsq",[]):[];
   if(ag.pending&&ag.pending.stage==="saving")ag.pending.stage="preview"; // a reload during save: the same operation id makes a retry safe
 }
 function agSay(text,extra){ag.msgs.push(Object.assign({role:"agent",text},extra||{}));agSave()}
@@ -2151,11 +2152,14 @@ function agContext(){
   // only the messages of the draft being worked on go to the model, never older conversations
   let lastUser=ag.msgs.length-1;while(lastUser>0&&ag.msgs[lastUser].role!=="user")lastUser--;
   const from=ag.pending?ag.pending.from:lastUser;
-  return ag.msgs.slice(Math.max(from,ag.msgs.length-6)).filter(m=>m.role==="user"||!m.err).map(m=>({role:m.role==="user"?"user":"assistant",content:A.normDigits(m.text).slice(0,1000)}));
+  return ag.msgs.slice(Math.max(from,ag.msgs.length-6)).filter(m=>m.role==="user"||!m.err).map(m=>({role:m.role==="user"?"user":"assistant",content:m.sms?"(an SMS the app read itself)":A.normDigits(m.text).slice(0,1000)}));
 }
 async function agSend(text,isRetry){
   if(ag.busy)return;
   if(!agentReady())return toast("Sign in with Google to use the agent.");
+  // a pasted bank or wallet SMS is read right here, without the AI
+  const sms=!isRetry&&window.MoTaSms?MoTaSms.split(text):[];
+  if(sms.length){ag.msgs.push({role:"user",text,sms:true});ag.retry=null;ag.smsQ=[];agSmsStart(sms);agSave();return renderAgent()}
   if(!isRetry){ag.msgs.push({role:"user",text});agSave()}
   ag.retry=null;ag.busy=true;renderAgent();
   try{
@@ -2173,13 +2177,44 @@ async function agSend(text,isRetry){
 }
 function agApply(intent,text,prev){
   if(intent.action==="cancel"){
-    if(prev){ag.pending=null;agSay("Cancelled. Nothing was saved.")}else agSay("There's nothing to cancel.");return;
+    const left=ag.smsQ.length;ag.smsQ=[];
+    if(prev){ag.pending=null;agSay("Cancelled. Nothing was saved."+(left?" The other "+left+" SMS "+(left===1?"is":"are")+" skipped too.":""))}else agSay("There's nothing to cancel.");return;
   }
   const isQuery=["query","help"].includes(intent.action);
   const same=prev&&prev.intent.action===intent.action&&!isQuery;
   const p=same?Object.assign({},prev,{intent:A.mergeIntent(prev.intent,intent),texts:prev.texts.concat([text])})
     :{intent,texts:[text],extras:{confirmedDates:[]},from:ag.msgs.length-1,opId:null};
   agPlan(p,isQuery?prev:null);
+}
+/* SMS: one at a time. Each is planned like a chat message (preview, then Confirm); the next one starts when
+   this one is saved, cancelled or needs nothing. */
+function agSmsStart(list){
+  ag.smsQ=list.slice(1);ag.smsN=list.length;
+  agSay(list.length>1?"I read "+list.length+" SMS on this device (the SMS text isn't sent to the AI). Here's the first.":"I read this SMS on this device (its text isn't sent to the AI).");
+  agSmsOne(list[0]);
+}
+function agSmsOne(s){
+  const r=A.fromSms(s,{entries,today:today()});
+  if(r.answer){agSay(r.answer);return agSmsNext()}
+  agPlan({intent:r.intent,texts:[s.raw],extras:r.extras,from:ag.msgs.length-1,opId:r.opId});
+  if(!ag.pending)agSmsNext();
+}
+// waits for the last save to show up in the ledger, so the next preview's balances include it
+async function agSmsNext(){
+  if(ag.pending||!ag.smsQ.length)return;
+  for(let i=0;i<30&&ag.saved&&!entries.some(e=>e.id===ag.saved);i++)await new Promise(r=>setTimeout(r,100));
+  if(ag.pending||!ag.smsQ.length)return;
+  const s=ag.smsQ.shift(),n=ag.smsN||0;
+  agSay("Next SMS"+(n?" ("+(n-ag.smsQ.length)+" of "+n+")":"")+".");
+  agSmsOne(s);agSave();renderAgent();
+}
+function agSmsFollow(p,value){
+  const F=p.extras.follow;
+  if(value==="skip"){ag.pending=null;agSay("Okay, left as it is.");return agSmsNext()}
+  if(ag.saved&&!entries.some(e=>e.id===ag.saved)){agSay("Still saving the last one. Tap it again in a moment.");return}
+  const intent=value==="match"?A.blankIntent({action:"set_balance"}):A.blankIntent({action:"add_account",account:F.name,account_kind:F.kind});
+  agPlan({intent,texts:p.texts,extras:{confirmedDates:[],accountId:F.accountId||null,balanceP:F.balanceP},from:ag.msgs.length-1,opId:null});
+  if(!ag.pending)agSmsNext();
 }
 function agPlan(p,keep){
   const r=A.plan(p.intent,Object.assign({entries,today:today(),texts:p.texts},p.extras));
@@ -2198,6 +2233,7 @@ function agChoose(value,label){
   const f=p.field;
   // a chip answers the question with a value the app made, so nothing here comes from the model
   const X=p.extras,num=+value;
+  if(f==="sms_balance"||f==="sms_account"){agSmsFollow(p,value);agSave();return renderAgent()}
   if(f==="date"){p.intent=Object.assign({},p.intent,{date:value});X.confirmedDates.push(value)}
   else if(f==="project")X.projectId=value;
   else if(f==="loan")X.loanId=value;
@@ -2224,6 +2260,11 @@ async function agConfirm(){
     ag.pending=null;
     agSay(r.status==="duplicate"?(p.draft.type==="delete"?"That was already deleted.":"This was already saved earlier, so I didn't save it again."):A.doneText(p.draft));
     if(r.status==="saved"&&p.draft.type==="delete")agUndoToast(p.draft);
+    if(p.draft.type!=="delete")ag.saved=op.docId;
+    // after an SMS: offer to match its balance or add its account
+    const f=p.draft.sms&&r.status==="saved"?A.smsFollowUp(p.draft):null;
+    if(f){ag.pending={intent:A.blankIntent({action:"help"}),texts:p.texts,extras:{confirmedDates:[],follow:f},from:ag.msgs.length,opId:null,stage:"ask",field:f.field,choices:f.choices,draft:null};agSay(f.question)}
+    else agSmsNext();
   }catch(e){
     p.stage="preview";
     agSay("Couldn't save: "+(e.code==="unavailable"?"you seem to be offline.":e.message||"something went wrong.")+" Nothing was changed. Your draft is still here — try Confirm again.",{err:true});
@@ -2241,7 +2282,7 @@ function agUndoToast(d){
     if(await safe(async()=>{for(const x of[Object.assign({},d.entry,{id:d.targetId}),...(d.also||[])])await store.put(x.id,strip(x))}))toast("Restored");
   }});
 }
-function agCancel(){if(!ag.pending||ag.busy)return;ag.pending=null;agSay("Cancelled. Nothing was saved.");renderAgent()}
+function agCancel(){if(!ag.pending||ag.busy)return;ag.pending=null;agSay("Cancelled. Nothing was saved.");agSmsNext();renderAgent()}
 function agEdit(){
   const p=ag.pending;if(!p||p.stage!=="preview")return;
   const d=p.draft,t=d.type,f=[];
@@ -2270,6 +2311,7 @@ function agEdit(){
       if(nd.type==="projectItem"){const pr=entries.find(x=>x.id===nd.projectId);nd.newCategory=!!pr&&!A.projectCats(pr).some(c=>c.toLowerCase()===nd.category.toLowerCase());
         if(fd.even!=null)nd.even=fd.even==="1"}
       if(nd.acctBefore)nd.acctAfter={kind:nd.acctBefore.kind,balP:nd.acctBefore.balP+(nd.accountDir==="in"?amt:-amt)};
+      if(nd.sms&&nd.acctAfter&&nd.sms.accountId===nd.accountId&&nd.sms.balanceP!=null)nd.sms=Object.assign({},nd.sms,{afterP:nd.acctAfter.balP});
       const errs=A.validateDraft(nd,{entries});
       if(errs.length)return sh.querySelector("#ferr").textContent=errs.join(" ");
       p.draft=nd;closeSheet();agSay("Updated. Check it again, then confirm.");renderAgent();
@@ -2354,6 +2396,12 @@ function voiceToggle(){
     el.value="";ag.input="";el.style.height="auto";agSend(t.trim())};
   try{r.start();voice.rec=r;voice.on=true;voice.drop=false;paintMic()}catch(e){toast("Couldn't start the microphone. Try again.")}
 }
+// "Paste SMS": reads the clipboard (the browser asks first); otherwise paste into the message box
+async function agPasteSms(){
+  let t="";try{t=await navigator.clipboard.readText()}catch(e){}
+  if(!t||!t.trim())return toast("Copy the SMS first, or long-press the message box and tap Paste.");
+  agSend(t.trim().slice(0,4000));
+}
 // drafts the Edit sheet can change; the rest are changed by telling the agent
 const AG_EDITABLE=["earning","micro","macro","loanIn","loanOut","repayment","projectItem"];
 function renderAgent(){
@@ -2367,7 +2415,7 @@ function renderAgent(){
       <div class="row spread"><h1>Agent</h1><button class="btn ghost" style="padding:6px 14px;font-size:13px" id="agConnect">Settings</button></div>
       <div class="ag-status" id="agStatus" aria-live="polite"></div>
       <div class="msgs" id="agMsgs" aria-live="polite"></div>
-      <form class="ag-form" id="agForm">${getSR()?`<button type="button" class="ag-lang" id="agLang"></button>`:""}<textarea id="agInput" rows="1" maxlength="1000" placeholder="e.g. aj lunch e 250 taka khoroch" aria-label="Message"></textarea>${getSR()?`<button type="button" class="ag-mic" id="agMic" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button>`:""}<button class="btn" type="submit" id="agSendBtn">Send</button></form>
+      <form class="ag-form" id="agForm">${getSR()?`<button type="button" class="ag-lang" id="agLang"></button>`:""}<textarea id="agInput" rows="1" maxlength="4000" placeholder="e.g. aj lunch e 250 taka khoroch" aria-label="Message"></textarea>${getSR()?`<button type="button" class="ag-mic" id="agMic" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button>`:""}<button class="btn" type="submit" id="agSendBtn">Send</button></form>
     </div>`;
     const inp=$("#agInput");inp.value=ag.input;
     inp.oninput=()=>{ag.input=inp.value;inp.style.height="auto";inp.style.height=Math.min(inp.scrollHeight,120)+"px"};
@@ -2381,6 +2429,7 @@ function renderAgent(){
       if(b.dataset.choice!=null)agChoose(b.dataset.choice,b.textContent);
       else if(b.id==="agOk")agConfirm();else if(b.id==="agEditBtn")agEdit();else if(b.id==="agNo")agCancel();
       else if(b.id==="agRetry")agSend(ag.retry,true);else if(b.dataset.example)agSend(b.dataset.example);
+      else if(b.hasAttribute("data-paste"))agPasteSms();
     });
     if(ag.status==="unknown")agCheck();
   }
@@ -2388,8 +2437,8 @@ function renderAgent(){
   $("#agStatus").innerHTML=`<span class="dot ${cls}"></span><span>${esc(label)}${ag.model&&!ag.busy&&ag.status!=="service_offline"?" · "+esc(ag.model):""}</span>`;
   const p=ag.pending;
   let html=ag.msgs.map(m=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}">${esc(m.text)}${m.basis?`<span class="basis">${esc(m.basis)}</span>`:""}</div>`).join("");
-  if(!ag.msgs.length)html=`<div class="card empty"><div class="h">Tell me what happened</div><div>Add, change or delete anything: money, accounts, transfers, EMIs, projects and your mess. Ask about any of it too. Write in Bangla, Banglish or English${getSR()?", or tap the mic and say it":""}. I'll show a preview before anything is saved.</div>
-    <div class="examples">${["আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো","aj lunch e 250 taka khoroch","bKash theke 2000 cash out korlam","gotokal er lunch 250 na, 200 hobe","ei mashe koto khoroch holo?","help"].map(x=>`<button class="chip" data-example="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>`;
+  if(!ag.msgs.length)html=`<div class="card empty"><div class="h">Tell me what happened</div><div>Add, change or delete anything: money, accounts, transfers, EMIs, projects and your mess. Ask about any of it too. Write in Bangla, Banglish or English${getSR()?", or tap the mic and say it":""}, or paste an SMS from bKash, Nagad, Rocket or your bank. I'll show a preview before anything is saved.</div>
+    <div class="examples">${["আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো","aj lunch e 250 taka khoroch","bKash theke 2000 cash out korlam","gotokal er lunch 250 na, 200 hobe","ei mashe koto khoroch holo?","help"].map(x=>`<button class="chip" data-example="${esc(x)}">${esc(x)}</button>`).join("")}<button class="chip" data-paste>Paste a bKash, Nagad or bank SMS</button></div></div>`;
   if(p&&p.stage==="ask"&&p.choices&&p.choices.length)html+=`<div class="chips">${p.choices.map(c=>`<button class="chip" data-choice="${esc(c.value)}">${esc(c.label)}</button>`).join("")}</div>`;
   if(p&&(p.stage==="preview"||p.stage==="saving")){
     const d=p.draft,del=d.type==="delete",editable=AG_EDITABLE.includes(d.type);

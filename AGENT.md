@@ -196,6 +196,27 @@ The agent can add, change and delete everything in MoTa. Every change shows a pr
 
 To find an entry to change or delete, say what it was (a word from it, a name), its date or its amount. If several fit, it lists the newest six to pick from. It changes or deletes one entry at a time; "delete everything" is refused.
 
+**Paste an SMS:** copy a bKash, Nagad, Rocket, Upay, bank or credit card SMS and paste it in the message box (or tap *Paste a bKash, Nagad or bank SMS* in an empty chat). Several SMS at once are fine; they come up one by one.
+
+- **Read on your device.** `lib/sms.js` reads the SMS in the browser. Its text is never sent to Gemini or Ollama, and later messages don't send it as context either.
+- **What it becomes:**
+
+  | SMS | Saved as |
+  |---|---|
+  | Money received, salary credited | Earning into that account |
+  | Send money, payment, card purchase, bank debit | Expense from that account. It asks micro or macro; a send-money fee is added to the amount |
+  | Recharge | Micro expense |
+  | Bill payment | Macro expense |
+  | Cash out, ATM withdrawal | Transfer to Cash with its fee |
+  | Cash in | Transfer from Cash |
+  | Add money | Transfer from the bank it names |
+  | Card bill payment | Transfer to the card; it asks from which account |
+
+- **Which account:** the wallet's name (bKash, Nagad…), or the account whose name has the SMS's last 4 digits (name it "City Bank 1234"), or the only account of that kind.
+- **Balance check:** the preview shows the balance in the SMS next to what MoTa will show. If they differ, after saving it offers *Set to ৳X* (only the opening amount changes).
+- **No accounts yet:** if the account isn't in MoTa yet, it offers to add it with the SMS balance. Without accounts, a cash out saves only its charge, and a cash in has nothing to add.
+- **No double entries:** the same SMS always gets the same id (from its TrxID), so pasting it twice says "already in MoTa".
+
 **Voice:** tap the mic next to the message box and speak in Bangla (**বাং**, the default) or English (**EN**; tap the language button to switch). The browser turns speech into text, which goes to the agent like a typed message, so the preview and *Confirm* step stay the same. Bangla digits (২৫০) are read as numbers. Voice typing needs Chrome or Safari with internet and microphone permission; the speech itself is handled by the browser (Google or Apple), not by MoTa.
 
 ## Data model
@@ -255,8 +276,8 @@ Every entry the agent makes (and each project cost or payment it adds) also stor
 
 ```bash
 npm install
-npm test                 # 87 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV
-npm run test:firebase    # 33 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
+npm test                 # 94 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV
+npm run test:firebase    # 34 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 
 The end-to-end test drives the real page in Chromium (phone size) against the real agent service and Firebase emulators. It uses scripted stand-ins for Ollama, Google's Gemini endpoint, reCAPTCHA, the App Check token exchange, the browser's speech recognition and Google Drive (the real Firebase 13.4.0 AI and App Check SDKs run in the page), so the tests check the app's handling of model answers, not the model's own accuracy. Use `npm run eval` for Ollama; for Gemini, try real messages in the app.
