@@ -22,7 +22,10 @@ const SCRIPT={
   "Got salary 45000 today":blank({action:"add_earning",amount:45000,date:"today",description:"Salary"}),
   "bKash theke bank e 5000 pathalam":blank({action:"unsupported",unsupported_kind:"transfer",amount:5000}),
   "aj 900 taka pelam":blank({action:"add_earning",amount:900,date:"today"}),
-  "aj kichu taka khoroch holo":blank({action:"add_expense",amount:777,date:"today",expense_kind:"micro"})
+  "aj kichu taka khoroch holo":blank({action:"add_expense",amount:777,date:"today",expense_kind:"micro"}),
+  // the app turns Bangla digits into 0-9 before the text goes to the model
+  "আজকে দুপুরের খাবারে 250 টাকা খরচ হলো":blank({action:"add_expense",amount:250,date:"today",description:"Lunch",expense_kind:"micro"}),
+  "spent 120 on tea today":blank({action:"add_expense",amount:120,date:"today",description:"Tea",expense_kind:"micro"})
 };
 let ollamaUp=true;
 // stand-in for Google's Firebase AI Logic endpoint; the real Firebase 13.4.0 SDK runs in the page
@@ -219,6 +222,28 @@ test("gemini: not turned on or out of quota shows a clear status and keeps the m
   await page.click("#agRetry");
   await page.waitForSelector(".preview");
   await page.click("#agNo");
+});
+test("voice: the mic hears Bangla or English, sends it to the agent, and the preview shows the expense",async()=>{
+  // a stand-in for the browser's speech recognition: says one sentence in whichever language it was asked for
+  await page.evaluate(()=>{window.SpeechRecognition=class{
+    start(){window.__srLang=this.lang;const t=this.lang==="bn-BD"?"আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো":"spent 120 on tea today";
+      setTimeout(()=>{this.onresult({results:[Object.assign([{transcript:t}],{isFinal:true})]});this.onend()},30)}
+    stop(){}abort(){this.onend()}}});
+  await page.click("nav button[data-tab=home]");await page.click("nav button[data-tab=agent]");
+  await page.waitForSelector("#agMic");
+  assert.equal(await page.textContent("#agLang"),"বাং");
+  await page.click("#agMic");
+  await page.waitForSelector(".preview");
+  assert.equal(await page.evaluate(()=>window.__srLang),"bn-BD");
+  assert.equal(await page.locator(".msg.user").last().innerText(),"আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো");
+  assert.match(await page.locator(".preview").innerText(),/৳250/);
+  await page.click("#agNo");
+  await page.click("#agLang");assert.equal(await page.textContent("#agLang"),"EN");
+  await page.click("#agMic");
+  await page.waitForFunction(()=>document.querySelector(".preview")&&document.querySelector(".preview").innerText.includes("৳120"));
+  assert.equal(await page.evaluate(()=>window.__srLang),"en-US");
+  await page.click("#agNo");
+  await page.click("#agLang");   // back to Bangla for whoever comes next
 });
 test("gemini + App Check: a reCAPTCHA token is exchanged and sent with the request; a blocked reCAPTCHA gives a clear message",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:844}});
