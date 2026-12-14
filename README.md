@@ -17,7 +17,19 @@ A personal money management app. Single file, no build step.
   Project costs are kept out of your monthly *Spent*.
 - **Split bill** (More → *Split with others*) – projects work like Splitwise for a trip with friends or a bachelor mess:
   - **Mark paid** under *Settle up* records that payment; the list then shows only what's still owed, and **Undo** takes it back. *+ Record payment* saves part of a payment, like ৳500 of ৳1,200. Tap a payment to change or delete it
-  - **Mess & meals**: pick *By meals (mess)* and write each person's meals (`Rafi 30, Sabbir 26.5, Nayeem 28`), or count them with **+ / −** on the project page. Bazar is shared by meals: the **meal rate** is bazar ÷ all meals. Rent, gas, a maid or the internet bill can be shared **Equally** (chosen for you when you pick those categories)
+- **Mess** (More → *Mess & meals*) – a meal manager for a mess or shared flat, one entry per month:
+  1. **Start a mess**: its name and everyone living there. Meals start at 0.
+  2. **Count meals every day**: on the month's page, tap **+ / −** next to each person for today, or pick another day to fill in one you missed. A guest's meal counts for whoever brought them. Each person's month total adds up by itself. **Meal chart** shows every day in a table.
+  3. **Add bazar and bills**:
+     - Bazar is shared by meals. The **meal rate** is bazar ÷ all meals.
+     - **Rent, Bua, Wi-Fi, Electricity, Gas and Water** are shared **equally**. Picking one of these categories sets *Equally* for you.
+  4. **Deposits**: money each person gives the manager. The form starts with whoever has paid the most as the receiver.
+  5. **End of the month**:
+     - **Share summary** gives a text with the meal rate, the bills, each person's meals, cost and what they put in, and who pays whom. You can paste it into the mess WhatsApp or Messenger group.
+     - **Mark paid** as people settle.
+     - **Start next month** creates the next month in one go: the same people with meals at 0, the fixed bills copied, and anything still owed carried over. The old month then shows as settled.
+
+  You can also type meal totals in *Edit* (`Rafi 30, Sabbir 26.5`). The day-by-day counts are kept, and anything typed beyond them shows as *Not by day* in the chart.
 - **Backup & export** (More) – **Excel (CSV)** of every entry (History also has an *Excel (CSV)* button for the rows on screen), the PDF statement, a **backup file** (.json) to download or share, **Restore from a file** (shows what will be added or updated first and never deletes anything), and **Save to Google Drive** into a *MoTa backups* folder. Drive needs one setup step, below
 - **History** – Home → *Full history*: every earning, expense, loan, repayment and project in one statement table, grouped by month, for all time, one month or a custom date range, filtered by type. **Download PDF** opens the print dialog: choose *Save as PDF* (on iPhone: Print → Share → Save to Files)
 - **More** (bottom bar) – a grid of everything else, by section, with search and ✕ to close: Accounts, Move money (Transfer, Cash out, Pay card bill, EMI), Split with others (Split bill, Mess & meals, Projects), History & PDF, Backup & export, the agent, Theme. *Paste SMS* and *Tasks* are marked *Soon*

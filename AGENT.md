@@ -227,7 +227,7 @@ Every agent-made entry or item also stores `source: "ai_agent"`, `operationId` a
 
 ```bash
 npm install
-npm test                 # 72 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and mess split, accounts, backup and CSV
+npm test                 # 75 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV
 npm run test:firebase    # 31 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 

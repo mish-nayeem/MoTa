@@ -461,20 +461,29 @@ test("projects: guide, split preview, tap-to-fill costs, settle up, linked incom
   let e;for(let i=0;i<50&&!e;i++){e=(await firestoreDocs(uid)).find(d=>d.f.desc&&d.f.desc.stringValue==="Shoot fee");if(!e)await page.waitForTimeout(100)}
   assert.equal(e.f.projectId.stringValue,proj.id);
 });
-test("mess: split by meals with the meal rate, rent shared equally, a meal counter and settle up",async()=>{
+test("mess: its own page, meals by day, bazar by the meal rate, bills shared equally, deposits, summary and next month",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
   const flat=s=>s.replace(/\s+/g," ").trim();
-  await page.click("nav button[data-tab=more]");await page.click("[data-more='split:meals']");await page.waitForSelector("#f-members");
+  const docs=async(pred,n=1)=>{let d=[];for(let i=0;i<50;i++){d=(await firestoreDocs(uid)).filter(pred);if(d.length===n)return d;await page.waitForTimeout(100)}return d};
+  const settleRows=async()=>(await page.locator(".settle .sr").allInnerTexts()).map(flat);
+  // More → Mess & meals opens the Mess page; nothing yet, so it offers to start one
+  await page.click("nav button[data-tab=more]");await page.fill("#mq","বুয়া");
+  assert.deepEqual(await page.locator(".mt:visible").allInnerTexts(),["Mess & meals"]);
+  await page.click("[data-more='tab:mess']");await page.waitForSelector("[data-newmess]");
+  assert.equal(await page.getAttribute("nav button[aria-current=page]","data-tab"),"more");
+  await page.click("[data-newmess]");await page.waitForSelector("#f-members");
   assert.equal(await page.getAttribute("[data-split=meals]","aria-pressed"),"true");
   assert.equal(await page.textContent("label[for=f-members]"),"People and their meals");
   await page.fill("#f-name","Basa December");await page.fill("#f-members","Rafi 30, Sabbir 20, Nayeem 49");
   assert.equal(await page.textContent("#splitPrev"),"By meals: Rafi 30 · Sabbir 20 · Nayeem 49 (99 meals)");
   await page.click("#frm button[type=submit]");await page.waitForSelector(".meals .mr");
-  assert.equal(await page.getAttribute("nav button[aria-current=page]","data-tab"),"project");
-  // one more meal for Nayeem
+  assert.equal(await page.textContent(".back"),"‹ Mess");
+  // a meal today for Nayeem: today's count and the month total both go up
+  assert.equal(await page.textContent(".psec h2:has-text('Meals')"),"Meals today");
   await page.click(".meals .mr:has-text('Nayeem') [data-d='1']");
-  await page.waitForSelector(".meals .mr:has-text('Nayeem') b:text-is('50')");
-  // bazar is shared by meals; picking Rent switches that cost to "Equally"
+  await page.waitForSelector(".meals .mr:has-text('Nayeem') small:text-is('50 meals this month')");
+  assert.equal(await page.textContent(".meals .mr:has-text('Nayeem') b"),"1");
+  // bazar is shared by meals; picking Rent or Bua switches that cost to "Equally"
   const addCost=async(cat,amt,who,even)=>{
     await page.click(".psec [data-addcost]");await page.waitForSelector("#f-cat");
     await page.click(`.qchips .chip[data-fill=f-cat]:text-is("${cat}")`);
@@ -484,22 +493,57 @@ test("mess: split by meals with the meal rate, rent shared equally, a meal count
   };
   await addCost("Bazar","5000","Rafi",false);
   await addCost("Bazar","3000","Nayeem",false);
-  await addCost("Rent","9000","Nayeem",true);
-  await page.waitForSelector(".item.cost:has-text('shared equally')");
+  await addCost("Rent","7500","Nayeem",true);
+  await addCost("Bua","1500","Nayeem",true);
+  await page.waitForSelector(".item.cost:has-text('Bua'):has-text('shared equally')");
   assert.equal(flat(await page.locator(".stat:has-text('Meal rate')").innerText()),"Meal rate ৳80 per meal · ৳8,000 ÷ 100 meals");
   assert.equal(flat(await page.locator(".stat:has-text('Fixed costs')").innerText()),"Fixed costs ৳9,000 ৳3,000 each, shared equally");
   assert.match(flat(await page.locator(".prow:has-text('Rafi')").innerText()),/Share ৳5,400 \(30 meals\) · paid ৳5,000 owes ৳400/);
-  assert.deepEqual((await page.locator(".settle .sr").allInnerTexts()).map(flat),["Sabbir pays Nayeem ৳4,600 Mark paid","Rafi pays Nayeem ৳400 Mark paid"]);
-  const doc=(await firestoreDocs(uid)).find(d=>d.f.name&&d.f.name.stringValue==="Basa December");
+  assert.deepEqual(await settleRows(),["Sabbir pays Nayeem ৳4,600 Mark paid","Rafi pays Nayeem ৳400 Mark paid"]);
+  // a deposit to the manager (whoever paid most) moves the balances
+  await page.click("[data-addpay]");await page.waitForSelector("#f-from");
+  assert.equal(await page.textContent("#frm h1"),"Add deposit");
+  assert.deepEqual([await page.inputValue("#f-from"),await page.inputValue("#f-to")],["Rafi","Nayeem"]);
+  await page.selectOption("#f-from","Sabbir");await page.fill("#f-amount","4000");await page.click("#frm button[type=submit]");
+  await page.waitForSelector(".item[data-pay]:has-text('Sabbir gave Nayeem')");
+  assert.deepEqual(await settleRows(),["Sabbir pays Nayeem ৳600 Mark paid","Rafi pays Nayeem ৳400 Mark paid"]);
+  // the summary for the mess group
+  await page.click("[data-messsum]");await page.waitForSelector("#msum");
+  const sum=await page.inputValue("#msum");
+  assert.match(sum,/^Basa December · mess summary\nMeal rate: ৳80 \(৳8,000 bazar ÷ 100 meals\)\nFixed bills: ৳9,000, ৳3,000 each \(Rent ৳7,500, Bua ৳1,500\)/);
+  assert.match(sum,/Sabbir: 20 meals, cost ৳4,600, put in ৳4,000 → owes ৳600/);
+  assert.match(sum,/To settle:\nSabbir → Nayeem: ৳600\nRafi → Nayeem: ৳400$/);
+  await page.click(".sheet [data-close]");await page.waitForSelector("#msum",{state:"detached"});
+  // the meal chart: today by day, the rest typed as totals
+  await page.click(".mchart summary");
+  assert.deepEqual((await page.locator(".mtab tr").allInnerTexts()).map(flat),
+    ["Day Rafi Sabbir Nayeem All",`${await page.evaluate(()=>{const d=new Date();return d.getDate()+" "+d.toLocaleString("en-GB",{month:"short"})})} · · 1 1`,"Not by day 30 20 49 99","Total 30 20 50 100"]);
+  const[doc]=await docs(d=>d.f.name&&d.f.name.stringValue==="Basa December");
   assert.equal(doc.f.split.stringValue,"meals");
-  assert.equal(doc.f.members.arrayValue.values[2].mapValue.fields.meals.integerValue,"50");
+  const nay=doc.f.members.arrayValue.values[2].mapValue.fields;
+  assert.equal(nay.meals.integerValue,"50");assert.equal(Object.values(nay.days.mapValue.fields)[0].integerValue,"1");
   assert.equal(doc.f.items.arrayValue.values[2].mapValue.fields.even.booleanValue,true);
-  // the edit form shows the meals back in the box
+  // Edit shows the meals in the box and keeps the day-by-day counts
   await page.click("[data-editproj]");await page.waitForSelector("#f-members");
   assert.equal(await page.inputValue("#f-members"),"Rafi 30, Sabbir 20, Nayeem 50");
-  await page.click("[data-close]");await page.waitForSelector("#frm",{state:"detached"});
+  await page.click("#frm button[type=submit]");await page.waitForSelector("#frm",{state:"detached"});
+  assert.equal(await page.textContent(".meals .mr:has-text('Nayeem') b"),"1");
+  // next month: same people, bills copied, dues carried over; December then reads as settled
+  await page.click("[data-nextmonth]");await page.waitForSelector("#f-carry");
+  assert.match(flat(await page.locator("label:has(#f-bills)").innerText()),/Rent ৳7,500 · Bua ৳1,500/);
+  assert.match(flat(await page.locator("label:has(#f-carry)").innerText()),/Sabbir → Nayeem ৳600 · Rafi → Nayeem ৳400/);
+  await page.fill("#f-name","Basa next");await page.click("#frm button[type=submit]");
+  await page.waitForSelector("h1:text-is('Basa next')");
+  assert.deepEqual((await page.locator(".item[data-pay] .t").allInnerTexts()),["Sabbir owed Nayeem","Rafi owed Nayeem"]);
+  assert.deepEqual((await page.locator(".meals .mr small").allInnerTexts()),["0 meals this month","0 meals this month","0 meals this month"]);
+  assert.match(flat(await page.locator(".prow:has-text('Sabbir')").innerText()),/last month owed ৳600 owes ৳3,600/);
+  await page.click("[data-back]");await page.waitForSelector(".item[data-open]:has-text('Basa December')");
+  assert.equal(await page.locator(".item[data-open]").count(),2);
+  await page.click(".item[data-open]:has-text('Basa December')");
+  await page.waitForSelector(".evenbox:has-text('All settled')");
+  assert.match(flat(await page.locator(".item[data-pay]:has-text('Rafi → Nayeem')").innerText()),/Moved to Basa next/);
   // back to the shoot, where the next test carries on
-  await page.click("[data-back]");await page.click(".item[data-open]:has-text('Rooftop shoot')");await page.waitForSelector(".item.cost:has-text('Light')");
+  await page.click("nav button[data-tab=project]");await page.click(".item[data-open]:has-text('Rooftop shoot')");await page.waitForSelector(".item.cost:has-text('Light')");
 });
 test("edit and delete: rows show a pencil, delete can be undone, loan repayments can be removed and added",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
