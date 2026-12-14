@@ -238,7 +238,7 @@ To find an entry to change or delete, say what it was (a word from it, a name), 
 - **No accounts yet:** if the account isn't in MoTa yet, it offers to add it with the SMS balance. Without accounts, a cash out saves only its charge, and a cash in has nothing to add.
 - **No double entries:** the same SMS always gets the same id (from its TrxID), so pasting it twice says "already in MoTa".
 
-**Voice:** tap the mic next to the message box and speak in Bangla (**বাং**, the default) or English (**EN**; tap the language button to switch). The browser turns speech into text, which goes to the agent like a typed message, so the preview and *Confirm* step stay the same. Bangla digits (২৫০) are read as numbers. Voice typing needs Chrome or Safari with internet and microphone permission; the speech itself is handled by the browser (Google or Apple), not by MoTa.
+**Voice:** tap the mic next to the message box and speak in Bangla (**বাং**, the default) or English (**EN**; tap the language button to switch). The browser turns speech into text in the message box. It keeps listening through pauses and sends nothing until you tap **Send**; then the words go to the agent like a typed message, so the preview and *Confirm* step stay the same. Tap the mic again (or type in the box) to stop listening and fix the words before sending; after a minute of quiet it stops by itself and the words stay. Bangla digits (২৫০) are read as numbers. Voice typing needs Chrome or Safari with internet and microphone permission; the speech itself is handled by the browser (Google or Apple), not by MoTa.
 
 ## Data model
 
