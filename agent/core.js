@@ -156,7 +156,7 @@ const UNSUPPORTED_TEXT={
   recurring:"MoTa has no scheduler, so it can't add recurring items automatically. Tell me each time it happens and I'll add it.",
   budget:"MoTa doesn't have budgets yet. I can show what you earned and spent in a period instead.",
   receivable:"MoTa tracks money owed through loans. Tell me something like \"I lent Rahim 500\" and I'll add it as a loan given.",
-  delete_or_edit:"I can only add new entries. To change or delete one, open it in its tab and use Edit or Delete.",
+  delete_or_edit:"I can only add new entries. To change or delete one, tap it in its list (each entry has a pencil), then save your change or tap Delete. A deleted entry can be brought back with Undo.",
   other:"I can't do that. I can add earnings, expenses, loans, loan repayments and project costs or income, and answer questions about totals, loans and projects."
 };
 const HELP_TEXT="I can add earnings, expenses (micro or macro), loans given or taken, loan repayments, and project costs or income. I can also answer questions like \"how much did I spend this month?\", \"who owes me?\" or \"profit of Sunday shoot\". I'll always show you a preview before saving.";

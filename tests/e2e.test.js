@@ -421,6 +421,56 @@ test("projects: guide, split preview, tap-to-fill costs, settle up, linked incom
   let e;for(let i=0;i<50&&!e;i++){e=(await firestoreDocs(uid)).find(d=>d.f.desc&&d.f.desc.stringValue==="Shoot fee");if(!e)await page.waitForTimeout(100)}
   assert.equal(e.f.projectId.stringValue,proj.id);
 });
+test("edit and delete: rows show a pencil, delete can be undone, loan repayments can be removed and added",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  const doc=async(pred,want=true)=>{let d;for(let i=0;i<50;i++){d=(await firestoreDocs(uid)).find(pred);if(!!d===want)return d;await page.waitForTimeout(100)}return d};
+  // a project cost: delete, then Undo puts it back in the same place
+  await page.click(".item.cost:has-text('Light')");await page.click("#delBtn");
+  assert.equal(await page.textContent("#delBtn"),"Tap again to delete");
+  await page.click("#delBtn");await page.waitForSelector(".toast.act:has-text('Cost deleted')");
+  await page.waitForSelector(".item.cost:has-text('Light')",{state:"detached"});
+  await page.click(".toast.act button:text-is('Undo')");
+  await page.waitForSelector(".item.cost:has-text('Light')");
+  assert.deepEqual((await page.locator(".item.cost .t").allInnerTexts()),["Bus","Lunch","Light"]);
+  // an earning: the list says how to edit, each row has a pencil; edit saves in place
+  await page.click("nav button[data-tab=earning]");
+  await page.waitForSelector(".listhint:has-text('Tap an entry to edit or delete it')");
+  assert.equal(await page.locator(".item:has-text('Freelance')").evaluate(el=>getComputedStyle(el,"::after").content),'""');
+  await page.click(".item:has-text('Freelance')");
+  assert.equal(await page.textContent("#frm h1"),"Edit earning");
+  await page.fill("#f-amount","1600");await page.click("#frm button[type=submit]");
+  await page.waitForSelector(".item:has-text('Freelance'):has-text('৳1,600')");
+  const fr=await doc(d=>d.f.desc&&d.f.desc.stringValue==="Freelance"&&Number(d.f.amount.integerValue??d.f.amount.doubleValue)===1600);
+  assert.ok(fr,"edit saved to Firestore");
+  // delete it, then Undo brings back the same entry under the same id
+  await page.click(".item:has-text('Freelance')");await page.click("#delBtn");await page.click("#delBtn");
+  await page.waitForSelector(".toast.act:has-text('Deleted')");
+  assert.equal(await doc(d=>d.id===fr.id,false),undefined);
+  await page.click(".toast.act button");
+  const back=await doc(d=>d.id===fr.id);
+  assert.equal(back.f.desc.stringValue,"Freelance");assert.equal(Number(back.f.amount.integerValue??back.f.amount.doubleValue),1600);
+  await page.waitForSelector(".item:has-text('Freelance')");
+  // a loan: repayments are listed and can be removed or added; "Returned in full" follows them
+  await page.click("nav button[data-tab=loan]");await page.click(".seg button[data-lseg=loanOut]");
+  await page.click(".item:has-text('To Rahim')");await page.waitForSelector("#reps .rep");
+  assert.match(await page.locator("#reps").innerText(),/05\.12\.2026[\s\S]*৳500/);
+  await page.click("[data-rmrep='0']");
+  assert.match(await page.textContent("#reps"),/No repayments yet/);
+  await page.fill("#r-date","2026-12-10");await page.fill("#r-amt","1500");await page.click("#r-add");
+  assert.equal(await page.isChecked("#f-settled"),false);
+  await page.fill("#r-amt","800");await page.press("#r-amt","Enter");
+  assert.equal(await page.isChecked("#f-settled"),true);
+  assert.match(await page.textContent("#r-sum"),/more than the loan/);
+  await page.click("#frm button[type=submit]");
+  assert.match(await page.textContent("#ferr"),/Repayments add up to ৳2,300, more than the loan amount/);
+  await page.click("[data-rmrep='1']");
+  assert.equal(await page.isChecked("#f-settled"),false);
+  await page.fill("#r-amt","500");await page.click("#r-add");
+  assert.equal(await page.isChecked("#f-settled"),true);
+  await page.click("#frm button[type=submit]");
+  const l=await doc(d=>d.id==="loan1"&&d.f.settled.booleanValue===true);
+  assert.deepEqual(l.f.repayments.arrayValue.values.map(v=>Number(v.mapValue.fields.amount.integerValue??v.mapValue.fields.amount.doubleValue)),[1500,500]);
+});
 test("signed out: agent is disabled",async()=>{
   await page.click("#acct");
   await page.waitForSelector("#acct:has-text('Sign in')");

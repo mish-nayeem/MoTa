@@ -8,7 +8,7 @@ A personal money management app. Single file, no build step.
 - **Home** – monthly earning, spending, money left, loan totals, upcoming loan returns
 - **Earning** – date, amount, description, person/company
 - **Expense** – Micro (type `20+300+40`, total is calculated) and Macro (rent, bills)
-- **Loan** – received and given, with approx. return date, overdue tags, mark as returned
+- **Loan** – received and given, with approx. return date, overdue tags, mark as returned. Open a loan to see what has been paid back: remove a wrong repayment or add one (*Returned in full* ticks itself when repayments reach the amount)
 - **Project** – shared costs for a shoot, trip or event. The Project tab has a short *How projects work* guide. In short:
   1. **Create a project**: name, date and the people sharing the cost (`Nayeem, Noman, Jinan` = equal split; `Nayeem 10, Noman 25, Jinan` = 10%, 25% and the rest). The form previews the split as you type.
   2. **Add every cost**: category, what it was, amount (sums like `500+370` work) and who paid. Tap a category or a person to fill it in. Someone outside the split who paid gets all of it back.
@@ -17,6 +17,7 @@ A personal money management app. Single file, no build step.
   Project costs are kept out of your monthly *Spent*.
 - **History** – Home → *Full history*: every earning, expense, loan, repayment and project in one statement table, grouped by month, for all time, one month or a custom date range, filtered by type. **Download PDF** opens the print dialog: choose *Save as PDF* (on iPhone: Print → Share → Save to Files)
 - **Tasks** – placeholder, coming soon
+- **Edit & delete** – every entry has a pencil: tap the row to change it and *Save changes*, or *Delete* (tap twice to confirm). After a delete, **Undo** in the message at the bottom brings it back for a few seconds. Project costs work the same; a whole project is deleted from its *Edit* button
 - **Agent** – add entries and ask questions in Bangla, Banglish or English using free AI (Gemini via Firebase, or a local Ollama model). Always shows a preview before saving. Setup: [AGENT.md](AGENT.md)
 
 ## Look & install as an app
