@@ -352,7 +352,7 @@ test("theme: switches between Olive and Glass and is remembered after reload",as
   await page.click("#themeBtn");
   await page.waitForSelector(".toast:has-text('Glass theme')");
   const glass=await look();
-  assert.deepEqual([glass.theme,glass.meta,glass.scheme,glass.label],["glass","#EEF1F5","light","Theme: Glass. Switch to Olive"]);
+  assert.deepEqual([glass.theme,glass.meta,glass.scheme,glass.label],["glass","#E8EBEF","light","Theme: Glass. Switch to Olive"]);
   assert.match(glass.bg,/linear-gradient/);
   await page.reload();await page.waitForSelector(".hero");
   assert.equal((await look()).theme,"glass");
