@@ -208,6 +208,7 @@ function linkAccount(intent,ctx,dirIn,w){
   const r=resolveAccount(entries,intent.account,{noCard:dirIn});
   if(r.status==="one")return{item:r.item};
   if(r.status==="many")return{ask:ask(intent,"account",{choices:acctChoices(r.matches)})};
+  if(ctx.sms)return{}; // an SMS's account that isn't in MoTa yet: the SMS note offers to add it
   w.push(r.list.length?"There's no account called \""+intent.account+"\" in MoTa"+(dirIn?" that money can come into":"")+", so this isn't linked to any account and no balance changes."
     :"You haven't added \""+intent.account+"\" as an account in MoTa, so this isn't linked to one. Say \""+intent.account+" account khulo, balance 5000\" to add it.");
   return{};
@@ -330,6 +331,7 @@ function preview(draft,ctx){
   const errs=validateDraft(draft,ctx);
   if(errs.length)return{kind:"answer",text:errs.join(" ")};
   if(draft.date&&draft.date>ctx.today&&!["emi","project","nextMonth"].includes(draft.type))draft.warnings.push("This date is in the future.");
+  if(ctx.sms)smsCheck(draft,ctx);
   return{kind:"preview",draft};
 }
 
@@ -631,6 +633,96 @@ function planMore(a,intent,ctx,base){
   return null;
 }
 
+/* ---------- pasted SMS (read by lib/sms.js on the device, never by the model) ---------- */
+const blankIntent=o=>Object.assign(Object.fromEntries(Object.keys(FIELDS).map(k=>[k,null])),o||{});
+// the same SMS always gets the same operation id, so pasting it twice can't save it twice
+function smsOpId(s){
+  const key=s.ref?(s.provider||s.channel||"")+"|"+s.ref:s.raw.toLowerCase().replace(/\s+/g," ");
+  let h1=0x811c9dc5,h2=0x9e3779b9,h3=0x85ebca6b;
+  for(let i=0;i<key.length;i++){const c=key.charCodeAt(i);h1=Math.imul(h1^c,16777619);h2=Math.imul(h2^c,2246822507);h3=Math.imul(h3^c,3266489909)}
+  for(let r=0;r<3;r++){h1=Math.imul(h1^(h2>>>15),2246822507);h2=Math.imul(h2^(h3>>>13),3266489909);h3=Math.imul(h3^(h1>>>16),16777619)}
+  return"ag_"+[h1,h2,h3].map(h=>(h>>>0).toString(16).padStart(8,"0")).join("");
+}
+const SMS_WHAT={cashout:"cash out",cashin:"cash in",addmoney:"add money",atm:"ATM withdrawal",cardpay:"card payment",recharge:"recharge",bill:"bill payment",
+  received:"money received",send:"send money",payment:"payment",debit:"debit"};
+// the account an SMS is about: one whose name has the card or account's last 4 digits, else the wallet's name or the kind
+function smsAccountName(s,entries){
+  if(s.last4){const a=entries.filter(e=>e.type==="account"&&String(e.name||"").includes(s.last4));if(a.length===1)return a[0].name}
+  return s.provider||(s.channel==="mfs"?"mobile banking":s.channel);
+}
+/* SMS → the same intent the model would give, plus extras only the app sets (fee, date, the SMS itself).
+   Returns {answer} when there's nothing to save. */
+function fromSms(s,ctx){
+  const{entries}=ctx,tk=p=>p/100,opId=smsOpId(s);
+  const has=n=>!!n&&resolveAccount(entries,n).status!=="none";
+  const where=s.provider||(s.channel==="bank"?"bank":s.channel==="card"?"card":"mobile banking");
+  const label=(s.provider||(s.channel==="card"?"Card":s.channel==="bank"?"Bank":"Mobile banking"))+" SMS · "+SMS_WHAT[s.kind]+(s.ref?" · "+s.ref:"");
+  const saved=entries.find(e=>e.id===opId);
+  if(saved)return{answer:"This SMS is already in MoTa ("+label+", saved for "+(saved.date||"")+"). Nothing new to add.",opId};
+  const own=smsAccountName(s,entries),ref=s.ref?" · "+s.ref:"",amt=tk(s.amountP);
+  const meta={label,balanceP:s.channel==="card"?null:s.balanceP,account:own,provider:s.provider,channel:s.channel,last4:s.last4,side:"acct",kind:s.kind};
+  const extras={sms:meta,confirmedDates:s.date?[s.date]:[]};
+  const I=o=>blankIntent(Object.assign({date:s.date,amount:amt},o));
+  const out=(intent,more)=>Object.assign({intent,extras:Object.assign(extras,more||{}),opId});
+  const moves=(fromName,toName,side,fee)=>{meta.side=side;return out(I({action:"add_transfer",account:fromName,to_account:toName,description:SMS_WHAT[s.kind][0].toUpperCase()+SMS_WHAT[s.kind].slice(1)+ref}),{feeP:fee||0})};
+  const own2=k=>"Cash out, cash in and transfers move your own money, so they aren't income or spending. Add your "+(s.provider||where)+" and Cash accounts in MoTa to keep their balances.";
+  switch(s.kind){
+    case"cashout":case"atm":
+      if(has(own)&&has("cash"))return moves(own,"cash","from",s.feeP);
+      if(s.feeP>0){meta.note=own2();return out(I({action:"add_expense",amount:tk(s.feeP),expense_kind:"micro",account:has(own)?own:null,description:(s.kind==="atm"?"ATM":"Cash out")+" charge · "+where+ref}))}
+      return{answer:"This "+SMS_WHAT[s.kind]+" of "+fmtTk(s.amountP)+" had no charge, so there's nothing to add. "+own2(),opId};
+    case"cashin":
+      if(has(own)&&has("cash"))return moves("cash",own,"to",0);
+      return{answer:"This cash in of "+fmtTk(s.amountP)+" moves your own money, so there's nothing to add. "+own2(),opId};
+    case"addmoney":
+      if(has(own)&&entries.filter(e=>e.type==="account").length>1)return moves(has(s.party)?s.party:null,own,"to",s.feeP);
+      return{answer:"Add money of "+fmtTk(s.amountP)+" moves your own money into "+where+", so there's nothing to add. "+own2(),opId};
+    case"cardpay":
+      if(has(own))return moves(null,own,"to",0);
+      return{answer:"This card payment of "+fmtTk(s.amountP)+" moves your own money, so there's nothing to add. Add your card in MoTa (More → Accounts) to track what you owe on it.",opId};
+    case"received":
+      return out(I({action:"add_earning",person:s.party,account:own,description:(s.salary?"Salary":"Received"+(s.party?" from "+s.party:""))+ref}));
+    case"recharge":
+      return out(I({action:"add_expense",expense_kind:"micro",account:own,description:"Mobile recharge"+(s.party?" "+s.party:"")+ref}));
+    case"bill":
+      return out(I({action:"add_expense",expense_kind:"macro",account:own,description:"Bill"+(s.party?": "+s.party:"")+ref}));
+    default:{ // send, payment, debit: spending; a fee is part of what was spent
+      const fee=s.feeP>0?s.feeP:0;
+      const what=s.kind==="send"?"Send money"+(s.party?" to "+s.party:""):s.kind==="payment"?(s.party?"Payment to "+s.party:"Payment"):"Debit"+(s.party?" · "+s.party:"");
+      return out(I(Object.assign({action:"add_expense",account:own,description:what+ref},fee?{amount:null,amount_expr:amt+"+"+tk(fee)}:{})));
+    }
+  }
+}
+// on the preview: where the SMS came from, and whether its balance agrees with what MoTa will show
+function smsCheck(d,ctx){
+  const s=ctx.sms;if(!s)return;
+  let id=null,afterP=null;
+  if(d.type==="transfer"){id=s.side==="to"?d.to:d.from;const b=s.side==="to"?d.toBefore:d.fromBefore;if(b)afterP=s.side==="to"?b.balP+d.amount:b.balP-d.amount-d.fee}
+  else if(d.accountId){id=d.accountId;afterP=d.acctAfter?d.acctAfter.balP:null}
+  const a=id&&ctx.entries.find(e=>e.id===id);
+  if(a&&a.kind==="card")afterP=null;
+  d.sms={label:s.label,balanceP:s.balanceP,afterP:s.balanceP!=null?afterP:null,accountId:id||null,accountName:a?a.name:null,
+    provider:s.provider,channel:s.channel,last4:s.last4};
+  if(s.note)d.warnings.push(s.note);
+  if(!id&&s.balanceP!=null)d.warnings.push("This isn't linked to an account. After saving I can add your "+smsNewName(d.sms)+" account with the SMS balance.");
+}
+const smsNewName=s=>s.provider||(s.channel==="bank"?"Bank"+(s.last4?" "+s.last4:""):"mobile banking");
+// after saving: offer to match the SMS balance, or to add the account the SMS is about
+function smsFollowUp(d){
+  const s=d.sms;if(!s||s.balanceP==null)return null;
+  if(s.accountId&&s.afterP!=null){
+    if(s.afterP===s.balanceP)return null;
+    return{field:"sms_balance",question:"The SMS says "+s.accountName+" has "+fmtTk(s.balanceP)+", but MoTa shows "+sign(s.afterP)+". Set "+s.accountName+" to "+fmtTk(s.balanceP)+"? Past entries stay; only its opening amount changes.",
+      choices:[{label:"Set to "+fmtTk(s.balanceP),value:"match"},{label:"Leave it",value:"skip"}],accountId:s.accountId,balanceP:s.balanceP};
+  }
+  if(!s.accountId&&(s.provider||s.channel==="bank")){
+    const name=smsNewName(s);
+    return{field:"sms_account",question:"Add your "+name+" account with "+fmtTk(s.balanceP)+" (the balance in this SMS)? Then the next SMS keeps it up to date.",
+      choices:[{label:"Add "+name+" · "+fmtTk(s.balanceP),value:"add"},{label:"Not now",value:"skip"}],name,kind:s.provider?"mfs":"bank",balanceP:s.balanceP};
+  }
+  return null;
+}
+
 /* ---------- draft validation (runs on preview, after every edit, and again inside the write) ---------- */
 const DRAFT_TYPES=["earning","micro","macro","loanIn","loanOut","repayment","projectItem",
   "transfer","account","balance","emi","project","meals","payment","nextMonth","edit","delete"];
@@ -743,6 +835,8 @@ function describeDraft(d){
     if(d.fee!=null)rows.push(["Fee",fmtTk(d.feeBefore)+" → "+fmtTk(d.fee)])}
   if(t==="delete")rows.push(["Entry",d.label]);
   if(d.desc&&!["projectItem","account","emi","project","edit","delete","meals","nextMonth"].includes(t))rows.push(["Description",d.desc]);
+  if(d.sms){rows.push(["Read from",d.sms.label]);
+    if(d.sms.balanceP!=null&&d.sms.afterP!=null)rows.push(["SMS balance",fmtTk(d.sms.balanceP)+(d.sms.afterP===d.sms.balanceP?" ✓ same as MoTa":" · MoTa will show "+sign(d.sms.afterP))])}
   if(d.returnDate)rows.push(["Return by",d.returnDate]);
   return rows;
 }
@@ -1006,5 +1100,6 @@ function runQuery(q,ctx){
 
 return{MAX_POISHA,toPoisha,entryPoisha,sumPoisha,parseExprPoisha,fmtTk,normDigits,amountMentioned,validISO,addDays,localToday,resolveDate,
   ACTIONS,FIELDS,INTENT_JSON_SCHEMA,validateIntent,mergeIntent,matchByName,outstandingPoisha,repaidPoisha,projectCats,
-  plan,validateDraft,describeDraft,doneText,newOperationId,draftToOp,commitOp,OpError,periodRange,runQuery,TYPE_LABEL,KIND_NAME,guessKind,resolveAccount};
+  plan,validateDraft,describeDraft,doneText,newOperationId,draftToOp,commitOp,OpError,periodRange,runQuery,TYPE_LABEL,KIND_NAME,guessKind,resolveAccount,
+  blankIntent,smsOpId,fromSms,smsFollowUp};
 });

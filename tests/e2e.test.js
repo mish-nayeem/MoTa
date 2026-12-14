@@ -707,6 +707,43 @@ test("agent full access: transfer with a fee question, balance now, delete one o
   await say("bKash e koto ache?");
   assert.match(await lastAgentMsg(),/bKash: ৳2,463/);
 });
+test("sms: pasted SMS are read on the device (no AI call), one by one; balances are checked and can be matched; a repeat is caught",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  const docs=async(pred,n=1)=>{let d=[];for(let i=0;i<50;i++){d=(await firestoreDocs(uid)).filter(pred);if(d.length===n)return d;await page.waitForTimeout(100)}return d};
+  const agentSaid=t=>page.waitForFunction(t=>[...document.querySelectorAll(".msg.agent")].some(m=>m.textContent.includes(t)),t);
+  const d=new Date(),day=String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+d.getFullYear();
+  const out="Cash Out Tk 1,000.00 to 01712345678 successful. Fee Tk 18.50. Balance Tk 1,444.50. TrxID 9E2E2E2E2E at "+day+" 10:30";
+  const got="You have received Tk 500.00 from 01912345678. Ref N/A. Fee Tk 0.00. Balance Tk 2,000.00. TrxID 9E2E2E2E2F at "+day+" 11:00";
+  await page.click("nav button[data-tab=agent]");
+  gemini.last=null;
+  await page.fill("#agInput",out+"\n\n"+got);await page.press("#agInput","Enter");
+  await page.waitForSelector(".preview");
+  await agentSaid("I read 2 SMS on this device");
+  let prev=await page.locator(".preview").innerText();
+  assert.match(prev,/Transfer/);assert.match(prev,/bKash · ৳2,463 → ৳1,444.5/);assert.match(prev,/Fee\s+৳18.5/);
+  assert.match(prev,/bKash SMS · cash out · 9E2E2E2E2E/);assert.match(prev,/SMS balance\s+৳1,444.5 ✓ same as MoTa/);
+  await page.click("#agOk");
+  await agentSaid("Saved ✓ Transfer ৳1,000");
+  // the second SMS comes up by itself; its balance doesn't agree, so after saving it offers to match it
+  await agentSaid("Next SMS (2 of 2)");
+  await page.waitForFunction(()=>document.querySelector(".preview")?.innerText.includes("Earning"));
+  assert.match(await page.locator(".preview").innerText(),/SMS balance\s+৳2,000 · MoTa will show ৳1,944.5/);
+  await page.click("#agOk");
+  await agentSaid("The SMS says bKash has ৳2,000, but MoTa shows ৳1,944.5");
+  await page.click(".chip[data-choice='match']");
+  await page.waitForFunction(()=>document.querySelector(".preview")?.innerText.includes("Balance update"));
+  await page.click("#agOk");
+  await agentSaid("Saved ✓ bKash is now ৳2,000");
+  const[tr]=await docs(d=>d.f.desc&&/9E2E2E2E2E/.test(d.f.desc.stringValue)&&d.f.type.stringValue==="transfer");
+  assert.match(tr.id,/^ag_[0-9a-f]{24}$/);
+  assert.equal((await docs(d=>d.id===tr.id+"_fee")).length,1);
+  assert.equal((await docs(d=>d.f.type.stringValue==="earning"&&/9E2E2E2E2F/.test(d.f.desc.stringValue))).length,1);
+  // the same SMS again: nothing new
+  await page.fill("#agInput",out);await page.press("#agInput","Enter");
+  await agentSaid("This SMS is already in MoTa");
+  assert.equal(await page.locator(".preview").count(),0);
+  assert.equal(gemini.last,null,"no SMS went to the AI");
+});
 test("backup & export: CSV and backup downloads, restore from a file, save to Google Drive",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
   const docs=async(pred,n=1)=>{let d=[];for(let i=0;i<50;i++){d=(await firestoreDocs(uid)).filter(pred);if(d.length===n)return d;await page.waitForTimeout(100)}return d};
