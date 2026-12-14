@@ -56,6 +56,35 @@ test("server-side validation rejects bad entries",async()=>{
   await assertSucceeds(c.doc("ok").set(ok));
   await assertFails(c.doc("ok").update({type:"earning"}),"type can't change");
 });
+test("accounts, transfers with a fee, EMIs and entries linked to an account pass; malformed ones don't",async()=>{
+  const c=col(dbFor("alice"),"alice");
+  const good={
+    cash:{type:"account",kind:"cash",name:"Cash",opening:500,createdAt:1},
+    bk:{type:"account",kind:"mfs",name:"bKash",opening:0,createdAt:1},
+    card:{type:"account",kind:"card",name:"City Visa",opening:-2500.5,limit:100000,billDay:5,dueDay:25,createdAt:1},
+    fdr:{type:"account",kind:"savings",name:"FDR",opening:200000,maturity:"2027-06-30",createdAt:1},
+    t1:{type:"transfer",date:"2026-12-05",amount:2000,from:"bk",to:"cash",desc:"Agent",createdAt:1},
+    t1_fee:{type:"micro",date:"2026-12-05",amount:37,expr:"37",desc:"Transaction fee · bKash → Cash",accountId:"bk",transferId:"t1",createdAt:1},
+    m1:{type:"emi",name:"Phone",amount:5000,months:12,date:"2026-11-10",cardId:"card",createdAt:1},
+    m2:{type:"emi",name:"Fridge",amount:3000,months:3,date:"2027-01-01",createdAt:1},
+    e1:{type:"earning",date:"2026-12-01",amount:45000,desc:"Salary",accountId:"cash",createdAt:1},
+    l1:{type:"loanOut",date:"2026-12-01",amount:1000,desc:"",party:"Rahim",returnDate:"",settled:false,accountId:"bk",createdAt:1}
+  };
+  for(const[id,d]of Object.entries(good))await assertSucceeds(c.doc(id).set(d));
+  await assertSucceeds(c.doc("cash").update({opening:750,name:"Wallet"}));
+  const bad=[
+    Object.assign({},good.cash,{kind:"crypto"}),Object.assign({},good.cash,{name:""}),Object.assign({},good.cash,{opening:"5"}),
+    Object.assign({},good.cash,{amount:5}),Object.assign({},good.cash,{limit:1000}),Object.assign({},good.cash,{billDay:5}),
+    Object.assign({},good.card,{dueDay:32}),Object.assign({},good.card,{limit:-1}),Object.assign({},good.card,{maturity:"2027-01-01"}),
+    Object.assign({},good.t1,{to:"bk"}),(({to,...r})=>r)(good.t1),Object.assign({},good.t1,{amount:0}),
+    Object.assign({},good.e1,{from:"bk"}),Object.assign({},good.e1,{transferId:"t1"}),Object.assign({},good.e1,{accountId:""}),
+    Object.assign({},good.m1,{months:0}),Object.assign({},good.m1,{months:2.5}),(({months,...r})=>r)(good.m1),
+    Object.assign({},good.e1,{cardId:"card"}),Object.assign({},good.e1,{months:3}),Object.assign({},good.e1,{kind:"cash"}),
+    {type:"project",name:"P",members:[],items:[],accountId:"cash"}
+  ];
+  for(const[i,d]of bad.entries())await assertFails(c.doc("bad"+i).set(d),"bad #"+i);
+  await assertFails(c.doc("t1").update({type:"micro"}),"type can't change");
+});
 test("agent writes: create, append project item and repayment pass the rules; duplicates are skipped",async()=>{
   const db=dbFor("alice"),ad=adapter(db,"alice");
   await col(db,"alice").doc("p1").set({type:"project",createdAt:1,name:"Sunday shoot",date:"2026-12-01",members:[],items:[]});

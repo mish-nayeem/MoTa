@@ -471,6 +471,64 @@ test("edit and delete: rows show a pencil, delete can be undone, loan repayments
   const l=await doc(d=>d.id==="loan1"&&d.f.settled.booleanValue===true);
   assert.deepEqual(l.f.repayments.arrayValue.values.map(v=>Number(v.mapValue.fields.amount.integerValue??v.mapValue.fields.amount.doubleValue)),[1500,500]);
 });
+test("more: menu sheet; accounts, card spending, cash out with a fee, EMI, card bill reminder, delete a transfer with its fee",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  const docs=async(pred,n=1)=>{let d=[];for(let i=0;i<50;i++){d=(await firestoreDocs(uid)).filter(pred);if(d.length===n)return d;await page.waitForTimeout(100)}return d};
+  const amt=f=>Number(f.integerValue??f.doubleValue);
+  // the More sheet: a grid of sections, search, and ✕ to close
+  await page.click("nav button[data-tab=more]");await page.waitForSelector(".sheet.more");
+  assert.deepEqual(await page.locator(".mgrp h2").allInnerTexts(),["Accounts","Move money","More in MoTa"]);
+  await page.fill("#mq","nagad");
+  assert.deepEqual(await page.locator(".mt:visible").allInnerTexts(),["Mobile banking","Cash out"]);
+  await page.click(".sheet.more [data-close]");await page.waitForSelector(".sheet.more",{state:"detached"});
+  // a kind with no account yet opens the add form for it
+  const addAcct=async(tile,name,now,extra)=>{
+    await page.click("nav button[data-tab=more]");await page.click(`.mt:has-text("${tile}")`);await page.waitForSelector("#f-now");
+    await page.fill("#f-name",name);await page.fill("#f-now",now);if(extra)await extra();
+    await page.click("#frm button[type=submit]");await page.waitForSelector("#frm",{state:"detached"});
+  };
+  const due=new Date();due.setDate(due.getDate()+3);
+  await addAcct("Cash","Cash","1000");
+  await addAcct("Mobile banking","bKash","5000");
+  await addAcct("Credit card","City Visa","0",async()=>{await page.fill("#f-limit","50000");await page.fill("#f-billDay","5");await page.fill("#f-dueDay",String(due.getDate()))});
+  const acc=await docs(d=>d.f.type.stringValue==="account",3);
+  const card=acc.find(d=>d.f.kind.stringValue==="card");
+  assert.equal(amt(card.f.limit),50000);assert.equal(amt(card.f.dueDay),due.getDate());
+  // spending paid with the card adds to its due
+  await page.click("nav button[data-tab=expense]");await page.click("#fab");await page.waitForSelector("#f-accountId");
+  await page.fill("#f-desc","Card lunch");await page.fill("#f-expr","300");await page.selectOption("#f-accountId",{label:"City Visa"});
+  await page.click("#frm button[type=submit]");await page.waitForSelector(".item:has-text('Card lunch')");
+  // cash out bKash → Cash with the 1.85% fee
+  await page.click("nav button[data-tab=more]");await page.click(".mt:has-text('All accounts')");await page.waitForSelector(".nwl");
+  assert.equal(await page.getAttribute("nav button[aria-current=page]","data-tab"),"more");
+  await page.click(".qa[data-tr=cashout]");await page.waitForSelector("#f-fee");
+  assert.equal(await page.locator("#f-from option:checked").innerText(),"bKash · ৳5,000");
+  await page.fill("#f-amount","2000");await page.click("[data-pct='1.85']");
+  assert.equal(await page.inputValue("#f-fee"),"37");
+  await page.click("#frm button[type=submit]");
+  const[tr]=await docs(d=>d.f.type.stringValue==="transfer");
+  const[fee]=await docs(d=>d.f.transferId&&d.f.transferId.stringValue===tr.id);
+  assert.equal(fee.id,tr.id+"_fee");assert.equal(fee.f.type.stringValue,"micro");assert.equal(amt(fee.f.amount),37);
+  await page.waitForSelector(".item[data-acct]:has-text('bKash'):has-text('৳2,963')");
+  await page.waitForSelector(".item[data-acct]:has-text('Cash'):has-text('৳3,000')");
+  // EMI on the card: this month's installment joins the due; the rest is held from the limit
+  await page.click(".qa[data-addemi]");await page.waitForSelector("#f-months");
+  await page.fill("#f-name","Phone");await page.fill("#f-amount","1000");await page.click("[data-v='3']");
+  assert.match(await page.textContent("#emiPrev"),/Total ৳3,000 .* 1 paid so far, ৳2,000 left/);
+  await page.click("#frm button[type=submit]");await page.waitForSelector(".item[data-emi]:has-text('Phone')");
+  await page.click(".item[data-acct]:has-text('City Visa')");
+  assert.equal(await page.locator(".stat:has-text('Due now') b").innerText(),"৳1,300");
+  assert.equal(await page.locator(".stat:has-text('Available') b").innerText(),"৳46,700");
+  // Home reminds about the card bill in its last 7 days
+  await page.click("nav button[data-tab=home]");
+  assert.match(await page.locator(".panel:has-text('Card bills coming up')").innerText(),/City Visa[\s\S]*pay in 3d[\s\S]*৳1,300/);
+  // deleting the transfer takes its fee with it; Undo brings both back
+  await page.click("[data-page=accounts]");await page.click("#transfers .item");await page.click("#delBtn");await page.click("#delBtn");
+  await page.waitForSelector(".toast.act:has-text('Transfer deleted')");
+  assert.equal((await docs(d=>d.id===tr.id||d.id===fee.id,0)).length,0);
+  await page.click(".toast.act button");
+  assert.equal((await docs(d=>d.id===tr.id||d.id===fee.id,2)).length,2);
+});
 test("signed out: agent is disabled",async()=>{
   await page.click("#acct");
   await page.waitForSelector("#acct:has-text('Sign in')");

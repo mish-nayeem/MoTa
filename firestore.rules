@@ -15,6 +15,33 @@ service cloud.firestore {
     function isText(d, k) {
       return !(k in d) || (d[k] is string && d[k].size() <= 500);
     }
+    // any sign (an account's opening amount; a card's is below zero when you owe on it)
+    function isMoney(v) {
+      return (v is int || v is float) && v > -100000000000 && v < 100000000000;
+    }
+    function isId(v) {
+      return v is string && v.size() > 0 && v.size() <= 128;
+    }
+    function isDay(d, k) {
+      return !(k in d) || (d[k] is int && d[k] >= 1 && d[k] <= 31);
+    }
+    // accounts (cash, mobile banking, bank, credit card, savings), transfers between them, and EMIs
+    function validMoneyParts(d) {
+      return (!('accountId' in d) || (d.type in ['earning', 'micro', 'macro', 'loanIn', 'loanOut'] && isId(d.accountId)))
+        && (!('transferId' in d) || (d.type == 'micro' && isId(d.transferId)))
+        && (d.type != 'account' || (d.kind in ['cash', 'mfs', 'bank', 'card', 'savings'] && d.name is string && d.name.size() > 0
+            && isMoney(d.opening) && !('amount' in d)))
+        && ((!('kind' in d) && !('opening' in d)) || d.type == 'account')
+        && (!('limit' in d) || (d.type == 'account' && d.kind == 'card' && isAmount(d.limit)))
+        && isDay(d, 'billDay') && isDay(d, 'dueDay')
+        && ((!('billDay' in d) && !('dueDay' in d)) || (d.type == 'account' && d.kind == 'card'))
+        && (!('maturity' in d) || (d.type == 'account' && d.kind == 'savings' && isDate(d.maturity)))
+        && (d.type != 'transfer' || ('from' in d && 'to' in d && isId(d.from) && isId(d.to) && d.from != d.to))
+        && ((!('from' in d) && !('to' in d)) || d.type == 'transfer')
+        && (!('cardId' in d) || (d.type == 'emi' && isId(d.cardId)))
+        && (d.type != 'emi' || ('months' in d && d.months is int && d.months >= 1 && d.months <= 600))
+        && (!('months' in d) || d.type == 'emi');
+    }
     // entries written by the agent carry an audit stamp that must name the writer
     function validAudit(d, uid) {
       return !('source' in d) || (d.source == 'ai_agent' && d.createdBy == uid
@@ -22,9 +49,10 @@ service cloud.firestore {
     }
     function validEntry(d, uid) {
       return d.keys().hasOnly(['type', 'createdAt', 'date', 'amount', 'desc', 'party', 'expr', 'returnDate',
-          'settled', 'name', 'members', 'items', 'projectId', 'repayments', 'source', 'operationId', 'createdBy'])
-        && d.type in ['earning', 'micro', 'macro', 'loanIn', 'loanOut', 'project']
-        && (d.type == 'project' || isAmount(d.amount))
+          'settled', 'name', 'members', 'items', 'projectId', 'repayments', 'source', 'operationId', 'createdBy',
+          'accountId', 'kind', 'opening', 'limit', 'billDay', 'dueDay', 'maturity', 'from', 'to', 'transferId', 'cardId', 'months'])
+        && d.type in ['earning', 'micro', 'macro', 'loanIn', 'loanOut', 'project', 'account', 'transfer', 'emi']
+        && (d.type in ['project', 'account'] || isAmount(d.amount))
         && (!('date' in d) || isDate(d.date))
         && (!('returnDate' in d) || isDate(d.returnDate))
         && (!('settled' in d) || d.settled is bool)
@@ -34,6 +62,7 @@ service cloud.firestore {
         && (!('items' in d) || (d.type == 'project' && d.items is list && d.items.size() <= 1000))
         && (!('members' in d) || (d.type == 'project' && d.members is list && d.members.size() <= 100))
         && (!('repayments' in d) || ((d.type == 'loanIn' || d.type == 'loanOut') && d.repayments is list && d.repayments.size() <= 500))
+        && validMoneyParts(d)
         && validAudit(d, uid);
     }
 

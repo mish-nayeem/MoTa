@@ -151,7 +151,7 @@ const dateChoices=today=>[{label:"Today",value:today},{label:"Yesterday",value:a
 const ask=(intent,field,extra)=>Object.assign({kind:"ask",field,question:Q[field],choices:[],intent},extra||{});
 
 const UNSUPPORTED_TEXT={
-  transfer:"MoTa doesn't keep account balances (cash, bKash, bank), so a transfer between your own accounts can't be recorded. A transfer isn't income or spending, so your totals don't change.",
+  transfer:"I can't add transfers yet. Open More → Transfer (or Cash out) to move money between your accounts. A transfer isn't income or spending, so your totals don't change; only a fee counts as spent.",
   task:"The Tasks tab isn't built yet, so costs can't be attached to tasks. You can add it as a project cost instead.",
   recurring:"MoTa has no scheduler, so it can't add recurring items automatically. Tell me each time it happens and I'll add it.",
   budget:"MoTa doesn't have budgets yet. I can show what you earned and spent in a period instead.",
@@ -169,7 +169,7 @@ function plan(intent,ctx){
   if(a==="unsupported"){
     const k=intent.unsupported_kind||"other";
     if(k==="account_balance"){const r=runQuery({query_kind:"money_left",period:"this_month"},ctx);
-      return{kind:"answer",text:"MoTa doesn't track account balances (cash, bKash, bank). Here's your money left this month instead.\n"+r.text,basis:r.basis}}
+      return{kind:"answer",text:"I can't read account balances yet. Open More → Accounts to see each balance and your net worth. Here's your money left this month instead.\n"+r.text,basis:r.basis}}
     return{kind:"answer",text:UNSUPPORTED_TEXT[k]||UNSUPPORTED_TEXT.other};
   }
   if(a==="query"){
@@ -187,7 +187,7 @@ function plan(intent,ctx){
   if(amount===null&&intent.amount!==null){const p=toPoisha(intent.amount);if(!isNaN(p)&&p>0&&p<MAX_POISHA&&amountMentioned(p,texts))amount=p}
   const date=intent.date&&ISO_RE.test(intent.date)&&ctx.confirmedDates&&ctx.confirmedDates.includes(intent.date)?intent.date:resolveDate(intent.date,texts,today);
   const warnings=[];
-  if(intent.account)warnings.push("Account \""+intent.account+"\" isn't tracked in MoTa, so it won't be saved. Add it to the description with Edit if you want it noted.");
+  if(intent.account)warnings.push("I can't pick an account yet, so \""+intent.account+"\" won't be linked and no balance changes. After saving, tap the entry and choose it under Paid from / Received in.");
   const base={action:a,amount,date,desc:intent.description||"",warnings};
 
   if(a==="add_earning"||a==="add_project_income"){

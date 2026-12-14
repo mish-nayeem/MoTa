@@ -146,8 +146,9 @@ No secrets go in this file. None are needed.
 ### Firestore rules
 
 Publish `firestore.rules` from this repo in the Firebase console (**Firestore → Rules**, paste, **Publish**). These rules replace the simple rules from the README. They still let you read and write only your own data, and they also check every entry on the server:
-- only known entry types
-- amounts must be above zero
+- only known entry types (earnings, expenses, loans, projects, accounts, transfers, EMIs)
+- amounts must be above zero (an account's opening balance can be any number)
+- a transfer must name two different accounts; only expenses, earnings and loans can name an account
 - dates must be valid
 - no unknown fields
 - the agent's audit stamp must name you
@@ -223,8 +224,8 @@ Every agent-made entry or item also stores `source: "ai_agent"`, `operationId` a
 
 ```bash
 npm install
-npm test                 # 57 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects
-npm run test:firebase    # 25 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
+npm test                 # 62 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects, accounts
+npm run test:firebase    # 27 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 
 The end-to-end test drives the real page in Chromium (phone size) against the real agent service and Firebase emulators. It uses scripted stand-ins for Ollama, Google's Gemini endpoint, reCAPTCHA and the App Check token exchange (the real Firebase 13.4.0 AI and App Check SDKs run in the page), so the tests check the app's handling of model answers, not the model's own accuracy. Use `npm run eval` for Ollama; for Gemini, try real messages in the app.
