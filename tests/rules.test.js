@@ -137,3 +137,71 @@ test("concurrent repayments can't push a loan below zero",async()=>{
   const l=(await col(db,"alice").doc("l1").get()).data();
   assert.equal(l.repayments.length,1);assert.equal(A.outstandingPoisha(l),30000);
 });
+test("budgets and monthly repeats pass the rules; malformed ones don't",async()=>{
+  const c=col(dbFor("alice"),"alice");
+  await assertSucceeds(c.doc("b1").set({type:"budget",name:"Food",amount:5000,createdAt:1}));
+  await assertSucceeds(c.doc("r1").set({type:"recurring",name:"House rent",amount:8000,entryType:"macro",day:1,date:"2027-01-01",done:[],accountId:"bk",createdAt:1}));
+  await assertSucceeds(c.doc("r1").update({done:["2027-01"]}));
+  await assertFails(c.doc("b2").set({type:"budget",name:"",amount:5000}));
+  await assertFails(c.doc("b3").set({type:"budget",name:"Food",amount:0}));
+  await assertFails(c.doc("r2").set({type:"recurring",name:"Rent",amount:8000,entryType:"loanOut",day:1,date:"2027-01-01"}));
+  await assertFails(c.doc("r3").set({type:"recurring",name:"Rent",amount:8000,entryType:"macro",day:32,date:"2027-01-01"}));
+  await assertFails(c.doc("r4").set({type:"recurring",name:"Rent",amount:8000,entryType:"macro",day:1}),"needs its first date");
+  await assertFails(c.doc("x1").set({type:"macro",date:"2027-01-01",amount:10,desc:"",day:1}),"day is only for repeats");
+  await assertFails(c.doc("x2").set({type:"micro",date:"2027-01-01",amount:10,desc:"",done:[]}),"done is only for repeats");
+  await assertFails(c.doc("r1").update({type:"budget"}),"a repeat can't turn into something else");
+});
+test("agent writes for several entries, many at once and a repeat's month pass the rules",async()=>{
+  const db=dbFor("alice"),c=col(db,"alice"),ad=adapter(db,"alice");
+  await c.doc("bk").set({type:"account",kind:"mfs",name:"bKash",opening:5000,createdAt:1});
+  await c.doc("m1").set({type:"micro",date:"2026-12-12",amount:120,desc:"Lunch",expr:"120",accountId:"bk",createdAt:1});
+  await c.doc("m2").set({type:"micro",date:"2026-12-12",amount:40,desc:"Rickshaw",expr:"40",createdAt:1});
+  const ents=async()=>(await c.get()).docs.map(d=>Object.assign({id:d.id},d.data()));
+  const ctx=async t=>({entries:await ents(),today:"2026-12-13",texts:t});
+  const I=o=>A.validateIntent(A.blankIntent(o)).intent;
+  const save=async(r,opId)=>{assert.equal(r.kind,"preview",JSON.stringify(r));const op=A.draftToOp(r.draft,{uid:"alice",opId:opId||A.newOperationId(),now:1});
+    assert.equal((await A.commitOp(op,ad)).status,"saved");return op};
+  // several at once
+  const batch=await save(A.plan(I({action:"add_many",date:"today",items:[{action:"add_expense",amount:60,description:"Cha",expense_kind:"micro",account:"bKash"},
+    {action:"add_loan_given",amount:1000,person:"Rahim"}]}),await ctx(["aj cha 60 bKash theke, Rahim ke 1000 dhar"])));
+  assert.equal(batch.steps.length,2);
+  // yesterday's micro → macro (new ids, old ones deleted)
+  await save(A.plan(I({action:"bulk_edit",target_type:"expense",target_date:"yesterday",expense_kind:"macro"}),await ctx(["gotokal er sob micro ke macro koro"])));
+  let all=await ents();
+  assert.deepEqual(all.filter(e=>e.date==="2026-12-12").map(e=>e.type),["macro","macro"]);
+  assert.ok(!all.some(e=>e.id==="m1"||e.id==="m2"));
+  // a budget and a repeat, then that repeat's month added from Home
+  await save(A.plan(I({action:"set_budget",category:"Food",amount:3000}),await ctx(["food e 3000 budget"])));
+  await save(A.plan(I({action:"add_recurring",description:"Wi-Fi",amount:1000,recurring_type:"expense",expense_kind:"macro",day:13,account:"bKash"}),await ctx(["proti mash er 13 tarikh e wifi 1000 bKash theke"])));
+  all=await ents();
+  const rec=all.find(e=>e.type==="recurring"),due=A.recurringDue(all,"2026-12-13");
+  assert.equal(due.length,1,"due today");
+  const x=A.recurringDraft(rec,due[0].month,{entries:all,today:"2026-12-13"});
+  await save(x,x.opId);
+  all=await ents();
+  assert.equal(all.find(e=>e.id===x.opId).type,"macro");assert.deepEqual(all.find(e=>e.id===rec.id).done,["2026-12"]);
+  // then delete what's left of yesterday
+  await save(A.plan(I({action:"bulk_delete",target_type:"expense",target_date:"yesterday"}),await ctx(["gotokal er sob khoroch delete koro"])));
+  assert.ok(!(await ents()).some(e=>e.date==="2026-12-12"));
+});
+test("a kind of spending, a repeat that adds itself and a repayment into a wallet pass the rules",async()=>{
+  const db=dbFor("alice"),c=col(db,"alice"),ad=adapter(db,"alice");
+  await assertSucceeds(c.doc("k1").set({type:"macro",date:"2027-01-01",amount:3000,desc:"Bashundhara",cat:"Shopping",createdAt:1}));
+  await assertSucceeds(c.doc("k1").update({cat:"Fun"}));
+  await assertFails(c.doc("k2").set({type:"earning",date:"2027-01-01",amount:10,desc:"",cat:"Fun"}),"only expenses have a kind of spending");
+  await assertFails(c.doc("k3").set({type:"micro",date:"2027-01-01",amount:10,desc:"",cat:""}),"not empty");
+  await assertFails(c.doc("k4").set({type:"micro",date:"2027-01-01",amount:10,desc:"",cat:5}));
+  await assertSucceeds(c.doc("a1").set({type:"recurring",name:"Netflix",amount:1100,entryType:"micro",day:5,date:"2027-01-05",done:[],auto:true,createdAt:1}));
+  await assertSucceeds(c.doc("a1").update({auto:false}));
+  await assertFails(c.doc("a2").set({type:"recurring",name:"Netflix",amount:1100,entryType:"micro",day:5,date:"2027-01-05",auto:"yes"}));
+  await assertFails(c.doc("a3").set({type:"micro",date:"2027-01-01",amount:10,desc:"",auto:true}),"auto is only for repeats");
+  // the agent's repayment back into bKash
+  await c.doc("bk").set({type:"account",kind:"mfs",name:"bKash",opening:5000,createdAt:1});
+  await c.doc("l1").set({type:"loanOut",date:"2026-12-01",amount:500,party:"Rahul",accountId:"bk",returnDate:"",settled:false,createdAt:1});
+  const ents=(await c.get()).docs.map(d=>Object.assign({id:d.id},d.data()));
+  const r=A.plan(A.validateIntent(A.blankIntent({action:"loan_repayment",person:"Rahul",loan_direction:"given",date:"today"})).intent,{entries:ents,today:"2026-12-14",texts:["Rahul taka ferot dise aj"]});
+  assert.equal(r.kind,"preview",JSON.stringify(r));
+  assert.equal((await A.commitOp(A.draftToOp(r.draft,{uid:"alice",opId:A.newOperationId(),now:1}),ad)).status,"saved");
+  const l=(await c.doc("l1").get()).data();
+  assert.equal(l.settled,true);assert.equal(l.repayments[0].accountId,"bk");
+});

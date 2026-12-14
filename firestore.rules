@@ -27,7 +27,7 @@ service cloud.firestore {
     }
     // accounts (cash, mobile banking, bank, credit card, savings), transfers between them, and EMIs
     function validMoneyParts(d) {
-      return (!('accountId' in d) || (d.type in ['earning', 'micro', 'macro', 'loanIn', 'loanOut'] && isId(d.accountId)))
+      return (!('accountId' in d) || (d.type in ['earning', 'micro', 'macro', 'loanIn', 'loanOut', 'recurring'] && isId(d.accountId)))
         && (!('transferId' in d) || (d.type == 'micro' && isId(d.transferId)))
         && (d.type != 'account' || (d.kind in ['cash', 'mfs', 'bank', 'card', 'savings'] && d.name is string && d.name.size() > 0
             && isMoney(d.opening) && !('amount' in d)))
@@ -42,6 +42,20 @@ service cloud.firestore {
         && (d.type != 'emi' || ('months' in d && d.months is int && d.months >= 1 && d.months <= 600))
         && (!('months' in d) || d.type == 'emi');
     }
+    // a monthly budget (a name and an amount), and money that repeats every month (rent, Wi-Fi, salary):
+    // it becomes a micro, macro or earning entry on its day; `done` lists the months already added or skipped;
+    // `auto` makes the app add it by itself when it opens on or after that day
+    function validPlans(d) {
+      return (d.type != 'budget' || (d.name is string && d.name.size() > 0 && d.name.size() <= 60))
+        && (d.type != 'recurring' || (d.name is string && d.name.size() > 0 && d.entryType in ['micro', 'macro', 'earning']
+            && d.day is int && d.day >= 1 && d.day <= 31 && d.date is string && d.date.size() == 10))
+        && (!('entryType' in d) || d.type == 'recurring')
+        && (!('day' in d) || d.type == 'recurring')
+        && (!('done' in d) || (d.type == 'recurring' && d.done is list && d.done.size() <= 600))
+        && (!('auto' in d) || (d.type == 'recurring' && d.auto is bool))
+        // an expense's kind of spending (Food, Shopping…), when the user named it or the agent remembered it
+        && (!('cat' in d) || (d.type in ['micro', 'macro'] && d.cat is string && d.cat.size() > 0 && d.cat.size() <= 40));
+    }
     // entries written by the agent carry an audit stamp that must name the writer
     function validAudit(d, uid) {
       return !('source' in d) || (d.source == 'ai_agent' && d.createdBy == uid
@@ -51,8 +65,8 @@ service cloud.firestore {
       return d.keys().hasOnly(['type', 'createdAt', 'date', 'amount', 'desc', 'party', 'expr', 'returnDate',
           'settled', 'name', 'members', 'items', 'projectId', 'repayments', 'source', 'operationId', 'createdBy',
           'accountId', 'kind', 'opening', 'limit', 'billDay', 'dueDay', 'maturity', 'from', 'to', 'transferId', 'cardId', 'months',
-          'split', 'payments'])
-        && d.type in ['earning', 'micro', 'macro', 'loanIn', 'loanOut', 'project', 'account', 'transfer', 'emi']
+          'split', 'payments', 'day', 'entryType', 'done', 'auto', 'cat'])
+        && d.type in ['earning', 'micro', 'macro', 'loanIn', 'loanOut', 'project', 'account', 'transfer', 'emi', 'budget', 'recurring']
         && (d.type in ['project', 'account'] || isAmount(d.amount))
         && (!('date' in d) || isDate(d.date))
         && (!('returnDate' in d) || isDate(d.returnDate))
@@ -67,6 +81,7 @@ service cloud.firestore {
         && (!('split' in d) || (d.type == 'project' && d.split == 'meals'))
         && (!('payments' in d) || (d.type == 'project' && d.payments is list && d.payments.size() <= 1000))
         && validMoneyParts(d)
+        && validPlans(d)
         && validAudit(d, uid);
     }
 
