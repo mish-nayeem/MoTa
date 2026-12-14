@@ -15,8 +15,12 @@ A personal money management app. Single file, no build step.
   3. **Settle up**: the project shows the fewest payments that make everyone even ("Jinan pays Nayeem ৳1,970"), plus each person's share, what they paid and what they get back or owe.
   4. **Add income** (optional): link an earning to the project (from the project, or the *Project* box on the earning form) to see the profit after costs.
   Project costs are kept out of your monthly *Spent*.
+- **Split bill** (More → *Split with others*) – projects work like Splitwise for a trip with friends or a bachelor mess:
+  - **Mark paid** under *Settle up* records that payment; the list then shows only what's still owed, and **Undo** takes it back. *+ Record payment* saves part of a payment, like ৳500 of ৳1,200. Tap a payment to change or delete it
+  - **Mess & meals**: pick *By meals (mess)* and write each person's meals (`Rafi 30, Sabbir 26.5, Nayeem 28`), or count them with **+ / −** on the project page. Bazar is shared by meals: the **meal rate** is bazar ÷ all meals. Rent, gas, a maid or the internet bill can be shared **Equally** (chosen for you when you pick those categories)
+- **Backup & export** (More) – **Excel (CSV)** of every entry (History also has an *Excel (CSV)* button for the rows on screen), the PDF statement, a **backup file** (.json) to download or share, **Restore from a file** (shows what will be added or updated first and never deletes anything), and **Save to Google Drive** into a *MoTa backups* folder. Drive needs one setup step, below
 - **History** – Home → *Full history*: every earning, expense, loan, repayment and project in one statement table, grouped by month, for all time, one month or a custom date range, filtered by type. **Download PDF** opens the print dialog: choose *Save as PDF* (on iPhone: Print → Share → Save to Files)
-- **More** (bottom bar) – a grid of everything else, by section, with search and ✕ to close: Accounts, Move money (Transfer, Cash out, Pay card bill, EMI), History & PDF, Projects, the agent, Theme. *Paste SMS* and *Tasks* are marked *Soon*
+- **More** (bottom bar) – a grid of everything else, by section, with search and ✕ to close: Accounts, Move money (Transfer, Cash out, Pay card bill, EMI), Split with others (Split bill, Mess & meals, Projects), History & PDF, Backup & export, the agent, Theme. *Paste SMS* and *Tasks* are marked *Soon*
 - **Accounts** – Cash, Mobile banking (bKash, Nagad, Rocket, Upay), Bank, Credit card and Savings/FDR/DPS, with **Net worth** (accounts + savings − card dues − EMI still to pay + money owed to you − money you owe)
   - Add an account with its balance today. Then pick it in *Received in* / *Paid from* when you add an earning, expense or loan, and its balance follows. If a balance is ever off, edit the account and type the real one
   - **Transfer** moves money between your accounts. It isn't income or spending, so totals don't change. A fee (chips for 1.85% / 1.5%, or type it) is added to Spent as *Transaction fee*. *Cash out* and *Pay card bill* are transfers with the accounts filled in
@@ -26,6 +30,7 @@ A personal money management app. Single file, no build step.
 - **Tasks** – placeholder, coming soon (in More)
 - **Edit & delete** – every entry has a pencil: tap the row to change it and *Save changes*, or *Delete* (tap twice to confirm). After a delete, **Undo** in the message at the bottom brings it back for a few seconds. Project costs work the same; a whole project is deleted from its *Edit* button
 - **Agent** – add entries and ask questions in Bangla, Banglish or English using free AI (Gemini via Firebase, or a local Ollama model). Always shows a preview before saving. Setup: [AGENT.md](AGENT.md)
+  - **Voice**: tap the mic and say it, like "আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো" or "spent 120 on tea today". The button left of the box switches between **বাং** (Bangla) and **EN** (English). The words appear in the box as you speak and are sent when you stop; the preview still waits for *Confirm*. Voice typing uses the browser's speech recognition: Chrome on Android or desktop and Safari on iPhone, with internet. The first time, allow the microphone
 
 ## Look & install as an app
 Two themes; switch with the round half-filled button at the top right (remembered on that device):
@@ -58,7 +63,8 @@ Google sign-in needs the page served over http(s), so opening `index.html` as a 
 - Authentication → Settings → Authorized domains → add `mish-nayeem.github.io` (`localhost` is allowed by default)
 - Firestore Database → create it, then open **Rules**, paste the contents of [`firestore.rules`](firestore.rules) and **Publish**.
   The rules let each person read and write only their own entries and check every entry's shape on the server.
-  **When the app is updated, publish the rules again.** For example, accounts, transfers and EMIs only save once the rules that know them are published; until then saving one shows "The database refused this".
+  **When the app is updated, publish the rules again.** For example, accounts, transfers and EMIs, and a mess project or a *Mark paid* payment, only save once the rules that know them are published; until then saving one shows "The database refused this".
+- **Save to Google Drive** needs the Google Drive API turned on once for this Firebase project: open https://console.cloud.google.com/apis/library/drive.googleapis.com?project=money-ledger-fdda7 and click **Enable**. MoTa asks only for the `drive.file` permission, so it can see just the files it made itself (the *MoTa backups* folder), not the rest of your Drive. Until the API is on, the Drive row says so; downloading or sharing the backup file works without it
 
 ### Run locally
 `python3 -m http.server 8000`, then open http://localhost:8000

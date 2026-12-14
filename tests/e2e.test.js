@@ -434,8 +434,23 @@ test("projects: guide, split preview, tap-to-fill costs, settle up, linked incom
   await addCost("Food","Lunch","500+100","Babu");
   await addCost("Equipment","Light","200","Dulal",true);
   assert.equal(await page.locator(".nextstep").count(),0);
-  assert.deepEqual((await page.locator(".settle .sr").allInnerTexts()).map(flat),["Chhoto pays Babu ৳300","Asha pays Dulal ৳200"]);
+  assert.deepEqual((await page.locator(".settle .sr").allInnerTexts()).map(flat),["Chhoto pays Babu ৳300 Mark paid","Asha pays Dulal ৳200 Mark paid"]);
   assert.match(flat(await page.locator(".prow:has-text('Dulal')").innerText()),/Dulal not sharing Share ৳0 \(0%\) · paid ৳200 gets ৳200/);
+  // Mark paid keeps the payment and takes it off the list; Undo puts it back
+  await page.click(".settle .sr:has-text('Chhoto') [data-paid]");
+  await page.waitForSelector(".toast.act:has-text('Marked paid: Chhoto → Babu ৳300')");
+  await page.waitForFunction(()=>document.querySelectorAll(".settle .sr").length===1);
+  assert.match(flat(await page.locator(".psec:has(h2:has-text('Payments')) .item").innerText()),/Chhoto paid Babu ৳300/);
+  assert.match(flat(await page.locator(".prow:has-text('Chhoto')").innerText()),/paid back ৳300 even/);
+  await page.click(".toast.act button");
+  await page.waitForFunction(()=>document.querySelectorAll(".settle .sr").length===2);
+  // part of a payment, from the form: Asha pays Dulal ৳150 of ৳200
+  await page.click("[data-addpay]");await page.waitForSelector("#f-from");
+  assert.equal(await page.inputValue("#f-from"),"Chhoto");assert.equal(await page.inputValue("#f-to"),"Babu");
+  await page.selectOption("#f-from","Asha");await page.selectOption("#f-to","Asha");await page.fill("#f-amount","150");
+  await page.click("#frm button[type=submit]");assert.equal(await page.textContent("#ferr"),"Pick two different people.");
+  await page.selectOption("#f-to","Dulal");await page.click("#frm button[type=submit]");
+  await page.waitForFunction(()=>[...document.querySelectorAll(".settle .sr")].some(r=>r.innerText.replace(/\s+/g," ").startsWith("Asha pays Dulal ৳50 ")));
   const proj=(await firestoreDocs(uid)).find(d=>d.f.name&&d.f.name.stringValue==="Rooftop shoot");
   await page.click("[data-addinc]");await page.waitForSelector("#f-projectId");
   assert.equal(await page.inputValue("#f-projectId"),proj.id);
@@ -445,6 +460,46 @@ test("projects: guide, split preview, tap-to-fill costs, settle up, linked incom
   assert.equal(await page.locator(".stat:has-text('Profit') b").innerText(),"৳800");
   let e;for(let i=0;i<50&&!e;i++){e=(await firestoreDocs(uid)).find(d=>d.f.desc&&d.f.desc.stringValue==="Shoot fee");if(!e)await page.waitForTimeout(100)}
   assert.equal(e.f.projectId.stringValue,proj.id);
+});
+test("mess: split by meals with the meal rate, rent shared equally, a meal counter and settle up",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  const flat=s=>s.replace(/\s+/g," ").trim();
+  await page.click("nav button[data-tab=more]");await page.click("[data-more='split:meals']");await page.waitForSelector("#f-members");
+  assert.equal(await page.getAttribute("[data-split=meals]","aria-pressed"),"true");
+  assert.equal(await page.textContent("label[for=f-members]"),"People and their meals");
+  await page.fill("#f-name","Basa December");await page.fill("#f-members","Rafi 30, Sabbir 20, Nayeem 49");
+  assert.equal(await page.textContent("#splitPrev"),"By meals: Rafi 30 · Sabbir 20 · Nayeem 49 (99 meals)");
+  await page.click("#frm button[type=submit]");await page.waitForSelector(".meals .mr");
+  assert.equal(await page.getAttribute("nav button[aria-current=page]","data-tab"),"project");
+  // one more meal for Nayeem
+  await page.click(".meals .mr:has-text('Nayeem') [data-d='1']");
+  await page.waitForSelector(".meals .mr:has-text('Nayeem') b:text-is('50')");
+  // bazar is shared by meals; picking Rent switches that cost to "Equally"
+  const addCost=async(cat,amt,who,even)=>{
+    await page.click(".psec [data-addcost]");await page.waitForSelector("#f-cat");
+    await page.click(`.qchips .chip[data-fill=f-cat]:text-is("${cat}")`);
+    assert.equal(await page.getAttribute(`[data-even="${even?1:0}"]`,"aria-pressed"),"true");
+    await page.fill("#f-amount",amt);await page.click(`.qchips .chip[data-fill=f-paid]:text-is("${who}")`);
+    await page.click("#frm button[type=submit]");await page.waitForSelector("#frm",{state:"detached"});
+  };
+  await addCost("Bazar","5000","Rafi",false);
+  await addCost("Bazar","3000","Nayeem",false);
+  await addCost("Rent","9000","Nayeem",true);
+  await page.waitForSelector(".item.cost:has-text('shared equally')");
+  assert.equal(flat(await page.locator(".stat:has-text('Meal rate')").innerText()),"Meal rate ৳80 per meal · ৳8,000 ÷ 100 meals");
+  assert.equal(flat(await page.locator(".stat:has-text('Fixed costs')").innerText()),"Fixed costs ৳9,000 ৳3,000 each, shared equally");
+  assert.match(flat(await page.locator(".prow:has-text('Rafi')").innerText()),/Share ৳5,400 \(30 meals\) · paid ৳5,000 owes ৳400/);
+  assert.deepEqual((await page.locator(".settle .sr").allInnerTexts()).map(flat),["Sabbir pays Nayeem ৳4,600 Mark paid","Rafi pays Nayeem ৳400 Mark paid"]);
+  const doc=(await firestoreDocs(uid)).find(d=>d.f.name&&d.f.name.stringValue==="Basa December");
+  assert.equal(doc.f.split.stringValue,"meals");
+  assert.equal(doc.f.members.arrayValue.values[2].mapValue.fields.meals.integerValue,"50");
+  assert.equal(doc.f.items.arrayValue.values[2].mapValue.fields.even.booleanValue,true);
+  // the edit form shows the meals back in the box
+  await page.click("[data-editproj]");await page.waitForSelector("#f-members");
+  assert.equal(await page.inputValue("#f-members"),"Rafi 30, Sabbir 20, Nayeem 50");
+  await page.click("[data-close]");await page.waitForSelector("#frm",{state:"detached"});
+  // back to the shoot, where the next test carries on
+  await page.click("[data-back]");await page.click(".item[data-open]:has-text('Rooftop shoot')");await page.waitForSelector(".item.cost:has-text('Light')");
 });
 test("edit and delete: rows show a pencil, delete can be undone, loan repayments can be removed and added",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
@@ -502,7 +557,7 @@ test("more: menu sheet; accounts, card spending, cash out with a fee, EMI, card 
   const amt=f=>Number(f.integerValue??f.doubleValue);
   // the More sheet: a grid of sections, search, and ✕ to close
   await page.click("nav button[data-tab=more]");await page.waitForSelector(".sheet.more");
-  assert.deepEqual(await page.locator(".mgrp h2").allInnerTexts(),["Accounts","Move money","More in MoTa"]);
+  assert.deepEqual(await page.locator(".mgrp h2").allInnerTexts(),["Accounts","Move money","Split with others","More in MoTa"]);
   await page.fill("#mq","nagad");
   assert.deepEqual(await page.locator(".mt:visible").allInnerTexts(),["Mobile banking","Cash out"]);
   await page.click(".sheet.more [data-close]");await page.waitForSelector(".sheet.more",{state:"detached"});

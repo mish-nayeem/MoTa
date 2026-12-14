@@ -50,3 +50,43 @@ test("parseMembers and describeSplit explain the split in plain words",()=>{
   assert.equal(PJ.describeSplit(PJ.parseMembers("A 70, B 50")).ok,false);
   assert.match(PJ.describeSplit([]).text,/No one yet/);
 });
+
+const MESS={split:"meals",members:[{name:"Rafi",meals:30},{name:"Sabbir",meals:20},{name:"Nayeem",meals:50}],
+  items:[{cat:"Bazar",label:"Bazar",amount:5000,paidBy:"Rafi"},{cat:"Bazar",label:"Bazar",amount:3000,paidBy:"Nayeem"},
+    {cat:"Rent",label:"Rent",amount:9000,paidBy:"Nayeem",even:true}]};
+test("mess: bazar is shared by meals (the meal rate), rent equally",()=>{
+  const c=PJ.calc(MESS);
+  assert.equal(c.mode,"meals");assert.equal(c.pctOk,true);
+  assert.deepEqual([c.total,c.totalMeals,c.mealRate,c.evenEach],[17000,100,80,3000]);
+  assert.deepEqual(c.rows.map(r=>[r.name,r.meals,r.share,r.paid,r.bal]),
+    [["Rafi",30,5400,5000,-400],["Sabbir",20,4600,0,-4600],["Nayeem",50,7000,12000,5000]]);
+  // shares always add up to the total, to the poisha
+  const odd=PJ.calc({split:"meals",members:[{name:"A",meals:1},{name:"B",meals:1},{name:"C",meals:1}],items:[{amount:100,paidBy:"A"},{amount:0.01,paidBy:"B",even:true}]});
+  assert.equal(odd.rows.reduce((s,r)=>s+r.shareP,0),odd.totalP);
+});
+test("mess: no meals written yet can't share the bazar; fixed costs still split",()=>{
+  const none=PJ.calc({split:"meals",members:[{name:"A",meals:0},{name:"B"}],items:[{amount:300,paidBy:"A"}]});
+  assert.equal(none.pctOk,false);assert.deepEqual(none.rows.map(r=>r.share),[0,0]);
+  const fixed=PJ.calc({split:"meals",members:[{name:"A"},{name:"B"}],items:[{amount:300,paidBy:"A",even:true}]});
+  assert.equal(fixed.pctOk,true);assert.deepEqual(fixed.rows.map(r=>r.bal),[150,-150]);
+});
+test("payments already made move the balances, and settle up only lists what's left",()=>{
+  const c=PJ.calc(Object.assign({},MESS,{payments:[{from:"Sabbir",to:"Nayeem",amount:1000,date:"2026-12-10"},{from:"x",to:"x",amount:5},{from:"Rafi",to:"Nayeem",amount:0}]}));
+  assert.deepEqual(c.rows.map(r=>[r.name,r.sent,r.got,r.bal]),[["Rafi",0,0,-400],["Sabbir",1000,0,-3600],["Nayeem",0,1000,4000]]);
+  assert.equal(c.paidOut,1000);
+  assert.deepEqual(PJ.settle(c.rows).map(t=>[t.from,t.to,t.amount]),[["Sabbir","Nayeem",3600],["Rafi","Nayeem",400]]);
+  // paying everything that settle up asks for leaves everyone even
+  const pays=PJ.settle(c.rows).map(t=>({from:t.from,to:t.to,amount:t.amount}));
+  const done=PJ.calc(Object.assign({},MESS,{payments:[{from:"Sabbir",to:"Nayeem",amount:1000},...pays]}));
+  assert.ok(done.rows.every(r=>r.balP===0));assert.deepEqual(PJ.settle(done.rows),[]);
+  // works the same for an equal or % split
+  const eq=PJ.calc({members:[{name:"A",pct:null},{name:"B",pct:null}],items:[{amount:100,paidBy:"A"}],payments:[{from:"b",to:"A",amount:50}]});
+  assert.deepEqual(eq.rows.map(r=>r.bal),[0,0]);
+});
+test("mess: the members box reads meals, and the preview explains them",()=>{
+  assert.deepEqual(PJ.parseMembers("Rafi 30, Sabbir 26.5, Nayeem","meals"),[{name:"Rafi",meals:30},{name:"Sabbir",meals:26.5},{name:"Nayeem",meals:0}]);
+  assert.equal(PJ.membersText(MESS),"Rafi 30, Sabbir 20, Nayeem 50");
+  assert.equal(PJ.membersText({members:[{name:"A",pct:10},{name:"B",pct:null}]}),"A 10, B");
+  assert.equal(PJ.describeSplit(PJ.parseMembers("Rafi 30, Sabbir 26.5","meals"),"meals").text,"By meals: Rafi 30 · Sabbir 26.5 (56.5 meals)");
+  assert.match(PJ.describeSplit(PJ.parseMembers("Rafi, Sabbir","meals"),"meals").text,/^By meals: Rafi · Sabbir\. Write each person's meals/);
+});

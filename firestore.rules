@@ -50,7 +50,8 @@ service cloud.firestore {
     function validEntry(d, uid) {
       return d.keys().hasOnly(['type', 'createdAt', 'date', 'amount', 'desc', 'party', 'expr', 'returnDate',
           'settled', 'name', 'members', 'items', 'projectId', 'repayments', 'source', 'operationId', 'createdBy',
-          'accountId', 'kind', 'opening', 'limit', 'billDay', 'dueDay', 'maturity', 'from', 'to', 'transferId', 'cardId', 'months'])
+          'accountId', 'kind', 'opening', 'limit', 'billDay', 'dueDay', 'maturity', 'from', 'to', 'transferId', 'cardId', 'months',
+          'split', 'payments'])
         && d.type in ['earning', 'micro', 'macro', 'loanIn', 'loanOut', 'project', 'account', 'transfer', 'emi']
         && (d.type in ['project', 'account'] || isAmount(d.amount))
         && (!('date' in d) || isDate(d.date))
@@ -62,6 +63,9 @@ service cloud.firestore {
         && (!('items' in d) || (d.type == 'project' && d.items is list && d.items.size() <= 1000))
         && (!('members' in d) || (d.type == 'project' && d.members is list && d.members.size() <= 100))
         && (!('repayments' in d) || ((d.type == 'loanIn' || d.type == 'loanOut') && d.repayments is list && d.repayments.size() <= 500))
+        // a project can be a mess (costs shared by meals) and keep the settle-up payments already made
+        && (!('split' in d) || (d.type == 'project' && d.split == 'meals'))
+        && (!('payments' in d) || (d.type == 'project' && d.payments is list && d.payments.size() <= 1000))
         && validMoneyParts(d)
         && validAudit(d, uid);
     }
