@@ -15,7 +15,11 @@ A personal money management app. Single file, no build step.
 - **Agent** – add entries and ask questions in Bangla, Banglish or English using free AI (Gemini via Firebase, or a local Ollama model). Always shows a preview before saving. Setup: [AGENT.md](AGENT.md)
 
 ## Look & install as an app
-Dark olive & sage theme with raised icon buttons, a floating bottom bar and 6-month trend lines on Home. Fonts: Outfit (Latin), Hind Siliguri (Bangla), Kalam (logo).
+Two themes; switch with the round half-filled button at the top right (remembered on that device):
+- **Olive** (default): dark olive & sage with raised icon buttons, a floating bottom bar and 6-month trend lines on Home
+- **Glass**: white & sky-blue liquid glass, with frosted cards, a glass bottom bar and sky-blue glass buttons
+
+Fonts: Outfit (Latin), Hind Siliguri (Bangla), Kalam (logo). The History PDF looks the same in either theme.
 
 MoTa has a web app manifest and icons (`manifest.webmanifest`, `icons/`), so it opens full screen like an app:
 - **Android (Chrome):** open the site → ⋮ menu → **Install app** / **Add to Home screen**

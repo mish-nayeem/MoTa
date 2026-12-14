@@ -343,6 +343,24 @@ test("home: quick actions open the right forms; trend cards describe the last 6 
   assert.match(labels[1],/^Spent, last 6 months:/);
   assert.equal(await page.getAttribute("link[rel=manifest]","href"),"manifest.webmanifest");
 });
+test("theme: switches between Olive and Glass and is remembered after reload",async()=>{
+  const look=()=>page.evaluate(()=>({theme:document.documentElement.getAttribute("data-theme"),meta:document.querySelector("meta[name=theme-color]").content,
+    scheme:getComputedStyle(document.documentElement).colorScheme,bg:getComputedStyle(document.querySelector(".btn")).backgroundImage,
+    label:document.querySelector("#themeBtn").getAttribute("aria-label")}));
+  const olive=await look();
+  assert.equal(olive.theme,null);assert.equal(olive.scheme,"dark");assert.equal(olive.label,"Theme: Olive. Switch to Glass");
+  await page.click("#themeBtn");
+  await page.waitForSelector(".toast:has-text('Glass theme')");
+  const glass=await look();
+  assert.deepEqual([glass.theme,glass.meta,glass.scheme,glass.label],["glass","#EEF1F5","light","Theme: Glass. Switch to Olive"]);
+  assert.match(glass.bg,/linear-gradient/);
+  await page.reload();await page.waitForSelector(".hero");
+  assert.equal((await look()).theme,"glass");
+  await page.click("#themeBtn");
+  assert.deepEqual(await look(),olive);
+  await page.reload();await page.waitForSelector(".hero");
+  assert.equal((await look()).theme,null);
+});
 test("signed out: agent is disabled",async()=>{
   await page.click("#acct");
   await page.waitForSelector("#acct:has-text('Sign in')");
