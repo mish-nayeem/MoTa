@@ -2,6 +2,8 @@
 
 A personal money management app. Single file, no build step.
 
+**Live:** https://mish-nayeem.github.io/MoTa/
+
 ## Features
 - **Home** – monthly earning, spending, money left, loan totals, upcoming loan returns
 - **Earning** – date, amount, description, person/company
