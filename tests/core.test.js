@@ -126,7 +126,7 @@ test("plan: unsupported requests explain instead of acting",()=>{
     const r=A.plan(I({action:"unsupported",unsupported_kind:k}),ctx([],["x"]));
     assert.equal(r.kind,"answer");assert.ok(r.text.length>20);
   }
-  assert.match(A.plan(I({action:"unsupported",unsupported_kind:"bulk"}),ctx([],["sob delete koro"])).text,/won't change or delete everything/);
+  assert.match(A.plan(I({action:"unsupported",unsupported_kind:"bulk"}),ctx([],["sob delete koro"])).text,/won't change everything at once\. .*"sob data delete koro"/);
   assert.equal(A.validateIntent(blank({action:"unsupported",unsupported_kind:"budget"})).ok,false,"budgets are an action now");
   assert.equal(A.validateIntent(blank({action:"unsupported",unsupported_kind:"transfer"})).ok,false,"transfers are an action now");
 });

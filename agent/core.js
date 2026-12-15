@@ -77,7 +77,7 @@ const QUERY_KINDS=["summary","money_left","loans","project_profit","balances","e
   "how_counted","forecast","person","trend","income_sources","duplicates","regulars","by_account","reminder_text","month_report","can_afford","last_time","spending_pattern","save_tips"];
 // pages the agent can open ("expense page khulo", "bKash er page dekhao")
 const PAGES=["home","earning","expense","loan","project","mess","accounts","history"];
-const TARGET_KINDS=["earning","expense","loan","project_cost","transfer","emi","account","project","budget","recurring"];
+const TARGET_KINDS=["earning","expense","loan","project_cost","transfer","emi","account","project","budget","recurring","all"];
 // what one line of a message with several entries can be ("lunch 120, rickshaw 40, Rahim ke 1000 dhar")
 const ITEM_ACTIONS=["add_expense","add_earning","add_loan_given","add_loan_taken","loan_repayment","add_project_cost","add_project_income","add_transfer"];
 const MAX_ITEMS=20;
@@ -275,7 +275,7 @@ const ask=(intent,field,extra)=>Object.assign({kind:"ask",field,question:Q[field
 const UNSUPPORTED_TEXT={
   task:"The Tasks tab isn't built yet, so costs can't be attached to tasks. You can add it as a project cost instead.",
   receivable:"Say it like \"Karim er kach theke 2000 pai\" (Karim owes you) or \"Karim amar kache 2000 pabe\" (you owe Karim), and I'll add it as a loan.",
-  bulk:"I won't change or delete everything at once. Tell me which ones, like \"gotokal er sob khoroch delete koro\" or \"ei mash er sob Uber\", and I'll show them before anything changes.",
+  bulk:"I won't change everything at once. Tell me which ones, like \"ei mash er sob Uber bKash theke\". Deleting works for anything: \"gotokal er sob khoroch delete koro\", \"sob loan delete koro\" or even \"sob data delete koro\", and I'll show it before anything changes.",
   other:"I can't do that. Say \"help\" to see what I can do."
 };
 /* ---------- everything the agent can do, for the "What I can do" list on the Agent page ----------
@@ -292,7 +292,7 @@ const ABILITIES=[
     {t:"From an SMS",d:"Paste a bKash, Nagad, Rocket, bank or card SMS and Send. It's read on your phone, never sent to the AI.",ex:[],paste:true,do:[]}]},
   {group:"Change, delete and undo",key:"change",items:[
     {t:"Change or delete one entry",d:"Say a word from it, a date or the amount. If more than one fits, it asks which.",ex:["gotokal er lunch 250 na, 200 hobe","Rahim er loan ta delete koro"],do:["edit_entry","delete_entry"]},
-    {t:"Change or delete many",d:"Up to 100 at once, by a period, a date, an amount or a word. Projects too. Undo brings them back.",ex:["ajker sob micro ke macro koro","ei mash er sob project delete koro"],do:["bulk_edit","bulk_delete"]},
+    {t:"Change or delete many",d:"Change up to 100 at once, by a period, a date, an amount or a word. Delete any of them, all of one kind (expenses, loans, projects, a project's costs, accounts, EMIs, budgets, repeats), or everything. Undo brings them back.",ex:["ajker sob micro ke macro koro","ei mash er sob project delete koro","sob loan delete koro","Cox trip er sob cost delete koro","যত ডাটা আছে সবগুলো ডিলিট করে দাও"],do:["bulk_edit","bulk_delete"]},
     {t:"Take back the last save",d:"Deletes what the agent saved last, with Undo.",ex:["last ta delete koro"],do:["undo_last"]},
     {t:"Entries written twice",d:"Finds the same amount on the same day written more than once.",ex:["kono entry ki duibar likhe felsi?"],do:["duplicates"]}]},
   {group:"Accounts",key:"accounts",feat:"acct",items:[
@@ -351,7 +351,7 @@ const HELP_TEXT=["I can add, change and delete anything in MoTa. I always show a
   "• Every month: \"proti mash er 1 tarikh e basa bhara 8000\". It shows up on Home when it's due, and you add it with one tap. Say \"auto\" and it adds itself",
   "• Saving for something: \"6 mash e 50000 takar bike kinte chai, kivabe save korbo?\"",
   "• Change or delete one entry: \"gotokal er lunch 250 na, 200 hobe\", \"Rahim er loan ta delete koro\"",
-  "• Change or delete many: \"gotokal er sob micro ke macro koro\", \"ei mash er sob Uber Cox trip e dao, Nayeem dise\"",
+  "• Change or delete many: \"gotokal er sob micro ke macro koro\", \"ei mash er sob Uber Cox trip e dao, Nayeem dise\", \"sob loan delete koro\", \"sob data delete koro\"",
   "• Keep an account out of your main total: \"bKash alada rakho\". Ask what counts: \"bKash e taka ashle total bodlabe?\", \"loan ferot pele total bade?\"",
   "• Where the month is heading: \"mash sheshe koto thakbe?\"",
   "• Everything with one person: \"Rahim er sathe sob hisab\"",
@@ -848,8 +848,9 @@ function planMore(a,intent,ctx,base){
     return preview(Object.assign(base,{type:"nextMonth",projectId:p.id,projectName:p.name,nextName:r.next.name,date:r.next.date,amount:null,today,
       people:r.next.members.map(m=>m.name),bills:r.bills.map(b=>b.cat+" "+tkTaka(b.amount)),owed:r.owed.map(t=>t.from+" → "+t.to+" "+fmtTk(t.amountP)),owedSig:owedSig(r.owed)}),ctx);
   }
+  if(a==="delete_entry"&&intent.target_type==="all")return planBulk("bulk_delete",intent,ctx,base);
   if(a==="edit_entry"||a==="delete_entry"){
-    if(!intent.target_type)return ask(intent,"target_type",{choices:TARGET_CHOICES});
+    if(!intent.target_type||intent.target_type==="all")return ask(intent,"target_type",{choices:TARGET_CHOICES});
     const f=findTarget(intent,ctx);
     if(f.none)return{kind:"answer",text:"I couldn't find "+(/^[aeiou]/i.test(TARGET_NAME[intent.target_type])?"an ":"a ")+TARGET_NAME[intent.target_type]+" like that. Tell me its date, amount or what it was for, or find it in its list and tap it."};
     if(f.many)return ask(intent,"target",{question:"Which one? (কোনটা?)",choices:f.many.map(c=>({label:candLabel(c,entries,today),value:c.key}))});
@@ -1290,51 +1291,103 @@ function opSteps(op){
   throw new OpError("bad_op","Unknown operation.");
 }
 
-/* ---------- changing or deleting many at once: always narrowed by a day, a period, words or an amount ---------- */
+/* ---------- changing or deleting many at once ----------
+   A change is narrowed by a day, a period, words or an amount (up to 100). A delete can also be all of one kind, or everything
+   ("all"), but only when the user said "all" (sob, সব, everything…) or picked it from the question; it's two taps in the app. */
 const BULK_TYPES=["expense","earning","loan","transfer"];
-const MAX_BULK=100;
-const plural=(w,n)=>n===1?w:w==="entry"?"entries":w+"s";
-function selectMany(intent,ctx){
-  const{entries,today}=ctx,texts=ctx.texts||[],f=[];
-  let list=targetsOf(intent.target_type,entries,intent).map(c=>c.e);
-  if(intent.period){const r=periodRange(intent.period,today,intent.period_from,intent.period_to);if(!r)return{answer:"I need a valid start and end date for that period."};
-    list=list.filter(e=>(e.date||"")>=r[0]&&(e.date||"")<=r[1]);f.push(r[2])}
+const DELETE_TYPES=["expense","earning","loan","transfer","project","project_cost","account","emi","budget","recurring","all"];
+const MAX_BULK=100,MAX_BULK_DELETE=5000,BULK_CHUNK=200;
+const plural=(w,n)=>n===1?w:w==="entry"?"entries":w==="monthly repeat"?"monthly repeats":w+"s";
+const bulkName=t=>t==="all"?"entry":TARGET_NAME[t]||"entry";
+const ALL_EN=/(^|[^a-z])(sob|shob|sb|sobgula|sobgulo|shobgula|all|everything|every|entire|whole|sokol|shokol|somosto|shomosto|puro|pura|purai|joto|jto|jotogula|reset|wipe)([^a-z]|$)/i,ALL_BN=/সব|সমস্ত|সকল|পুরো|যত|যতগুলো/;
+const allMentioned=texts=>(texts||[]).some(t=>ALL_EN.test(String(t))||ALL_BN.test(String(t)));
+const MONEY_KINDS=["expense","earning","loan","transfer","project","project_cost"];
+// what "everything" is made of, for the preview
+const KIND_GROUPS=[["Earnings",["earning"],1],["Expenses",["micro","macro"],1],["Loans",["loanIn","loanOut"],1],["Transfers",["transfer"],1],["Projects and mess months",["project"],0],
+  ["Accounts",["account"],0],["EMIs",["emi"],0],["Budgets",["budget"],0],["Monthly repeats",["recurring"],0]];
+function selectMany(intent,ctx,opt){
+  const{entries,today}=ctx,texts=ctx.texts||[],f=[],all=!!(opt&&opt.all);
+  let list=intent.target_type==="all"?entries.map(e=>({key:e.id,e,date:e.date||""})):targetsOf(intent.target_type,entries,intent);
+  // "all" has no date limit: accounts, budgets and repeats have no date and still count
+  if(intent.period&&intent.period!=="all"){const r=periodRange(intent.period,today,intent.period_from,intent.period_to);if(!r)return{answer:"I need a valid start and end date for that period."};
+    list=list.filter(c=>c.date>=r[0]&&c.date<=r[1]);f.push(r[2])}
   if(intent.target_date){const d=resolveDate(intent.target_date,texts,today);if(!d)return{answer:"Which day? Say it like \"gotokal\" or \"12 December\"."};
-    list=list.filter(e=>e.date===d);f.push(d)}
+    list=list.filter(c=>c.date===d);f.push(d)}
   if(intent.target_amount!==null&&intent.target_amount!==undefined){const p=toPoisha(intent.target_amount);
-    if(p>0&&amountMentioned(p,texts)){list=list.filter(e=>entryPoisha(e)===p);f.push(fmtTk(p))}}
+    if(p>0&&amountMentioned(p,texts)){list=list.filter(c=>entryPoisha(c.e)===p);f.push(fmtTk(p))}}
   if(intent.target_text){const n=low(intent.target_text),words=n.split(" ").filter(x=>x.length>1);
-    const hit=list.filter(e=>{const s=candText({e},entries);return s.includes(n)||(words.length>0&&words.every(x=>s.includes(x)))});
-    list=hit.length?hit:list.filter(e=>soundsLike(intent.target_text,candText({e},entries)));f.push("\u201c"+intent.target_text+"\u201d")}
-  if(!f.length)return{answer:UNSUPPORTED_TEXT.bulk};
-  return{list:list.sort(byRecent),filters:f};
+    const hit=list.filter(c=>{const s=candText(c,entries);return s.includes(n)||(words.length>0&&words.every(x=>s.includes(x)))});
+    list=hit.length?hit:list.filter(c=>soundsLike(intent.target_text,candText(c,entries)));f.push("\u201c"+intent.target_text+"\u201d")}
+  if(!f.length&&intent.period==="all"&&!all)f.push("all time");
+  if(!f.length&&!all)return{answer:UNSUPPORTED_TEXT.bulk};
+  return{list:list.sort((a,b)=>byRecent({date:a.date,createdAt:a.e.createdAt},{date:b.date,createdAt:b.e.createdAt})),filters:f};
 }
+const kindLabel=v=>v==="all"?"Everything":v==="recurring"?"Monthly repeats":v==="emi"?"EMIs":TARGET_NAME[v][0].toUpperCase()+TARGET_NAME[v].slice(1)+"s";
 function planBulk(a,intent,ctx,base){
+  const{entries,today}=ctx,w=base.warnings,texts=ctx.texts||[],del=a==="bulk_delete";
+  const okTypes=del?DELETE_TYPES:BULK_TYPES;
+  if(!intent.target_type)return ask(intent,"target_type",{question:"Which kind of entries?",choices:okTypes.map(v=>({label:kindLabel(v),value:v}))});
+  if(!okTypes.includes(intent.target_type))return{kind:"answer",text:"I can change many earnings, expenses, loans or transfers at once. Other kinds go one at a time, like \"Cox trip project er nam bodlao\". Deleting works for any kind."};
+  if(!del)return planBulkEdit(intent,ctx,base);
+  const T=intent.target_type,tn=bulkName(T);
+  // a question answered with a chip: "all", or a period
+  if(ctx.scope&&ctx.scope!=="all")intent=Object.assign({},intent,{period:ctx.scope});
+  // a project's costs: the project named, or every project's
+  if(T==="project_cost"&&(intent.project||ctx.projectId)){const pr=resolveProject(intent,entries,ctx.projectId);if(pr.ask)return pr.ask;intent=Object.assign({},intent,{project:pr.project.name});ctx=Object.assign({},ctx,{costsOf:pr.project.id})}
+  const amtP=intent.target_amount!=null?toPoisha(intent.target_amount):0;
+  const narrowed=!!(intent.target_date||intent.target_text||intent.period&&intent.period!=="all"||amtP>0&&amountMentioned(amtP,texts));
+  const kindOk=c=>T!=="expense"||!intent.expense_kind||c.e.type===intent.expense_kind;
+  const pool=()=>(T==="all"?entries.map(e=>({e})):targetsOf(T,entries,intent)).filter(c=>kindOk(c)&&(!ctx.costsOf||c.project&&c.project.id===ctx.costsOf));
+  if(!narrowed&&ctx.scope!=="all"&&!allMentioned(texts)){
+    const n=pool().length,what=T==="expense"&&intent.expense_kind?intent.expense_kind+" "+plural("expense",2):plural(tn,2)+(ctx.costsOf?" in "+intent.project:"");
+    if(!n)return{kind:"answer",text:T==="all"?"There's nothing saved yet, so there's nothing to delete.":"You don't have any "+what+", so there's nothing to delete."};
+    return ask(intent,"scope",{question:T==="all"?"Delete everything in MoTa? (সব মুছে ফেলবো?)":"Which "+what+"? (কোনগুলো?)",
+      choices:[{label:T==="all"?"Everything ("+n+" "+plural("entry",n)+")":"All "+n+" "+(n===1?tn:what),value:"all"},{label:"This month",value:"this_month"},{label:"Today",value:"today"}]});
+  }
+  const all=!narrowed;
+  const sel=selectMany(intent,ctx,{all});if(sel.answer)return{kind:"answer",text:sel.answer};
+  const filters=all?[T==="all"?"Everything":"All of them"].concat(sel.filters):sel.filters;
+  let list=sel.list.filter(c=>kindOk(c)&&(!ctx.costsOf||c.project&&c.project.id===ctx.costsOf));
+  if(T==="expense"&&intent.expense_kind)filters.push(intent.expense_kind);
+  if(!list.length)return{kind:"answer",text:"No "+plural(tn,2)+" match "+filters.join(" · ")+", so there's nothing to delete."};
+  if(list.length>MAX_BULK_DELETE)return{kind:"answer",text:"That's "+list.length+" "+plural(tn,2)+". I can delete up to "+MAX_BULK_DELETE+" at once. Narrow it down, like \"ei bochor er sob\"."};
+  const ents=list.map(c=>c.e);
+  if(T==="project_cost"){
+    // each cost comes out of its project; the last ones first, so the places of the others don't move
+    const ops=list.slice().sort((x,y)=>x.project.id===y.project.id?y.idx-x.idx:x.project.id<y.project.id?-1:1).map(c=>({id:c.project.id,idx:c.idx,expect:fingerprint(c.e)}));
+    const projs=[...new Map(list.map(c=>[c.project.id,c.project])).values()];
+    if(projs.length>1)w.push("From "+projs.length+" projects: "+projs.slice(0,4).map(p=>p.name).join(", ")+(projs.length>4?"…":"")+".");
+    w.push("Who pays whom is worked out again without them.");
+    return preview(Object.assign(base,{type:"bulk",targetType:T,filters,amount:null,date:null,mode:"delete",all,count:list.length,totalP:sumPoisha(ents),
+      labels:list.slice(0,8).map(c=>candLabel(c,entries,today)),ops,entries:projs.map(p=>Object.assign({},p)),also:[]}),ctx);
+  }
+  const fees=ents.filter(e=>e.type==="transfer").map(e=>entries.find(x=>x.transferId===e.id)).filter(x=>x&&!ents.includes(x));
+  if(fees.length)w.push("Their "+fees.length+" transfer "+(fees.length===1?"fee is":"fees are")+" deleted with them.");
+  const reps=ents.reduce((t,e)=>t+(e.repayments||[]).length,0);if(reps)w.push(reps+" "+(reps===1?"repayment goes":"repayments go")+" with them.");
+  // a project goes with its costs and payments; a mess month is one too
+  const pr=ents.filter(e=>e.type==="project");
+  if(pr.length){const c=pr.reduce((t,e)=>t+(e.items||[]).filter(Boolean).length,0),pay=pr.reduce((t,e)=>t+(e.payments||[]).length,0),mess=pr.filter(e=>e.split==="meals").length;
+    if(c||pay)w.push("Their "+[c&&c+" "+(c===1?"cost":"costs"),pay&&pay+" "+(pay===1?"payment":"payments")].filter(Boolean).join(" and ")+" go with them.");
+    if(mess)w.push(mess===1?"One of them is a mess month, with its meals and bills.":mess+" of them are mess months, with their meals and bills.")}
+  if(T==="account"){const ids=new Set(ents.map(e=>e.id)),used=entries.filter(e=>!ids.has(e.id)&&(ids.has(e.accountId)||ids.has(e.cardId)||ids.has(e.from)||ids.has(e.to))).length;
+    if(used)w.push(used+" "+plural("entry",used)+" used "+(ents.length===1?"it":"them")+"; they stay, without an account.")}
+  if(T==="recurring")w.push("What they already added stays; they just stop adding more.");
+  if(T==="all"&&all)w.push("Everything saved in MoTa goes: entries, accounts, projects, EMIs, budgets and repeats. Your settings on this phone stay.");
+  if(all)w.push("Undo shows for a few seconds after. To keep a copy, download a backup first.");
+  const kinds=T==="all"?KIND_GROUPS.map(([l,ts,money])=>{const g=ents.filter(e=>ts.includes(e.type));return[l,g.length,money?sumPoisha(g):0]}).filter(k=>k[1]):null;
+  const totalP=T==="project"?ents.reduce((t,e)=>t+(e.items||[]).reduce((u,i)=>u+(i?entryPoisha(i):0),0),0):MONEY_KINDS.includes(T)?sumPoisha(ents):null;
+  return preview(Object.assign(base,{type:"bulk",targetType:T,filters,amount:null,date:null,mode:"delete",all,count:ents.length,totalP,kinds,
+    labels:T==="all"?[]:list.slice(0,8).map(c=>candLabel(c,entries,today)),
+    ops:ents.map(e=>({id:e.id,expect:fingerprint(e)})),entries:ents.map(e=>Object.assign({},e)),also:fees.map(x=>Object.assign({},x))}),ctx);
+}
+function planBulkEdit(intent,ctx,base){
   const{entries,today}=ctx,w=base.warnings;
-  if(!intent.target_type)return ask(intent,"target_type",{question:"Which kind of entries?",choices:(a==="bulk_delete"?BULK_TYPES.concat(["project"]):BULK_TYPES).map(v=>({label:TARGET_NAME[v][0].toUpperCase()+TARGET_NAME[v].slice(1)+"s",value:v}))});
-  const okTypes=a==="bulk_delete"?BULK_TYPES.concat(["project"]):BULK_TYPES;
-  if(!okTypes.includes(intent.target_type))return{kind:"answer",text:a==="bulk_delete"?"I can delete many earnings, expenses, loans, transfers or projects at once. Other kinds go one at a time, like \"Wi-Fi er repeat ta delete koro\".":"I can change many earnings, expenses, loans or transfers at once. Other kinds go one at a time, like \"Cox trip project er nam bodlao\"."};
   const sel=selectMany(intent,ctx);if(sel.answer)return{kind:"answer",text:sel.answer};
   const tn=TARGET_NAME[intent.target_type];
-  let list=sel.list;
-  if(a==="bulk_delete"&&intent.expense_kind&&intent.target_type==="expense"){list=list.filter(e=>e.type===intent.expense_kind);sel.filters.push(intent.expense_kind)}
-  const none={kind:"answer",text:"No "+plural(tn,2)+" match "+sel.filters.join(" · ")+", so there's nothing to "+(a==="bulk_delete"?"delete":"change")+"."};
-  if(!list.length)return none;
+  const list=sel.list.map(c=>c.e);
+  if(!list.length)return{kind:"answer",text:"No "+plural(tn,2)+" match "+sel.filters.join(" · ")+", so there's nothing to change."};
   if(list.length>MAX_BULK)return{kind:"answer",text:"That's "+list.length+" "+plural(tn,2)+". I can do up to "+MAX_BULK+" at once. Narrow it down, like a shorter period."};
   const common={type:"bulk",targetType:intent.target_type,filters:sel.filters,amount:null,date:null};
-  if(a==="bulk_delete"){
-    const fees=list.filter(e=>e.type==="transfer").map(e=>entries.find(x=>x.transferId===e.id)).filter(x=>x&&!list.includes(x));
-    if(fees.length)w.push("Their "+fees.length+" transfer "+(fees.length===1?"fee is":"fees are")+" deleted with them.");
-    const reps=list.reduce((t,e)=>t+(e.repayments||[]).length,0);if(reps)w.push(reps+" "+(reps===1?"repayment goes":"repayments go")+" with them.");
-    // a project goes with its costs and payments; a mess month is one too
-    const pr=list.filter(e=>e.type==="project");
-    if(pr.length){const c=pr.reduce((t,e)=>t+(e.items||[]).filter(Boolean).length,0),pay=pr.reduce((t,e)=>t+(e.payments||[]).length,0),mess=pr.filter(e=>e.split==="meals").length;
-      if(c||pay)w.push("Their "+[c&&c+" "+(c===1?"cost":"costs"),pay&&pay+" "+(pay===1?"payment":"payments")].filter(Boolean).join(" and ")+" go with them.");
-      if(mess)w.push(mess===1?"One of them is a mess month, with its meals and bills.":mess+" of them are mess months, with their meals and bills.")}
-    const totalP=intent.target_type==="project"?list.reduce((t,e)=>t+(e.items||[]).reduce((u,i)=>u+(i?entryPoisha(i):0),0),0):sumPoisha(list);
-    return preview(Object.assign(base,common,{mode:"delete",count:list.length,totalP,labels:list.slice(0,8).map(e=>candLabel({e},entries,today)),
-      ops:list.map(e=>({id:e.id,expect:fingerprint(e)})),entries:list.map(e=>Object.assign({},e)),also:fees.map(x=>Object.assign({},x))}),ctx);
-  }
   // bulk_edit: what changes
   const T=intent.target_type,kind=T==="expense"?intent.expense_kind:null,desc=(intent.description||"").trim(),person=T==="earning"||T==="loan"?(intent.person||"").trim():"";
   let acc=null,proj=null,cat=null,paidBy=null;
@@ -1402,7 +1455,7 @@ function validateDraft(d,ctx){
     return e;
   }
   if(t==="bulk"){
-    if(!Array.isArray(d.ops)||!d.ops.length||d.ops.length>MAX_BULK||!["edit","delete"].includes(d.mode))return["Nothing to change."];
+    if(!Array.isArray(d.ops)||!d.ops.length||d.ops.length>(d.mode==="delete"?MAX_BULK_DELETE:MAX_BULK)||!["edit","delete"].includes(d.mode))return["Nothing to change."];
     if(ents&&d.ops.some(o=>!find(o.id)))e.push("Some of these entries no longer exist.");
     if(d.mode==="edit"){
       if(d.ops.some(o=>o.retype&&!["micro","macro"].includes(o.retype)))e.push("Unknown entry type.");
@@ -1566,12 +1619,13 @@ function describeBatch(d){
   return rows;
 }
 function describeBulk(d){
-  const tn=TARGET_NAME[d.targetType]||"entry";
-  const rows=[["Type",(d.mode==="delete"?"Delete ":"Change ")+d.count+" "+plural(tn,d.count)],["Which",d.filters.join(" · ")]];
+  const tn=bulkName(d.targetType),everything=d.targetType==="all"&&d.all;
+  const rows=[["Type",everything?"Delete everything: "+d.count+" "+plural("entry",d.count):(d.mode==="delete"?"Delete ":"Change ")+(d.all?"all ":"")+d.count+" "+plural(tn,d.count)],["Which",d.filters.join(" · ")]];
+  (d.kinds||[]).forEach(([l,n,p],i)=>rows.push([i?"":"What",l+" "+n+(p?" · "+fmtTk(p):"")]));
   d.labels.forEach((l,i)=>rows.push([i?"":"Entries",l]));
-  if(d.count>d.labels.length)rows.push(["","…and "+(d.count-d.labels.length)+" more"]);
+  if(d.labels.length&&d.count>d.labels.length)rows.push(["","…and "+(d.count-d.labels.length)+" more"]);
   (d.changeRows||[]).forEach(r=>rows.push(r));
-  rows.push([d.targetType==="project"?"Their costs":"Total",fmtTk(d.totalP)]);
+  if(d.totalP!=null)rows.push([d.targetType==="project"?"Their costs":"Total",fmtTk(d.totalP)]);
   return rows;
 }
 // the chat line after a save
@@ -1588,7 +1642,7 @@ function doneText(d){
   if(t==="edit")return"Changed ✓ "+d.label+(d.retype?" (now "+d.retype+")":"")+".";
   if(t==="batch"&&d.action==="offset_loans")return"Saved ✓ Loans with "+d.items[0].party+" cut against each other: "+fmtTk(d.items.filter(x=>x.loanType==="loanOut").reduce((u,x)=>u+x.amount,0))+" less on each side.";
   if(t==="batch")return"Saved ✓ "+d.items.length+" entries: "+totalsText(d.items)+".";
-  if(t==="bulk")return(d.mode==="delete"?"Deleted ✓ ":"Changed ✓ ")+d.count+" "+plural(TARGET_NAME[d.targetType]||"entry",d.count)+".";
+  if(t==="bulk")return d.targetType==="all"&&d.all?"Deleted ✓ everything: "+d.count+" "+plural("entry",d.count)+".":(d.mode==="delete"?"Deleted ✓ ":"Changed ✓ ")+d.count+" "+plural(bulkName(d.targetType),d.count)+".";
   if(t==="budget")return"Saved ✓ "+d.name+" budget: "+fmtTk(d.amount)+" a month.";
   if(t==="recurring")return"Saved ✓ "+d.name+", "+fmtTk(d.amount)+" every month on the "+ordinal(d.day)+". The first one is due "+d.date+(d.auto?" and adds itself.":".");
   if(t==="delete")return"Deleted ✓ "+d.label+".";
@@ -1616,13 +1670,14 @@ function draftToOp(d,{uid,opId,now}){
   }
   if(t==="bulk"){
     d.ops.forEach((o,i)=>{
-      if(d.mode==="delete")return steps.push({do:"delete",id:o.id,expect:o.expect});
+      if(d.mode==="delete")return steps.push(o.idx!=null?{do:"item",id:o.id,idx:o.idx,expect:o.expect,remove:true}:{do:"delete",id:o.id,expect:o.expect});
       if(o.retype){const nid=hashId(opId+"#r"+i);steps.push({do:"create",id:nid,data:retyped(o.entry,o.set,o.retype,nid)},{do:"delete",id:o.id,expect:o.expect})}
       else if(Object.keys(o.set).length)steps.push({do:"update",id:o.id,set:o.set,expect:o.expect});
       if(o.copy)steps.push({do:"push",id:d.projectId,field:"items",item:Object.assign({},o.copy,{source:"ai_agent",operationId:hashId(opId+"#c"+i),createdBy:uid,createdAt:now})});
     });
     if(d.mode==="delete")(d.also||[]).forEach(x=>steps.push({do:"delete",id:x.id,optional:true}));
-    return{kind:"steps",opId,docId:steps[0].id,steps};
+    // a long delete is saved in parts (each part all or nothing)
+    return Object.assign({kind:"steps",opId,docId:steps[0].id,steps},d.mode==="delete"&&steps.length>BULK_CHUNK?{chunk:BULK_CHUNK}:{});
   }
   if(t==="budget"){
     if(d.existingId)steps.push({do:"update",id:d.existingId,set:{amount},expect:d.expect});
@@ -1738,16 +1793,21 @@ function applyStep(s,docs,op){
 }
 // db: {runTransaction(fn), doc(id)} with Firestore-compat transaction semantics
 async function commitOp(op,db){
-  return db.runTransaction(async tx=>{
-    if(op.kind==="steps"){
-      // every read comes before any write, as Firestore transactions require
-      const ids=[...new Set(op.steps.flatMap(s=>s.newId?[s.id,s.newId]:[s.id]))],docs={},refs={};
-      for(const id of ids){refs[id]=db.doc(id);const sn=await tx.get(refs[id]);docs[id]=sn.exists?{data:sn.data(),write:null}:null}
-      let did=0;for(const s of op.steps)if(applyStep(s,docs,op))did++;
-      if(!did)return{status:"duplicate",id:op.docId};
-      for(const id of ids){const x=docs[id];if(!x||!x.write)continue;if(x.write==="delete")tx.delete(refs[id]);else tx.set(refs[id],x.data)}
-      return{status:"saved",id:op.docId};
+  if(op.kind==="steps"){
+    const size=op.chunk||op.steps.length;let did=0;
+    for(let i=0;i<op.steps.length;i+=size){const part=op.steps.slice(i,i+size);
+      did+=await db.runTransaction(async tx=>{
+        // every read comes before any write, as Firestore transactions require
+        const ids=[...new Set(part.flatMap(s=>s.newId?[s.id,s.newId]:[s.id]))],docs={},refs={};
+        await Promise.all(ids.map(async id=>{refs[id]=db.doc(id);const sn=await tx.get(refs[id]);docs[id]=sn.exists?{data:sn.data(),write:null}:null}));
+        let n=0;for(const s of part)if(applyStep(s,docs,op))n++;
+        if(n)for(const id of ids){const x=docs[id];if(!x||!x.write)continue;if(x.write==="delete")tx.delete(refs[id]);else tx.set(refs[id],x.data)}
+        return n;
+      });
     }
+    return{status:did?"saved":"duplicate",id:op.docId};
+  }
+  return db.runTransaction(async tx=>{
     const ref=db.doc(op.docId),snap=await tx.get(ref);
     if(op.kind==="create"){
       if(snap.exists)return{status:"duplicate",id:op.docId};

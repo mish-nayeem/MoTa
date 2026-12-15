@@ -27,7 +27,7 @@ test("schema and prompt: the new questions, actions and the file format",()=>{
   for(const a of["offset_loans","download"])assert.ok(A.ACTIONS.includes(a));
   assert.deepEqual(A.FIELDS.format.enum,["csv","pdf"]);assert.ok(P.GEMINI_SCHEMA.required.includes("format"));
   const sp=P.systemPrompt(T);for(const w of["spending_pattern","save_tips","offset_loans","download"])assert.match(sp,new RegExp(w));
-  assert.match(sp,/target_type "project" deletes projects/);
+  assert.match(sp,/target_type any kind: expense, earning, loan, transfer, project/);assert.match(sp,/"all" for everything of every kind/);
   for(const[u,j]of P.EXAMPLES){const v=A.validateIntent(A.blankIntent(JSON.parse(j)));assert.ok(v.ok,u+": "+JSON.stringify(v.errors))}
 });
 
@@ -54,8 +54,9 @@ test("a project named in Bangla is found; this month's projects deleted together
   assert.deepEqual(r.draft.warnings,["Their 3 costs go with them."]);
   assert.deepEqual(r.draft.ops.map(o=>o.id).sort(),["p1","p2"]);
   assert.equal(A.doneText(r.draft),"Deleted ✓ 2 projects.");
-  // still not everything at once, and not changed many at a time
-  assert.match(P_({action:"bulk_delete",target_type:"project"},"sob project delete koro").text,/^I won't change or delete everything at once/);
+  // all of them, when the user says so; projects aren't changed many at a time
+  r=P_({action:"bulk_delete",target_type:"project"},"sob project delete koro");
+  assert.equal(r.kind,"preview");assert.deepEqual(A.describeDraft(r.draft,{entries:E}).slice(0,2),[["Type","Delete all 3 projects"],["Which","All of them"]]);
   assert.match(P_({action:"bulk_edit",target_type:"project",period:"this_month",description:"x"},"ei mash er project er nam x koro").text,/^I can change many earnings, expenses, loans or transfers at once/);
 });
 
