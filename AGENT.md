@@ -178,7 +178,7 @@ The agent can add, change and delete everything in MoTa. Every change shows a pr
 | "bKash e ekhon 4500 ache" | Sets the balance now. The account's opening amount changes so the balance comes out right; past entries stay |
 | "phone EMI 2500 taka 12 mash, City card e" | Adds an EMI, on a card if you name one |
 | "notun project Cox trip, Nayeem, Noman, Jinan" | Makes a project (split equally, or by the percentages you give) |
-| "Sunday shoot e uber 870, Nayeem dise" | Adds a cost to that project |
+| "Sunday shoot e uber 870, Nayeem dise", "Cox trip e lunch 800, Noman 500 ar Nayeem 300 dise" | Adds a cost to that project. When several people paid parts of it, each gets their part (the parts have to add up to the cost) |
 | "Sunday shoot er 5000 payment pelam" | Adds an earning linked to the project |
 | "notun mess Basa December, Rafi, Sabbir, Nayeem" | Makes a mess month (costs shared by meals) |
 | "aj Rafi 2, Sabbir 3 meal" | Writes that day's meals; the month total follows |
@@ -331,7 +331,7 @@ Every entry the agent makes (and each project cost or payment it adds) also stor
 
 ```bash
 npm install
-npm test                 # 149 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages, month-by-month trends, income sources, entries written twice, monthly regulars, split bills, taking back the last save, money by account, loan reminder messages, several people's loans in one message, amounts left out of a preview, month reports, can I afford it, the last time, adding an entry again, the shape of spending, where to spend less, loans cut against each other, statement downloads, names in Bangla letters, deleting many projects, the What I can do list
+npm test                 # 151 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages, month-by-month trends, income sources, entries written twice, monthly regulars, split bills, taking back the last save, money by account, loan reminder messages, several people's loans in one message, amounts left out of a preview, month reports, can I afford it, the last time, adding an entry again, the shape of spending, where to spend less, loans cut against each other, statement downloads, names in Bangla letters, deleting many projects, the What I can do list, a project cost paid by several people
 npm run test:firebase    # 40 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 

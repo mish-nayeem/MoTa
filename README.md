@@ -22,7 +22,7 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
 - **Loan** – received and given, with approx. return date, overdue tags, mark as returned. Open a loan to see what has been paid back: remove a wrong repayment or add one (*Returned in full* ticks itself when repayments reach the amount)
 - **Project** – shared costs for a shoot, trip or event. The Project tab has a short *How projects work* guide. In short:
   1. **Create a project**: name, date and the people sharing the cost (`Nayeem, Noman, Jinan` = equal split; `Nayeem 10, Noman 25, Jinan` = 10%, 25% and the rest). The form previews the split as you type.
-  2. **Add every cost**: category, what it was, amount (sums like `500+370` work) and who paid. Tap a category or a person to fill it in. Someone outside the split who paid gets all of it back.
+  2. **Add every cost**: category, what it was, amount (sums like `500+370` work) and who paid. Tap a category or a person to fill it in. Paid in parts? Tap each person and write their part, like `Noman 500, Nayeem 300` (a name without an amount takes the rest); the hint under it adds them up. Someone outside the split who paid gets all of it back.
   3. **Settle up**: the project shows the fewest payments that make everyone even ("Jinan pays Nayeem ৳1,970"), plus each person's share, what they paid and what they get back or owe.
   4. **Add income** (optional): link an earning to the project (from the project, or the *Project* box on the earning form) to see the profit after costs.
   Project costs are kept out of your monthly *Spent*.
