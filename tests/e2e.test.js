@@ -33,10 +33,13 @@ const SCRIPT={
 };
 let ollamaUp=true;
 // stand-in for Google's Firebase AI Logic endpoint; the real Firebase 13.4.0 SDK runs in the page
-let gemini={mode:"ok",last:null};
+let gemini={mode:"ok",last:null,calls:0,overload:0};
 async function geminiRoute(route){
   const req=route.request(),body=JSON.parse(req.postData()||"{}");
-  gemini.last={url:req.url(),body,headers:req.headers()};
+  gemini.last={url:req.url(),body,headers:req.headers()};gemini.calls++;
+  // Google's servers full for a moment, the way the live site saw it
+  if(gemini.overload>0){gemini.overload--;return route.fulfill({status:429,contentType:"application/json",body:JSON.stringify({error:{code:429,status:"RESOURCE_EXHAUSTED",
+    message:"Gemini Developer API is overloaded. Please try again later.",details:[{"@type":"type.googleapis.com/google.rpc.ErrorInfo",reason:"GEMINI_DEVELOPER_OVERLOADED"}]}})})}
   if(gemini.mode==="disabled")return route.fulfill({status:403,contentType:"application/json",body:JSON.stringify({error:{code:403,status:"PERMISSION_DENIED",
     message:"Firebase AI Logic API has not been used in project 363185956594 before or it is disabled.",details:[{"@type":"type.googleapis.com/google.rpc.ErrorInfo",reason:"SERVICE_DISABLED"}]}})});
   if(gemini.mode==="quota")return route.fulfill({status:429,contentType:"application/json",body:JSON.stringify({error:{code:429,status:"RESOURCE_EXHAUSTED",message:"Quota exceeded"}})});
@@ -1299,6 +1302,44 @@ test("agent: Enter starts a new line and only Send sends; two people's loans in 
   const d=await until(d=>d.filter(x=>str(x.f.type)==="loanIn"&&["Nayeem","Jisan"].includes(str(x.f.party))).length===2,"both loans");
   assert.deepEqual(d.filter(x=>str(x.f.type)==="loanIn"&&["Nayeem","Jisan"].includes(str(x.f.party))).map(x=>str(x.f.party)+" "+num(x.f.amount)+" "+str(x.f.source)).sort(),
     ["Jisan 7000 ai_agent","Nayeem 6000 ai_agent"]);
+});
+test("agent: seven loans with numbers in words; Gemini busy is tried again; one date answers every line and an amount is read on the phone without the AI; a line said again stays in the list",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  await page.evaluate(uid=>{const k="mota-agent-conn-"+uid,c=JSON.parse(localStorage.getItem(k)||"{}");c.engine="gemini";localStorage.setItem(k,JSON.stringify(c))},uid);
+  const msg="লোন ক্রিয়েট করো যেখানে লিখবে নীরা ১৫ হাজার অপূর্ব ৫০০০ জিসান ২৫০০ চশমা তেরোশ ো আম্মু পনেরশো সুইটি আপু ৫০০ সাদাত ২৪ হাজার এইগুলা এড করে দেওয়া ল";
+  // the model is sent the words as digits
+  const seen=await page.evaluate(m=>MoTaAgent.normNumbers(m),msg);
+  assert.match(seen,/নীরা 15000 অপূর্ব 5000 জিসান 2500 চশমা 1300 ো আম্মু 1500 সুইটি আপু 500 সাদাত 24000/);
+  const people=[["নীরা",15000],["অপূর্ব",5000],["জিসান",2500],["চশমা",null],["আম্মু",1500],["সুইটি আপু",500],["সাদাত",24000]];
+  // a small model can still miss one amount
+  SCRIPT[seen]=blank({action:"add_many",items:people.map(([person,amount])=>({action:"add_loan_given",person,amount}))});
+  SCRIPT["1500 ammu"]=blank({action:"add_loan_taken",person:"ammu",amount:1500});
+  const ask=async re=>{await page.waitForFunction(s=>{const m=[...document.querySelectorAll(".msg.agent")].pop();return m&&new RegExp(s).test(m.textContent)},re.source);};
+  const send=async t=>{await page.fill("#agInput",t);await page.click("#agSendBtn")};
+  await page.click("nav button[data-tab=agent]");
+  gemini.overload=1;let c0=gemini.calls;const m0=await page.locator("#agMsgs .msg").count();
+  await send(msg);
+  await ask(/^নীরা ৳15,000 — Which date\?/);
+  assert.equal(gemini.calls-c0,2,"busy once, asked again on its own");
+  const said=await page.locator("#agMsgs .msg").evaluateAll((l,m0)=>l.slice(m0).map(e=>e.textContent).join("\n"),m0);
+  assert.doesNotMatch(said,/free limit|busy right now/);
+  c0=gemini.calls;
+  await send("সবগুলাই হচ্ছে নভেম্বর ১০ তারিখ");
+  await ask(/^চশমা — How much was it\?/);
+  assert.equal(gemini.calls,c0,"the date was read on the phone");
+  // "1500 ammu": the model makes it a new loan, but it fills আম্মু's line and the list stays
+  await send("1500 ammu");
+  await ask(/^চশমা — How much was it\?/);
+  assert.equal(gemini.calls,c0+1);c0=gemini.calls;
+  await send("তেরশো টাকা");
+  await page.waitForSelector(".preview");
+  assert.equal(gemini.calls,c0,"the amount was read on the phone");
+  const prev=await page.locator(".preview").innerText(),day=await page.evaluate(()=>MoTaAgent.dateIn("নভেম্বর ১০",MoTaAgent.localToday()));
+  assert.match(prev,/7 entries/);
+  for(const[n,a]of people)assert.match(prev,new RegExp("To "+n+" · ৳"+(a||1300).toLocaleString("en-IN")));
+  assert.match(prev,new RegExp(day));
+  if(process.env.MOTA_SHOTS){await page.locator(".preview").scrollIntoViewIfNeeded();await page.waitForTimeout(400);await page.screenshot({path:path.join(process.env.MOTA_SHOTS,"words-loans.png")})}
+  await page.click("#agNo");
 });
 test("agent: a month report, can I afford it, the last time, and the same entry added again",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);

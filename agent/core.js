@@ -27,11 +27,100 @@ const fmtTk=p=>"৳"+(p/100).toLocaleString("en-IN",{maximumFractionDigits:2});
 
 /* ---------- text ---------- */
 function normDigits(s){return String(s??"").replace(/[০-৯]/g,c=>String(c.charCodeAt(0)-0x09E6))}
+/* numbers written in words, as people type or say them: "তেরোশো" 1300, "পনেরশো" 1500, "দেড় হাজার" 1500, "সাড়ে তিন হাজার" 3500,
+   "thirteen hundred", "থার্টিন হান্ড্রেড" (English said into the Bangla mic), "panchsho", "১৫ হাজার" 15000.
+   Words only become digits when they are clearly money: hundred, thousand or lakh is in them, taka follows them, or they are
+   the whole message ("পঁচিশ" answering "How much?"). So "দুই বার" (twice) and "eta noy" (it isn't) stay words. */
+const NW_NUM=new Map(),NW_FUSE=new Map(),NW_HUN=new Set(),NW_BIG=new Map(),NW_FRAC=new Map();
+const nwKey=w=>String(w).normalize("NFC").toLowerCase();
+const NW_BN=[["এক",1],["দুই",2],["দুই",2],["দু",2],["তিন",3],["চার",4],["পাঁচ",5],["ছয়",6],["ছয়",6],["ছ",6],["সাত",7],["আট",8],["নয়",9],["নয়",9],["দশ",10],
+  ["এগারো",11],["এগার",11],["বারো",12],["বার",12],["তেরো",13],["তের",13],["চৌদ্দ",14],["চোদ্দ",14],["পনেরো",15],["পনের",15],["ষোলো",16],["ষোল",16],
+  ["সতেরো",17],["সতের",17],["আঠারো",18],["আঠার",18],["উনিশ",19],["ঊনিশ",19],["বিশ",20],["কুড়ি",20],["একুশ",21],["বাইশ",22],["তেইশ",23],["চব্বিশ",24],
+  ["পঁচিশ",25],["পচিশ",25],["ছাব্বিশ",26],["সাতাশ",27],["আঠাশ",28],["ঊনত্রিশ",29],["উনত্রিশ",29],["ত্রিশ",30],["তিরিশ",30],["একত্রিশ",31],["বত্রিশ",32],
+  ["তেত্রিশ",33],["চৌত্রিশ",34],["পঁয়ত্রিশ",35],["ছত্রিশ",36],["সাঁইত্রিশ",37],["আটত্রিশ",38],["ঊনচল্লিশ",39],["উনচল্লিশ",39],["চল্লিশ",40],
+  ["একচল্লিশ",41],["বিয়াল্লিশ",42],["তেতাল্লিশ",43],["চুয়াল্লিশ",44],["পঁয়তাল্লিশ",45],["ছেচল্লিশ",46],["সাতচল্লিশ",47],["আটচল্লিশ",48],
+  ["ঊনপঞ্চাশ",49],["উনপঞ্চাশ",49],["পঞ্চাশ",50],["একান্ন",51],["বাহান্ন",52],["বায়ান্ন",52],["তিপ্পান্ন",53],["চুয়ান্ন",54],["পঞ্চান্ন",55],["ছাপ্পান্ন",56],
+  ["সাতান্ন",57],["আটান্ন",58],["ঊনষাট",59],["উনষাট",59],["ষাট",60],["একষট্টি",61],["বাষট্টি",62],["তেষট্টি",63],["চৌষট্টি",64],["পঁয়ষট্টি",65],
+  ["ছেষট্টি",66],["সাতষট্টি",67],["আটষট্টি",68],["ঊনসত্তর",69],["উনসত্তর",69],["সত্তর",70],["একাত্তর",71],["বাহাত্তর",72],["তিয়াত্তর",73],
+  ["চুয়াত্তর",74],["পঁচাত্তর",75],["ছিয়াত্তর",76],["সাতাত্তর",77],["আটাত্তর",78],["ঊনআশি",79],["উনআশি",79],["আশি",80],["একাশি",81],
+  ["বিরাশি",82],["তিরাশি",83],["চুরাশি",84],["পঁচাশি",85],["ছিয়াশি",86],["সাতাশি",87],["অষ্টআশি",88],["অষ্টাশি",88],["ঊননব্বই",89],
+  ["উননব্বই",89],["নব্বই",90],["একানব্বই",91],["বিরানব্বই",92],["তিরানব্বই",93],["চুরানব্বই",94],["পঁচানব্বই",95],["ছিয়ানব্বই",96],
+  ["সাতানব্বই",97],["আটানব্বই",98],["নিরানব্বই",99],["দেড়",1.5],["আড়াই",2.5]];
+const NW_LATIN=[["ek",1],["dui",2],["du",2],["tin",3],["char",4],["panch",5],["pach",5],["paach",5],["paanch",5],["choy",6],["chhoy",6],["choi",6],
+  ["sat",7],["saat",7],["at",8],["aat",8],["noy",9],["noi",9],["dosh",10],["dos",10],["egaro",11],["baro",12],["tero",13],["choddo",14],["chouddo",14],
+  ["ponero",15],["ponoro",15],["sholo",16],["solo",16],["shotero",17],["sotero",17],["atharo",18],["unish",19],["bish",20],["bis",20],["pochish",25],
+  ["ponchish",25],["tirish",30],["trish",30],["chollish",40],["ponchash",50],["shat",60],["shaat",60],["sottor",70],["ashi",80],["nobboi",90],
+  ["der",1.5],["dedh",1.5],["arai",2.5],["adai",2.5]];
+NW_BN.concat(NW_LATIN,[
+  // English said into the Bangla mic comes out in Bangla letters
+  ["ওয়ান",1],["টু",2],["থ্রি",3],["ফোর",4],["ফাইভ",5],["সিক্স",6],["সেভেন",7],["এইট",8],["নাইন",9],["টেন",10],["ইলেভেন",11],["টুয়েলভ",12],
+  ["টোয়েলভ",12],["থার্টিন",13],["থারটিন",13],["ফোর্টিন",14],["ফোরটিন",14],["ফিফটিন",15],["সিক্সটিন",16],["সেভেনটিন",17],["এইটিন",18],
+  ["নাইনটিন",19],["টুয়েন্টি",20],["টোয়েন্টি",20],["থার্টি",30],["থারটি",30],["ফোর্টি",40],["ফোরটি",40],["ফিফটি",50],["সিক্সটি",60],
+  ["সেভেনটি",70],["এইটি",80],["নাইনটি",90],
+  ["one",1],["two",2],["three",3],["four",4],["five",5],["six",6],["seven",7],["eight",8],["nine",9],["ten",10],["eleven",11],["twelve",12],
+  ["thirteen",13],["fourteen",14],["fifteen",15],["sixteen",16],["seventeen",17],["eighteen",18],["nineteen",19],["twenty",20],["thirty",30],
+  ["forty",40],["fourty",40],["fifty",50],["sixty",60],["seventy",70],["eighty",80],["ninety",90]]).forEach(([w,v])=>NW_NUM.set(nwKey(w),v));
+// a number and "hundred" in one word: "তেরোশো", "পাঁচশ", "দুশো", "দেড়শো", "panchsho"
+NW_BN.forEach(([w,v])=>["শো","শ","শত"].forEach(h=>NW_FUSE.set(nwKey(w+h),v)));
+NW_LATIN.forEach(([w,v])=>["sho","shoo"].forEach(h=>NW_FUSE.set(w+h,v)));
+["শো","শ","শত","sho","shoo","hundred","hundreds","হান্ড্রেড","হানড্রেড"].forEach(w=>NW_HUN.add(nwKey(w)));
+[["হাজার",1e3],["hajar",1e3],["hazar",1e3],["thousand",1e3],["থাউজেন্ড",1e3],["থাউজ্যান্ড",1e3],["থাউজেন্ট",1e3],["লাখ",1e5],["লক্ষ",1e5],
+  ["lakh",1e5],["lac",1e5],["lakhs",1e5],["কোটি",1e7],["koti",1e7],["crore",1e7],["million",1e6],["মিলিয়ন",1e6]].forEach(([w,v])=>NW_BIG.set(nwKey(w),v));
+[["সাড়ে",.5],["sare",.5],["share",.5],["saare",.5],["সোয়া",.25],["shoa",.25],["sowa",.25],["পৌনে",-.25],["poune",-.25]].forEach(([w,v])=>NW_FRAC.set(nwKey(w),v));
+const NW_CUR=new Set(["৳","taka","tk","tka","bdt","takar","টাকা","টাকার"].map(nwKey));
+function nwClass(t){
+  if(/^\d/.test(t))return{k:"num",v:Number(t.replace(/,/g,"")),digit:true};
+  const w=nwKey(t);
+  if(NW_NUM.has(w))return{k:"num",v:NW_NUM.get(w)};
+  if(NW_FUSE.has(w))return{k:"fuse",v:NW_FUSE.get(w)};
+  if(NW_HUN.has(w))return{k:"hun"};
+  if(NW_BIG.has(w))return{k:"big",v:NW_BIG.get(w)};
+  if(NW_FRAC.has(w))return{k:"frac",v:NW_FRAC.get(w)};
+  return null;
+}
+function normNumbers(s){
+  // only the words that become digits change; everything else stays exactly as written
+  const tk=normDigits(s).match(/\d+(?:,\d{2,3})*(?:\.\d+)?|[\p{L}\p{M}]+|\s+|[^]/gu)||[];
+  const sig=[];tk.forEach((t,i)=>{if(!/^\s+$/.test(t))sig.push(i)});   // the tokens that aren't spaces
+  const out=tk.slice();
+  for(let a=0;a<sig.length;a++){
+    const c0=nwClass(tk[sig[a]]);
+    if(!c0||c0.k==="hun"||c0.k==="big")continue;
+    let total=0,cur=null,frac=0,last=null,lastD=false,end=-1,words=false,mul=false;
+    for(let b=a;b<sig.length;b++){
+      // "twenty-five": a hyphen joins two number words that touch it
+      if(tk[sig[b]]==="-"&&b>a&&sig[b-1]===sig[b]-1&&sig[b+1]===sig[b]+1&&last==="num"&&nwClass(tk[sig[b+1]])?.k==="num")continue;
+      const c=nwClass(tk[sig[b]]);if(!c)break;
+      if(c.digit&&b>a&&last!=="frac")break;   // "১৫ হাজার ২ তারিখে" is 15000 on the 2nd, not 15002
+      if(c.k==="num"){
+        if(cur===null)cur=c.v;
+        else if(last==="hun"&&c.v<100)cur+=c.v;                    // "পাঁচশো পঞ্চাশ", "fifteen hundred fifty"
+        else if(last==="num"&&!c.digit&&!lastD&&cur>=20&&cur<100&&cur%10===0&&c.v<10&&Number.isInteger(c.v))cur+=c.v;   // "twenty five"
+        else break;
+      }else if(c.k==="fuse"){if(cur!==null)break;cur=(c.v+frac)*100;frac=0;mul=true}
+      else if(c.k==="hun"){if(cur===null||last!=="num")break;cur=(cur+frac)*100;frac=0;mul=true}
+      else if(c.k==="big"){if(cur===null)break;total+=(cur+frac)*c.v;cur=null;frac=0;mul=true}
+      else{if(cur!==null||frac)break;frac=c.v}
+      if(!c.digit)words=true;
+      last=c.k==="fuse"?"hun":c.k;lastD=!!c.digit;
+      if(c.k!=="frac")end=b;
+    }
+    if(end<0||!words)continue;
+    const value=Math.round((total+(cur===null?0:cur+frac))*100)/100;
+    if(!(value>0))continue;
+    const next=sig[end+1]!=null?nwKey(tk[sig[end+1]]):"";
+    const rest=sig.filter((i,k)=>k<a||k>end).map(i=>nwKey(tk[i])).filter(t=>!NW_CUR.has(t)&&/[\p{L}\p{N}]/u.test(t));
+    if(!(mul||NW_CUR.has(next)||!rest.length))continue;
+    out[sig[a]]=String(value);for(let k=sig[a]+1;k<=sig[end];k++)out[k]="";
+    a=end;
+  }
+  return out.join("");
+}
 const MULT=/(\d)\s*k\b|hazar|hajar|হাজার|thousand|lakh|lac|লাখ|লক্ষ|crore|koti|কোটি/i;
-function numbersIn(text){return (normDigits(text).replace(/(\d),(\d)/g,"$1$2").match(/\d+(?:\.\d+)?/g)||[]).map(Number)}
-// true when the amount (in poisha) was actually written by the user, directly or as N thousand/lakh/crore
+function numbersIn(text){return (normNumbers(text).replace(/(\d),(\d)/g,"$1$2").match(/\d+(?:\.\d+)?/g)||[]).map(Number)}
+// true when the amount (in poisha) was actually written by the user, directly, in words or as N thousand/lakh/crore
 function amountMentioned(p,texts){
-  const all=texts.join("\n"),nums=numbersIn(all),hasMult=MULT.test(all);
+  const all=texts.join("\n"),nums=numbersIn(all),hasMult=MULT.test(normNumbers(all));
   return nums.some(n=>{
     const c=[n];if(hasMult)c.push(n*1000,n*1e5,n*1e7);
     return c.some(v=>Math.round(v*100)===p);
@@ -62,6 +151,40 @@ function resolveDate(tok,texts,today){
   }
   if(validISO(tok)&&numbersIn(all).includes(+tok.slice(8,10)))return tok;
   return null;
+}
+
+// a reply that is only a date: "Nov 10", "১০ নভেম্বর", "সবগুলাই হচ্ছে নভেম্বর ১০ তারিখ", "10/11", "gotokal" -> ISO, else null
+const MONTH_IX={};
+[["jan","january","জানুয়ারি","জানুয়ারী"],["feb","february","ফেব্রুয়ারি","ফেব্রুয়ারী"],["mar","march","মার্চ"],["apr","april","এপ্রিল"],["may","মে"],
+  ["jun","june","জুন"],["jul","july","জুলাই"],["aug","august","আগস্ট","অগাস্ট","আগষ্ট"],["sep","sept","september","সেপ্টেম্বর"],["oct","october","অক্টোবর"],
+  ["nov","november","নভেম্বর"],["dec","december","ডিসেম্বর"]].forEach((a,i)=>a.forEach(w=>MONTH_IX[nwKey(w)]=i+1));
+const DATE_FILL=new Set(["sob","shob","sobgula","sobgulai","sobgulo","sobguloi","shobgula","shobgulai","sobi","shobi","egula","eigula","egulo","eigulo",
+  "hocche","hoche","hobe","holo","hoilo","chilo","silo","tarikh","tarikhe","tarik","tarike","date","dated","e","er","ei","ta","te","din","dine","all","of","them",
+  "these","those","are","is","was","were","on","the","it","its","for","everything","every","each","one","st","nd","rd","th","ki","to","toh","ar","and","same",
+  "সব","সবগুলা","সবগুলাই","সবগুলো","সবগুলোই","সবগুলি","সবই","সবকটা","সবকটাই","গুলা","গুলো","এগুলা","এগুলো","এইগুলা","এইগুলো","হচ্ছে","হবে","হলো","হল",
+  "ছিল","ছিলো","তারিখ","তারিখে","তারিখের","তারিখই","এ","ই","ও","এর","র","দিন","দিনে","টা","তে","কে","একই","শে","লা","রা","ঠা","তো"].map(nwKey));
+function dateIn(text,today){
+  let s=normDigits(String(text??"")).normalize("NFC").toLowerCase(),found=[];
+  const ty=+today.slice(0,4);
+  const mk=(y,m,d)=>{let yy=y==null?ty:y<100?2000+y:y,iso=yy+"-"+String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+    if(y==null&&validISO(iso)&&iso>addDays(today,60)){yy--;iso=yy+"-"+iso.slice(5)}   // "Dec 28" said in January is last December
+    found.push(validISO(iso)?iso:"bad");return " "};
+  s=s.replace(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/g,(m,y,mo,d)=>mk(+y,+mo,+d));
+  s=s.replace(/\b(\d{1,2})[\/.](\d{1,2})(?:[\/.](\d{2,4}))?\b/g,(m,d,mo,y)=>mk(y?+y:null,+mo,+d));
+  for(const[k,re]of Object.entries(DATE_WORDS))s=s.replace(new RegExp(re.source,"gi"),()=>{found.push(addDays(today,{today:0,yesterday:-1,day_before_yesterday:-2}[k]));return " "});
+  let month=[],day=[],year=[];
+  for(const t of s.match(/[\p{L}\p{M}]+|\d+|[^\s\p{P}]/gu)||[]){
+    const w=nwKey(t),bm=w.replace(/(ের|এর|ে|এ|র)$/u,"");
+    if(MONTH_IX[w]||MONTH_IX[bm])month.push(MONTH_IX[w]||MONTH_IX[bm]);
+    else if(/^\d{1,2}$/.test(w)&&+w>=1&&+w<=31)day.push(+w);
+    else if(/^\d{4}$/.test(w)&&+w>=2000&&+w<=2100)year.push(+w);
+    else if(!DATE_FILL.has(w))return null;              // something else is in the message: the model reads it
+  }
+  if(month.length||day.length||year.length){
+    if(month.length!==1||day.length!==1||year.length>1)return null;
+    mk(year.length?year[0]:null,month[0],day[0]);
+  }
+  return found.length===1&&found[0]!=="bad"?found[0]:null;
 }
 
 /* ---------- intent schema (AI-003) ---------- */
@@ -1159,13 +1282,15 @@ const THINGW=wordSet(["bhat","cha","tea","coffee","nasta","nashta","lunch","dinn
   "dim","milk","dudh","water","pani","parking","toll","ticket","hotel","cake","pizza","burger","biryani","kacchi","sweets","misti","cigarette","savings","dps","emi","insurance","tax","vat","card","bkash",
   "nagad","rocket","upay","bank","cash","wallet","office","income","earning","freelance","project","mess","meal",
   "ভাত","চা","নাস্তা","বাজার","রিকশা","বাস","ভাড়া","বিল","বেতন","ঔষধ","বিকাশ","নগদ","রকেট","ব্যাংক","ক্যাশ","খাবার","লাঞ্চ","ডিনার"]);
+const HONOR=wordSet(["apu","apa","bhai","vai","bhaiya","vaiya","bhaia","mama","khala","chacha","fufu","fupu","kaka","kaki","dada","didi","da","di","bro","sir","uncle","aunty","auntie",
+  "আপু","আপা","ভাই","ভাইয়া","মামা","খালা","চাচা","ফুপু","কাকা","কাকি","দাদা","দিদি","দা","দি","স্যার","আংকেল","আন্টি"]);
 const isNum=t=>/^\d/.test(t);
 const plainWord=w=>!!w&&w.length>=2&&!isNum(w)&&!CURW.has(w)&&!FILLERS.has(w)&&!STOPW.has(w)&&!LINKS[w]&&!MULTW[w]&&!UNITW.has(w)&&!MONTHW.has(w);
 // every "word amount" the user wrote, with the small words between them; counts, days and dates are left out
 function pairsIn(texts){
   const out=[];
   (texts||[]).forEach(t=>{
-    const tk=(nfc(normDigits(t)).replace(/(\d),(?=\d{3}\b)/g,"$1").match(/৳|\d+(?:\.\d+)?|[\p{L}\p{M}]+/gu)||[]),lw=tk.map(x=>x.toLowerCase());
+    const tk=(nfc(normNumbers(t)).replace(/(\d),(?=\d{3}\b)/g,"$1").match(/৳|\d+(?:\.\d+)?|[\p{L}\p{M}]+/gu)||[]),lw=tk.map(x=>x.toLowerCase());
     for(let i=0;i<tk.length;i++){
       if(!isNum(tk[i])||/^0\d/.test(tk[i]))continue;            // phone numbers and codes start with 0
       let n=Number(tk[i]),j=i+1;
@@ -1177,6 +1302,8 @@ function pairsIn(texts){
       let w=k>=0?tk[k]:"";
       const sfx=w.match(/^([\p{L}\p{M}]{2,}?)(কে|ের|এর)$/u);
       if(sfx){w=sfx[1];link.unshift(sfx[2]==="কে"?"ke":"er")}
+      // "সুইটি আপু", "Rahim bhai": the name is both words
+      if(HONOR.has(low(w))&&k>0&&plainWord(lw[k-1])&&!HONOR.has(lw[k-1]))w=tk[k-1]+" "+w;
       const p=Math.round(n*100);if(!(p>0&&p<MAX_POISHA))continue;
       out.push({word:plainWord(w.toLowerCase())?w:null,link:link.join(" "),p});
     }
@@ -1230,6 +1357,35 @@ function plan(intent,ctx){
   const r=planOne(intent,ctx);
   if(own&&r.kind==="preview"&&r.draft&&r.draft.type!=="batch"&&ITEM_ACTIONS.includes(intent.action)&&Array.isArray(r.draft.warnings))leftOut(intent,r.draft,ctx);
   return r;
+}
+
+/* ---------- replies the app reads itself ---------- */
+// a short reply to "How much?" or "Which date?" needs no model: "তেরশো টাকা", "1,300 tk", "Nov 10", "সবগুলাই নভেম্বর ১০ তারিখ"
+const AMT_FILL=new Set(["only","matro","just","mot","total","sob","মাত্র","মোট","শুধু"].map(nwKey));
+function localAnswer(field,text,today){
+  if(field==="amount"){
+    const t=nwKey(normNumbers(text)).replace(/[.!?।]+$/u,"").split(/\s+/).map(w=>w.replace(/^৳|(?:tk|taka|টাকা)$/u,"")).filter(w=>w&&!NW_CUR.has(w)&&!AMT_FILL.has(w));
+    if(t.length!==1||!/^\d+(?:,\d{2,3})*(?:\.\d{1,2})?$/.test(t[0]))return null;
+    const v=Number(t[0].replace(/,/g,"")),p=toPoisha(v);
+    return p>0&&p<MAX_POISHA?{amount:v}:null;
+  }
+  if(field==="date"){const d=dateIn(text,today);return d?{date:d}:null}
+  return null;
+}
+const latinName=w=>{const x=nwKey(w||"").trim();return /[\u0980-\u09FF]/.test(x)?bnToLatin(x):x.replace(/[^a-z]/g,"")};
+const sameName=(a,b)=>!!a&&!!b&&(low(nfc(a))===low(nfc(b))||latinName(a).length>=2&&latinName(a)===latinName(b)||soundsLike(a,b));
+// one line of a list that is waiting, said again ("1500 ammu" while it asks about আম্মু): it fills that line and the list stays
+function intoList(list,one,at){
+  const items=list&&list.action==="add_many"&&list.items||[];
+  if(!items.length||!one||!ITEM_ACTIONS.includes(one.action))return null;
+  const keys=x=>[x.person,x.description].filter(Boolean);
+  let i=items.findIndex(x=>keys(one).some(a=>keys(x).some(b=>sameName(a,b))));
+  if(i<0&&!one.person&&at!=null&&items[at]&&items[at].action===one.action)i=at;
+  if(i<0)return null;
+  const set={};for(const k of Object.keys(ITEM_FIELDS))if(!["action","person","description"].includes(k)&&one[k]!=null)set[k]=one[k];
+  if(!Object.keys(set).length)return null;
+  const next=items.slice();next[i]=Object.assign({},items[i],set);
+  return{intent:Object.assign({},list,{items:next}),at:i};
 }
 
 /* ---------- several entries in one message: each line is planned like its own message, then saved together ---------- */
@@ -2664,7 +2820,7 @@ function runQuery(q,ctx){
   return{text,basis:"Cash-flow totals by entry date, "+from+" to "+to+" ("+label+"). Earnings minus micro and macro expenses. Loans and project costs aren't included."};
 }
 
-return{MAX_POISHA,toPoisha,entryPoisha,sumPoisha,parseExprPoisha,fmtTk,normDigits,amountMentioned,validISO,addDays,localToday,resolveDate,
+return{MAX_POISHA,toPoisha,entryPoisha,sumPoisha,parseExprPoisha,fmtTk,normDigits,normNumbers,dateIn,localAnswer,intoList,amountMentioned,validISO,addDays,localToday,resolveDate,
   ACTIONS,FIELDS,INTENT_JSON_SCHEMA,validateIntent,mergeIntent,matchByName,outstandingPoisha,repaidPoisha,projectCats,
   plan,pairsIn,phonKey,soundsLike,validateDraft,describeDraft,doneText,newOperationId,draftToOp,commitOp,OpError,periodRange,runQuery,TYPE_LABEL,KIND_NAME,guessKind,resolveAccount,
   blankIntent,smsOpId,fromSms,smsFollowUp,ITEM_FIELDS,ITEM_ACTIONS,hashId,spendCat,budgetName,budgetHits,budgetStatus,budgetWhat,
