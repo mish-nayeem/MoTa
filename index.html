@@ -3217,6 +3217,7 @@ function agPlan(p,keep){
     return}
   if(r.loanId)p.extras.loanId=r.loanId;
   if(r.extras)Object.assign(p.extras,r.extras); // e.g. the account, mess or entry a question is about
+  if(r.intent)p.intent=r.intent; // one loan the model gave for several people becomes a list, and its questions go to each line
   if(r.kind==="ask"){ag.pending=Object.assign(p,{stage:"ask",field:r.field,choices:r.choices,draft:null});agSay(r.question);return}
   p.opId=p.opId||A.newOperationId();
   ag.pending=Object.assign(p,{stage:"preview",draft:r.draft,choices:[]});
@@ -3501,7 +3502,8 @@ function renderAgent(){
     </div>`;
     const inp=$("#agInput");inp.value=ag.input;typeHints();
     inp.oninput=()=>{if(voice.on)voiceStop(true);ag.input=inp.value;inp.style.height="auto";inp.style.height=Math.min(inp.scrollHeight,120)+"px"};
-    inp.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("#agForm").requestSubmit()}};
+    // Enter starts a new line; Send sends (Ctrl or ⌘ + Enter too, on a keyboard)
+    inp.onkeydown=e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();$("#agForm").requestSubmit()}};
     $("#agForm").onsubmit=e=>{e.preventDefault();if(voice.on)voiceStop(true);const t=inp.value.trim();if(!t||ag.busy)return;dissolve(inp,inp.value);inp.value="";ag.input="";inp.style.height="auto";agSend(t)};
     $("#agConnect").onclick=agConnect;
     if($("#agMic")){$("#agMic").onclick=voiceToggle;$("#agLang").onclick=()=>{voiceStop(true);

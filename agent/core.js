@@ -302,7 +302,7 @@ function projectFor(intent,ctx,preferMess){
   return resolveProject(intent,entries,ctx.projectId);
 }
 
-function plan(intent,ctx){
+function planOne(intent,ctx){
   const{entries,today}=ctx,texts=ctx.texts||[];
   const a=intent.action;
   if(a==="cancel")return{kind:"cancel"};
@@ -1014,6 +1014,110 @@ function upcomingList(entries,today,days){
   return out.sort((a,b)=>a.date.localeCompare(b.date));
 }
 
+/* ---------- several people, each with their own amount ("nayeem 6000 pay, jisan 7000 pay"): one entry each ---------- */
+const nfc=s=>String(s??"").normalize("NFC");
+const wordSet=a=>new Set(a.map(x=>nfc(x).toLowerCase()));
+// small words between a name and its amount: "Rahim ke 500", "Rahim er kach theke 500", "জিসানের কাছে ৭০০০"
+const LINKS={ke:"ke",k:"ke",re:"ke",to:"ke",er:"er",r:"er",from:"er",theke:"theke",thke:"theke",kache:"kache",kach:"kache",kase:"kache",kas:"kache",e:"e",te:"e"};
+[["কে","ke"],["রে","ke"],["এর","er"],["র","er"],["থেকে","theke"],["কাছে","kache"],["কাছ","kache"],["এ","e"],["তে","e"]].forEach(([k,v])=>LINKS[nfc(k)]=v);
+const FILLERS=wordSet(["pay","pai","paay","pabe","pabo","paibo","dilam","disi","dichi","diyechi","dise","dilo","diyeche","nilam","nisi","nichi","niyechi","nise","nilo","niyeche","dhar","dhaar","loan","rin",
+  "পায়","পাই","পাবে","দিলাম","দিছি","দিয়েছি","দিল","দিসে","নিলাম","নিছি","নিয়েছি","নিল","ধার","লোন","ঋণ"]);
+const CURW=wordSet(["৳","taka","tk","bdt","takar","টাকা","টাকার"]);
+const MULTW={k:1e3,hazar:1e3,hajar:1e3,thousand:1e3,lakh:1e5,lac:1e5,crore:1e7,koti:1e7};
+[["হাজার",1e3],["লাখ",1e5],["লক্ষ",1e5],["কোটি",1e7]].forEach(([k,v])=>MULTW[nfc(k)]=v);
+// a number followed by these is a count, a day or a time, not money
+const UNITW=wordSet(["tarikh","tarik","din","days","day","mash","mas","month","months","bochor","year","years","ta","ti","jon","pcs","piece","pieces","kg","gram","g","liter","litre","l","ml",
+  "ghonta","hour","hours","minute","minutes","min","percent","th","st","nd","rd","no","number","nombor","bar","times","pice",
+  "তারিখ","দিন","মাস","বছর","টা","টি","জন","কেজি","লিটার","ঘণ্টা","ঘন্টা","মিনিট","বার","নম্বর"]);
+const MONTHW=wordSet(["jan","january","feb","february","mar","march","apr","april","may","jun","june","jul","july","aug","august","sep","sept","september","oct","october","nov","november","dec","december",
+  "জানুয়ারি","ফেব্রুয়ারি","মার্চ","এপ্রিল","মে","জুন","জুলাই","আগস্ট","সেপ্টেম্বর","অক্টোবর","নভেম্বর","ডিসেম্বর"]);
+// words that are never a name or a thing
+const STOPW=wordSet(["ami","amar","amake","amra","amader","tumi","tomar","apni","apnar","se","she","he","o","ora","oder","tader","tara","era","eder","ar","and","or","ba","ebong","aj","ajke","ajk","kal","kalke","gotokal","porshu",
+  "today","yesterday","tomorrow","ei","oi","eta","ota","je","jei","holo","hoilo","hoyeche","korlam","korsi","korechi","koro","kore","korte","create","add","make","entry","give","gave","got","get","take","took",
+  "lent","lend","borrow","borrowed","paid","payment","repay","repaid","ferot","back","return","returned","only","matro","prai","around","about","approx","more","aro","baki","due","each","prottek","proti",
+  "per","of","for","the","a","an","is","was","in","on","at","with","by","my","his","her","their","them","him","me","i","we","you","they","it","total","mot","moto","shob","sob","all","dibe","dibo","debe","debo","nibe","nibo",
+  "pelam","paisi","peyechi","khoroch","khorch","spent","spend","owe","owes","owed","sathe","shathe","hisab","hisheb","koto","kono",
+  "আমি","আমার","আমাকে","আমরা","সে","ও","ওরা","ওদের","তাদের","তারা","আর","এবং","আজ","আজকে","কাল","গতকাল","এই","ওই","মোট","সব","হলো","করলাম","ফেরত","দিবে","দেবে","নিবে","পেলাম","খরচ"]);
+// spending, income and accounts people often write before an amount: never taken for a person
+const THINGW=wordSet(["bhat","cha","tea","coffee","nasta","nashta","lunch","dinner","breakfast","khabar","khana","food","bazar","bajar","rickshaw","riksha","rikshaw","bus","cng","uber","pathao","train","launch",
+  "fuel","tel","petrol","octane","diesel","gas","bill","current","electricity","internet","wifi","mobile","recharge","flexiload","rent","vara","bhara","basa","medicine","oshudh","doctor","hospital","school",
+  "fee","fees","tuition","salary","beton","bonus","profit","shopping","kapor","dress","shoe","juta","gift","phone","laptop","book","boi","movie","snacks","fruit","fol","mach","mangsho","chal","dal","egg",
+  "dim","milk","dudh","water","pani","parking","toll","ticket","hotel","cake","pizza","burger","biryani","kacchi","sweets","misti","cigarette","savings","dps","emi","insurance","tax","vat","card","bkash",
+  "nagad","rocket","upay","bank","cash","wallet","office","income","earning","freelance","project","mess","meal",
+  "ভাত","চা","নাস্তা","বাজার","রিকশা","বাস","ভাড়া","বিল","বেতন","ঔষধ","বিকাশ","নগদ","রকেট","ব্যাংক","ক্যাশ","খাবার","লাঞ্চ","ডিনার"]);
+const isNum=t=>/^\d/.test(t);
+const plainWord=w=>!!w&&w.length>=2&&!isNum(w)&&!CURW.has(w)&&!FILLERS.has(w)&&!STOPW.has(w)&&!LINKS[w]&&!MULTW[w]&&!UNITW.has(w)&&!MONTHW.has(w);
+// every "word amount" the user wrote, with the small words between them; counts, days and dates are left out
+function pairsIn(texts){
+  const out=[];
+  (texts||[]).forEach(t=>{
+    const tk=(nfc(normDigits(t)).replace(/(\d),(?=\d{3}\b)/g,"$1").match(/৳|\d+(?:\.\d+)?|[\p{L}\p{M}]+/gu)||[]),lw=tk.map(x=>x.toLowerCase());
+    for(let i=0;i<tk.length;i++){
+      if(!isNum(tk[i])||/^0\d/.test(tk[i]))continue;            // phone numbers and codes start with 0
+      let n=Number(tk[i]),j=i+1;
+      if(MULTW[lw[j]]){n*=MULTW[lw[j]];j++}
+      if(isNum(lw[j]||"")||UNITW.has(lw[j])||MONTHW.has(lw[j]))continue;
+      let k=i-1;const link=[];
+      while(k>=0&&(CURW.has(lw[k])||FILLERS.has(lw[k])||LINKS[lw[k]])&&i-k<6){if(LINKS[lw[k]])link.unshift(LINKS[lw[k]]);k--}
+      if(k>=0&&(MONTHW.has(lw[k])||isNum(lw[k])))continue;     // "Dec 15", "15/12"
+      let w=k>=0?tk[k]:"";
+      const sfx=w.match(/^([\p{L}\p{M}]{2,}?)(কে|ের|এর)$/u);
+      if(sfx){w=sfx[1];link.unshift(sfx[2]==="কে"?"ke":"er")}
+      const p=Math.round(n*100);if(!(p>0&&p<MAX_POISHA))continue;
+      out.push({word:plainWord(w.toLowerCase())?w:null,link:link.join(" "),p});
+    }
+  });
+  return out;
+}
+const nameCase=w=>/^[a-z]/.test(w)?w[0].toUpperCase()+w.slice(1):w;
+// people the user already has (loans, projects, money from them) and things already written as spending or income
+function knownWords(entries){
+  const people=new Set(),things=new Set(),add=(s,v)=>{const x=low(nfc(v));if(x)s.add(x)};
+  (entries||[]).forEach(e=>{
+    if(e.type==="loanIn"||e.type==="loanOut")add(people,e.party);
+    else if(e.type==="project")(e.members||[]).forEach(m=>add(people,m&&m.name||m));
+    else if(e.type==="account")add(things,e.name);
+    else if(e.type==="micro"||e.type==="macro"||e.type==="earning"){add(things,e.desc);if(e.type==="earning")add(people,e.party||e.person)}
+  });
+  return{people,things};
+}
+const isPersonWord=(w,known)=>{const x=low(w);return known.people.has(x)||!THINGW.has(x)&&!known.things.has(x)};
+const PEOPLE_ACTIONS=["add_loan_given","add_loan_taken","loan_repayment"];
+// one loan from the model, but the message names two or more people, each with their own amount written the same way
+function byPeople(intent,ctx){
+  if(!PEOPLE_ACTIONS.includes(intent.action)||intent.amount==null&&!intent.amount_expr)return null;
+  const known=knownWords(ctx.entries),ps=pairsIn(ctx.texts);
+  if(ps.length<2||ps.length>MAX_ITEMS||!ps.every(x=>x.word&&isPersonWord(x.word,known)))return null;
+  const names=ps.map(x=>low(x.word));
+  if(new Set(names).size<ps.length||new Set(ps.map(x=>x.link)).size>1)return null;
+  const amt=intent.amount_expr?parseExprPoisha(intent.amount_expr):toPoisha(intent.amount),sum=ps.reduce((t,x)=>t+x.p,0);
+  if(!(amt===sum||ps.some(x=>x.p===amt)))return null;
+  const who=low(nfc(intent.person)),bn=x=>/[\u0980-\u09FF]/.test(x);let at=names.indexOf(who);
+  // the model wrote the name in the other script ("Rahim" for রহিম): matched by its amount instead, so it joins that person's loans
+  if(at<0&&who){const k=ps.findIndex(x=>x.p===amt);if(k>=0&&bn(ps[k].word)!==bn(who))at=k}
+  const keepDesc=intent.description&&!names.some(n=>low(intent.description).includes(n))?intent.description:null;
+  const items=ps.map((x,i)=>Object.assign(blankItem(),{action:intent.action,amount:x.p/100,person:i===at?intent.person:nameCase(x.word),description:keepDesc,
+    account:intent.account,return_date:intent.return_date,loan_direction:intent.loan_direction}));
+  return{intent:Object.assign(blankIntent({action:"add_many"}),{date:intent.date,items}),
+    note:"Your message has "+ps.length+" people, each with their own amount, so each gets their own entry."};
+}
+// amounts the user wrote that this one entry leaves out: "You also wrote Jisan ৳7,000…"
+function leftOut(intent,draft,ctx){
+  const used=new Set([draft.amount,draft.fee,toPoisha(intent.amount),toPoisha(intent.fee)].filter(x=>x!=null&&!isNaN(x)));
+  if(intent.amount_expr)numbersIn(intent.amount_expr).forEach(n=>used.add(Math.round(n*100)));
+  const seen=new Set();
+  pairsIn(ctx.texts).filter(x=>x.word&&!used.has(x.p)).slice(0,3).forEach(x=>{const k=low(x.word)+x.p;if(seen.has(k))return;seen.add(k);
+    draft.warnings.push("You also wrote "+nameCase(x.word)+" "+fmtTk(x.p)+", which isn't in this preview. If it's a separate entry, save this one, then tell me about that one on its own.")});
+}
+function plan(intent,ctx){
+  const own=!ctx.many&&!ctx.sms;
+  const m=own&&byPeople(intent,ctx);
+  if(m){const r=planMany(m.intent,ctx);if(r.kind==="preview"&&r.draft.type==="batch")r.draft.warnings.unshift(m.note);return Object.assign(r,{intent:m.intent})}
+  const r=planOne(intent,ctx);
+  if(own&&r.kind==="preview"&&r.draft&&r.draft.type!=="batch"&&ITEM_ACTIONS.includes(intent.action)&&Array.isArray(r.draft.warnings))leftOut(intent,r.draft,ctx);
+  return r;
+}
+
 /* ---------- several entries in one message: each line is planned like its own message, then saved together ---------- */
 const itemSig=it=>[it.action,it.amount,it.amount_expr,low(it.description)].join("|");
 const ITEM_WORD={add_expense:"Expense",add_earning:"Earning",add_loan_given:"Loan given",add_loan_taken:"Loan taken",loan_repayment:"Repayment",
@@ -1023,7 +1127,7 @@ const itemName=(it,texts)=>(it.description||it.person||it.project||ITEM_WORD[it.
 const subOpId=(opId,i)=>i?hashId(opId+"#"+i):opId;
 // what a line's own answers (account, loan, project…) are kept as; a line never sees another line's answers
 const ITEM_CTX={accountId:null,toAccountId:null,feeP:null,loanId:null,projectId:null,payDue:null,targetKey:null,balanceP:null,months:null,day:null,
-  itemExtras:null,askItem:null,sms:null,noBudget:true};
+  itemExtras:null,askItem:null,sms:null,noBudget:true,many:true};
 function planMany(intent,ctx){
   const items=(intent.items||[]).filter(x=>x&&ITEM_ACTIONS.includes(x.action));
   if(!items.length)return{kind:"answer",text:"Tell me each one with its amount, like \"lunch 120, rickshaw 40, cha 20\"."};
@@ -2121,7 +2225,7 @@ function runQuery(q,ctx){
 
 return{MAX_POISHA,toPoisha,entryPoisha,sumPoisha,parseExprPoisha,fmtTk,normDigits,amountMentioned,validISO,addDays,localToday,resolveDate,
   ACTIONS,FIELDS,INTENT_JSON_SCHEMA,validateIntent,mergeIntent,matchByName,outstandingPoisha,repaidPoisha,projectCats,
-  plan,validateDraft,describeDraft,doneText,newOperationId,draftToOp,commitOp,OpError,periodRange,runQuery,TYPE_LABEL,KIND_NAME,guessKind,resolveAccount,
+  plan,pairsIn,validateDraft,describeDraft,doneText,newOperationId,draftToOp,commitOp,OpError,periodRange,runQuery,TYPE_LABEL,KIND_NAME,guessKind,resolveAccount,
   blankIntent,smsOpId,fromSms,smsFollowUp,ITEM_FIELDS,ITEM_ACTIONS,hashId,spendCat,budgetName,budgetHits,budgetStatus,budgetWhat,
   recurringDue,recurringNext,recurringDraft,upcomingList,occId,skipOp,ordinal,monthName,itemSig,knownCat,recall,consensus,weekInsight,SPEND_CATS,
   PAGES,QUERY_KINDS,mainOnly,apartOf,monthTotals};

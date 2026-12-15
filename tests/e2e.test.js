@@ -117,7 +117,7 @@ test("connect: Gemini is the default; pairing code links this browser to the loc
 });
 test("expense: chat → preview → confirm → saved in Firestore and shown on Home",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
-  await page.fill("#agInput","aj lunch e 250 taka khoroch");await page.press("#agInput","Enter");
+  await page.fill("#agInput","aj lunch e 250 taka khoroch");await page.click("#agSendBtn");
   await page.waitForSelector(".preview");
   const prev=await page.locator(".preview").innerText();
   assert.match(prev,/Micro expense/);assert.match(prev,/৳250/);assert.match(prev,/Lunch/);
@@ -134,9 +134,9 @@ test("expense: chat → preview → confirm → saved in Firestore and shown on 
 });
 test("clarification: missing amount and date are asked for, then edit and cancel write nothing",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
-  await page.fill("#agInput","rickshaw e khoroch holo");await page.press("#agInput","Enter");
+  await page.fill("#agInput","rickshaw e khoroch holo");await page.click("#agSendBtn");
   await page.waitForFunction(()=>document.querySelector(".msg.agent:last-of-type")?.textContent.includes("How much"));
-  await page.fill("#agInput","60");await page.press("#agInput","Enter");
+  await page.fill("#agInput","60");await page.click("#agSendBtn");
   await page.waitForSelector(".chip[data-choice]");
   assert.match(await lastAgentMsg(),/Which date/);
   await page.click(".chip[data-choice]:has-text('Today')");
@@ -153,26 +153,26 @@ test("clarification: missing amount and date are asked for, then edit and cancel
   assert.equal((await firestoreDocs(uid)).length,1);
 });
 test("guard: an amount the user never wrote is not accepted from the model",async()=>{
-  await page.fill("#agInput","aj kichu taka khoroch holo");await page.press("#agInput","Enter");
+  await page.fill("#agInput","aj kichu taka khoroch holo");await page.click("#agSendBtn");
   await page.waitForFunction(()=>document.querySelector(".msg.agent:last-of-type")?.textContent.includes("How much"));
   assert.equal(await page.locator(".preview").count(),0);
-  await page.fill("#agInput","cancel");await page.press("#agInput","Enter"); // fake model: unsupported → draft dropped
+  await page.fill("#agInput","cancel");await page.click("#agSendBtn"); // fake model: unsupported → draft dropped
   await page.waitForFunction(()=>!document.querySelector(".chip[data-choice]"));
 });
 test("query: totals come from the ledger with the calculation basis",async()=>{
-  await page.fill("#agInput","ei mashe koto khoroch holo?");await page.press("#agInput","Enter");
+  await page.fill("#agInput","ei mashe koto khoroch holo?");await page.click("#agSendBtn");
   await page.waitForFunction(()=>document.querySelector(".msg.agent:last-of-type .basis"));
   const t=await lastAgentMsg();
   assert.match(t,/Spent ৳250 \(micro ৳250, macro ৳0\)/);assert.match(t,/Cash-flow totals by entry date/);
 });
 test("transfer without accounts yet: explained, nothing saved",async()=>{
-  await page.fill("#agInput","bKash theke bank e 5000 pathalam");await page.press("#agInput","Enter");
+  await page.fill("#agInput","bKash theke bank e 5000 pathalam");await page.click("#agSendBtn");
   await page.waitForFunction(()=>document.querySelector(".msg.agent:last-of-type")?.textContent.includes("between two of your accounts"));
   assert.equal(await page.locator(".preview").count(),0);
 });
 test("double click on Confirm saves once",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
-  await page.fill("#agInput","Got salary 45000 today");await page.press("#agInput","Enter");
+  await page.fill("#agInput","Got salary 45000 today");await page.click("#agSendBtn");
   await page.waitForSelector("#agOk");
   await page.evaluate(()=>{const b=document.querySelector("#agOk");b.click();b.click()});
   await page.waitForFunction(()=>[...document.querySelectorAll(".msg.agent")].filter(m=>m.textContent.startsWith("Saved ✓")).length===2);
@@ -181,7 +181,7 @@ test("double click on Confirm saves once",async()=>{
 });
 test("Ollama offline: clear error, message kept, Retry works once it's back",async()=>{
   ollamaUp=false;
-  await page.fill("#agInput","aj 900 taka pelam");await page.press("#agInput","Enter");
+  await page.fill("#agInput","aj 900 taka pelam");await page.click("#agSendBtn");
   await page.waitForSelector("#agRetry");
   assert.match(await lastAgentMsg(),/Ollama isn't running|Can't reach/);
   assert.match(await page.locator(".msg.agent.err").last().getAttribute("data-text"),/Ollama isn't running|Can't reach/,"the error glitches");
@@ -200,7 +200,7 @@ test("gemini: real SDK request → preview → confirm saves",async()=>{
   await page.selectOption("#f-engine","gemini");
   await page.click("#frm button[type=submit]");
   await page.waitForSelector("#agStatus:has-text('Gemini')");
-  await page.fill("#agInput","aj 900 taka pelam");await page.press("#agInput","Enter");
+  await page.fill("#agInput","aj 900 taka pelam");await page.click("#agSendBtn");
   await page.waitForSelector("#agOk");
   assert.match(gemini.last.url,/\/projects\/money-ledger-fdda7\/models\/gemini-3\.5-flash-lite:generateContent/);
   assert.equal(gemini.last.body.generationConfig.responseMimeType,"application/json");
@@ -219,7 +219,7 @@ test("gemini: real SDK request → preview → confirm saves",async()=>{
 });
 test("gemini: not turned on or out of quota shows a clear status and keeps the message",async()=>{
   gemini.mode="disabled";
-  await page.fill("#agInput","Got salary 45000 today");await page.press("#agInput","Enter");
+  await page.fill("#agInput","Got salary 45000 today");await page.click("#agSendBtn");
   await page.waitForSelector("#agRetry");
   assert.match(await lastAgentMsg(),/Gemini isn't turned on/);
   assert.match(await lastAgentMsg(),/Details: 403 SERVICE_DISABLED/);
@@ -283,7 +283,7 @@ test("voice: the mic keeps listening through pauses and nothing is sent until Se
   assert.equal(await page.locator("#agMic.rec").count(),0);
   assert.equal(await page.inputValue("#agInput"),"spent 120 on tea today and 40 ricksha");
   await page.fill("#agInput","spent 120 on tea today");
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Control+Enter");   // on a keyboard, Ctrl+Enter sends; Enter alone starts a new line
   await page.waitForFunction(()=>document.querySelector(".preview")&&document.querySelector(".preview").innerText.includes("৳120"));
   assert.equal(await page.locator(".msg.user").last().innerText(),"spent 120 on tea today");
   await page.click("#agNo");
@@ -306,7 +306,7 @@ test("gemini + App Check: a reCAPTCHA token is exchanged and sent with the reque
   await p.goto(origin+"/?emulators&appcheck");
   await signIn(p,"carol");
   await p.click("nav button[data-tab=agent]");
-  await p.fill("#agInput","Got salary 45000 today");await p.press("#agInput","Enter");
+  await p.fill("#agInput","Got salary 45000 today");await p.click("#agSendBtn");
   await p.waitForSelector("#agRetry");
   assert.match(await p.locator(".msg.agent").last().innerText(),/security check \(reCAPTCHA\)/);
   ac.recaptcha="ok";gemini.last=null;
@@ -798,7 +798,7 @@ test("more: menu sheet; accounts, card spending, cash out with a fee, EMI, card 
 test("agent full access: transfer with a fee question, balance now, delete one of two transfers with Undo, balance answer",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
   const docs=async(pred,n=1)=>{let d=[];for(let i=0;i<50;i++){d=(await firestoreDocs(uid)).filter(pred);if(d.length===n)return d;await page.waitForTimeout(100)}return d};
-  const say=async t=>{const n=await page.locator(".msg.agent:not(.typing)").count();await page.fill("#agInput",t);await page.press("#agInput","Enter");
+  const say=async t=>{const n=await page.locator(".msg.agent:not(.typing)").count();await page.fill("#agInput",t);await page.click("#agSendBtn");
     await page.waitForFunction(n=>document.querySelectorAll(".msg.agent:not(.typing)").length>n&&!document.querySelector(".msg.typing"),n)};
   await page.click("nav button[data-tab=agent]");
   // bKash → Cash: mobile banking to cash asks about the charge; the preview shows both balances moving
@@ -849,7 +849,7 @@ test("sms: pasted SMS are read on the device (no AI call), one by one; balances 
   const got="You have received Tk 500.00 from 01912345678. Ref N/A. Fee Tk 0.00. Balance Tk 2,000.00. TrxID 9E2E2E2E2F at "+day+" 11:00";
   await page.click("nav button[data-tab=agent]");
   gemini.last=null;
-  await page.fill("#agInput",out+"\n\n"+got);await page.press("#agInput","Enter");
+  await page.fill("#agInput",out+"\n\n"+got);await page.click("#agSendBtn");
   await page.waitForSelector(".preview");
   await agentSaid("I read 2 SMS on this device");
   let prev=await page.locator(".preview").innerText();
@@ -872,7 +872,7 @@ test("sms: pasted SMS are read on the device (no AI call), one by one; balances 
   assert.equal((await docs(d=>d.id===tr.id+"_fee")).length,1);
   assert.equal((await docs(d=>d.f.type.stringValue==="earning"&&/9E2E2E2E2F/.test(d.f.desc.stringValue))).length,1);
   // the same SMS again: nothing new
-  await page.fill("#agInput",out);await page.press("#agInput","Enter");
+  await page.fill("#agInput",out);await page.click("#agSendBtn");
   await agentSaid("This SMS is already in MoTa");
   assert.equal(await page.locator(".preview").count(),0);
   assert.equal(gemini.last,null,"no SMS went to the AI");
@@ -1002,7 +1002,7 @@ test("agent power: several at once, a budget, a monthly bill added from Home, ma
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
   const all=()=>firestoreDocs(uid);
   const until=async(fn,what)=>{for(let i=0;i<60;i++){const d=await all();if(fn(d))return d;await page.waitForTimeout(100)}assert.fail("timed out waiting for "+what)};
-  const say=async t=>{const n=await page.locator(".msg.agent:not(.typing)").count();await page.fill("#agInput",t);await page.press("#agInput","Enter");
+  const say=async t=>{const n=await page.locator(".msg.agent:not(.typing)").count();await page.fill("#agInput",t);await page.click("#agSendBtn");
     await page.waitForFunction(n=>document.querySelectorAll(".msg.agent:not(.typing)").length>n&&!document.querySelector(".msg.typing"),n)};
   const agentSaid=t=>page.waitForFunction(t=>[...document.querySelectorAll(".msg.agent")].some(m=>m.textContent.includes(t)),t);
   const today=await page.evaluate(()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")});
@@ -1089,7 +1089,7 @@ test("agent memory and coaching: a kind of spending remembered, a savings plan, 
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
   const all=()=>firestoreDocs(uid);
   const until=async(fn,what)=>{for(let i=0;i<60;i++){const d=await all();if(fn(d))return d;await page.waitForTimeout(100)}assert.fail("timed out waiting for "+what)};
-  const say=async t=>{const n=await page.locator(".msg.agent:not(.typing)").count();await page.fill("#agInput",t);await page.press("#agInput","Enter");
+  const say=async t=>{const n=await page.locator(".msg.agent:not(.typing)").count();await page.fill("#agInput",t);await page.click("#agSendBtn");
     await page.waitForFunction(n=>document.querySelectorAll(".msg.agent:not(.typing)").length>n&&!document.querySelector(".msg.typing"),n)};
   const agentSaid=t=>page.waitForFunction(t=>[...document.querySelectorAll(".msg.agent")].some(m=>m.textContent.includes(t)),t);
   const today=await page.evaluate(()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")});
@@ -1146,7 +1146,7 @@ test("agent extras: bKash kept apart from the main total and back, what counts, 
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
   const all=()=>firestoreDocs(uid);
   const until=async(fn,what)=>{for(let i=0;i<60;i++){const d=await all();if(fn(d))return d;await page.waitForTimeout(100)}assert.fail("timed out waiting for "+what)};
-  const say=async t=>{const n=await page.locator(".msg.agent:not(.typing)").count();await page.fill("#agInput",t);await page.press("#agInput","Enter");
+  const say=async t=>{const n=await page.locator(".msg.agent:not(.typing)").count();await page.fill("#agInput",t);await page.click("#agSendBtn");
     await page.waitForFunction(n=>document.querySelectorAll(".msg.agent:not(.typing)").length>n&&!document.querySelector(".msg.typing"),n)};
   const str=f=>f&&f.stringValue,num=f=>f&&Number(f.integerValue??f.doubleValue);
   const taka=s=>Number(String(s).replace(/[^\d.]/g,""));
@@ -1209,7 +1209,7 @@ test("agent extras: bKash kept apart from the main total and back, what counts, 
   await page.waitForFunction(e=>!document.querySelector(".hero .apartnote")&&document.querySelector(".fcard.in b").textContent.replace(/[^\d.]/g,"")==String(e),earned0);
 });
 test("agent checks: month by month, where income comes from, entries written twice, spending that comes back every month",async()=>{
-  const say=async t=>{const n=await page.locator(".msg.agent:not(.typing)").count();await page.fill("#agInput",t);await page.press("#agInput","Enter");
+  const say=async t=>{const n=await page.locator(".msg.agent:not(.typing)").count();await page.fill("#agInput",t);await page.click("#agSendBtn");
     await page.waitForFunction(n=>document.querySelectorAll(".msg.agent:not(.typing)").length>n&&!document.querySelector(".msg.typing"),n)};
   Object.assign(SCRIPT,{
     "Food e protimash koto khoroch hoy?":blank({action:"query",query_kind:"trend",category:"Food",period:"last_6_months"}),
@@ -1234,7 +1234,7 @@ test("agent: a bill split with a friend, a message to ask for it back, money by 
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
   const all=()=>firestoreDocs(uid);
   const until=async(fn,what)=>{for(let i=0;i<60;i++){const d=await all();if(fn(d))return d;await page.waitForTimeout(100)}assert.fail("timed out waiting for "+what)};
-  const say=async t=>{const n=await page.locator(".msg.agent:not(.typing)").count();await page.fill("#agInput",t);await page.press("#agInput","Enter");
+  const say=async t=>{const n=await page.locator(".msg.agent:not(.typing)").count();await page.fill("#agInput",t);await page.click("#agSendBtn");
     await page.waitForFunction(n=>document.querySelectorAll(".msg.agent:not(.typing)").length>n&&!document.querySelector(".msg.typing"),n)};
   const agentSaid=t=>page.waitForFunction(t=>[...document.querySelectorAll(".msg.agent")].some(m=>m.textContent.includes(t)),t);
   const str=f=>f&&f.stringValue,num=f=>f&&Number(f.integerValue??f.doubleValue);
@@ -1272,6 +1272,33 @@ test("agent: a bill split with a friend, a message to ask for it back, money by 
   await until(d=>joy(d).length===0,"the take-back");
   await page.click(".toast.act button");
   await until(d=>joy(d).length===2,"Undo");
+});
+test("agent: Enter starts a new line and only Send sends; two people's loans in one message are saved as one loan each",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  const all=()=>firestoreDocs(uid);
+  const until=async(fn,what)=>{for(let i=0;i<60;i++){const d=await all();if(fn(d))return d;await page.waitForTimeout(100)}assert.fail("timed out waiting for "+what)};
+  const str=f=>f&&f.stringValue,num=f=>f&&Number(f.integerValue??f.doubleValue);
+  const msg="loan create koro nayeem 6000 pay\njisan 7000 pay ajke oder theke ei taka loan nisi";
+  // the model hands back only the first person, as a small model can
+  SCRIPT[msg]=blank({action:"add_loan_taken",amount:6000,person:"Nayeem",date:"today"});
+  await page.click("nav button[data-tab=agent]");
+  const users=await page.locator(".msg.user").count(),h0=await page.locator("#agInput").evaluate(e=>e.offsetHeight);
+  await page.fill("#agInput","loan create koro nayeem 6000 pay");
+  await page.press("#agInput","Enter");
+  await page.keyboard.type("jisan 7000 pay ajke oder theke ei taka loan nisi");
+  assert.equal(await page.inputValue("#agInput"),msg);
+  assert.equal(await page.locator(".msg.user").count(),users);   // nothing sent yet
+  assert.ok(await page.locator("#agInput").evaluate(e=>e.offsetHeight)>h0);   // the box grows with the second line
+  await page.click("#agSendBtn");
+  await page.waitForSelector(".preview");
+  assert.equal(await page.locator(".msg.user").last().innerText(),msg);   // the message keeps its two lines
+  const prev=await page.locator(".preview").innerText();
+  assert.match(prev,/2 entries/);assert.match(prev,/From Nayeem · ৳6,000/);assert.match(prev,/From Jisan · ৳7,000/);
+  assert.match(prev,/Your message has 2 people, each with their own amount, so each gets their own entry\./);
+  await page.click("#agOk");
+  const d=await until(d=>d.filter(x=>str(x.f.type)==="loanIn"&&["Nayeem","Jisan"].includes(str(x.f.party))).length===2,"both loans");
+  assert.deepEqual(d.filter(x=>str(x.f.type)==="loanIn"&&["Nayeem","Jisan"].includes(str(x.f.party))).map(x=>str(x.f.party)+" "+num(x.f.amount)+" "+str(x.f.source)).sort(),
+    ["Jisan 7000 ai_agent","Nayeem 6000 ai_agent"]);
 });
 test("back: goes to the page you came from at the same spot; closes a sheet first; the page's own ‹ button doesn't grow the history; on Home it asks once",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:700}}),p=await ctx.newPage();
