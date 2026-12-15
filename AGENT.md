@@ -3,7 +3,7 @@
 The Agent tab lets you add entries and ask questions in Bangla, Banglish or English, for example
 "aj lunch e 250 taka khoroch", "Rahim ke 2000 dhar dilam" or "ei mashe koto khoroch holo?".
 The agent is on to begin with. To hide it, turn off **Agent & voice** in **More → Choose features**; the Agent tab then leaves the bottom bar.
-It can use one of two free AI engines (choose in **Agent → Settings**):
+It can use one of two free AI engines (choose in **Agent → Settings**: the sliders button in the top bar on the Agent page):
 
 | Engine | Works on | Where your message goes | Setup |
 |---|---|---|---|
@@ -231,7 +231,7 @@ The agent can add, change and delete everything in MoTa. Every change shows a pr
 
 **Typing:** Enter starts a new line, so you can write one thing per line. Nothing is sent until you tap **Send** (on a keyboard, Ctrl + Enter or ⌘ + Enter also sends). If a single entry would leave out an amount you wrote ("bhat 120, rickshaw 40" saved as only Bhat), the preview says "You also wrote Rickshaw ৳40, which isn't in this preview", so nothing is lost silently.
 
-Tap **What I can do** at the top of the Agent page for this whole list in the app: each group in its own colour, with a search box. It and **Settings** stay just under the header however far down the chat you are. Tap an example to put it in the message box, change it, then Send. Something that needs a feature that's off (an account type, EMI, Mess) says where to turn it on.
+Tap **What I can do** in the top bar on the Agent page for this whole list in the app: each group in its own colour, with a search box. It and the Settings button (sliders) sit in the top bar, so they're there however far down the chat you are. Tap an example to put it in the message box, change it, then Send. Something that needs a feature that's off (an account type, EMI, Mess) says where to turn it on.
 
 To find an entry to change or delete, say what it was (a word from it, a name), its date or its amount. If several fit, it lists the newest six to pick from. To change or delete many at once, say which ones (a period, a date, an amount or a word); "delete everything" with nothing to narrow it down is refused.
 

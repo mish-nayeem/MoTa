@@ -50,6 +50,14 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:rgb
 header .wrap{display:flex;align-items:center;gap:8px;padding-block:10px;flex-wrap:wrap}
 .logo{font-family:var(--f-hand);font-size:27px;color:var(--blue);line-height:1;margin-right:auto;letter-spacing:.01em}
 .month{display:flex;align-items:center;gap:2px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:3px}
+/* the Agent page's What I can do and Settings, in the top bar so they're there however long the chat is */
+.hd-ag{display:flex;align-items:center;gap:2px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:2px}
+.hd-ag button{display:flex;align-items:center;gap:4px;border:0;background:none;color:var(--ink);font:inherit;font-size:11.5px;font-weight:600;line-height:1;padding:7px 9px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.hd-ag svg{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.hd-ag .can{background:var(--blue-soft);color:var(--blue)}
+.hd-ag .ic{padding:7px 8px}
+.hd-ag button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+@media (max-width:374px){.hd-ag button{font-size:10.5px;padding:7px 8px}.hd-ag .can svg{display:none}}
 .month .icon-btn{width:28px;height:28px;border:0;background:transparent;color:var(--blue);font-size:17px}
 .icon-btn{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;width:34px;height:34px;display:grid;place-items:center;cursor:pointer}
 .icon-btn:hover{border-color:var(--blue)}
@@ -470,14 +478,6 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
    (body's 104px bottom room + the page's 18px padding - 88px = the 34px pulled back) or when it is empty */
 .ag-root{display:flex;flex-direction:column;gap:12px;min-height:calc(100vh - 159px - env(safe-area-inset-bottom,0px));margin-bottom:-34px}
 .ag-status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
-/* What I can do and Settings: beside the title, and they stay under the header however far the chat goes */
-.ag-h1{padding-right:236px;line-height:34px}
-.ag-tools{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--hdr,57px) + 8px);z-index:4;align-self:flex-end;margin-top:-46px;display:flex;gap:2px;padding:3px;border-radius:999px;
-  background:rgba(26,30,28,.9);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:0 10px 26px -14px rgba(0,0,0,.8)}
-.ag-tools button{display:flex;align-items:center;gap:6px;border:0;background:none;color:var(--ink);font:inherit;font-size:12.5px;font-weight:600;padding:7px 11px;border-radius:999px;cursor:pointer;white-space:nowrap}
-.ag-tools button svg{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.ag-tools .can{background:var(--blue-soft);color:var(--blue)}
-.ag-tools button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}
 .dot.ok{background:var(--pos);box-shadow:0 0 0 3px rgba(169,219,163,.18)} .dot.warn{background:var(--warn)} .dot.bad{background:var(--neg)}
 .msgs{display:flex;flex-direction:column;gap:8px;flex:1}
@@ -982,7 +982,7 @@ html[data-theme="glass"]::before{background:
 [data-theme="glass"] .bar i{background:linear-gradient(90deg,#93B4E7,#4F80D2)}
 
 /* controls: clear glass tracks and buttons, blue glass for the main and the chosen one */
-[data-theme="glass"] .seg,[data-theme="glass"] .month{background:var(--glass);border:1px solid var(--edge);box-shadow:var(--glass-rim-sm),var(--glass-drop-sm)}
+[data-theme="glass"] .seg,[data-theme="glass"] .month,[data-theme="glass"] .hd-ag{background:var(--glass);border:1px solid var(--edge);box-shadow:var(--glass-rim-sm),var(--glass-drop-sm)}
 [data-theme="glass"] .seg button[aria-pressed="true"]{background:var(--sky);color:var(--on-accent);box-shadow:var(--sky-lift)}
 [data-theme="glass"] .seg.ind::before{background:var(--sky);border:1px solid var(--sky-line);box-shadow:var(--sky-lift)}
 [data-theme="glass"] .seg button{color:#3F4654}
@@ -1048,8 +1048,6 @@ html[data-theme="glass"]::before{background:
   box-shadow:var(--glass-rim-sm),0 1px 0 rgba(255,255,255,.8),0 16px 34px -16px rgba(28,38,58,.45);
   -webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6)}
 [data-theme="glass"] .ag-form:focus-within{border-color:rgba(53,97,176,.55)}
-[data-theme="glass"] .ag-tools{background:linear-gradient(180deg,rgba(255,255,255,.7),rgba(255,255,255,.48));border-color:var(--edge);
-  box-shadow:var(--glass-rim-sm),0 12px 28px -16px rgba(28,38,58,.45);-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6)}
 [data-theme="glass"] .toast{background:var(--sky);color:var(--on-accent);border:1px solid var(--sky-line);box-shadow:var(--sky-lift)}
 }
 </style>
@@ -1066,6 +1064,7 @@ html[data-theme="glass"]::before{background:
     <button id="monthLbl" aria-haspopup="dialog" aria-expanded="false"></button>
     <button class="icon-btn" id="nextM" aria-label="Next month">›</button>
   </div>
+  <div class="hd-ag" id="hdAg" role="toolbar" aria-label="Agent" hidden><button type="button" class="can" id="agCan" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3.5l1.9 5.1 5.1 1.9-5.1 1.9L11 17.5l-1.9-5.1L4 10.5l5.1-1.9z"/><path d="M18.5 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>What I can do</button><button type="button" class="ic" id="agConnect" aria-haspopup="dialog" aria-label="Agent settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button></div>
   <button class="icon-btn isw" id="themeBtn" aria-label="Theme"></button>
   <button class="btn ghost" id="acct" hidden>Sign in</button>
 </div></header>
@@ -1701,6 +1700,7 @@ $("#tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-ta
   st.tab=k;st.project=null;st.account=null;window.scrollTo(0,0);render()});
 function shiftMonth(n){let[y,m]=st.month.split("-").map(Number);m+=n;if(m<1){m=12;y--}if(m>12){m=1;y++}st.month=y+"-"+String(m).padStart(2,"0");st.flip=n>0?1:-1;render()}
 $("#prevM").onclick=()=>shiftMonth(-1);$("#nextM").onclick=()=>shiftMonth(1);
+$("#agCan").onclick=()=>agAbilities();$("#agConnect").onclick=()=>agConnect();
 
 /* ---------- theme: olive (default) or glass, remembered on this device ---------- */
 const THEMES={olive:{label:"Olive",meta:"#3B443C",scheme:"dark",bar:"black-translucent"},glass:{label:"Glass",meta:"#E3ECF8",scheme:"light",bar:"default"}};
@@ -2743,6 +2743,7 @@ function render(){
   const first=st.skel;st.skel=false;if(!first)v.classList.remove("reveal");   // the rise-in is only for the first page after loading
   if({agent:!featOn("agent"),mess:!featOn("mess"),accounts:!anyAcct()&&!featOn("emi")}[st.tab]){st.tab="home";st.project=null;st.account=null;renderTabs()}
   navSync(slide);apartLive();
+  $("#hdAg").hidden=!(st.tab==="agent"&&agentReady());
   if(st.tab==="agent"){$("#fab").hidden=true;renderAgent();if(first)revealView(v);if(slide||first)kinetic(v.querySelector("h1"));return slideIn(v,slide)}
   voiceStop(true);
   v.innerHTML={home:vHome,earning:vEarning,expense:vExpense,loan:vLoan,project:vProjects,mess:vMess,tasks:vTasks,history:vHistory,accounts:vAccounts}[st.tab]();
@@ -3546,17 +3547,16 @@ function freshMsg(el){
       c.replaceWith(f)}else if(c.nodeType===1&&!c.classList.contains("okc"))walk(c)}};
   walk(el);
 }
-const SPARK='<path d="M11 3.5l1.9 5.1 5.1 1.9-5.1 1.9L11 17.5l-1.9-5.1L4 10.5l5.1-1.9z"/><path d="M18.5 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>';
 function renderAgent(){
   const v=$("#view"),fresh=!$("#agentRoot");
+  $("#hdAg").hidden=!(st.tab==="agent"&&agentReady());
   if(!agentReady()){
     v.innerHTML=`${banner()}<div class="row spread"><h1>Agent</h1></div>${emptyBox("Sign in to use the agent",
       store.auth?"The agent saves to your account, so it needs Google sign-in. Use the Sign in button at the top.":"The agent needs the online version of MoTa with Google sign-in.","")}`;return;
   }
   if(!$("#agentRoot")){
     v.innerHTML=`<div class="ag-root" id="agentRoot">
-      <h1 class="ag-h1">Agent</h1>
-      <div class="ag-tools" role="toolbar" aria-label="Agent"><button type="button" class="can" id="agCan" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true">${SPARK}</svg>What I can do</button><button type="button" id="agConnect" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true">${AC_ICON.features}</svg>Settings</button></div>
+      <h1>Agent</h1>
       <div class="ag-status" id="agStatus" aria-live="polite"></div>
       <div class="msgs" id="agMsgs" aria-live="polite"></div>
       <form class="ag-form" id="agForm">${getSR()?`<button type="button" class="ag-lang" id="agLang"></button>`:""}<textarea id="agInput" rows="1" maxlength="4000" placeholder="aj lunch 250 taka" aria-label="Message"></textarea>${getSR()?`<button type="button" class="ag-mic isw" id="agMic" aria-pressed="false"></button>`:""}<button class="btn" type="submit" id="agSendBtn">Send</button></form>
@@ -3566,7 +3566,6 @@ function renderAgent(){
     // Enter starts a new line; Send sends (Ctrl or ⌘ + Enter too, on a keyboard)
     inp.onkeydown=e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();$("#agForm").requestSubmit()}};
     $("#agForm").onsubmit=e=>{e.preventDefault();if(voice.on)voiceStop(true);const t=inp.value.trim();if(!t||ag.busy)return;dissolve(inp,inp.value);inp.value="";ag.input="";inp.style.height="auto";agSend(t)};
-    $("#agConnect").onclick=agConnect;$("#agCan").onclick=agAbilities;
     if($("#agMic")){$("#agMic").onclick=voiceToggle;$("#agLang").onclick=()=>{voiceStop(true);
       try{localStorage.setItem("mota-voice-lang",voiceLang()==="bn-BD"?"en-US":"bn-BD")}catch(e){}paintMic();toast("Voice: "+VOICE_LANG[voiceLang()][1])};paintMic()}
     $("#agMsgs").addEventListener("click",e=>{
@@ -3581,7 +3580,6 @@ function renderAgent(){
     });
     if(ag.status==="unknown")agCheck();
   }
-  const hd=document.querySelector("header");if(hd)document.documentElement.style.setProperty("--hdr",hd.offsetHeight+"px");   // where the buttons stop
   const[cls,label]=ag.busy?AG_STATUS.busy:(AG_STATUS[ag.status]||["bad",ag.status]);
   $("#agStatus").innerHTML=`<span class="dot ${cls}"></span><span data-swap="agStatus"><span class="${ag.busy?"shim":""}">${esc(label)}${ag.model&&!ag.busy&&ag.status!=="service_offline"?" · "+esc(ag.model):""}</span></span>`;
   const p=ag.pending;
