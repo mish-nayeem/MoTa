@@ -78,7 +78,7 @@ Motion: pages slide in from the side you're heading, the active tab and segment 
 - **Pages you open** (History, a project, an account) zoom toward you from where you tapped. Page titles spring in letter by letter, and the tab pill leaves a short trail.
 - **A new month** turns in like a calendar page. The big number counts up to its total, the trend lines draw themselves and a band of light crosses the card.
 - **The background** drifts slower than the page as you scroll.
-- **Saving:** + Add opens its form out of the button's own shape. The saved row pops into its list, and the success check bursts.
+- **Opening and saving:** every card opens out of what you tapped, in its shape and place, like the floating + Add: + Add cost, Edit, a row, the top bar buttons, More. When the button sits above where the card ends up, the card starts over it and glides down into place. The saved row pops into its list, and the success check bursts.
 - **Errors and Delete:** a failed save or agent error glitches, and Delete takes a hit when it's armed.
 - **Theme:** a new theme wipes in from the theme button.
 - **Agent:** the empty agent box types out things you can say.

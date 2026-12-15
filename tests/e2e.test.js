@@ -1512,6 +1512,34 @@ test("projects: one cost paid by several people; tap the names, write each part,
   assert.match(await page.textContent("#paidHint"),/^Noman paid ৳500 of ৳800\./);
   await page.click("#modal [data-close]");await page.waitForFunction(()=>!document.querySelector("#modal .overlay"));
 });
+test("every card opens out of what was tapped, like the floating Add: Add cost up top, a cost, Edit, Add income, the floating button, the top bar, More",async()=>{
+  // the sheet's first frame (moved and clipped) is exactly the tapped thing's box, then it grows into place
+  const opensFrom=async sel=>{
+    // the tapped thing's box at the moment of the tap (the click may scroll the page first)
+    await page.evaluate(()=>{if(!window.__tapOn){window.__tapOn=1;document.addEventListener("click",e=>{const b=e.target.closest("button,a,[role=button],summary");
+      if(b){const x=b.getBoundingClientRect();window.__tapR=[x.left,x.top,x.right,x.bottom]}},true)}window.__tapR=null});
+    await page.locator(sel).first().click();await page.waitForSelector("#modal .overlay:not(.closing) .sheet");
+    const got=await page.evaluate(async()=>{const r=window.__tapR,sh=document.querySelector("#modal .overlay:not(.closing) .sheet"),a=sh.getAnimations().find(a=>a.effect.getKeyframes().some(f=>f.clipPath));
+      if(!a)return {why:"it rose from the bottom instead"};
+      const k=a.effect.getKeyframes()[0],n=s=>(String(s).match(/-?[\d.]+(?:e-?\d+)?px/g)||[]).map(parseFloat);await a.finished;
+      // inset() may come back shortened, like "inset(199px 17px 398px)"
+      const q=n(String(k.clipPath).split(" round ")[0]),t=q[0],ri=q[1]??t,bo=q[2]??t,l=q[3]??ri;
+      const b=sh.getBoundingClientRect(),[dx=0,dy=0]=n(k.transform),v=[b.left+dx+l,b.top+dy+t,b.right+dx-ri,b.bottom+dy-bo];
+      return {ok:!!r&&v.every((x,i)=>Math.abs(x-r[i])<1.5),v,r,dy,k:[k.transform,k.clipPath]}});
+    assert.ok(got.ok,sel+" "+JSON.stringify(got));
+    await page.keyboard.press("Escape");await page.waitForFunction(()=>!document.querySelector("#modal .overlay"));
+    return got};
+  await page.evaluate(()=>scrollTo(0,0));
+  await opensFrom(".psec [data-addcost]");     // the one that used to rise from the bottom
+  await opensFrom(".item.cost:has-text('Lunch')");
+  await opensFrom("[data-editproj]");
+  await opensFrom(".psec [data-addinc]");
+  await opensFrom("#fab");
+  await page.click("nav button[data-tab=agent]");await page.waitForSelector("#hdAg:not([hidden])");
+  // the top bar sits above where any sheet ends up, so the sheet starts moved up over the button
+  assert.ok((await opensFrom("#agCan")).dy<0);assert.ok((await opensFrom("#agConnect")).dy<0);
+  await opensFrom("nav button[data-tab=more]");
+});
 test("back: goes to the page you came from at the same spot; closes a sheet first; the page's own ‹ button doesn't grow the history; on Home it asks once",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:700}}),p=await ctx.newPage();
   p.on("pageerror",e=>{throw e});
