@@ -77,9 +77,13 @@ async function signIn(p,sub){
   await p.evaluate(sub=>firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({sub,email:sub+"@example.com",email_verified:true}))),sub);
   await p.waitForSelector("#acct:has-text('Sign out')");
 }
+// every page: a list call can stop early and hand back a nextPageToken
 async function firestoreDocs(uid){
-  const r=await fetch(`http://127.0.0.1:8080/v1/projects/${PID}/databases/(default)/documents/users/${uid}/entries`,{headers:{Authorization:"Bearer owner"}});
-  return((await r.json()).documents||[]).map(d=>({id:d.name.split("/").pop(),f:d.fields}));
+  const out=[];let tok="";
+  do{const q=new URLSearchParams({pageSize:"300"});if(tok)q.set("pageToken",tok);
+    const r=await(await fetch(`http://127.0.0.1:8080/v1/projects/${PID}/databases/(default)/documents/users/${uid}/entries?${q}`,{headers:{Authorization:"Bearer owner"}})).json();
+    out.push(...(r.documents||[]));tok=r.nextPageToken||""}while(tok);
+  return out.map(d=>({id:d.name.split("/").pop(),f:d.fields}));
 }
 const lastAgentMsg=()=>page.locator(".msg.agent").last().innerText();
 
@@ -1225,6 +1229,49 @@ test("agent checks: month by month, where income comes from, entries written twi
   // the answers come with how they were worked out, and nothing was saved or changed
   assert.match(await page.locator(".msg.agent").last().locator(".basis").innerText(),/at least 3 of/);
   assert.equal(await page.locator(".preview").count(),0);
+});
+test("agent: a bill split with a friend, a message to ask for it back, money by account, and the last save taken back with Undo",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  const all=()=>firestoreDocs(uid);
+  const until=async(fn,what)=>{for(let i=0;i<60;i++){const d=await all();if(fn(d))return d;await page.waitForTimeout(100)}assert.fail("timed out waiting for "+what)};
+  const say=async t=>{const n=await page.locator(".msg.agent:not(.typing)").count();await page.fill("#agInput",t);await page.press("#agInput","Enter");
+    await page.waitForFunction(n=>document.querySelectorAll(".msg.agent:not(.typing)").length>n&&!document.querySelector(".msg.typing"),n)};
+  const agentSaid=t=>page.waitForFunction(t=>[...document.querySelectorAll(".msg.agent")].some(m=>m.textContent.includes(t)),t);
+  const str=f=>f&&f.stringValue,num=f=>f&&Number(f.integerValue??f.doubleValue);
+  const joy=d=>d.filter(x=>str(x.f.party)==="Joy"||str(x.f.desc)==="Kacchi");
+  Object.assign(SCRIPT,{
+    "aj Joy ar ami kacchi 900 khailam, ami dilam":blank({action:"split_expense",amount:900,people:"Joy",description:"Kacchi",expense_kind:"micro",date:"today"}),
+    "Joy ke taka ferot chawar ekta message likhe dao":blank({action:"query",query_kind:"reminder_text",person:"Joy"}),
+    "ei mashe kon account theke koto khoroch holo?":blank({action:"query",query_kind:"by_account",period:"this_month"}),
+    "ekhon je ta save korla seta bhul, muche dao":blank({action:"undo_last"})});
+  await page.context().grantPermissions(["clipboard-read","clipboard-write"],{origin});
+  await page.click("nav button[data-tab=agent]");
+  // split: my half is an expense, Joy's half is a loan to Joy, saved together
+  await say("aj Joy ar ami kacchi 900 khailam, ami dilam");
+  let prev=await page.locator(".preview").innerText();
+  assert.match(prev,/2 entries/);assert.match(prev,/Kacchi · ৳450/);assert.match(prev,/To Joy · Share · Kacchi · ৳450/);
+  assert.match(prev,/৳900 split equally between you and Joy: ৳450 each\. You paid, so Joy's share is saved as money owed to you\./);
+  await page.click("#agOk");
+  let d=await until(d=>joy(d).length===2,"the split");
+  assert.deepEqual(joy(d).map(x=>str(x.f.type)+" "+num(x.f.amount)).sort(),["loanOut 450","micro 450"]);
+  // a message to ask for it back, copied with one tap
+  await say("Joy ke taka ferot chawar ekta message likhe dao");
+  assert.match(await lastAgentMsg(),/^Here's a message for Joy \(৳450 still owed to you\)/);
+  await page.locator(".msg.agent").last().locator("[data-copy]").click();
+  await page.waitForSelector(".toast:has-text('Message copied')");
+  assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/^Joy, kemon achen\? \d+ \w+ e je ৳450 dhar nisilen, seta ekhono baki ache\./);
+  await say("ei mashe kon account theke koto khoroch holo?");
+  assert.match(await lastAgentMsg(),/^By account, this month:\n• /);
+  // the last save comes back as a delete preview of both; Undo restores them
+  await say("ekhon je ta save korla seta bhul, muche dao");
+  await page.waitForSelector(".preview.del");
+  prev=await page.locator(".preview").innerText();
+  assert.match(prev,/Delete 2 entries/);assert.match(prev,/The last thing I saved \(2 entries at once\)/);
+  await page.click("#agOk");
+  await page.waitForSelector(".toast.act:has-text('Deleted 2 entries')");
+  await until(d=>joy(d).length===0,"the take-back");
+  await page.click(".toast.act button");
+  await until(d=>joy(d).length===2,"Undo");
 });
 test("back: goes to the page you came from at the same spot; closes a sheet first; the page's own ‹ button doesn't grow the history; on Home it asks once",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:700}}),p=await ctx.newPage();

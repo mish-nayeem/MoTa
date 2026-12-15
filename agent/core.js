@@ -67,14 +67,14 @@ function resolveDate(tok,texts,today){
 /* ---------- intent schema (AI-003) ---------- */
 const ACTIONS=["add_earning","add_expense","add_loan_given","add_loan_taken","loan_repayment","add_project_cost","add_project_income",
   "add_transfer","add_account","set_balance","add_emi","add_project","add_meals","add_payment","mess_next_month","edit_entry","delete_entry",
-  "add_many","set_budget","add_recurring","bulk_edit","bulk_delete","set_account_total","open_page",
+  "add_many","set_budget","add_recurring","bulk_edit","bulk_delete","set_account_total","open_page","split_expense","undo_last",
   "query","cancel","help","unsupported"];
 const MORE_ACTIONS=["add_transfer","add_account","set_balance","add_emi","add_project","add_meals","add_payment","mess_next_month","edit_entry","delete_entry",
   "set_budget","add_recurring","bulk_edit","bulk_delete"];
 const PERIODS=["today","yesterday","this_week","last_week","this_month","last_month","last_3_months","last_6_months","this_year","all","custom"];
 const UNSUPPORTED=["task","receivable","bulk","other"];
 const QUERY_KINDS=["summary","money_left","loans","project_profit","balances","emis","project_status","list","top_spending","compare","budget","upcoming","savings_plan",
-  "how_counted","forecast","person","trend","income_sources","duplicates","regulars"];
+  "how_counted","forecast","person","trend","income_sources","duplicates","regulars","by_account","reminder_text"];
 // pages the agent can open ("expense page khulo", "bKash er page dekhao")
 const PAGES=["home","earning","expense","loan","project","mess","accounts","history"];
 const TARGET_KINDS=["earning","expense","loan","project_cost","transfer","emi","account","project","budget","recurring"];
@@ -265,7 +265,8 @@ const HELP_TEXT=["I can add, change and delete anything in MoTa. I always show a
   "• Everything with one person: \"Rahim er sathe sob hisab\"",
   "• Open a page: \"bKash er page khulo\", \"last month er expense dekhao\"",
   "• Month by month: \"Food e protimash koto jay?\", \"6 mash er income\". Where money comes from: \"kar kach theke beshi income?\"",
-  "• Checks: \"kono entry ki duibar likhsi?\", \"proti mash e ki ki khoroch hoy?\" (to set them as monthly repeats)",
+  "• Checks: \"kono entry ki duibar likhsi?\", \"proti mash e ki ki khoroch hoy?\" (to set them as monthly repeats), \"kon account theke koto gelo?\"",
+  "• Share a bill: \"Rahim ar ami lunch 600, ami dilam\". Take back the last save: \"last ta delete koro\". Ask for a loan back: \"Rahim ke taka chawar message likhe dao\"",
   "• Questions: \"ei mashe koto khoroch?\", \"kothay beshi khoroch holo?\", \"last month er sathe compare koro\", \"Foodpanda te 3 mash e koto gese?\", \"bKash e koto ache?\", \"ke koto pabe?\", \"samne ki ki dite hobe?\""].join("\n");
 
 // which account money came into or went out of: the one the user named, or the one they picked
@@ -328,6 +329,8 @@ function plan(intent,ctx){
   const warnings=[];
   const base={action:a,amount,date,desc:intent.description||"",expr,warnings};
   if(MORE_ACTIONS.includes(a)){const r=planMore(a,intent,ctx,base);if(r)return r}
+  if(a==="undo_last")return planUndoLast(intent,ctx,base);
+  if(a==="split_expense")return planSplit(intent,ctx,base);
 
   if(a==="add_earning"||a==="add_project_income"){
     let project=null;
@@ -1883,6 +1886,88 @@ function regulars(q,ctx){
   if(set.length||recs.length)L.push("Already set as monthly repeats: "+andList(recs.map(r=>r.name).filter(Boolean))+".");
   return{text:L.join("\n"),basis:"Micro and macro expenses with the same description in at least 3 of "+monthName(months[0])+"–"+monthName(months[5])+", at most twice a month, with monthly totals within 50% of each other."};
 }
+/* ---------- "last ta delete koro": the newest thing the agent saved, with a preview, Confirm and Undo ---------- */
+function planUndoLast(intent,ctx,base){
+  const{entries,today}=ctx,mine=entries.filter(e=>e.source==="ai_agent"&&+e.createdAt>0&&e.type!=="account"&&e.type!=="project");
+  if(!mine.length)return{kind:"answer",text:"There's nothing I saved that I can take back. To delete something else, say what it was, like \"gotokal er lunch delete koro\"."};
+  const t=Math.max(...mine.map(e=>+e.createdAt)),last=mine.filter(e=>+e.createdAt===t);
+  const when=new Date(t),hm=pad2(when.getHours())+":"+pad2(when.getMinutes());
+  base.warnings.push("The last thing I saved"+(last.length>1?" ("+last.length+" entries at once)":"")+", at "+hm+(localToday(when)===today?" today":" on "+shortDay(localToday(when)))+". Undo brings it back.");
+  if(last.length===1)return preview(deleteDraft({key:last[0].id,e:last[0],date:last[0].date||""},ctx,base),ctx);
+  const types=[...new Set(last.map(e=>Object.keys(TARGET_TYPES).find(k=>TARGET_TYPES[k].includes(e.type))))];
+  const fees=last.filter(e=>e.type==="transfer").map(e=>entries.find(x=>x.transferId===e.id)).filter(x=>x&&!last.includes(x));
+  return preview(Object.assign(base,{type:"bulk",targetType:types.length===1?types[0]:"entry",filters:["The last thing I saved"],amount:null,date:null,mode:"delete",count:last.length,
+    totalP:sumPoisha(last),labels:last.slice(0,8).map(e=>candLabel({e},entries,today)),ops:last.map(e=>({id:e.id,expect:fingerprint(e)})),
+    entries:last.map(e=>Object.assign({},e)),also:fees.map(x=>Object.assign({},x))}),ctx);
+}
+/* ---------- a bill shared with friends ("Rahim ar ami lunch 600, ami dilam"): my share is an expense; the others' shares are
+   loans I gave them, or, when someone else paid, my share is also a loan I owe them ---------- */
+const ME_RE=/^(ami|amar|amake|me|i|myself|mine|nije|আমি|আমার|নিজে)$/i;
+function planSplit(intent,ctx,base){
+  const{entries,today}=ctx,texts=ctx.texts||[];
+  if(base.amount===null)return ask(intent,"amount",{question:"How much was the whole bill? (মোট কত?)"});
+  const names=String(intent.people||"").split(/\s*(?:,|\band\b|\bar\b|\baar\b|&|\+|ও|আর)\s*/i).map(x=>x.replace(/\d+(\.\d+)?/g,"").trim()).filter(Boolean);
+  const others=[...new Map(names.filter(n=>!ME_RE.test(n)).map(n=>[low(n),n])).values()];
+  if(!others.length)return ask(intent,"people",{question:"Who did you share it with? Write the names, like Rahim, Karim."});
+  const payer=intent.paid_by&&!ME_RE.test(String(intent.paid_by).trim())?String(intent.paid_by).trim():null;
+  if(payer&&!others.some(n=>low(n)===low(payer)))others.push(payer);
+  const n=others.length+1,share=Math.floor(base.amount/n),mineP=base.amount-share*(others.length);
+  const taka=p=>String(p/100);
+  // shares are worked out here from a total the user wrote, so they pass the "only amounts the user said" check
+  const tx=texts.concat(["shares: "+[mineP,share].map(taka).join(" ")]);
+  const desc=(intent.description||"").trim()||"Shared bill";
+  const date=intent.date;
+  const items=[Object.assign(blankItem(),{action:"add_expense",amount:mineP/100,description:desc,expense_kind:intent.expense_kind,category:intent.category,account:payer?null:intent.account})];
+  if(payer)items.push(Object.assign(blankItem(),{action:"add_loan_taken",amount:mineP/100,person:payer,description:"My share · "+desc}));
+  else others.forEach(o=>items.push(Object.assign(blankItem(),{action:"add_loan_given",amount:share/100,person:o,description:"Share · "+desc,account:intent.account})));
+  // an account picked from the chips applies to every line that moved money (all of them, when you paid)
+  const IX=Object.assign({},ctx.itemExtras);
+  if(ctx.accountId&&!payer)items.forEach(it=>{const sg=itemSig(it);IX[sg]=Object.assign({confirmedDates:[]},IX[sg],{accountId:ctx.accountId})});
+  const r=planMany(Object.assign({},intent,{action:"add_many",items,date}),Object.assign({},ctx,{texts:tx,itemExtras:IX}));
+  if(r.kind==="ask")return Object.assign(r,{intent});
+  if(r.kind!=="preview")return r;
+  r.draft.warnings.unshift(fmtTk(base.amount)+" split equally between "+andList(["you"].concat(others))+": "+fmtTk(share)+" each"+(mineP!==share?" (yours "+fmtTk(mineP)+")":"")+". "
+    +(payer?payer+" paid, so your share is also saved as money you owe "+payer+".":"You paid, so "+(others.length>1?"their shares are":others[0]+"'s share is")+" saved as money owed to you."));
+  return r;
+}
+const blankItem=()=>Object.fromEntries(Object.keys(ITEM_FIELDS).map(k=>[k,null]));
+/* ---------- money in and out of each account ---------- */
+function byAccount(q,ctx){
+  const{entries,today}=ctx,r=periodRange(q.period||"this_month",today,q.period_from,q.period_to);
+  if(!r)return{text:"I need a valid start and end date for that period."};
+  const[from,to,label]=r,ap=apartOf(ctx),inR=e=>e.date>=from&&e.date<=to;
+  const accts=entries.filter(e=>e.type==="account");
+  if(!accts.length)return{text:"You have no accounts yet, so everything is in one place. Add one like \"bKash account khulo, 5000 ache\"."};
+  const rows=accts.map(a=>{const of=t=>sumPoisha(entries.filter(e=>t.includes(e.type)&&e.accountId===a.id&&inR(e)));
+    const tin=sumPoisha(entries.filter(e=>e.type==="transfer"&&e.to===a.id&&inR(e))),tout=sumPoisha(entries.filter(e=>e.type==="transfer"&&e.from===a.id&&inR(e)));
+    return{a,earn:of(["earning"]),spent:of(["micro","macro"]),loans:of(["loanIn"])-of(["loanOut"]),tin,tout}}).filter(x=>x.earn||x.spent||x.tin||x.tout||x.loans);
+  const loose=entries.filter(e=>inR(e)&&!e.accountId&&["earning","micro","macro"].includes(e.type));
+  if(!rows.length&&!loose.length)return{text:"No money moved "+label+"."};
+  rows.sort((x,y)=>y.spent-x.spent||y.earn-x.earn);
+  const L=["By account, "+label+":",...rows.map(x=>"• "+x.a.name+(ap.has(x.a.id)?" (kept apart)":"")+": earned "+fmtTk(x.earn)+", spent "+fmtTk(x.spent)+(x.tin||x.tout?" · moved in "+fmtTk(x.tin)+", out "+fmtTk(x.tout):"")+(x.loans?" · loans "+(x.loans>0?"+":"−")+fmtTk(Math.abs(x.loans)):""))];
+  if(loose.length)L.push("• No account named: earned "+fmtTk(sumPoisha(loose.filter(e=>e.type==="earning")))+", spent "+fmtTk(sumPoisha(loose.filter(e=>e.type!=="earning"))));
+  const top=rows[0];if(top&&top.spent)L.push("Most spending went out of "+top.a.name+".");
+  return{text:L.join("\n"),basis:"Earnings, expenses and loans linked to each account, and transfers between them, "+from+" to "+(to>today?today:to)+". Repayments aren't included."};
+}
+/* ---------- a polite message asking for a loan back, to copy or share ---------- */
+function reminderText(q,ctx){
+  const{entries,today}=ctx,name=String(q.person||"").trim(),n=low(name);
+  if(n.length<2)return{text:"Who should I write it to? Say it like \"Rahim ke taka chawar message likhe dao\"."};
+  const open=t=>{const all=entries.filter(e=>e.type===t&&outstandingPoisha(e)>0&&low(e.party).includes(n));const ex=all.filter(e=>low(e.party)===n);return(ex.length?ex:all).sort(byRecent)};
+  const gave=open("loanOut"),took=open("loanIn");
+  if(!gave.length){
+    if(took.length){const p=took.reduce((s,l)=>s+outstandingPoisha(l),0);return{text:"You owe "+took[0].party+" "+fmtTk(p)+", so there's nothing to ask for. When you pay it back, say \""+took[0].party+" ke "+Math.round(p/100)+" ferot dilam\"."}}
+    return{text:"No open loan with “"+name+"”, so there's nothing to ask for."};
+  }
+  const who=gave[0].party,left=gave.reduce((s,l)=>s+outstandingPoisha(l),0),due=gave.map(l=>l.returnDate).filter(Boolean).sort()[0];
+  const first=gave[gave.length-1],paid=gave.reduce((s,l)=>s+repaidPoisha(l),0);
+  const msg=who+", kemon achen? "+(gave.length===1?shortDay(first.date)+" e je "+fmtTk(entryPoisha(first))+" dhar nisilen":gave.length+" bar mile je "+fmtTk(sumPoisha(gave))+" dhar nisilen")
+    +(paid?", tar "+fmtTk(paid)+" peyechi, baki "+fmtTk(left)+".":", seta ekhono baki ache.")
+    +(due?" "+shortDay(due)+(due<today?" er moddhe dewar kotha chilo.":" er moddhe dile bhalo hoy."):"")
+    +" Shubidha moto diye dile khub upokar hoy. Dhonnobad!";
+  return{text:"Here's a message for "+who+" ("+fmtTk(left)+" still owed to you). Copy it or share it:\n\n"+msg,copy:msg,
+    basis:"Written on your phone from your open loans to "+who+": what's left after repayments"+(due?" and the return date":"")+". Nothing is sent by itself."};
+}
 function runQuery(q,ctx){
   const k=q.query_kind;
   if(k==="how_counted")return howCounted(q,ctx);
@@ -1892,6 +1977,8 @@ function runQuery(q,ctx){
   if(k==="income_sources")return incomeSources(q,ctx);
   if(k==="duplicates")return duplicates(q,ctx);
   if(k==="regulars")return regulars(q,ctx);
+  if(k==="by_account")return byAccount(q,ctx);
+  if(k==="reminder_text")return reminderText(q,ctx);
   // the month's numbers leave out accounts kept apart; a named account's own spending is still answered in full
   const note=["summary","money_left","compare","budget","savings_plan"].includes(k)||(k==="top_spending"&&!q.account)?apartNote(ctx):"";
   if(note){const r=runQuery(q,Object.assign({},ctx,{apart:null,allEntries:ctx.entries,entries:mainOnly(ctx.entries,ctx)}));if(r.basis)r.basis+=note;return r}
