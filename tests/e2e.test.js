@@ -1407,16 +1407,22 @@ test("agent: What I can do lists every ability by group, finds one by a word, an
   await page.click("nav button[data-tab=agent]");
   if(shots)for(let i=0;i<12&&await page.evaluate(()=>document.body.scrollHeight<innerHeight+700);i++){   // run alone: a chat long enough to scroll
     await page.fill("#agInput","test "+i);await page.click("#agSendBtn");await page.waitForFunction(()=>!document.querySelector(".msg.typing"))}
-  // at the end of a long chat, What I can do and Settings are still there, just under the header
+  // in the top bar: there at the end of a long chat, in one line with the theme button, at 390 and 360 wide; only on the Agent page
   await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await page.waitForTimeout(300);
-  assert.ok(await page.evaluate(()=>scrollY>200),await page.evaluate(()=>JSON.stringify({y:scrollY,h:document.body.scrollHeight,ih:innerHeight,n:document.querySelectorAll(".msg").length,last:[...document.querySelectorAll(".msg")].slice(-2).map(m=>m.innerText.slice(0,80))})));
-  const hb=await page.locator("header").boundingBox(),cb=await page.locator("#agCan").boundingBox(),sb=await page.locator("#agConnect").boundingBox();
-  assert.ok(cb.y>=hb.y+hb.height-1&&cb.y<hb.y+hb.height+30,JSON.stringify([hb,cb]));assert.ok(Math.abs(sb.y-cb.y)<2&&sb.x+sb.width<=390);
-  if(shots){await shot("agent-scrolled");await page.evaluate(()=>window.scrollTo(0,0));await page.waitForTimeout(300);await shot("agent-top")}
-  // at the top they sit beside the title
-  await page.evaluate(()=>window.scrollTo(0,0));await page.waitForTimeout(200);
-  const tb=await page.locator(".ag-h1").boundingBox(),cb0=await page.locator("#agCan").boundingBox();
-  assert.ok(Math.abs((cb0.y+cb0.height/2)-(tb.y+tb.height/2))<4,JSON.stringify([tb,cb0]));
+  assert.ok(await page.evaluate(()=>scrollY>200),await page.evaluate(()=>JSON.stringify({y:scrollY,h:document.body.scrollHeight,ih:innerHeight,n:document.querySelectorAll(".msg").length})));
+  const inBar=async()=>{const hb=await page.locator("header").boundingBox(),tb=await page.locator("#themeBtn").boundingBox(),lb=await page.locator("header .logo").boundingBox();
+    const cb=await page.locator("#agCan").boundingBox(),sb=await page.locator("#agConnect").boundingBox();
+    assert.ok(hb.height<70,"the top bar stays one line: "+hb.height+" "+await page.evaluate(()=>JSON.stringify([...document.querySelectorAll("header .wrap>*")].filter(e=>!e.hidden).map(e=>[e.className||e.id,Math.round(e.getBoundingClientRect().width)]).concat([["wrap",document.querySelector("header .wrap").clientWidth,getComputedStyle(document.querySelector("header .wrap")).paddingLeft],["font",getComputedStyle(document.querySelector("#agCan")).fontFamily]]))));
+    for(const b of[cb,sb])assert.ok(b.y>=hb.y&&b.y+b.height<=hb.y+hb.height&&Math.abs((b.y+b.height/2)-(tb.y+tb.height/2))<2,JSON.stringify([hb,tb,b]));
+    assert.ok(cb.x>lb.x+lb.width&&sb.x+sb.width<=tb.x,JSON.stringify([lb,cb,sb,tb]))};
+  await inBar();
+  if(shots)await shot("agent-scrolled");
+  await page.setViewportSize({width:360,height:780});await page.waitForTimeout(200);
+  await inBar();
+  if(shots)await shot("agent-360");
+  await page.setViewportSize({width:390,height:844});
+  await page.click("nav button[data-tab=home]");assert.ok(await page.locator("#hdAg").isHidden());
+  await page.click("nav button[data-tab=agent]");assert.ok(await page.locator("#hdAg").isVisible());
   const users=await page.locator(".msg.user").count();
   await page.fill("#agInput","");
   await page.click("#agCan");

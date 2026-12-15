@@ -363,7 +363,7 @@ const HELP_TEXT=["I can add, change and delete anything in MoTa. I always show a
   "• When last: \"last kobe bazar korsilam?\". The same again: \"gotokal er lunch ta aj abar add koro\"",
   "• Patterns and saving: \"kon din beshi khoroch hoy?\", \"kivabe khoroch komabo?\". Loans both ways: \"Rahim ar amar dhar kata-kati koro\". A file: \"ei mash er hisab PDF dao\"",
   "• Questions: \"ei mashe koto khoroch?\", \"kothay beshi khoroch holo?\", \"last month er sathe compare koro\", \"Foodpanda te 3 mash e koto gese?\", \"bKash e koto ache?\", \"ke koto pabe?\", \"samne ki ki dite hobe?\"",
-  "The full list, with examples to try: tap What I can do at the top of the Agent page."].join("\n");
+  "The full list, with examples to try: tap What I can do in the top bar."].join("\n");
 
 // which account money came into or went out of: the one the user named, or the one they picked
 function linkAccount(intent,ctx,dirIn,w,mem){
