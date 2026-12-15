@@ -127,3 +127,21 @@ test("What I can do: every action and question is listed, each with a line about
   const taught=new Map(P.EXAMPLES.map(([u,j])=>[u,JSON.parse(j)]));
   for(const g of A.ABILITIES)for(const i of g.items)for(const x of i.ex)if(taught.has(x)){const j=taught.get(x);assert.ok(i.do.includes(j.action==="query"?j.query_kind:j.action),x)}
 });
+
+test("agent: a project cost paid by several people; parts must be written and add up; an edit keeps them in step",()=>{
+  const E2=[{id:"px",type:"project",name:"Cox trip",date:"2026-12-10",members:[{name:"Nayeem"},{name:"Noman"},{name:"Jisan"}],items:[{cat:"Food",label:"Dinner",amount:900,paidBy:"Noman 600, Nayeem 300"}]}];
+  const go=(o,t)=>A.plan(I(o),{entries:E2,today:T,texts:[t]});
+  const cost=pb=>({action:"add_project_cost",amount:800,project:"Cox trip",category:"Food",paid_by:pb,description:"Lunch"});
+  let r=go(cost("Noman 500, Nayeem 300"),"Cox trip e lunch 800, Noman 500 ar Nayeem 300 dise");
+  assert.equal(r.kind,"preview");assert.deepEqual(A.describeDraft(r.draft,{entries:E2}).at(-1),["Paid by","Noman ৳500 · Nayeem ৳300"]);
+  assert.deepEqual(A.validateDraft(r.draft,{entries:E2}),[]);assert.match(JSON.stringify(A.draftToOp(r.draft,{uid:"u",opId:A.newOperationId(),now:1})),/"paidBy":"Noman 500, Nayeem 300"/);
+  assert.match(A.validateDraft(Object.assign({},r.draft,{amount:90000}),{entries:E2})[0],/^The parts add up to ৳800, but the cost is ৳900\./);
+  r=go(cost("Noman 500, Nayeem"),"Cox trip e lunch 800, Noman 500 baki Nayeem");assert.deepEqual(A.describeDraft(r.draft,{entries:E2}).at(-1),["Paid by","Noman ৳500 · Nayeem ৳300"]);
+  r=go(cost("Noman 500, Nayeem 200"),"Cox trip e lunch 800, Noman 500 ar Nayeem 200 dise");assert.equal(r.kind,"ask");assert.match(r.question,/^The parts add up to ৳700, but the cost is ৳800\./);
+  r=go(cost("Noman 500, Nayeem 300"),"Cox trip e lunch 800, Noman ar Nayeem dise");   // parts the user never wrote
+  assert.equal(r.kind,"ask");assert.match(r.question,/^Who paid how much\?/);
+  assert.equal(go({action:"edit_entry",target_type:"project_cost",target_text:"Dinner",amount:1000},"Cox trip er dinner 1000 hobe").text,
+    "Who paid adds up to ৳900 (Noman 600, Nayeem 300), not ৳1,000. Say who paid how much of the ৳1,000 too.");
+  r=go({action:"edit_entry",target_type:"project_cost",target_text:"Dinner",amount:1000,paid_by:"Noman 600, Nayeem 400"},"Cox trip er dinner 1000, Noman 600 Nayeem 400");
+  assert.equal(r.kind,"preview");assert.deepEqual(r.draft.set,{amount:1000,paidBy:"Noman 600, Nayeem 400"});
+});

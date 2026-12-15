@@ -28,7 +28,7 @@ Actions:
 - set_balance: the user says how much an account holds now ("bKash e ekhon 4500 ache", "card e 12000 due"). account, amount.
 - add_emi: an installment plan. description = what for, amount = each month's installment, months = how many, account = the credit card if on one, date = first installment.
 - add_project: a new project, trip, event or split bill, or a new mess month. project = its name, people = the names, comma separated, with a percentage or meals after a name only if said ("Nayeem 10, Noman 25, Jinan"). split "meals" for a mess, else null.
-- add_project_cost: a cost for a project or mess. project = its name ("mess" for the user's mess), category (Transportation, Food, Rent, Equipment; for a mess Bazar, Rent, Bua, Wi-Fi, Electricity, Gas, Water), paid_by = who paid, description = the item.
+- add_project_cost: a cost for a project or mess. project = its name ("mess" for the user's mess), category (Transportation, Food, Rent, Equipment; for a mess Bazar, Rent, Bua, Wi-Fi, Electricity, Gas, Water), paid_by = who paid (when several people paid parts of it, each with their part: "Noman 500, Nayeem 300"), description = the item.
 - add_project_income: money received for a named project. project, person = who paid.
 - add_meals: meals eaten in the mess on a day. people = each person and their meals that day ("Rafi 2, Sabbir 3"), date, project if named.
 - add_payment: money one person gave another inside a project or mess: a deposit to the mess manager, or a settle-up payment. person = who gave, to_person = who got it (null for "manager" if no name), project if named.
@@ -69,6 +69,7 @@ const EXAMPLES=[
   ["notun mess Basa December, Rafi, Sabbir, Nayeem",{action:"add_project",project:"Basa December",people:"Rafi, Sabbir, Nayeem",split:"meals"}],
   ["Sunday shoot e uber 870, Nayeem pay korse",{action:"add_project_cost",amount:870,project:"Sunday shoot",category:"Transportation",paid_by:"Nayeem",description:"Uber"}],
   ["mess e bua 1500 Rafi dise",{action:"add_project_cost",amount:1500,project:"mess",category:"Bua",paid_by:"Rafi",description:"Bua"}],
+  ["Cox trip e lunch 800, Noman 500 ar Nayeem 300 dise",{action:"add_project_cost",amount:800,project:"Cox trip",category:"Food",paid_by:"Noman 500, Nayeem 300",description:"Lunch"}],
   ["aj Rafi 2 meal, Sabbir 3",{action:"add_meals",people:"Rafi 2, Sabbir 3",date:"today"}],
   ["Sabbir manager ke 2000 dise aj",{action:"add_payment",amount:2000,person:"Sabbir",date:"today"}],
   ["gotokal er lunch 250 na, 200 hobe",{action:"edit_entry",target_type:"expense",target_text:"lunch",target_date:"yesterday",target_amount:250,amount:200}],

@@ -136,3 +136,27 @@ test("mess summary: meal rate, bills, each person, and who pays whom",()=>{
   const next=PJ.startNextMonth(p,{now:1}).next;
   assert.match(PJ.messSummary(next,tk),/Rafi: 0 meals, cost ৳3,000, put in ৳0, last month owed ৳400 → owes ৳3,400/);
 });
+
+test("one cost paid by several people: each part is credited, a name without an amount takes the rest, wrong totals are caught",()=>{
+  const L=(pb,a,o)=>{const r=PJ.payersOf(pb,a,o);return[r.ok,r.list.map(x=>x.name+" "+x.P/100+(x.rest?" rest":"")).join(", "),r.msg||""]};
+  assert.deepEqual(L("Noman 500, Nayeem 300",800,{strict:true}),[true,"Noman 500, Nayeem 300",""]);
+  assert.deepEqual(L("Noman 500, Nayeem",800,{strict:true}),[true,"Noman 500, Nayeem 300 rest",""]);
+  assert.deepEqual(L("Noman, Nayeem, jisan",800,{strict:true}),[true,"Noman 266.67 rest, Nayeem 266.67 rest, jisan 266.66 rest",""]);
+  assert.deepEqual(L("নোমান ৫০০, Nayeem ৩০০ টাকা",800,{strict:true}),[true,"নোমান 500, Nayeem 300",""]);
+  assert.deepEqual(L("Noman 500 tk, noman 300",800,{strict:true}),[true,"Noman 800",""]);
+  assert.deepEqual(L("Noman",800,{strict:true}),[true,"Noman 800",""]);
+  assert.deepEqual(L("",800,{strict:true}),[true,"",""]);
+  assert.deepEqual(L("Noman 500",800,{strict:true}),[false,"Noman 500","Noman paid ৳500 of ৳800. Add who paid the other ৳300, after a comma."]);
+  assert.deepEqual(L("Noman 900",800,{strict:true})[2],"Noman paid ৳900, more than the ৳800 cost.");
+  assert.deepEqual(L("Noman 500, Nayeem 200",800,{strict:true})[2],"The parts add up to ৳700, but the cost is ৳800. Add the other ৳100 to someone, or leave one name without an amount to take the rest.");
+  assert.deepEqual(L("Noman 500, Nayeem 400",800,{strict:true})[2],"The parts add up to ৳900, more than the ৳800 cost.");
+  assert.deepEqual(L("Room 3",800),[true,"Room 3 800",""]);   // a saved name that ends in a number stays one name
+  // who pays whom: Lunch 800 shared by three, Noman paid 500 and Nayeem 300
+  const p={members:PJ.parseMembers("Nayeem, Noman, Jisan"),items:[{cat:"Food",label:"Lunch",amount:900,paidBy:"Noman 500, Nayeem 400"}]};
+  const c=PJ.calc(p);
+  assert.deepEqual(c.rows.map(r=>[r.name,r.share,r.paid,r.bal]),[["Nayeem",300,400,100],["Noman",300,500,200],["Jisan",300,0,-300]]);
+  assert.deepEqual(PJ.settle(c.rows).map(t=>t.from+" → "+t.to+" "+t.amount),["Jisan → Noman 200","Jisan → Nayeem 100"]);
+  // a mess: bazar paid by two, shared by meals
+  const m={split:"meals",members:[{name:"Rafi",meals:10},{name:"Sabbir",meals:10}],items:[{cat:"Bazar",label:"Bazar",amount:1000,paidBy:"Rafi 700, Sabbir 300"}]};
+  assert.deepEqual(PJ.calc(m).rows.map(r=>[r.name,r.paid,r.bal]),[["Rafi",700,200],["Sabbir",300,-200]]);
+});

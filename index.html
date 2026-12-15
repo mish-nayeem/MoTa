@@ -198,6 +198,7 @@ nav .wrap.none::before{opacity:0}
 .field input::placeholder,textarea::placeholder{color:#7D857B}
 .field input:focus,.field select:focus{outline:none;border-color:rgba(166,196,163,.7);box-shadow:0 0 0 3px rgba(166,196,163,.15)}
 .field .hint{font-size:12px;color:var(--muted);padding-left:4px}
+.field .hint.bad{color:var(--warn)}
 [hidden]{display:none!important}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media (max-width:420px){.grid2:not(.keep){grid-template-columns:1fr}}
@@ -2000,7 +2001,7 @@ function vProject(p){
       x.carry?`<div class="s">Carried over from ${esc(x.carry)}</div>`:x.carriedTo?`<div class="s">Moved to ${esc(x.carriedTo)}</div>`:""}</div><div class="amt num">${tk(+x.amount)}</div></button>`).join("")}</div>`
     :`<div class="muted" style="font-size:14px">${meals?"None yet. When someone gives the manager money for bazar or bills, add it here.":"None yet. Use Mark paid above, or record part of a payment here."}</div>`):""}
   ${sec(`Costs${c.count?` <span class="cnt">${c.count}</span>`:""}`,c.count?"Tap a cost to change or delete it.":"",ro?"":`<button class="btn ghost sm" data-addcost>+ Add cost</button>`,
-    c.cats.length?`<div class="list">${c.cats.map(k=>`<div class="cat"><div class="cat-h"><span>${esc(k.name)}</span><span class="num">${tk(k.total)}</span></div>${k.items.map(it=>`<button class="item cost" data-item="${it.i}"><div class="main"><div class="t">${esc(it.label)}</div>${meals&&it.even?`<div class="s">shared equally</div>`:""}</div><span class="pill">${esc(it.paidBy||"—")}</span><div class="amt num">${tk(+it.amount)}</div></button>`).join("")}</div>`).join("")}</div>`
+    c.cats.length?`<div class="list">${c.cats.map(k=>`<div class="cat"><div class="cat-h"><span>${esc(k.name)}</span><span class="num">${tk(k.total)}</span></div>${k.items.map(it=>`<button class="item cost" data-item="${it.i}"><div class="main"><div class="t">${esc(it.label)}</div>${meals&&it.even?`<div class="s">shared equally</div>`:""}</div><span class="pill">${esc(PJ.payersOf(it.paidBy,it.amount).list.map(x=>x.name).join(" + ")||"—")}</span><div class="amt num">${tk(+it.amount)}</div></button>`).join("")}</div>`).join("")}</div>`
     :`<div class="card empty" style="padding:18px"><div>No costs yet. Transport, food, rent, equipment: add each with who paid.</div></div>`)}
   ${sec("Who pays what",c.rows.length?"<b>Share</b> is each person's part of the total, <b>paid</b> is what they spent. On the right: who gets money back and who still owes.":"",
     `<span class="pill">${meals?"Split by meals":c.mode==="equal"?"Split equally":"Split by percentage"}</span>`,
@@ -2985,7 +2986,10 @@ function openItem(p,idx){
   if(!p)return;const it=idx>=0?p.items[idx]:{cat:"",label:"",amount:"",paidBy:""},meals=p.split==="meals";
   const cats=[...new Set([...(meals?["Bazar",...MESS_EVEN]:["Transportation","Food","Rent","Equipment"]),...(p.items||[]).map(i=>i.cat)])];
   let even=!!it.even,evenSet=idx>=0;
-  const names=[...new Set([...(p.members||[]).map(m=>m.name),...(p.items||[]).map(i=>i.paidBy).filter(Boolean)])];
+  // everyone who shares or has paid; a cost can have several payers ("Noman 500, Nayeem 300")
+  const names=[...new Map([...(p.members||[]).map(m=>m.name),...(p.items||[]).flatMap(i=>PJ.payersOf(i.paidBy,i.amount).list.map(x=>x.name))].map(n=>[n.toLowerCase(),n])).values()];
+  const payerKey=s=>s.replace(/\s*৳?\s*[\d০-৯]+(?:\.\d+)?\s*(?:tk|taka|টাকা)?$/i,"").trim().toLowerCase();
+  const paidNow=new Set(String(it.paidBy||"").split(",").map(payerKey).filter(Boolean));
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
     <div class="row spread"><h1 style="font-size:19px">${idx>=0?"Edit cost":"Add cost"}</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <div class="hint muted" style="font-size:12.5px;margin-top:-4px">One cost at a time: what it was, how much, and who paid for it.</div>
@@ -2994,8 +2998,8 @@ function openItem(p,idx){
     <div class="grid2"><div class="field"><label for="f-label">What was it</label><input id="f-label" name="label" value="${esc(it.label)}" placeholder="e.g. Uber, Lunch"></div>
     <div class="field"><label for="f-amount">Amount</label><input id="f-amount" name="amount" inputmode="decimal" autocomplete="off" value="${esc(it.amount)}" placeholder="e.g. 870 or 500+370"></div></div>
     <div class="field"><label for="f-paid">Paid by</label><input id="f-paid" name="paidBy" value="${esc(it.paidBy)}" placeholder="Who paid for it" autocomplete="off">
-      ${names.length?`<div class="qchips" role="group" aria-label="People">${names.map(n=>`<button type="button" class="chip" data-fill="f-paid" aria-pressed="${n===it.paidBy}">${esc(n)}</button>`).join("")}</div>`:""}
-      <div class="hint">Someone who isn't sharing the cost can pay too. They get all of it back.</div></div>
+      ${names.length?`<div class="qchips" role="group" aria-label="People">${names.map(n=>`<button type="button" class="chip" data-payer="${esc(n)}" aria-pressed="${paidNow.has(n.toLowerCase())}">${esc(n)}</button>`).join("")}</div>`:""}
+      <div class="hint" id="paidHint" aria-live="polite"></div></div>
     ${meals?`<div class="field"><label id="evenL">Share this cost</label><div class="chips" role="group" aria-labelledby="evenL"><button type="button" class="chip" data-even="0">By meals</button><button type="button" class="chip" data-even="1">Equally</button></div>
       <div class="hint">By meals for bazar. Equally for rent, bua, Wi-Fi, electricity, gas and water.</div></div>`:""}
     <div class="err" id="ferr"></div>
@@ -3003,12 +3007,29 @@ function openItem(p,idx){
   </form>`,sh=>{
     sh.querySelector("[data-close]").onclick=closeSheet;
     const paintEven=()=>sh.querySelectorAll("[data-even]").forEach(x=>x.setAttribute("aria-pressed",String((x.dataset.even==="1")===even)));paintEven();
+    // who paid: tap names to add or take them off; with two or more, write each part ("Noman 500, Nayeem 300")
+    const paidIn=sh.querySelector("#f-paid"),amtIn=sh.querySelector("#f-amount"),hint=sh.querySelector("#paidHint");
+    const paintPaid=()=>{const parts=paidIn.value.split(",").map(x=>x.trim()).filter(Boolean),keys=new Set(parts.map(payerKey));
+      sh.querySelectorAll("[data-payer]").forEach(x=>x.setAttribute("aria-pressed",String(keys.has(x.dataset.payer.toLowerCase()))));
+      const amt=parseAmt(amtIn.value),r=PJ.payersOf(paidIn.value,isNaN(amt)?0:amt,{strict:true}),sharing=n=>(p.members||[]).some(m=>m.name.toLowerCase()===n.toLowerCase());
+      let t="",bad=false;
+      if(!parts.length)t="Tap who paid. Paid in parts? Tap each one and write their amount, like “Noman 500, Nayeem 300”. Someone who isn't sharing the cost can pay too; they get it back.";
+      else if(isNaN(amt)||amt<=0)t=parts.length>1?"Enter the amount above to see each part.":"";
+      else if(!r.ok){t=r.msg;bad=true}
+      else if(r.list.length===1)t=`${r.list[0].name} paid all ${tk(amt)}.${meals||sharing(r.list[0].name)?"":" Not sharing the cost, so they get it all back."}`;
+      else{const rest=r.list.filter(x=>x.rest);t=r.list.map(x=>`${x.name} ${tk(x.P/100)}`).join(" · ")+(rest.length===r.list.length?" (shared equally). Write amounts if it wasn't equal.":rest.length?` (${rest.length>1?"the rest, shared equally":"the rest"})`:"")}
+      hint.textContent=t;hint.classList.toggle("bad",bad)};
+    paintPaid();paidIn.addEventListener("input",paintPaid);amtIn.addEventListener("input",paintPaid);
+    sh.addEventListener("click",e=>{const pb=e.target.closest("[data-payer]");if(!pb)return;
+      const parts=paidIn.value.split(",").map(x=>x.trim()).filter(Boolean),k=pb.dataset.payer.toLowerCase(),i=parts.findIndex(x=>payerKey(x)===k);
+      if(i>=0)parts.splice(i,1);else parts.push(pb.dataset.payer);
+      paidIn.value=parts.join(", ");paintPaid()});
     sh.addEventListener("click",e=>{const ev=e.target.closest("[data-even]");if(ev){even=ev.dataset.even==="1";evenSet=true;return paintEven()}
       const b=e.target.closest("[data-fill]");if(!b)return;const inp=sh.querySelector("#"+b.dataset.fill);inp.value=b.textContent;
       b.parentNode.querySelectorAll("[data-fill]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
       // a mess's fixed costs are usually shared equally, until you pick otherwise
       if(meals&&b.dataset.fill==="f-cat"&&!evenSet){even=MESS_EVEN_ALL.includes(b.textContent);paintEven()}});
-    sh.querySelectorAll("#f-cat,#f-paid").forEach(inp=>inp.addEventListener("input",()=>sh.querySelectorAll(`[data-fill="${inp.id}"]`).forEach(x=>x.setAttribute("aria-pressed",String(x.textContent===inp.value)))));
+    sh.querySelectorAll("#f-cat").forEach(inp=>inp.addEventListener("input",()=>sh.querySelectorAll(`[data-fill="${inp.id}"]`).forEach(x=>x.setAttribute("aria-pressed",String(x.textContent===inp.value)))));
     const write=async items=>{const d=Object.assign({},p,{items});delete d.id;return safe(()=>store.put(p.id,d))};
     const del=sh.querySelector("#delBtn");
     if(del)del.onclick=async()=>{if(!armed(del))return;
@@ -3022,7 +3043,10 @@ function openItem(p,idx){
       const amt=parseAmt(fd.amount);
       if(!fd.cat.trim())return err.textContent="Pick or type a category.";
       if(isNaN(amt)||amt<=0)return err.textContent="Enter an amount above zero.";
-      const row=Object.assign({},idx>=0?it:{},{cat:fd.cat.trim(),label:fd.label.trim()||fd.cat.trim(),amount:amt,paidBy:fd.paidBy.trim()});
+      const paidBy=fd.paidBy.split(",").map(x=>x.replace(/\s+/g," ").trim()).filter(Boolean).join(", "),pay=PJ.payersOf(paidBy,amt,{strict:true});
+      if(!pay.ok)return err.textContent=pay.msg;
+      if(paidBy.length>200)return err.textContent="Paid by is too long.";
+      const row=Object.assign({},idx>=0?it:{},{cat:fd.cat.trim(),label:fd.label.trim()||fd.cat.trim(),amount:amt,paidBy});
       if(meals&&even)row.even=true;else if(meals)delete row.even;
       const items=(p.items||[]).slice();if(idx>=0)items[idx]=row;else items.push(row);
       if(await write(items)){closeSheet();toast(idx>=0?"Saved":"Added",{ok:true})}

@@ -310,7 +310,7 @@ const ABILITIES=[
     {t:"Cut loans against each other",d:"When you lent someone and also borrowed from them, both go down by the smaller one. No money moves.",ex:["Rahim ar amar dhar kata-kati koro"],do:["offset_loans"]}]},
   {group:"Projects and mess",key:"projects",items:[
     {t:"New project or trip",d:"With the people and how to split it.",ex:["notun project Cox trip, Nayeem, Noman, Jinan"],do:["add_project"]},
-    {t:"Project costs and income",d:"Who paid, the kind of cost, and money received for it.",ex:["Cox trip e hotel 6000, Noman dise aj","Shoot er client 20000 dise aj"],do:["add_project_cost","add_project_income"]},
+    {t:"Project costs and income",d:"Who paid (one person, or several with their parts), the kind of cost, and money received for it.",ex:["Cox trip e hotel 6000, Noman dise aj","Cox trip e lunch 800, Noman 500 ar Nayeem 300 dise","Shoot er client 20000 dise aj"],do:["add_project_cost","add_project_income"]},
     {t:"Shares, profit and who pays whom",d:"For a project or the mess.",ex:["Cox trip e ke kake koto dibe?","Shoot e koto lav holo?","mess er hisab dao"],do:["project_status","project_profit"]},
     {t:"Mess meals and deposits",d:"Meals by day, deposits to the manager, settle-up payments.",ex:["aj Rafi 2, Sabbir 3 meal","Sabbir manager ke 2000 dise aj"],do:["add_meals","add_payment"],feat:"mess"},
     {t:"Next mess month",d:"Starts it with the same people and bills, and carries over who owes whom.",ex:["next month shuru koro"],do:["mess_next_month"],feat:"mess"}]},
@@ -499,6 +499,8 @@ function planOne(intent,ctx){
     const cm=cats.find(c=>low(c)===low(cat));
     if(amount===null)return ask(intent,"amount",{extras:{projectId:p.id}});
     const label=intent.description||cm||cat;
+    // several people paid parts of it: "Noman 500, Nayeem 300"; each part has to be one the user wrote, and they add up
+    const pay=payersCheck(intent.paid_by,amount,texts);if(pay)return ask(intent,"paid_by",{question:pay,extras:{projectId:p.id}});
     return preview(Object.assign(base,{type:"projectItem",projectId:p.id,projectName:p.name,category:cm||cat,newCategory:!cm,
       label,paidBy:intent.paid_by||"",even:meals?EVEN_RE.test((cm||cat)+" "+label)&&!/bazar|বাজার/i.test(cm||cat):null}),ctx);
   }
@@ -709,6 +711,10 @@ function planEdit(intent,c,ctx,base){
   // micro ↔ macro: the entry is saved again as the other kind (same date, amount and description), under a new id
   const retype=has("expense_kind")&&(e.type==="micro"||e.type==="macro")&&!e.transferId&&intent.expense_kind!==e.type?intent.expense_kind:null;
   if(has("expense_kind")&&e.transferId&&intent.expense_kind!==e.type)w.push("A transfer fee stays a micro expense.");
+  if(c.project&&("paidBy" in set||"amount" in set)){const pay=payersCheck(set.paidBy??e.paidBy,Math.round((set.amount??e.amount)*100),texts.concat([String(e.paidBy||"")]));   // the parts already saved count as written
+    if(pay&&"paidBy" in set)return{kind:"answer",text:pay.replace(/ Who paid how much\?$/,"")};
+    if(pay){const sum=getPJ().payersOf(e.paidBy,e.amount).list.reduce((t,x)=>t+x.P,0);
+      return{kind:"answer",text:"Who paid adds up to "+fmtTk(sum)+" ("+e.paidBy+"), not "+fmtTk(Math.round(set.amount*100))+". Say who paid how much of the "+fmtTk(Math.round(set.amount*100))+" too."}}}
   if(!Object.keys(set).length&&fee===null&&!retype)return ask(intent,"change",{question:"What should change on "+candLabel(c,entries,ctx.today)+"? Tell me the new amount, date or description.",choices:[],extras:{targetKey:c.key}});
   const before={};Object.keys(set).forEach(k=>{before[k]=e[k]===undefined?null:e[k]});
   return preview(Object.assign(base,{type:"edit",targetType:t,targetId:c.project?c.project.id:e.id,idx:c.project?c.idx:null,
@@ -718,6 +724,13 @@ function planEdit(intent,c,ctx,base){
     names:Object.assign({},set.accountId?{[set.accountId]:nameOf(entries,set.accountId)}:{},e.accountId?{[e.accountId]:nameOf(entries,e.accountId)}:{})}),ctx);
 }
 
+// who paid a project cost, when it's in parts: null when fine, else what to ask
+function payersCheck(paidBy,amountP,texts){
+  if(!paidBy||!/\d|[০-৯]/.test(paidBy))return null;
+  const r=getPJ().payersOf(paidBy,amountP/100,{strict:true});
+  if(r.list.some(x=>!x.rest&&x.P>0&&r.list.length>1&&!amountMentioned(x.P,texts)))return "Who paid how much? Write each one with their part, like “Noman 500, Nayeem 300”.";
+  return r.ok?null:r.msg+" Who paid how much?";
+}
 function planMore(a,intent,ctx,base){
   const{entries,today}=ctx,texts=ctx.texts||[],w=base.warnings;
   const accounts=entries.filter(e=>e.type==="account");
@@ -1410,6 +1423,7 @@ function validateDraft(d,ctx){
   if(t==="micro"&&d.expr){const p=parseExprPoisha(d.expr);if(p!==d.amount)e.push("The amounts don't add up to the total.")}
   if(d.cat!=null&&t!=="projectItem"&&!((t==="micro"||t==="macro")&&SPEND_CATS.some(([k])=>k===d.cat)))e.push("Unknown kind of spending.");
   if(t==="projectItem"&&!String(d.category||"").trim())e.push("Pick a category.");
+  if(t==="projectItem"&&d.paidBy&&Number.isInteger(d.amount)){const r=getPJ().payersOf(d.paidBy,d.amount/100,{strict:true});if(!r.ok)e.push(r.msg)}
   if(ents&&d.projectId&&!ents.some(x=>x.id===d.projectId&&x.type==="project"))e.push("That project no longer exists.");
   if(ents&&d.accountId&&!isAcct(d.accountId))e.push("That account no longer exists.");
   if(ents&&t==="repayment"){
@@ -1503,7 +1517,7 @@ function describeDraft(d){
     rows.push(["Open before",fmtTk(d.outstandingBefore)],["Open after",fmtTk(d.outstandingBefore-d.amount)]);
     if(d.outstandingBefore-d.amount===0)rows.push(["Status","Marked as returned"]);
   }
-  if(t==="projectItem"){rows.push([/^mess$/i.test(d.projectName)?"Mess":"Project",d.projectName],["Category",d.category+(d.newCategory?" (new)":"")],["Item",d.label]);if(d.paidBy)rows.push(["Paid by",d.paidBy]);
+  if(t==="projectItem"){rows.push([/^mess$/i.test(d.projectName)?"Mess":"Project",d.projectName],["Category",d.category+(d.newCategory?" (new)":"")],["Item",d.label]);if(d.paidBy){const pl=getPJ().payersOf(d.paidBy,d.amount/100).list;rows.push(["Paid by",pl.length>1?pl.map(x=>x.name+" "+fmtTk(x.P)).join(" · "):d.paidBy])}
     if(d.even!=null)rows.push(["Shared",d.even?"Equally (fixed bill)":"By meals"])}
   else if(d.projectName&&!["meals","payment","nextMonth"].includes(t))rows.push(["Project",d.projectName]);
   if(d.party&&t!=="repayment")rows.push([t==="loanOut"?"To":"From",d.party]);

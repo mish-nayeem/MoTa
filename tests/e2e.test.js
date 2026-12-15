@@ -564,7 +564,7 @@ test("projects: guide, split preview, tap-to-fill costs, settle up, linked incom
     await page.click(".psec [data-addcost]");await page.waitForSelector("#f-cat");
     await page.click(`.qchips .chip[data-fill=f-cat]:text-is("${cat}")`);
     await page.fill("#f-label",label);await page.fill("#f-amount",amt);
-    if(typed)await page.fill("#f-paid",who);else await page.click(`.qchips .chip[data-fill=f-paid]:text-is("${who}")`);
+    if(typed)await page.fill("#f-paid",who);else await page.click(`.qchips .chip[data-payer]:text-is("${who}")`);
     await page.click("#frm button[type=submit]");await page.waitForSelector(`.item:has-text("${label}")`);
   };
   await addCost("Transportation","Bus","400","Asha");
@@ -626,7 +626,7 @@ test("mess: its own page, meals by day, bazar by the meal rate, bills shared equ
     await page.click(".psec [data-addcost]");await page.waitForSelector("#f-cat");
     await page.click(`.qchips .chip[data-fill=f-cat]:text-is("${cat}")`);
     assert.equal(await page.getAttribute(`[data-even="${even?1:0}"]`,"aria-pressed"),"true");
-    await page.fill("#f-amount",amt);await page.click(`.qchips .chip[data-fill=f-paid]:text-is("${who}")`);
+    await page.fill("#f-amount",amt);await page.click(`.qchips .chip[data-payer]:text-is("${who}")`);
     await page.click("#frm button[type=submit]");await page.waitForSelector("#frm",{state:"detached"});
   };
   await addCost("Bazar","5000","Rafi",false);
@@ -1453,6 +1453,64 @@ test("agent: What I can do lists every ability by group, finds one by a word, an
     await page.click("#themeBtn");await page.waitForTimeout(500);await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await page.waitForTimeout(300);await shot("agent-scrolled-theme2");
     await page.click("#agCan");await page.waitForSelector("#modal .overlay.still");await page.waitForTimeout(700);await shot("abilities-theme2");
     await page.click("#modal [data-close]");await page.waitForFunction(()=>!document.querySelector("#modal .overlay"));await page.click("#themeBtn");await page.waitForTimeout(300)}
+});
+test("projects: one cost paid by several people; tap the names, write each part, the hint adds them up, and who pays whom follows",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  const all=()=>firestoreDocs(uid);
+  const until=async(fn,what)=>{for(let i=0;i<60;i++){const d=await all();if(fn(d))return d;await page.waitForTimeout(100)}assert.fail("timed out waiting for "+what)};
+  const say=async t=>{const n=await page.locator(".msg.agent:not(.typing)").count();await page.fill("#agInput",t);await page.click("#agSendBtn");
+    await page.waitForFunction(n=>document.querySelectorAll(".msg.agent:not(.typing)").length>n&&!document.querySelector(".msg.typing"),n)};
+  const str=f=>f&&f.stringValue,flat=s=>s.replace(/\s+/g," ").trim();
+  const club=d=>d.find(x=>str(x.f.type)==="project"&&str(x.f.name)==="Lunch club");
+  const paid=d=>(club(d)?.f.items?.arrayValue?.values||[]).map(v=>str(v.mapValue.fields.label)+": "+str(v.mapValue.fields.paidBy));
+  Object.assign(SCRIPT,{
+    "notun project Lunch club, Nayeem, Noman, Jisan":blank({action:"add_project",project:"Lunch club",people:"Nayeem, Noman, Jisan"}),
+    "Lunch club e dinner 900, Noman 500 ar Nayeem 400 dise":blank({action:"add_project_cost",amount:900,project:"Lunch club",category:"Food",paid_by:"Noman 500, Nayeem 400",description:"Dinner"})});
+  await page.click("nav button[data-tab=agent]");
+  await say("notun project Lunch club, Nayeem, Noman, Jisan");await page.click("#agOk");
+  await until(d=>club(d),"the project");
+  // by the agent: the preview shows each part
+  await say("Lunch club e dinner 900, Noman 500 ar Nayeem 400 dise");
+  assert.match(flat(await page.locator(".preview").innerText()),/Paid by Noman ৳500 · Nayeem ৳400/);
+  await page.click("#agOk");
+  await until(d=>paid(d).length===1,"the dinner");
+  // by the form: tap two names, the hint shows equal parts; write one part and the other takes the rest
+  await page.click("nav button[data-tab=project]");await page.click(".item[data-open]:has-text('Lunch club')");
+  await page.click(".psec [data-addcost]");await page.waitForSelector("#f-cat");
+  await page.click(`.qchips .chip[data-fill=f-cat]:text-is("Food")`);await page.fill("#f-label","Lunch");await page.fill("#f-amount","800");
+  assert.match(await page.textContent("#paidHint"),/^Tap who paid\. Paid in parts\?/);
+  await page.click(`.qchips .chip[data-payer]:text-is("Noman")`);
+  assert.equal(await page.inputValue("#f-paid"),"Noman");assert.equal(await page.textContent("#paidHint"),"Noman paid all ৳800.");
+  await page.click(`.qchips .chip[data-payer]:text-is("Nayeem")`);
+  assert.equal(await page.inputValue("#f-paid"),"Noman, Nayeem");
+  assert.equal(await page.textContent("#paidHint"),"Noman ৳400 · Nayeem ৳400 (shared equally). Write amounts if it wasn't equal.");
+  assert.equal(await page.getAttribute(`.qchips .chip[data-payer="Nayeem"]`,"aria-pressed"),"true");
+  await page.fill("#f-paid","Noman 500, Nayeem");
+  assert.equal(await page.textContent("#paidHint"),"Noman ৳500 · Nayeem ৳300 (the rest)");
+  if(process.env.MOTA_SHOTS){await page.waitForTimeout(500);await page.screenshot({path:path.join(process.env.MOTA_SHOTS,"cost-payers.png")})}
+  // parts that don't add up are stopped
+  await page.fill("#f-paid","Noman 500, Nayeem 200");
+  assert.match(await page.textContent("#paidHint"),/^The parts add up to ৳700, but the cost is ৳800\./);
+  await page.click("#frm button[type=submit]");
+  assert.match(await page.textContent("#ferr"),/^The parts add up to ৳700/);
+  await page.fill("#f-paid","Noman 500, Nayeem 300");await page.click("#frm button[type=submit]");
+  await page.waitForSelector(".item.cost:has-text('Lunch')");
+  const d=await until(d=>paid(d).length===2,"the lunch");
+  assert.deepEqual(paid(d),["Dinner: Noman 500, Nayeem 400","Lunch: Noman 500, Nayeem 300"]);
+  assert.equal(flat(await page.locator(".item.cost:has-text('Lunch') .pill").innerText()),"Noman + Nayeem");
+  // 1,700 shared by three (৳566.66 or ৳566.67 each). Noman paid 1,000, Nayeem 700, Jisan nothing
+  assert.match(flat(await page.locator(".prow:has-text('Noman')").innerText()),/paid ৳1,000 gets ৳433\.33/);
+  assert.match(flat(await page.locator(".prow:has-text('Nayeem')").innerText()),/paid ৳700 gets ৳133\.34/);
+  assert.match(flat(await page.locator(".prow:has-text('Jisan')").innerText()),/paid ৳0 owes ৳566\.67/);
+  const settle=flat(await page.locator(".psec:has-text('Settle up')").innerText());
+  assert.match(settle,/Jisan pays Noman ৳433\.33/);assert.match(settle,/Jisan pays Nayeem ৳133\.34/);
+  if(process.env.MOTA_SHOTS){await page.locator(".psec:has-text('Who pays what')").scrollIntoViewIfNeeded();await page.waitForTimeout(400);await page.screenshot({path:path.join(process.env.MOTA_SHOTS,"cost-settle.png")})}
+  // tapping a name again takes it off
+  await page.click(".item.cost:has-text('Lunch')");await page.waitForSelector("#f-paid");
+  assert.equal(await page.getAttribute(`.qchips .chip[data-payer="Noman"]`,"aria-pressed"),"true");
+  await page.click(`.qchips .chip[data-payer]:text-is("Nayeem")`);assert.equal(await page.inputValue("#f-paid"),"Noman 500");
+  assert.match(await page.textContent("#paidHint"),/^Noman paid ৳500 of ৳800\./);
+  await page.click("#modal [data-close]");await page.waitForFunction(()=>!document.querySelector("#modal .overlay"));
 });
 test("back: goes to the page you came from at the same spot; closes a sheet first; the page's own ‹ button doesn't grow the history; on Home it asks once",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:700}}),p=await ctx.newPage();
