@@ -77,9 +77,13 @@ async function signIn(p,sub){
   await p.evaluate(sub=>firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({sub,email:sub+"@example.com",email_verified:true}))),sub);
   await p.waitForSelector("#acct:has-text('Sign out')");
 }
+// every page: a list call can stop early and hand back a nextPageToken
 async function firestoreDocs(uid){
-  const r=await fetch(`http://127.0.0.1:8080/v1/projects/${PID}/databases/(default)/documents/users/${uid}/entries`,{headers:{Authorization:"Bearer owner"}});
-  return((await r.json()).documents||[]).map(d=>({id:d.name.split("/").pop(),f:d.fields}));
+  const out=[];let tok="";
+  do{const q=new URLSearchParams({pageSize:"300"});if(tok)q.set("pageToken",tok);
+    const r=await(await fetch(`http://127.0.0.1:8080/v1/projects/${PID}/databases/(default)/documents/users/${uid}/entries?${q}`,{headers:{Authorization:"Bearer owner"}})).json();
+    out.push(...(r.documents||[]));tok=r.nextPageToken||""}while(tok);
+  return out.map(d=>({id:d.name.split("/").pop(),f:d.fields}));
 }
 const lastAgentMsg=()=>page.locator(".msg.agent").last().innerText();
 
