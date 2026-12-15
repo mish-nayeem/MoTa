@@ -28,6 +28,7 @@ document.documentElement.setAttribute("data-theme","glass");m("theme-color").con
   --paper:#1A1E1C; --sheet:#222725; --sheet-2:#2A2F2B; --ink:#E6EBE4; --muted:#A3ABA1; --line:rgba(230,235,228,.09);
   --blue:#A6C4A3; --blue-soft:rgba(166,196,163,.13); --sage-2:#667767; --on-accent:#16201A; --margin:#D7C9A3;
   --pos:#A9DBA3; --neg:#F2A594; --warn:#E3B868; --warn-soft:rgba(227,184,104,.13);
+  --ab-add:#A9DBA3; --ab-change:#F2A594; --ab-accounts:#93C5EE; --ab-loans:#E8BC6A; --ab-projects:#C4B0F2; --ab-budgets:#86D3C8; --ab-ask:#EEA6C8; --ab-plan:#D6D27E; --ab-files:#B9C2B6;
   --raise:0 10px 22px -10px rgba(0,0,0,.65),0 2px 5px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.08);
   --tile:linear-gradient(150deg,#363D37 0%,#232826 100%);
   --f-hand:"Kalam",cursive; --f-ui:"Outfit","Hind Siliguri",system-ui,-apple-system,"Segoe UI",sans-serif; --f-num:var(--f-ui);
@@ -319,17 +320,21 @@ input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px}
 .mt:focus-visible{outline:2px solid var(--blue);outline-offset:-3px;border-radius:14px}
 .mt .soon{position:absolute;top:7px;right:7px;font-style:normal;font-size:9.5px;font-weight:600;padding:1px 6px;border-radius:6px;background:var(--blue-soft);color:var(--blue)}
 .mnone{text-align:center;margin:6px 0}
-/* Agent → What I can do: abilities by group, each with examples to try */
-.abg{display:flex;flex-direction:column;flex:none}
+/* Agent → What I can do: a card for each group in its own colour, each ability with examples to try */
+.abg{display:flex;flex-direction:column;flex:none;--c:var(--blue);background:var(--sheet-2);border:1px solid var(--line);border-radius:20px;padding:12px 14px 2px;
+  background-image:linear-gradient(180deg,color-mix(in srgb,var(--c) 9%,transparent),transparent 72px)}
 .abg[hidden],.abi[hidden]{display:none}
-.abg h2{font-size:16.5px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink);padding-left:2px;margin:6px 0 2px}
-.abi{display:flex;flex-direction:column;gap:3px;padding:10px 2px;border-top:1px solid var(--line)}
+.abg h2{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--c);margin:0 0 2px}
+.abg h2 .ic{width:32px;height:32px;flex:none;border-radius:11px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 17%,transparent)}
+.abg h2 svg{width:19px;height:19px;stroke:var(--c);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.abi{display:flex;flex-direction:column;gap:3px;padding:11px 0 12px;border-top:1px solid var(--line)}
 .abi.first{border-top:0}
-.abi .t{font-weight:600;font-size:14.5px}
-.abi .s{font-size:13px;color:var(--muted);line-height:1.4}
-.abi .off{font-size:12.5px;color:var(--blue)}
-.abi .qchips{margin-top:5px}
-.abi .qchips .chip{text-align:left}
+.abi .t{display:flex;align-items:center;gap:8px;font-weight:650;font-size:15px;color:var(--c)}
+.abi .t::before{content:"";width:6px;height:6px;flex:none;border-radius:50%;background:var(--c)}
+.abi .s{font-size:13px;color:var(--muted);line-height:1.45;padding-left:14px}
+.abi .off{font-size:12.5px;color:var(--warn);padding-left:14px}
+.abi .qchips{margin-top:6px;padding-left:14px}
+.abi .qchips .chip{text-align:left;border-color:color-mix(in srgb,var(--c) 34%,var(--line))}
 /* a feature that isn't on yet: tapping the tile turns it on */
 .mt.add svg{color:var(--muted)}
 .mt.add::after{content:"+";position:absolute;top:7px;right:9px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:600;line-height:1;background:var(--blue-soft);color:var(--blue)}
@@ -465,6 +470,14 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
    (body's 104px bottom room + the page's 18px padding - 88px = the 34px pulled back) or when it is empty */
 .ag-root{display:flex;flex-direction:column;gap:12px;min-height:calc(100vh - 159px - env(safe-area-inset-bottom,0px));margin-bottom:-34px}
 .ag-status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+/* What I can do and Settings: beside the title, and they stay under the header however far the chat goes */
+.ag-h1{padding-right:236px;line-height:34px}
+.ag-tools{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--hdr,57px) + 8px);z-index:4;align-self:flex-end;margin-top:-46px;display:flex;gap:2px;padding:3px;border-radius:999px;
+  background:rgba(26,30,28,.9);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:0 10px 26px -14px rgba(0,0,0,.8)}
+.ag-tools button{display:flex;align-items:center;gap:6px;border:0;background:none;color:var(--ink);font:inherit;font-size:12.5px;font-weight:600;padding:7px 11px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.ag-tools button svg{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ag-tools .can{background:var(--blue-soft);color:var(--blue)}
+.ag-tools button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}
 .dot.ok{background:var(--pos);box-shadow:0 0 0 3px rgba(169,219,163,.18)} .dot.warn{background:var(--warn)} .dot.bad{background:var(--neg)}
 .msgs{display:flex;flex-direction:column;gap:8px;flex:1}
@@ -898,6 +911,7 @@ html[data-theme="glass"]{
   --paper:rgba(255,255,255,.3); --sheet:rgba(255,255,255,.3); --sheet-2:rgba(255,255,255,.45); --ink:#14171C; --muted:#535A67; --line:rgba(24,34,52,.1);
   --blue:#3561B0; --blue-soft:rgba(110,152,222,.14); --sage-2:rgba(110,152,222,.18); --on-accent:#0E1828; --margin:#6E5F36;
   --pos:#18703D; --neg:#B0381F; --warn:#85540A; --warn-soft:rgba(232,170,60,.16);
+  --ab-add:#2C6B36; --ab-change:#A3321F; --ab-accounts:#1F5F99; --ab-loans:#8A5A00; --ab-projects:#5B3FA8; --ab-budgets:#0F6B60; --ab-ask:#9C2F66; --ab-plan:#6B6510; --ab-files:#4F5A4C;
   --edge:rgba(92,100,114,.34);
   /* clear glass */
   --glass:linear-gradient(180deg,rgba(255,255,255,.4) 0%,rgba(255,255,255,.12) 50%,rgba(255,255,255,.28) 100%);
@@ -1034,6 +1048,8 @@ html[data-theme="glass"]::before{background:
   box-shadow:var(--glass-rim-sm),0 1px 0 rgba(255,255,255,.8),0 16px 34px -16px rgba(28,38,58,.45);
   -webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6)}
 [data-theme="glass"] .ag-form:focus-within{border-color:rgba(53,97,176,.55)}
+[data-theme="glass"] .ag-tools{background:linear-gradient(180deg,rgba(255,255,255,.7),rgba(255,255,255,.48));border-color:var(--edge);
+  box-shadow:var(--glass-rim-sm),0 12px 28px -16px rgba(28,38,58,.45);-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6)}
 [data-theme="glass"] .toast{background:var(--sky);color:var(--on-accent);border:1px solid var(--sky-line);box-shadow:var(--sky-lift)}
 }
 </style>
@@ -3370,6 +3386,10 @@ function agEdit(){
 // "What I can do": every ability by group, with examples that go into the message box (the list is in agent/core.js)
 function agAbilities(){
   const AB=window.MoTaAgent.ABILITIES;
+  const ICON={add:'<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>',change:'<path d="M4.5 19.5l1-4.2L15.8 5a2.1 2.1 0 0 1 3 3L8.7 18.3z"/><path d="M13.8 7l3 3"/>',
+    accounts:AC_ICON.all,loans:'<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9.5" r="2.4"/><path d="M15.8 14.3a4.3 4.3 0 0 1 4.7 4.2"/>',
+    projects:AC_ICON.split,budgets:AC_ICON.emi,ask:'<circle cx="12" cy="12" r="8.5"/><path d="M9.7 9.6a2.4 2.4 0 1 1 3.3 2.2c-.6.3-1 .8-1 1.5v.3"/><path d="M12 16.6h.01"/>',
+    plan:'<path d="M4 19.5h16"/><path d="M5.5 15.5l4-4 3 3 5.5-6"/><path d="M14.5 8.5H18V12"/>',files:AC_ICON.history};
   const NEEDS={acct:["an account type (Cash, bKash, Bank…)","acct"],emi:["EMI","emi"],mess:["Mess & meals","mess"]};
   const isOff=f=>f==="acct"?!anyAcct():f?!featOn(f):false;
   const item=(it,g,i)=>{const f=it.feat||g.feat,off=isOff(f);
@@ -3379,7 +3399,7 @@ function agAbilities(){
   showSheet(`<div class="more-h"><h1>What I can do</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <p class="phelp">Write in Bangla, Banglish or English${getSR()?", or tap the mic and say it":""}. Nothing is saved until you confirm the preview. Tap an example to put it in the message box, change it if you like, then Send.</p>
     <label class="msearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input type="search" id="abq" placeholder="Search, like loan, budget or PDF" aria-label="Search what the agent can do" autocomplete="off"></label>
-    ${AB.map(g=>`<section class="abg"><h2>${esc(g.group)}</h2>${g.items.map((it,i)=>item(it,g,i)).join("")}</section>`).join("")}
+    ${AB.map(g=>`<section class="abg" style="--c:var(--ab-${g.key})"><h2><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[g.key]}</svg></span>${esc(g.group)}</h2>${g.items.map((it,i)=>item(it,g,i)).join("")}</section>`).join("")}
     <p class="muted mnone" hidden>Nothing matches. Just ask in your own words, I'll say if I can't do it.</p>`,sh=>{
     sh.classList.add("more","abil");
     sh.querySelector("[data-close]").onclick=closeSheet;
@@ -3526,6 +3546,7 @@ function freshMsg(el){
       c.replaceWith(f)}else if(c.nodeType===1&&!c.classList.contains("okc"))walk(c)}};
   walk(el);
 }
+const SPARK='<path d="M11 3.5l1.9 5.1 5.1 1.9-5.1 1.9L11 17.5l-1.9-5.1L4 10.5l5.1-1.9z"/><path d="M18.5 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>';
 function renderAgent(){
   const v=$("#view"),fresh=!$("#agentRoot");
   if(!agentReady()){
@@ -3534,7 +3555,8 @@ function renderAgent(){
   }
   if(!$("#agentRoot")){
     v.innerHTML=`<div class="ag-root" id="agentRoot">
-      <div class="row spread"><h1>Agent</h1><div class="row" style="gap:8px"><button class="btn ghost" style="padding:6px 14px;font-size:13px" id="agCan" aria-haspopup="dialog">What I can do</button><button class="btn ghost" style="padding:6px 14px;font-size:13px" id="agConnect">Settings</button></div></div>
+      <h1 class="ag-h1">Agent</h1>
+      <div class="ag-tools" role="toolbar" aria-label="Agent"><button type="button" class="can" id="agCan" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true">${SPARK}</svg>What I can do</button><button type="button" id="agConnect" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true">${AC_ICON.features}</svg>Settings</button></div>
       <div class="ag-status" id="agStatus" aria-live="polite"></div>
       <div class="msgs" id="agMsgs" aria-live="polite"></div>
       <form class="ag-form" id="agForm">${getSR()?`<button type="button" class="ag-lang" id="agLang"></button>`:""}<textarea id="agInput" rows="1" maxlength="4000" placeholder="aj lunch 250 taka" aria-label="Message"></textarea>${getSR()?`<button type="button" class="ag-mic isw" id="agMic" aria-pressed="false"></button>`:""}<button class="btn" type="submit" id="agSendBtn">Send</button></form>
@@ -3559,6 +3581,7 @@ function renderAgent(){
     });
     if(ag.status==="unknown")agCheck();
   }
+  const hd=document.querySelector("header");if(hd)document.documentElement.style.setProperty("--hdr",hd.offsetHeight+"px");   // where the buttons stop
   const[cls,label]=ag.busy?AG_STATUS.busy:(AG_STATUS[ag.status]||["bad",ag.status]);
   $("#agStatus").innerHTML=`<span class="dot ${cls}"></span><span data-swap="agStatus"><span class="${ag.busy?"shim":""}">${esc(label)}${ag.model&&!ag.busy&&ag.status!=="service_offline"?" · "+esc(ag.model):""}</span></span>`;
   const p=ag.pending;

@@ -1403,7 +1403,20 @@ test("agent: a project named in Bangla is deleted, this month's projects togethe
 });
 test("agent: What I can do lists every ability by group, finds one by a word, and an example goes into the message box without sending",async()=>{
   const{ABILITIES}=require("../agent/core.js");
+  const shots=process.env.MOTA_SHOTS,shot=n=>page.screenshot({path:path.join(shots,n+".png")});
   await page.click("nav button[data-tab=agent]");
+  if(shots)for(let i=0;i<12&&await page.evaluate(()=>document.body.scrollHeight<innerHeight+700);i++){   // run alone: a chat long enough to scroll
+    await page.fill("#agInput","test "+i);await page.click("#agSendBtn");await page.waitForFunction(()=>!document.querySelector(".msg.typing"))}
+  // at the end of a long chat, What I can do and Settings are still there, just under the header
+  await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await page.waitForTimeout(300);
+  assert.ok(await page.evaluate(()=>scrollY>200),await page.evaluate(()=>JSON.stringify({y:scrollY,h:document.body.scrollHeight,ih:innerHeight,n:document.querySelectorAll(".msg").length,last:[...document.querySelectorAll(".msg")].slice(-2).map(m=>m.innerText.slice(0,80))})));
+  const hb=await page.locator("header").boundingBox(),cb=await page.locator("#agCan").boundingBox(),sb=await page.locator("#agConnect").boundingBox();
+  assert.ok(cb.y>=hb.y+hb.height-1&&cb.y<hb.y+hb.height+30,JSON.stringify([hb,cb]));assert.ok(Math.abs(sb.y-cb.y)<2&&sb.x+sb.width<=390);
+  if(shots){await shot("agent-scrolled");await page.evaluate(()=>window.scrollTo(0,0));await page.waitForTimeout(300);await shot("agent-top")}
+  // at the top they sit beside the title
+  await page.evaluate(()=>window.scrollTo(0,0));await page.waitForTimeout(200);
+  const tb=await page.locator(".ag-h1").boundingBox(),cb0=await page.locator("#agCan").boundingBox();
+  assert.ok(Math.abs((cb0.y+cb0.height/2)-(tb.y+tb.height/2))<4,JSON.stringify([tb,cb0]));
   const users=await page.locator(".msg.user").count();
   await page.fill("#agInput","");
   await page.click("#agCan");
@@ -1412,8 +1425,9 @@ test("agent: What I can do lists every ability by group, finds one by a word, an
   assert.equal(await sh.locator("h1").innerText(),"What I can do");
   assert.deepEqual(await sh.locator(".abg h2").allInnerTexts(),ABILITIES.map(g=>g.group));
   assert.equal(await sh.locator(".abi").count(),ABILITIES.reduce((n,g)=>n+g.items.length,0));
-  if(process.env.MOTA_SHOTS){await page.waitForSelector("#modal .overlay.still");await page.waitForTimeout(700);await page.screenshot({path:path.join(process.env.MOTA_SHOTS,"abilities.png")});
-    await sh.locator("#abq").fill("loan");await page.waitForTimeout(200);await page.screenshot({path:path.join(process.env.MOTA_SHOTS,"abilities-loan.png")});await sh.locator("#abq").fill("")}
+  if(shots){await page.waitForSelector("#modal .overlay.still");await page.waitForTimeout(700);await shot("abilities");
+    await sh.locator(".abg").nth(3).scrollIntoViewIfNeeded();await page.waitForTimeout(300);await shot("abilities-2");
+    await sh.locator("#abq").fill("loan");await page.waitForTimeout(200);await shot("abilities-loan");await sh.locator("#abq").fill("")}
   // a word finds it; two words narrow it down; nothing found says so
   await sh.locator("#abq").fill("pdf");
   assert.deepEqual(await sh.locator(".abi:visible .t").allInnerTexts(),["Download a statement"]);
@@ -1429,6 +1443,10 @@ test("agent: What I can do lists every ability by group, finds one by a word, an
   assert.equal(await page.locator(".msg.user").count(),users);
   assert.ok(await page.evaluate(()=>document.activeElement&&document.activeElement.id==="agInput"));
   await page.fill("#agInput","");
+  if(shots){   // the other theme too
+    await page.click("#themeBtn");await page.waitForTimeout(500);await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await page.waitForTimeout(300);await shot("agent-scrolled-theme2");
+    await page.click("#agCan");await page.waitForSelector("#modal .overlay.still");await page.waitForTimeout(700);await shot("abilities-theme2");
+    await page.click("#modal [data-close]");await page.waitForFunction(()=>!document.querySelector("#modal .overlay"));await page.click("#themeBtn");await page.waitForTimeout(300)}
 });
 test("back: goes to the page you came from at the same spot; closes a sheet first; the page's own ‹ button doesn't grow the history; on Home it asks once",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:700}}),p=await ctx.newPage();
