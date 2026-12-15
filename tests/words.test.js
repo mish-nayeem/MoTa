@@ -21,9 +21,12 @@ test("numbers in words become digits when they are money; other words stay",()=>
     "one thousand five hundred":"1500","twenty five hundred":"2500","twenty-five taka":"25 taka","fifteen hundred fifty":"1550",
     // not money, or not clear: left as written
     "দুই বার দিলাম":"দুই বার দিলাম","eta noy":"eta noy","at 5 pm":"at 5 pm","Ashi ke 500 dilam":"Ashi ke 500 dilam","45k":"45k",
-    "সাড়ে তিনটায় আসবো":"সাড়ে তিনটায় আসবো","মাসে ১২ বার":"মাসে 12 বার","১৫ হাজার ২ তারিখে":"15000 2 তারিখে"
+    "সাড়ে তিনটায় আসবো":"সাড়ে তিনটায় আসবো","মাসে ১২ বার":"মাসে 12 বার","১৫ হাজার ২ তারিখে":"15000 2 তারিখে",
+    "Tanvir ar amar dhar kata-kati koro":"Tanvir ar amar dhar kata-kati koro","one-time 500":"one-time 500"
   };
   for(const[i,o]of Object.entries(cases))assert.equal(A.normNumbers(i),o,i);
+  // text without numbers in words is never changed, not even its Unicode form
+  for(const t of["ভাড়া দিলাম","রাস্তায় খরচ","ভা\u09A1\u09BCা"])assert.equal(A.normNumbers(t),t);
   assert.ok(A.amountMentioned(130000,["চশমা তেরোশ ো"]));
   assert.ok(A.amountMentioned(150000,["সাদাত দেড় হাজার"]));
   assert.ok(A.amountMentioned(130000,["থার্টিন হান্ড্রেড"]));

@@ -1317,11 +1317,12 @@ test("agent: seven loans with numbers in words; Gemini busy is tried again; one 
   const ask=async re=>{await page.waitForFunction(s=>{const m=[...document.querySelectorAll(".msg.agent")].pop();return m&&new RegExp(s).test(m.textContent)},re.source);};
   const send=async t=>{await page.fill("#agInput",t);await page.click("#agSendBtn")};
   await page.click("nav button[data-tab=agent]");
-  gemini.overload=1;let c0=gemini.calls;
+  gemini.overload=1;let c0=gemini.calls;const m0=await page.locator("#agMsgs .msg").count();
   await send(msg);
   await ask(/^নীরা ৳15,000 — Which date\?/);
   assert.equal(gemini.calls-c0,2,"busy once, asked again on its own");
-  assert.doesNotMatch(await page.locator("#agMsgs").innerText(),/free limit|busy right now/);
+  const said=await page.locator("#agMsgs .msg").evaluateAll((l,m0)=>l.slice(m0).map(e=>e.textContent).join("\n"),m0);
+  assert.doesNotMatch(said,/free limit|busy right now/);
   c0=gemini.calls;
   await send("সবগুলাই হচ্ছে নভেম্বর ১০ তারিখ");
   await ask(/^চশমা — How much was it\?/);

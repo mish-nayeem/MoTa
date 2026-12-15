@@ -79,7 +79,8 @@ function nwClass(t){
   return null;
 }
 function normNumbers(s){
-  const tk=normDigits(s).normalize("NFC").replace(/(\p{L})-(?=\p{L})/gu,"$1 ").match(/\d+(?:,\d{2,3})*(?:\.\d+)?|[\p{L}\p{M}]+|\s+|[^]/gu)||[];
+  // only the words that become digits change; everything else stays exactly as written
+  const tk=normDigits(s).match(/\d+(?:,\d{2,3})*(?:\.\d+)?|[\p{L}\p{M}]+|\s+|[^]/gu)||[];
   const sig=[];tk.forEach((t,i)=>{if(!/^\s+$/.test(t))sig.push(i)});   // the tokens that aren't spaces
   const out=tk.slice();
   for(let a=0;a<sig.length;a++){
@@ -87,6 +88,8 @@ function normNumbers(s){
     if(!c0||c0.k==="hun"||c0.k==="big")continue;
     let total=0,cur=null,frac=0,last=null,lastD=false,end=-1,words=false,mul=false;
     for(let b=a;b<sig.length;b++){
+      // "twenty-five": a hyphen joins two number words that touch it
+      if(tk[sig[b]]==="-"&&b>a&&sig[b-1]===sig[b]-1&&sig[b+1]===sig[b]+1&&last==="num"&&nwClass(tk[sig[b+1]])?.k==="num")continue;
       const c=nwClass(tk[sig[b]]);if(!c)break;
       if(c.digit&&b>a&&last!=="frac")break;   // "১৫ হাজার ২ তারিখে" is 15000 on the 2nd, not 15002
       if(c.k==="num"){
