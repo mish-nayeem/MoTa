@@ -324,7 +324,7 @@ input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px}
 .abg[hidden],.abi[hidden]{display:none}
 .abg h2{font-size:16.5px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink);padding-left:2px;margin:6px 0 2px}
 .abi{display:flex;flex-direction:column;gap:3px;padding:10px 2px;border-top:1px solid var(--line)}
-.abi:first-of-type{border-top:0}
+.abi.first{border-top:0}
 .abi .t{font-weight:600;font-size:14.5px}
 .abi .s{font-size:13px;color:var(--muted);line-height:1.4}
 .abi .off{font-size:12.5px;color:var(--blue)}
@@ -3372,20 +3372,20 @@ function agAbilities(){
   const AB=window.MoTaAgent.ABILITIES;
   const NEEDS={acct:["an account type (Cash, bKash, Bank…)","acct"],emi:["EMI","emi"],mess:["Mess & meals","mess"]};
   const isOff=f=>f==="acct"?!anyAcct():f?!featOn(f):false;
-  const item=(it,g)=>{const f=it.feat||g.feat,off=isOff(f);
-    return `<div class="abi" data-kw="${esc([g.group,it.t,it.d].concat(it.ex).join(" ").toLowerCase())}"><div class="t">${esc(it.t)}</div><div class="s">${esc(it.d)}</div>
+  const item=(it,g,i)=>{const f=it.feat||g.feat,off=isOff(f);
+    return `<div class="abi${i?"":" first"}" data-kw="${esc([g.group,it.t,it.d].concat(it.ex).join(" ").toLowerCase())}"><div class="t">${esc(it.t)}</div><div class="s">${esc(it.d)}</div>
       ${off?`<div class="off">Turn on ${esc(NEEDS[f][0])} in More → Choose features first.</div>`:""}
       ${it.ex.length||it.paste?`<div class="qchips">${it.ex.map(x=>`<button type="button" class="chip" data-try="${esc(x)}">${esc(x)}</button>`).join("")}${it.paste?`<button type="button" class="chip" data-paste>Paste an SMS</button>`:""}</div>`:""}</div>`};
   showSheet(`<div class="more-h"><h1>What I can do</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <p class="phelp">Write in Bangla, Banglish or English${getSR()?", or tap the mic and say it":""}. Nothing is saved until you confirm the preview. Tap an example to put it in the message box, change it if you like, then Send.</p>
     <label class="msearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input type="search" id="abq" placeholder="Search, like loan, budget or PDF" aria-label="Search what the agent can do" autocomplete="off"></label>
-    ${AB.map(g=>`<section class="abg"><h2>${esc(g.group)}</h2>${g.items.map(it=>item(it,g)).join("")}</section>`).join("")}
+    ${AB.map(g=>`<section class="abg"><h2>${esc(g.group)}</h2>${g.items.map((it,i)=>item(it,g,i)).join("")}</section>`).join("")}
     <p class="muted mnone" hidden>Nothing matches. Just ask in your own words, I'll say if I can't do it.</p>`,sh=>{
     sh.classList.add("more","abil");
     sh.querySelector("[data-close]").onclick=closeSheet;
     const q=sh.querySelector("#abq");
     q.oninput=()=>{const w=q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);let any=false;
-      sh.querySelectorAll(".abg").forEach(g=>{let n=0;g.querySelectorAll(".abi").forEach(x=>{const on=w.every(k=>x.dataset.kw.includes(k));x.hidden=!on;if(on)n++});g.hidden=!n;any=any||!!n});
+      sh.querySelectorAll(".abg").forEach(g=>{let n=0;g.querySelectorAll(".abi").forEach(x=>{const on=w.every(k=>x.dataset.kw.includes(k));x.hidden=!on;x.classList.toggle("first",on&&!n);if(on)n++});g.hidden=!n;any=any||!!n});
       sh.querySelector(".mnone").hidden=any};
     sh.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
       if(b.dataset.try!=null){closeSheet();const inp=$("#agInput");if(!inp)return;if(voice.on)voiceStop(true);
