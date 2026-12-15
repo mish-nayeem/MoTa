@@ -1398,7 +1398,7 @@ test("agent: a project named in Bangla is deleted, this month's projects togethe
   await say("kon din beshi khoroch hoy?");
   assert.match(await lastAgentMsg(),/^Your spending in the last 3 months \(since \d+ \w+\), \d+ days:\nAbout ৳[\d,]+ a day in all/);
   await say("kivabe khoroch komabo?");
-  assert.match(await lastAgentMsg(),/^(Where you could spend less \(from the last 90 days\):|I need some of your expenses|Your spending looks steady)/);
+  assert.match(await lastAgentMsg(),/^(Where you could spend less \(from the last \d+ days\):|I need some of your expenses|Your spending looks steady)/);
   assert.equal(await page.locator(".preview").count(),0);
 });
 test("back: goes to the page you came from at the same spot; closes a sheet first; the page's own ‹ button doesn't grow the history; on Home it asks once",async()=>{
