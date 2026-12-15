@@ -161,3 +161,51 @@ test("savings plan with an account kept apart still counts its balance as money 
   assert.ok(have>3000,"bKash's own balance is part of it");
   assert.match(r.basis,/Not counting bKash/);
 });
+
+// six months of a salary, a freelance client every other month, Netflix, rent (already a repeat) and lunches
+function history(){
+  const L=[{id:"cs",type:"account",kind:"cash",name:"Cash"},{id:"bk",type:"account",kind:"mfs",name:"bKash"},
+    {id:"rec",type:"recurring",name:"House rent",amount:12000,day:2,entryType:"macro",date:"2026-01-01"}];
+  ["2026-06","2026-07","2026-08","2026-09","2026-10","2026-11","2026-12"].forEach((m,i)=>{
+    L.push({id:"s"+i,type:"earning",amount:40000,date:m+"-01",desc:"Salary",party:"Acme"});
+    if(i%2)L.push({id:"f"+i,type:"earning",amount:5000,date:m+"-15",desc:"Freelance",party:"Upwork",accountId:"bk"});
+    L.push({id:"n"+i,type:"micro",amount:1100,date:m+"-05",desc:"Netflix"},{id:"r"+i,type:"macro",amount:12000,date:m+"-02",desc:"House rent"});
+    for(let d=3;d<28;d+=4){const day=m+"-"+String(d).padStart(2,"0");if(day<=TODAY)L.push({id:"l"+i+"_"+d,type:"micro",amount:200,date:day,desc:"Lunch"})}
+  });
+  return L;
+}
+
+test("trend: a kind of spending month by month with the average; income; everything; one word; an account kept apart",()=>{
+  const H=history();
+  let r=A.runQuery(I({action:"query",query_kind:"trend",category:"Food"}),ctx(H));
+  assert.match(r.text,/^Food, month by month:\n• Jul 2026: ৳1,400\n/);assert.match(r.text,/• Dec 2026 \(so far\): ৳600/);
+  assert.match(r.text,/Average ৳1,400 a month over the last 5 full months\. The same every month\./);
+  assert.match(r.text,/This month so far: ৳600, 43% of the average, on day 14 of 31\./);
+  r=A.runQuery(I({action:"query",query_kind:"trend",target_type:"earning"}),ctx(H));
+  assert.match(r.text,/• Jul 2026: ৳45,000\n• Aug 2026: ৳40,000/);assert.match(r.text,/Highest Jul 2026 \(৳45,000\), lowest Aug 2026 \(৳40,000\)/);
+  r=A.runQuery(I({action:"query",query_kind:"trend",target_type:"earning"}),ctx(H,{apart:["bk"]}));
+  assert.match(r.text,/• Jul 2026: ৳40,000/);assert.match(r.basis,/Not counting bKash/);
+  r=A.runQuery(I({action:"query",query_kind:"trend",period:"last_3_months"}),ctx(H));
+  assert.match(r.text,/^Month by month:\n• Oct 2026: earned ৳40,000, spent ৳14,500, left ৳25,500\n• Nov 2026: earned ৳45,000/);
+  assert.match(r.text,/On average over 2 full months: earned ৳42,500, spent ৳14,500, left ৳28,000 a month\./);
+  r=A.runQuery(I({action:"query",query_kind:"trend",target_text:"Netflix"}),ctx(H));assert.match(r.text,/^“Netflix”, month by month:/);
+  r=A.runQuery(I({action:"query",query_kind:"trend",target_text:"Foodpanda"}),ctx(H));assert.match(r.text,/Nothing spent on “Foodpanda” in the last 6 months/);
+});
+
+test("income sources, things written twice, and spending that comes back every month",()=>{
+  const H=history();
+  let r=A.runQuery(I({action:"query",query_kind:"income_sources"}),ctx(H));
+  assert.match(r.text,/^Earned ৳2,95,000 this year from 2 sources:\n• Acme: ৳2,80,000 \(95%\) · 7 times, last 1 Dec\n• Upwork: ৳15,000 \(5%\) · 3 times, last 15 Nov/);
+  assert.match(r.text,/Acme is 95% of what came in\./);
+  r=A.runQuery(I({action:"query",query_kind:"income_sources",period:"last_month"}),ctx(H,{apart:["bk"]}));assert.match(r.text,/from 1 source:/);
+  // the same tea twice; a cake at the same price isn't the same thing
+  const D=H.concat([{id:"d1",type:"micro",amount:250,date:"2026-12-10",desc:"Tea"},{id:"d2",type:"micro",amount:250,date:"2026-12-10",desc:"tea"},{id:"d3",type:"micro",amount:250,date:"2026-12-10",desc:"Cake"}]);
+  r=A.runQuery(I({action:"query",query_kind:"duplicates"}),ctx(D));
+  assert.match(r.text,/• 10 Dec · Tea · ৳250 — 2 times/);assert.doesNotMatch(r.text,/Cake/);assert.match(r.text,/"10 Dec er Tea 250 delete koro"/);
+  assert.match(A.runQuery(I({action:"query",query_kind:"duplicates"}),ctx(H)).text,/^Nothing looks written twice/);
+  r=A.runQuery(I({action:"query",query_kind:"regulars"}),ctx(H));
+  assert.match(r.text,/• Netflix: about ৳1,100 a month, 6 of 6 months, around the 5th/);
+  assert.doesNotMatch(r.text,/Lunch/,"several times a month isn't a monthly bill");
+  assert.match(r.text,/Already set as monthly repeats: House rent\./);assert.match(r.text,/"proti mash er 5 tarikh e Netflix 1100"/);
+  assert.match(A.runQuery(I({action:"query",query_kind:"regulars"}),ctx([])).text,/didn't find spending that comes back/);
+});

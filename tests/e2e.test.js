@@ -1204,6 +1204,28 @@ test("agent extras: bKash kept apart from the main total and back, what counts, 
   await page.click("nav button[data-tab=home]");
   await page.waitForFunction(e=>!document.querySelector(".hero .apartnote")&&document.querySelector(".fcard.in b").textContent.replace(/[^\d.]/g,"")==String(e),earned0);
 });
+test("agent checks: month by month, where income comes from, entries written twice, spending that comes back every month",async()=>{
+  const say=async t=>{const n=await page.locator(".msg.agent:not(.typing)").count();await page.fill("#agInput",t);await page.press("#agInput","Enter");
+    await page.waitForFunction(n=>document.querySelectorAll(".msg.agent:not(.typing)").length>n&&!document.querySelector(".msg.typing"),n)};
+  Object.assign(SCRIPT,{
+    "Food e protimash koto khoroch hoy?":blank({action:"query",query_kind:"trend",category:"Food",period:"last_6_months"}),
+    "ei bochor kar kach theke beshi income holo?":blank({action:"query",query_kind:"income_sources",period:"this_year"}),
+    "kono entry ki duibar likhe felsi?":blank({action:"query",query_kind:"duplicates"}),
+    "proti mash e ki ki subscription e taka jay?":blank({action:"query",query_kind:"regulars"})});
+  await page.click("nav button[data-tab=agent]");
+  await say("Food e protimash koto khoroch hoy?");
+  let msg=await lastAgentMsg();
+  assert.match(msg,/^Food, month by month:/);assert.equal((msg.match(/^• /gm)||[]).length,6);assert.match(msg,/\(so far\)/);
+  await say("ei bochor kar kach theke beshi income holo?");
+  assert.match(await lastAgentMsg(),/^Earned ৳[\d,.]+ this year from \d+ sources?:\n• /);
+  await say("kono entry ki duibar likhe felsi?");
+  assert.match(await lastAgentMsg(),/^(These might be written twice|Nothing looks written twice)/);
+  await say("proti mash e ki ki subscription e taka jay?");
+  assert.match(await lastAgentMsg(),/Spending that comes back almost every month|didn't find spending that comes back/);
+  // the answers come with how they were worked out, and nothing was saved or changed
+  assert.match(await page.locator(".msg.agent").last().locator(".basis").innerText(),/at least 3 of/);
+  assert.equal(await page.locator(".preview").count(),0);
+});
 test("back: goes to the page you came from at the same spot; closes a sheet first; the page's own ‹ button doesn't grow the history; on Home it asks once",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:700}}),p=await ctx.newPage();
   p.on("pageerror",e=>{throw e});
