@@ -3170,7 +3170,7 @@ function agApply(intent,text,prev){
     if(prev){ag.pending=null;agSay("Cancelled. Nothing was saved."+(left?" The other "+left+" SMS "+(left===1?"is":"are")+" skipped too.":""))}else agSay("There's nothing to cancel.");return;
   }
   // a question, opening a page or keeping an account apart leaves the draft being worked on as it was
-  const isQuery=["query","help","open_page"].includes(intent.action);
+  const isQuery=["query","help","open_page","download"].includes(intent.action);
   const same=prev&&prev.intent.action===intent.action&&!isQuery;
   const p=same?Object.assign({},prev,{intent:A.mergeIntent(prev.intent,intent),texts:prev.texts.concat([text])})
     :{intent,texts:[text],extras:{confirmedDates:[]},from:ag.msgs.length-1,opId:null};
@@ -3246,8 +3246,10 @@ function agOpen(n){
     if(n.month)st.month=n.month;
     if(n.seg)st.expSeg=n.seg;
     if(n.loanSeg)st.loanSeg=n.loanSeg;
-    if(n.hist)Object.assign(st.hist,{period:n.hist.period,from:n.hist.from||"",to:n.hist.to||""});
+    if(n.hist)Object.assign(st.hist,{period:n.hist.period,from:n.hist.from||"",to:n.hist.to||""},n.hist.type?{type:n.hist.type}:{});
     window.scrollTo(0,0);render();
+    // "ei mash er hisab CSV dao": the statement on the page, downloaded as asked
+    if(n.download){if(!histData().rows.length)toast("Nothing to download for that period.");else if(n.download==="pdf")printHistory();else{csvHistory();toast("Excel (CSV) downloaded",{ok:true})}}
   },motionOff()?0:450);
 }
 function agChoose(value,label){
@@ -3278,7 +3280,7 @@ function agChoose(value,label){
   else if(f==="amount"&&value==="full")set({repay_full:true});
   else if(f==="in_main")set({in_main:value==="true"});
   else if(f==="amount"&&value==="due")T.payDue=true;
-  else if(["expense_kind","category","person","to_person","account_kind","target_type","recurring_type","paid_by"].includes(f))set({[f]:value});
+  else if(["expense_kind","category","person","to_person","account_kind","target_type","recurring_type","paid_by","format"].includes(f))set({[f]:value});
   agPlan(p);agSave();renderAgent();
 }
 async function agConfirm(){

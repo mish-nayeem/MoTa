@@ -67,14 +67,14 @@ function resolveDate(tok,texts,today){
 /* ---------- intent schema (AI-003) ---------- */
 const ACTIONS=["add_earning","add_expense","add_loan_given","add_loan_taken","loan_repayment","add_project_cost","add_project_income",
   "add_transfer","add_account","set_balance","add_emi","add_project","add_meals","add_payment","mess_next_month","edit_entry","delete_entry",
-  "add_many","set_budget","add_recurring","bulk_edit","bulk_delete","set_account_total","open_page","split_expense","undo_last","repeat_entry",
+  "add_many","set_budget","add_recurring","bulk_edit","bulk_delete","set_account_total","open_page","split_expense","undo_last","repeat_entry","offset_loans","download",
   "query","cancel","help","unsupported"];
 const MORE_ACTIONS=["add_transfer","add_account","set_balance","add_emi","add_project","add_meals","add_payment","mess_next_month","edit_entry","delete_entry",
   "set_budget","add_recurring","bulk_edit","bulk_delete"];
 const PERIODS=["today","yesterday","this_week","last_week","this_month","last_month","last_3_months","last_6_months","this_year","all","custom"];
 const UNSUPPORTED=["task","receivable","bulk","other"];
 const QUERY_KINDS=["summary","money_left","loans","project_profit","balances","emis","project_status","list","top_spending","compare","budget","upcoming","savings_plan",
-  "how_counted","forecast","person","trend","income_sources","duplicates","regulars","by_account","reminder_text","month_report","can_afford","last_time"];
+  "how_counted","forecast","person","trend","income_sources","duplicates","regulars","by_account","reminder_text","month_report","can_afford","last_time","spending_pattern","save_tips"];
 // pages the agent can open ("expense page khulo", "bKash er page dekhao")
 const PAGES=["home","earning","expense","loan","project","mess","accounts","history"];
 const TARGET_KINDS=["earning","expense","loan","project_cost","transfer","emi","account","project","budget","recurring"];
@@ -132,6 +132,7 @@ const FIELDS={
   query_kind:{enum:QUERY_KINDS},
   in_main:{type:"boolean"},
   page:{enum:PAGES},
+  format:{enum:["csv","pdf"]},
   period:{enum:PERIODS},
   period_from:{type:"string",max:10},
   period_to:{type:"string",max:10},
@@ -186,6 +187,32 @@ function mergeIntent(pending,next){
   return m;
 }
 
+/* ---------- names written in Bangla or English letters: "শ্রীমঙ্গল" finds "Srimangal trip", "বিকাশ" finds "bKash" ---------- */
+const BN_L={"ক":"k","খ":"kh","গ":"g","ঘ":"gh","ঙ":"ng","চ":"ch","ছ":"ch","জ":"j","ঝ":"jh","ঞ":"n","ট":"t","ঠ":"th","ড":"d","ঢ":"dh","ণ":"n","ত":"t","থ":"th","দ":"d",
+  "ধ":"dh","ন":"n","প":"p","ফ":"f","ব":"b","ভ":"bh","ম":"m","য":"j","র":"r","ল":"l","শ":"sh","ষ":"sh","স":"s","হ":"h","ৎ":"t","ং":"ng","ঃ":"h",
+  "অ":"o","আ":"a","ই":"i","ঈ":"i","উ":"u","ঊ":"u","ঋ":"ri","এ":"e","ঐ":"oi","ও":"o","ঔ":"ou","া":"a","ি":"i","ী":"i","ু":"u","ূ":"u","ৃ":"ri","ে":"e","ৈ":"oi","ো":"o","ৌ":"ou"};
+// endings Bangla adds to a name: শ্রীমঙ্গলের, প্রজেক্টটা, রহিমকে, বন্ধুদের
+const BN_END=/(গুলো|গুলা|গুলি|দের|টার|টির|খানা|টা|টি|কে|ের|এর|তে)$/u;
+function bnToLatin(w){
+  return w.normalize("NFD").replace(/ড়/g,"র").replace(/ঢ়/g,"র").replace(/য়/g,"y")
+    .replace(/্[যব]/g,"").replace(/[়্ঁৗ]/g,"").replace(/[ঀ-৿]/g,c=>BN_L[c]||"");
+}
+// a sound key: consonants only, with the spellings that sound alike folded together (sh/s, ph/f, v/bh, z/j, x/ks, c/k)
+function phonKey(w){
+  let s=String(w||"").toLowerCase().normalize("NFC");
+  if(/[ঀ-৿]/.test(s))s=bnToLatin(s.replace(BN_END,"")||s);
+  s=s.replace(/[^a-z]/g,"").replace(/x/g,"ks").replace(/q/g,"k").replace(/z/g,"j").replace(/v/g,"bh")
+    .replace(/([kgcjtdpbs])h/g,(m,c)=>c==="p"?"f":c).replace(/c/g,"k").replace(/ng([kg])/g,"n$1").replace(/[aeiouyw]/g,"").replace(/(.)\1+/g,"$1");
+  return s;
+}
+const phonWords=s=>String(s||"").split(/[^\p{L}\p{M}0-9]+/u).filter(Boolean).map(phonKey).filter(k=>k.length>=2);
+const sameWord=(a,b)=>a===b||a.length>=3&&b.length>=3&&(b.startsWith(a)&&b.length-a.length<=2||a.startsWith(b)&&a.length-b.length<=2);
+const GENERIC_KEYS=new Set(["prjkt"]);   // "project", "প্রজেক্ট": the kind, not the name
+// every word of what the user wrote sounds like a word in the name
+function soundsLike(query,name){
+  const q=phonWords(query).filter(k=>!GENERIC_KEYS.has(k)),n=phonWords(name);
+  return q.length>0&&n.length>0&&q.every(k=>n.some(x=>sameWord(k,x)));
+}
 /* ---------- lookups ---------- */
 const low=s=>String(s??"").trim().toLowerCase().replace(/\s+/g," ");
 // exact (case-insensitive) match wins; otherwise a single partial match; otherwise ambiguous/none
@@ -196,7 +223,11 @@ function matchByName(list,name,key){
   if(exact.length>1)return{status:"many",matches:exact};
   const part=list.filter(x=>{const v=low(key(x));return v&&(v.includes(n)||n.includes(v))});
   if(part.length===1)return{status:"one",item:part[0]};
-  return{status:part.length?"many":"none",matches:part};
+  if(part.length)return{status:"many",matches:part};
+  // written in the other script, or spelled another way: "শ্রীমঙ্গল" → Srimangal trip
+  const like=list.filter(x=>soundsLike(name,key(x)));
+  if(like.length===1)return{status:"one",item:like[0]};
+  return{status:like.length?"many":"none",matches:like};
 }
 const repaidPoisha=l=>(l.repayments||[]).reduce((s,r)=>s+entryPoisha(r),0);
 const outstandingPoisha=l=>l.settled?0:Math.max(0,entryPoisha(l)-repaidPoisha(l));
@@ -235,7 +266,8 @@ const Q={
   recurring_type:"Is this money you pay every month, or money you get?",
   rec_name:"What is it for? Like House rent, Wi-Fi or Salary.",
   paid_by:"Who paid for these? (কে দিয়েছিল?)",
-  in_main:"Should it count in your main total?"
+  in_main:"Should it count in your main total?",
+  format:"Excel (CSV) or a PDF statement?"
 };
 const dateChoices=today=>[{label:"Today",value:today},{label:"Yesterday",value:addDays(today,-1)}];
 const ask=(intent,field,extra)=>Object.assign({kind:"ask",field,question:Q[field],choices:[],intent},extra||{});
@@ -269,6 +301,7 @@ const HELP_TEXT=["I can add, change and delete anything in MoTa. I always show a
   "• Share a bill: \"Rahim ar ami lunch 600, ami dilam\". Take back the last save: \"last ta delete koro\". Ask for a loan back: \"Rahim ke taka chawar message likhe dao\"",
   "• Month report: \"ei mash er report dao\", \"last month kemon gelo?\". Before buying: \"5000 takar jacket kinle ki hobe?\"",
   "• When last: \"last kobe bazar korsilam?\". The same again: \"gotokal er lunch ta aj abar add koro\"",
+  "• Patterns and saving: \"kon din beshi khoroch hoy?\", \"kivabe khoroch komabo?\". Loans both ways: \"Rahim ar amar dhar kata-kati koro\". A file: \"ei mash er hisab PDF dao\"",
   "• Questions: \"ei mashe koto khoroch?\", \"kothay beshi khoroch holo?\", \"last month er sathe compare koro\", \"Foodpanda te 3 mash e koto gese?\", \"bKash e koto ache?\", \"ke koto pabe?\", \"samne ki ki dite hobe?\""].join("\n");
 
 // which account money came into or went out of: the one the user named, or the one they picked
@@ -313,6 +346,7 @@ function planOne(intent,ctx){
   if(a==="add_many")return planMany(intent,ctx);
   if(a==="set_account_total")return planApart(intent,ctx);
   if(a==="open_page")return planOpen(intent,ctx);
+  if(a==="download")return planDownload(intent,ctx);
   if(a==="query"){
     const k=intent.query_kind;
     if(k==="project_profit"||k==="project_status"){
@@ -334,6 +368,7 @@ function planOne(intent,ctx){
   if(a==="undo_last")return planUndoLast(intent,ctx,base);
   if(a==="split_expense")return planSplit(intent,ctx,base);
   if(a==="repeat_entry")return planRepeat(intent,ctx,base);
+  if(a==="offset_loans")return planOffset(intent,ctx,base);
 
   if(a==="add_earning"||a==="add_project_income"){
     let project=null;
@@ -535,7 +570,8 @@ function findTarget(intent,ctx){
   if(intent.target_text){
     const n=low(intent.target_text),words=n.split(" ").filter(x=>x.length>1);hinted=true;
     const hit=list.filter(c=>candText(c,entries).includes(n));
-    list=hit.length?hit:list.filter(c=>{const s=candText(c,entries);return words.length&&words.every(x=>s.includes(x))});
+    const all=hit.length?hit:list.filter(c=>{const s=candText(c,entries);return words.length&&words.every(x=>s.includes(x))});
+    list=all.length?all:list.filter(c=>soundsLike(intent.target_text,candText(c,entries)));
   }
   if(!list.length)return{none:true};
   if(list.length===1)return{one:list[0]};
@@ -1194,14 +1230,16 @@ function selectMany(intent,ctx){
   if(intent.target_amount!==null&&intent.target_amount!==undefined){const p=toPoisha(intent.target_amount);
     if(p>0&&amountMentioned(p,texts)){list=list.filter(e=>entryPoisha(e)===p);f.push(fmtTk(p))}}
   if(intent.target_text){const n=low(intent.target_text),words=n.split(" ").filter(x=>x.length>1);
-    list=list.filter(e=>{const s=candText({e},entries);return s.includes(n)||(words.length>0&&words.every(x=>s.includes(x)))});f.push("\u201c"+intent.target_text+"\u201d")}
+    const hit=list.filter(e=>{const s=candText({e},entries);return s.includes(n)||(words.length>0&&words.every(x=>s.includes(x)))});
+    list=hit.length?hit:list.filter(e=>soundsLike(intent.target_text,candText({e},entries)));f.push("\u201c"+intent.target_text+"\u201d")}
   if(!f.length)return{answer:UNSUPPORTED_TEXT.bulk};
   return{list:list.sort(byRecent),filters:f};
 }
 function planBulk(a,intent,ctx,base){
   const{entries,today}=ctx,w=base.warnings;
-  if(!intent.target_type)return ask(intent,"target_type",{question:"Which kind of entries?",choices:BULK_TYPES.map(v=>({label:TARGET_NAME[v][0].toUpperCase()+TARGET_NAME[v].slice(1)+"s",value:v}))});
-  if(!BULK_TYPES.includes(intent.target_type))return{kind:"answer",text:"I can change or delete many earnings, expenses, loans or transfers at once. Other kinds go one at a time, like \"Cox trip project ta delete koro\"."};
+  if(!intent.target_type)return ask(intent,"target_type",{question:"Which kind of entries?",choices:(a==="bulk_delete"?BULK_TYPES.concat(["project"]):BULK_TYPES).map(v=>({label:TARGET_NAME[v][0].toUpperCase()+TARGET_NAME[v].slice(1)+"s",value:v}))});
+  const okTypes=a==="bulk_delete"?BULK_TYPES.concat(["project"]):BULK_TYPES;
+  if(!okTypes.includes(intent.target_type))return{kind:"answer",text:a==="bulk_delete"?"I can delete many earnings, expenses, loans, transfers or projects at once. Other kinds go one at a time, like \"Wi-Fi er repeat ta delete koro\".":"I can change many earnings, expenses, loans or transfers at once. Other kinds go one at a time, like \"Cox trip project er nam bodlao\"."};
   const sel=selectMany(intent,ctx);if(sel.answer)return{kind:"answer",text:sel.answer};
   const tn=TARGET_NAME[intent.target_type];
   let list=sel.list;
@@ -1214,7 +1252,13 @@ function planBulk(a,intent,ctx,base){
     const fees=list.filter(e=>e.type==="transfer").map(e=>entries.find(x=>x.transferId===e.id)).filter(x=>x&&!list.includes(x));
     if(fees.length)w.push("Their "+fees.length+" transfer "+(fees.length===1?"fee is":"fees are")+" deleted with them.");
     const reps=list.reduce((t,e)=>t+(e.repayments||[]).length,0);if(reps)w.push(reps+" "+(reps===1?"repayment goes":"repayments go")+" with them.");
-    return preview(Object.assign(base,common,{mode:"delete",count:list.length,totalP:sumPoisha(list),labels:list.slice(0,8).map(e=>candLabel({e},entries,today)),
+    // a project goes with its costs and payments; a mess month is one too
+    const pr=list.filter(e=>e.type==="project");
+    if(pr.length){const c=pr.reduce((t,e)=>t+(e.items||[]).filter(Boolean).length,0),pay=pr.reduce((t,e)=>t+(e.payments||[]).length,0),mess=pr.filter(e=>e.split==="meals").length;
+      if(c||pay)w.push("Their "+[c&&c+" "+(c===1?"cost":"costs"),pay&&pay+" "+(pay===1?"payment":"payments")].filter(Boolean).join(" and ")+" go with them.");
+      if(mess)w.push(mess===1?"One of them is a mess month, with its meals and bills.":mess+" of them are mess months, with their meals and bills.")}
+    const totalP=intent.target_type==="project"?list.reduce((t,e)=>t+(e.items||[]).reduce((u,i)=>u+(i?entryPoisha(i):0),0),0):sumPoisha(list);
+    return preview(Object.assign(base,common,{mode:"delete",count:list.length,totalP,labels:list.slice(0,8).map(e=>candLabel({e},entries,today)),
       ops:list.map(e=>({id:e.id,expect:fingerprint(e)})),entries:list.map(e=>Object.assign({},e)),also:fees.map(x=>Object.assign({},x))}),ctx);
   }
   // bulk_edit: what changes
@@ -1436,13 +1480,14 @@ function describeDraft(d){
 }
 const budgetLines=(d,rows)=>(d.budgets||[]).forEach(b=>rows.push(["Budget",b.name+": "+fmtTk(b.afterP)+" of "+fmtTk(b.limitP)+" this month ("+Math.round(b.afterP*100/b.limitP)+"%)"]));
 function describeBatch(d){
-  const rows=[["Type",d.items.length+" entries"]],dates=[...new Set(d.items.map(x=>x.date))];
+  const off=d.action==="offset_loans",each=off?d.items.filter(x=>x.loanType==="loanOut").reduce((t,x)=>t+x.amount,0):0;
+  const rows=[["Type",off?"Loans cut against each other":d.items.length+" entries"]],dates=[...new Set(d.items.map(x=>x.date))];
   if(dates.length===1&&dates[0])rows.push(["Date",dates[0]]);
   d.items.forEach((x,i)=>rows.push([(i+1)+". "+TYPE_LABEL[x.type],lineOf(x,dates.length>1)]));
   (d.moves||[]).forEach(m=>rows.push([m.name,balText({kind:m.kind,balP:m.before})+" → "+balText({kind:m.kind,balP:m.after})]));
   budgetLines(d,rows);
   d.items.filter(x=>x.recurring).forEach(x=>rows.push(["Repeats",(x.desc||TYPE_LABEL[x.type])+" counts as "+x.recurring.name+" for "+monthName(x.recurring.month)]));
-  rows.push(["Total",totalsText(d.items)]);
+  rows.push(off?["Each side",fmtTk(each)+" less, no money moves"]:["Total",totalsText(d.items)]);
   return rows;
 }
 function describeBulk(d){
@@ -1451,7 +1496,7 @@ function describeBulk(d){
   d.labels.forEach((l,i)=>rows.push([i?"":"Entries",l]));
   if(d.count>d.labels.length)rows.push(["","…and "+(d.count-d.labels.length)+" more"]);
   (d.changeRows||[]).forEach(r=>rows.push(r));
-  rows.push(["Total",fmtTk(d.totalP)]);
+  rows.push([d.targetType==="project"?"Their costs":"Total",fmtTk(d.totalP)]);
   return rows;
 }
 // the chat line after a save
@@ -1466,6 +1511,7 @@ function doneText(d){
   if(t==="payment")return"Saved ✓ "+d.from+" → "+d.to+" "+fmtTk(d.amount)+" in "+d.projectName+".";
   if(t==="nextMonth")return"Started ✓ "+d.nextName+".";
   if(t==="edit")return"Changed ✓ "+d.label+(d.retype?" (now "+d.retype+")":"")+".";
+  if(t==="batch"&&d.action==="offset_loans")return"Saved ✓ Loans with "+d.items[0].party+" cut against each other: "+fmtTk(d.items.filter(x=>x.loanType==="loanOut").reduce((u,x)=>u+x.amount,0))+" less on each side.";
   if(t==="batch")return"Saved ✓ "+d.items.length+" entries: "+totalsText(d.items)+".";
   if(t==="bulk")return(d.mode==="delete"?"Deleted ✓ ":"Changed ✓ ")+d.count+" "+plural(TARGET_NAME[d.targetType]||"entry",d.count)+".";
   if(t==="budget")return"Saved ✓ "+d.name+" budget: "+fmtTk(d.amount)+" a month.";
@@ -2216,6 +2262,117 @@ function planRepeat(intent,ctx,base){
   return preview(withAccount(Object.assign(base,{type:e.type,amount,date,desc:e.desc||"",expr:e.type==="micro"?String(amount/100):null},
     isEarn?{party:e.party||"",projectId:null,projectName:null}:{},!isEarn&&e.cat?{cat:e.cat}:{}),acc,ctx,isEarn),ctx);
 }
+/* ---------- the shape of spending: by day of the week, weekends, early or late in the month, the busiest day ---------- */
+const WD=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],WD_FULL=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],WD_ORDER=[6,0,1,2,3,4,5];
+const dow=iso=>new Date(iso+"T00:00:00Z").getUTCDay();
+const dayCount=(f,t)=>Math.round((Date.parse(t+"T00:00:00Z")-Date.parse(f+"T00:00:00Z"))/864e5)+1;
+const per=(p,n)=>n?Math.round(p/n/100)*100:0;   // a day's average, to the nearest taka
+function spendingPattern(q,ctx){
+  const{entries,today}=ctx,r=periodRange(q.period||"last_3_months",today,q.period_from,q.period_to);
+  if(!r)return{text:"I need a valid start and end date for that period."};
+  let[from,to,label]=r;if(to>today)to=today;
+  const all=spendIn(entries,from,to);
+  if(from==="0000-01-01"){const first=all.map(e=>e.date).sort()[0];from=first||today}
+  const micro=all.filter(e=>e.type==="micro"),days=dayCount(from,to);
+  if(!micro.length||days<7)return{text:"I need at least a week of daily (micro) spending "+label+" to see a pattern."};
+  const cnt=[0,0,0,0,0,0,0],sum=[0,0,0,0,0,0,0];
+  for(let i=0;i<days;i++)cnt[dow(addDays(from,i))]++;
+  micro.forEach(e=>sum[dow(e.date)]+=entryPoisha(e));
+  const avg=sum.map((s,i)=>per(s,cnt[i])),mt=sumPoisha(micro);
+  const L=["Your spending "+label+", "+days+" days:","About "+fmtTk(per(sumPoisha(all),days))+" a day in all; "+fmtTk(per(mt,days))+" of it is daily (micro) spending.",
+    "Daily spending by day of the week:",...WD_ORDER.map(i=>"• "+WD[i]+": about "+fmtTk(avg[i]))];
+  const hi=WD_ORDER.reduce((a,i)=>avg[i]>avg[a]?i:a,WD_ORDER[0]),lo=WD_ORDER.reduce((a,i)=>avg[i]<avg[a]?i:a,WD_ORDER[0]);
+  if(avg[hi]>avg[lo])L.push(WD_FULL[hi]+"s cost the most, "+WD_FULL[lo]+"s the least.");
+  const we=per(sum[5]+sum[6],cnt[5]+cnt[6]),wd=per(sum[0]+sum[1]+sum[2]+sum[3]+sum[4],cnt[0]+cnt[1]+cnt[2]+cnt[3]+cnt[4]);
+  if(cnt[5]+cnt[6])L.push("Weekend (Fri–Sat): about "+fmtTk(we)+" a day; other days about "+fmtTk(wd)+".");
+  // early or late in the month
+  let d1=0,d2=0;for(let i=0;i<days;i++)(+addDays(from,i).slice(8,10)<=15?d1++:d2++);
+  const a1=per(sumPoisha(micro.filter(e=>+e.date.slice(8,10)<=15)),d1),a2=per(sumPoisha(micro.filter(e=>+e.date.slice(8,10)>15)),d2);
+  if(d1&&d2)L.push("1st–15th: about "+fmtTk(a1)+" a day; 16th to the end: about "+fmtTk(a2)+"."+(a1>a2*1.3?" More goes early in the month.":a2>a1*1.3?" More goes late in the month.":""));
+  const byDay={};micro.forEach(e=>byDay[e.date]=(byDay[e.date]||0)+entryPoisha(e));
+  const top=Object.entries(byDay).sort((a,b)=>b[1]-a[1]||b[0].localeCompare(a[0]))[0];
+  L.push("Busiest day: "+WD_FULL[dow(top[0])]+" "+shortDay(top[0])+", "+fmtTk(top[1])+".","Days with no daily spending: "+(days-Object.keys(byDay).length)+" of "+days+".");
+  return{text:L.join("\n"),basis:"Micro expenses dated "+from+" to "+to+". A weekday's figure is its total ÷ how many of that weekday the period has. Rent and other macro costs come once a month, so they're only in the first line."};
+}
+/* ---------- "kivabe khoroch komabo?": where the last 90 days' money could be cut, with what each saves a month ---------- */
+const SUBS_RE=/\b(netflix|spotify|youtube|prime|hoichoi|chorki|toffee|bongo|icloud|google one|chatgpt|gym|subscription|wi-?fi|internet|broadband|dish|cable)\b/i;
+const OUT_RE=/\b(foodpanda|pathao food|restaurant|resturant|kfc|pizza|burger|biryani|biriyani|kacchi|cafe|coffee|takeout|delivery|khana pina)\b/i;
+function saveTips(q,ctx){
+  const{entries,today}=ctx,first=spendIn(entries,"0000-01-01",today).map(e=>e.date).sort()[0];
+  if(!first)return{text:"I need some of your expenses to find where to cut back. Add them and ask again."};
+  const start=first>addDays(today,-89)?first:addDays(today,-89),days=dayCount(start,today);
+  if(days<14)return{text:"I need about two weeks of expenses to see where your money goes. Ask again in a few days."};
+  const list=spendIn(entries,start,today),k=30/days,mo=p=>Math.round(p*k/10000)*10000,tips=[];   // a month's share, to the nearest ৳100
+  const name=e=>String(e.desc||"").split(" · ")[0].trim(),key=e=>low(name(e));
+  // small things that add up
+  const g={};list.filter(e=>e.type==="micro").forEach(e=>{const x=key(e);if(x.length>1)(g[x]=g[x]||{n:0,p:0,name:name(e)}),g[x].n++,g[x].p+=entryPoisha(e)});
+  Object.values(g).filter(x=>x.n>=8&&x.p/x.n<=30000&&!OUT_RE.test(x.name)).sort((a,b)=>b.p-a.p).slice(0,2).forEach(x=>{const m=mo(x.p);if(m>=20000)
+    tips.push({save:mo(x.p/2),text:x.name+": "+x.n+" times in "+days+" days, about "+fmtTk(m)+" a month. Half as often saves about "+fmtTk(mo(x.p/2))+" a month."})});
+  // eating out and delivery
+  const out=sumPoisha(list.filter(e=>OUT_RE.test(e.desc||"")));
+  if(mo(out)>=100000)tips.push({save:mo(out*0.3),text:"Eating out and delivery: about "+fmtTk(mo(out))+" a month. Cooking a few of those at home could save about "+fmtTk(mo(out*0.3))+" a month."});
+  // subscriptions and plans that come every month
+  const subs={};list.filter(e=>SUBS_RE.test(e.desc||"")).forEach(e=>{const x=key(e);(subs[x]=subs[x]||{name:name(e),months:new Set(),p:0}).months.add(e.date.slice(0,7));subs[x].p+=entryPoisha(e)});
+  const sl=Object.values(subs).filter(x=>x.months.size>=2).map(x=>({name:x.name,p:Math.round(x.p/x.months.size)})).sort((a,b)=>b.p-a.p);
+  if(sl.length)tips.push({save:sl.length>1?sl[sl.length-1].p:0,text:"Paid every month: "+sl.slice(0,4).map(x=>x.name+" "+fmtTk(x.p)).join(", ")+", about "+fmtTk(sl.reduce((s,x)=>s+x.p,0)*12)+" a year."+(sl.length>1?" Dropping one you rarely use saves "+fmtTk(sl[sl.length-1].p)+" or more a month.":" Check it's still worth it.")});
+  // weekends
+  const micro=list.filter(e=>e.type==="micro"),cnt=[0,0],sum=[0,0];
+  for(let i=0;i<days;i++)cnt[[5,6].includes(dow(addDays(start,i)))?1:0]++;
+  micro.forEach(e=>sum[[5,6].includes(dow(e.date))?1:0]+=entryPoisha(e));
+  const wd=per(sum[0],cnt[0]),we=per(sum[1],cnt[1]);
+  if(cnt[1]&&we>=wd*1.5&&(we-wd)*8.6>=50000)tips.push({save:Math.round((we-wd)*8.6/2/10000)*10000,text:"Weekends cost about "+fmtTk(we)+" a day, other days about "+fmtTk(wd)+". Cutting weekend spending halfway to a normal day saves about "+fmtTk(Math.round((we-wd)*8.6/2/10000)*10000)+" a month."});
+  // a kind that's up this month
+  const m0=today.slice(0,7),d=+today.slice(8,10),D=monthDays(m0),now=byCat(spendIn(entries,m0+"-01",today).filter(e=>e.type==="micro"));
+  const prev=[1,2,3].map(x=>shiftMonth(m0,-x)).map(x=>byCat(spendIn(entries,x+"-01",x+"-"+pad2(monthDays(x))).filter(e=>e.type==="micro"))).filter(x=>Object.keys(x).length);
+  if(prev.length&&d>=7)Object.entries(now).forEach(([c,p])=>{const usual=prev.reduce((s,x)=>s+(x[c]||0),0)/prev.length*d/D;
+    if(usual>0&&p>=usual*1.3&&p-usual>=100000){const up=Math.round((p-usual)*D/d/10000)*10000;tips.push({save:up,text:c+" is up: "+fmtTk(p)+" so far this month, usually about "+fmtTk(Math.round(usual/10000)*10000)+" by now. Back to usual saves about "+fmtTk(up)+" this month."})}});
+  // the biggest kind with no budget
+  const cats=Object.entries(byCat(list)).filter(([c])=>c!=="Rent"&&c!=="Other").sort((a,b)=>b[1]-a[1]),bud=entries.filter(e=>e.type==="budget");
+  const nob=cats.find(([c])=>!bud.some(b=>low(b.name)===low(c)));
+  if(nob&&mo(nob[1])>=200000){const lim=Math.round(mo(nob[1])*0.9/50000)*500;tips.push({save:mo(nob[1])-lim*100,text:"No budget for "+nob[0]+" yet: about "+fmtTk(mo(nob[1]))+" a month goes there. A limit a little under that helps, like \""+nob[0]+" e mash e "+lim+" budget\"."})}
+  if(!tips.length)return{text:"Nothing stands out to cut: no small costs piling up, no big jump this month, and your weekends look like other days. Ask \"kothay beshi khoroch holo?\" to see where it all goes.",basis:"Your expenses from "+start+" to "+today+"."};
+  tips.sort((a,b)=>b.save-a.save);
+  const shown=tips.slice(0,5),total=shown.reduce((s,x)=>s+x.save,0);
+  const L=["Where you could spend less (from the last "+days+" days):",...shown.map((x,i)=>(i+1)+". "+x.text)];
+  if(total)L.push("Together, about "+fmtTk(total)+" a month: "+fmtTk(total*12)+" in a year.");
+  return{text:L.join("\n"),basis:"Worked out on your phone from your expenses dated "+start+" to "+today+", scaled to a 30-day month. These are ideas, not rules: only you know what's worth it."};
+}
+/* ---------- "Rahim ar amar dhar kata-kati koro": loans both ways with one person cut against each other; no money moves ---------- */
+function planOffset(intent,ctx,base){
+  const{entries,today}=ctx,open=entries.filter(e=>(e.type==="loanIn"||e.type==="loanOut")&&outstandingPoisha(e)>0);
+  if(!intent.person)return ask(intent,"person",{question:"With whom? (কার সাথে?)",choices:[...new Set(open.map(l=>l.party).filter(p=>p&&open.some(x=>x.party===p&&x.type==="loanIn")&&open.some(x=>x.party===p&&x.type==="loanOut")))].slice(0,6).map(p=>({label:p,value:p}))});
+  const n=low(intent.person);
+  let mine=open.filter(l=>low(l.party)===n);
+  if(!mine.length){const ps=[...new Set(open.filter(l=>low(l.party).includes(n)).map(l=>l.party))];
+    if(ps.length>1)return ask(intent,"person",{question:"Which one? (কোনজন?)",choices:ps.slice(0,6).map(p=>({label:p,value:p}))});
+    mine=ps.length?open.filter(l=>l.party===ps[0]):[]}
+  if(!mine.length)return{kind:"answer",text:"There are no open loans with “"+intent.person+"”."};
+  const who=mine[0].party,old=(a,b)=>(a.date||"").localeCompare(b.date||"")||(+a.createdAt||0)-(+b.createdAt||0);
+  const outs=mine.filter(l=>l.type==="loanOut").sort(old),ins=mine.filter(l=>l.type==="loanIn").sort(old);
+  const owedP=outs.reduce((s,l)=>s+outstandingPoisha(l),0),oweP=ins.reduce((s,l)=>s+outstandingPoisha(l),0);
+  if(!outs.length||!ins.length)return{kind:"answer",text:(outs.length?who+" owes you "+fmtTk(owedP)+", and you don't owe "+who+" anything":"You owe "+who+" "+fmtTk(oweP)+", and "+who+" doesn't owe you anything")+
+    ", so there's nothing to cut against each other. When money is paid, say \""+who+" "+Math.round((owedP||oweP)/100)+" ferot "+(outs.length?"dise":"dilam")+"\"."};
+  const off=Math.min(owedP,oweP),date=base.date||today,items=[];
+  // the oldest loans first, on both sides
+  for(const side of[outs,ins]){let left=off;for(const l of side){if(!left)break;const p=Math.min(left,outstandingPoisha(l));left-=p;
+    items.push({action:"offset_loans",type:"repayment",amount:p,date,desc:"",expr:null,warnings:[],loanId:l.id,loanType:l.type,party:l.party,outstandingBefore:outstandingPoisha(l)})}}
+  const net=owedP-oweP;
+  const w=[who+" owes you "+fmtTk(owedP)+" and you owe "+who+" "+fmtTk(oweP)+". Cut against each other, both go down by "+fmtTk(off)+"; no money moves and no account changes.",
+    net>0?"After this, "+who+" owes you "+fmtTk(net)+".":net<0?"After this, you owe "+who+" "+fmtTk(-net)+".":"After this, you and "+who+" are even."];
+  return preview({action:"offset_loans",type:"batch",items,amount:null,date:null,desc:"",warnings:w,moves:[]},ctx);
+}
+/* ---------- "ei mash er hisab CSV dao": History for that period, downloaded as Excel (CSV) or a PDF statement ---------- */
+const HIST_TYPE={earning:"earning",expense:"expense",loan:"loan",project_cost:"project"};
+function planDownload(intent,ctx){
+  if(!intent.format)return ask(intent,"format",{choices:[{label:"Excel (CSV)",value:"csv"},{label:"PDF statement",value:"pdf"}]});
+  const r=planOpen(Object.assign({},intent,{page:"history",period:intent.period||"all",account:null,project:null}),ctx);
+  if(!r.nav)return r;
+  const nav=Object.assign({},r.nav,{download:intent.format}),t=HIST_TYPE[intent.target_type]||"all";
+  nav.hist=Object.assign({},nav.hist,{type:t});
+  const what=nav.month?monthName(nav.month):nav.hist.period==="all"?"all time":r.text.replace(/^Opening History, /,"").replace(/\.$/,"");
+  return{kind:"answer",nav,text:(intent.format==="pdf"?"Making the PDF statement":"Downloading the Excel (CSV) file")+" for "+what+(t!=="all"?" ("+t+" only)":"")+". "+(intent.format==="pdf"?"Choose Save as PDF in the print window.":"It opens in Excel or Google Sheets."),
+    basis:"Made on your phone from the History page; nothing is sent anywhere."};
+}
 function runQuery(q,ctx){
   const k=q.query_kind;
   if(k==="how_counted")return howCounted(q,ctx);
@@ -2231,10 +2388,12 @@ function runQuery(q,ctx){
   if(k==="month_report"){const r=monthReport(q,Object.assign({},ctx,{apart:null,entries:mainOnly(ctx.entries,ctx)}));if(r.basis)r.basis+=apartNote(ctx);return r}
   if(k==="last_time")return lastTime(q,ctx);
   // the month's numbers leave out accounts kept apart; a named account's own spending is still answered in full
-  const note=["summary","money_left","compare","budget","savings_plan"].includes(k)||(k==="top_spending"&&!q.account)?apartNote(ctx):"";
+  const note=["summary","money_left","compare","budget","savings_plan","spending_pattern","save_tips"].includes(k)||(k==="top_spending"&&!q.account)?apartNote(ctx):"";
   if(note){const r=runQuery(q,Object.assign({},ctx,{apart:null,allEntries:ctx.entries,entries:mainOnly(ctx.entries,ctx)}));if(r.basis)r.basis+=note;return r}
   const{entries,today}=ctx,of=t=>entries.filter(e=>e.type===t);
   if(q.query_kind==="savings_plan")return savingsPlan(q,ctx);
+  if(k==="spending_pattern")return spendingPattern(q,ctx);
+  if(k==="save_tips")return saveTips(q,ctx);
   if(q.query_kind==="top_spending"){
     const r=periodRange(q.period||"this_month",today,q.period_from,q.period_to);
     if(!r)return{text:"I need a valid start and end date for that period."};
@@ -2372,7 +2531,7 @@ function runQuery(q,ctx){
 
 return{MAX_POISHA,toPoisha,entryPoisha,sumPoisha,parseExprPoisha,fmtTk,normDigits,amountMentioned,validISO,addDays,localToday,resolveDate,
   ACTIONS,FIELDS,INTENT_JSON_SCHEMA,validateIntent,mergeIntent,matchByName,outstandingPoisha,repaidPoisha,projectCats,
-  plan,pairsIn,validateDraft,describeDraft,doneText,newOperationId,draftToOp,commitOp,OpError,periodRange,runQuery,TYPE_LABEL,KIND_NAME,guessKind,resolveAccount,
+  plan,pairsIn,phonKey,soundsLike,validateDraft,describeDraft,doneText,newOperationId,draftToOp,commitOp,OpError,periodRange,runQuery,TYPE_LABEL,KIND_NAME,guessKind,resolveAccount,
   blankIntent,smsOpId,fromSms,smsFollowUp,ITEM_FIELDS,ITEM_ACTIONS,hashId,spendCat,budgetName,budgetHits,budgetStatus,budgetWhat,
   recurringDue,recurringNext,recurringDraft,upcomingList,occId,skipOp,ordinal,monthName,itemSig,knownCat,recall,consensus,weekInsight,SPEND_CATS,
   PAGES,QUERY_KINDS,mainOnly,apartOf,monthTotals};

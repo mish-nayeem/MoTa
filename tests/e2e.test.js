@@ -1336,6 +1336,71 @@ test("agent: a month report, can I afford it, the last time, and the same entry 
   assert.match(aff.split("\n").filter(l=>!/^(•|Based|Worked)/.test(l)).at(-1),/^(Yes, you can afford it\.|You can pay for it|Not right now: |It would put)/);
   assert.equal(await page.locator(".preview").count(),0);   // a question saves nothing
 });
+test("agent: a project named in Bangla is deleted, this month's projects together, loans cut against each other, a statement file, the shape of spending and where to spend less",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  const all=()=>firestoreDocs(uid);
+  const until=async(fn,what)=>{for(let i=0;i<60;i++){const d=await all();if(fn(d))return d;await page.waitForTimeout(100)}assert.fail("timed out waiting for "+what)};
+  const say=async t=>{const n=await page.locator(".msg.agent:not(.typing)").count();await page.fill("#agInput",t);await page.click("#agSendBtn");
+    await page.waitForFunction(n=>document.querySelectorAll(".msg.agent:not(.typing)").length>n&&!document.querySelector(".msg.typing"),n)};
+  const str=f=>f&&f.stringValue,num=f=>f&&Number(f.integerValue??f.doubleValue);
+  const sri=d=>d.filter(x=>str(x.f.type)==="project"&&str(x.f.name)==="Srimangal trip");
+  const tan=d=>d.filter(x=>str(x.f.party)==="Tanvir");
+  Object.assign(SCRIPT,{
+    "notun project Srimangal trip, Nayeem ar Jisan":blank({action:"add_project",project:"Srimangal trip",people:"Nayeem, Jisan"}),
+    "Srimangal trip e hotel 3000 Nayeem dise aj":blank({action:"add_project_cost",amount:3000,project:"Srimangal trip",category:"Food",description:"Hotel",paid_by:"Nayeem",date:"today"}),
+    "এই মাসের যতগুলো প্রজেক্ট ক্রিয়েট করা আছে সেগুলো ডিলিট কর":blank({action:"bulk_delete",target_type:"project",period:"this_month"}),
+    "শ্রীমঙ্গলের প্রজেক্টটা ডিলিট করে দাও":blank({action:"delete_entry",target_type:"project",target_text:"শ্রীমঙ্গল"}),
+    "aj Tanvir ke 2000 dhar dilam":blank({action:"add_loan_given",amount:2000,person:"Tanvir",date:"today"}),
+    "aj Tanvir theke 800 dhar nilam":blank({action:"add_loan_taken",amount:800,person:"Tanvir",date:"today"}),
+    "Tanvir ar amar dhar kata-kati koro":blank({action:"offset_loans",person:"Tanvir"}),
+    "ei mash er hisab CSV file e dao":blank({action:"download",format:"csv",period:"this_month"}),
+    "kon din beshi khoroch hoy?":blank({action:"query",query_kind:"spending_pattern"}),
+    "kivabe khoroch komabo?":blank({action:"query",query_kind:"save_tips"})});
+  await page.click("nav button[data-tab=agent]");
+  await say("notun project Srimangal trip, Nayeem ar Jisan");
+  await page.click("#agOk");
+  await until(d=>sri(d).length===1,"the project");
+  await say("Srimangal trip e hotel 3000 Nayeem dise aj");
+  await page.click("#agOk");
+  await until(d=>sri(d).length===1&&(sri(d)[0].f.items?.arrayValue?.values||[]).length===1,"its cost");
+  // all of this month's projects: shown with their costs, then cancelled, so nothing goes
+  await say("এই মাসের যতগুলো প্রজেক্ট ক্রিয়েট করা আছে সেগুলো ডিলিট কর");
+  let prev=await page.locator(".preview").innerText();
+  assert.match(prev,/Delete \d+ projects?/);assert.match(prev,/Srimangal trip/);assert.match(prev,/Their costs/);
+  const projects=(await all()).filter(x=>str(x.f.type)==="project").length;
+  await page.click("#agNo");
+  assert.equal((await all()).filter(x=>str(x.f.type)==="project").length,projects);
+  // the name written in Bangla letters finds the project written in English letters
+  await say("শ্রীমঙ্গলের প্রজেক্টটা ডিলিট করে দাও");
+  prev=await page.locator(".preview").innerText();
+  assert.match(prev,/Delete project/);assert.match(prev,/Srimangal trip/);
+  await page.click("#agOk");
+  await until(d=>sri(d).length===0,"the delete");
+  // loans both ways with Tanvir, cut against each other
+  await say("aj Tanvir ke 2000 dhar dilam");await page.click("#agOk");
+  await say("aj Tanvir theke 800 dhar nilam");await page.click("#agOk");
+  await until(d=>tan(d).length===2,"Tanvir's loans");
+  await say("Tanvir ar amar dhar kata-kati koro");
+  prev=await page.locator(".preview").innerText();
+  assert.match(prev,/Loans cut against each other/);assert.match(prev,/৳800 less, no money moves/);
+  assert.match(prev,/Tanvir owes you ৳2,000 and you owe Tanvir ৳800\./);
+  await page.click("#agOk");
+  const d=await until(d=>tan(d).every(x=>(x.f.repayments?.arrayValue?.values||[]).length===1),"both repayments");
+  assert.deepEqual(tan(d).map(x=>str(x.f.type)+" "+num(x.f.amount)+" repaid "+num(x.f.repayments.arrayValue.values[0].mapValue.fields.amount)).sort(),
+    ["loanIn 800 repaid 800","loanOut 2000 repaid 800"]);
+  // a statement file: the History page for this month, downloaded as asked
+  const[dl]=await Promise.all([page.waitForEvent("download"),say("ei mash er hisab CSV file e dao")]);
+  assert.match(dl.suggestedFilename(),/^MoTa statement - .*\.csv$/);
+  assert.match(fs.readFileSync(await dl.path(),"utf8"),/Tanvir/);
+  assert.match(await page.locator(".toast").last().innerText(),/Excel \(CSV\) downloaded/);
+  // questions: answers only, nothing saved
+  await page.click("nav button[data-tab=agent]");
+  await say("kon din beshi khoroch hoy?");
+  assert.match(await lastAgentMsg(),/^Your spending in the last 3 months \(since \d+ \w+\), \d+ days:\nAbout ৳[\d,]+ a day in all/);
+  await say("kivabe khoroch komabo?");
+  assert.match(await lastAgentMsg(),/^(Where you could spend less \(from the last 90 days\):|I need some of your expenses|Your spending looks steady)/);
+  assert.equal(await page.locator(".preview").count(),0);
+});
 test("back: goes to the page you came from at the same spot; closes a sheet first; the page's own ‹ button doesn't grow the history; on Home it asks once",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:700}}),p=await ctx.newPage();
   p.on("pageerror",e=>{throw e});

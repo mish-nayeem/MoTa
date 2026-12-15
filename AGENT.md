@@ -31,7 +31,7 @@ MoTa in your browser ──► agent service on your PC (127.0.0.1:8787) ──�
 - **The app checks everything the model says** (`agent/core.js`):
   - An amount you didn't type is thrown away.
   - A date is kept only if you said "today/aj/আজ", "yesterday/gotokal/গতকাল" or the day number.
-  - People, accounts, projects and the entry you want to change are matched against your own data. If more than one fits, it asks which.
+  - People, accounts, projects and the entry you want to change are matched against your own data, also when the name is written in Bangla letters and saved in English ones ("শ্রীমঙ্গল" finds *Srimangal trip*, "বিকাশ" finds *bKash*). If more than one fits, it asks which.
   - Anything missing or unclear becomes one short question.
 - **Totals in answers come from your saved entries.** The model never estimates them, and each answer says how it was calculated.
 
@@ -201,7 +201,7 @@ The agent can add, change and delete everything in MoTa. Every change shows a pr
 | "proti mash er 1 tarikh e basa bhara 8000", "mash er 5 tarikh salary 45000 City Bank e" | Sets a monthly repeat. From its day, Home shows it under *Due now* with *Add* (saves that month's entry, with *Undo*) and *Skip*, and under *Coming up* 3 days before. If you add it yourself ("basa bhara 8000 dilam"), that month counts as done |
 | "proti mash er 5 tarikh e Netflix 1100 auto kete nao card theke" | A monthly repeat that adds itself: on its day, the first time MoTa is open (on any of your devices), it saves that month's entry and shows a toast with *Undo*. Undo leaves that month skipped. "Netflix auto bondho koro" turns it off |
 | "ajker sob micro ke macro koro", "gotokal er sob khoroch bKash e dao", "ei mash er Uber gula Cox trip e dao" | Changes many entries at once (up to 100): micro or macro, account, description, person or project. Say which ones by a period, a date, an amount or a word |
-| "ajker sob khoroch delete koro" | Deletes many at once. The toast's *Undo* brings all of them back |
+| "ajker sob khoroch delete koro", "এই মাসের সব প্রজেক্ট ডিলিট কর" | Deletes many at once: entries, or projects with their costs (the preview says how many costs go with them). The toast's *Undo* brings all of them back |
 | "kothay beshi khoroch holo?", "last month er sathe compare koro" | Shows spending by kind for a period, or compares two periods |
 | "আমি আগামী ৬ মাসে ৫০,০০০ টাকার একটা বাইক কিনতে চাই, কীভাবে সেভ করব?", "1 bochore 120000 jomate chai" | A savings plan from your last 3 full months: what you earn and spend on average, what you need to put aside each month, and how much less to spend on which kinds (fun, shopping and eating out first; rent, bills, health and education stay). If the goal can't be reached in time, it says how many months it would take |
 | "Bashundhara te 3000 shopping korlam", "Bashundhara er sob khoroch Fun e dhoro" | Saves the kind of spending with the expense, or changes it on one or many. Next time the same place is mentioned, that kind is used |
@@ -223,6 +223,10 @@ The agent can add, change and delete everything in MoTa. Every change shows a pr
 | "5000 takar jacket kinle ki hobe?", "30000 er phone kinte pari?" | Whether you can afford it now: how this month ends after it, the money in your accounts (cards not counted), what's due in the next 30 days (card bills, loans to return, monthly repeats) and the budget it counts in. Nothing is saved |
 | "last kobe bazar korsilam?", "Rahim ke last kobe taka dilam?" | The last time, the times before, how many in 90 days and, when it comes regularly, about when the next one is |
 | "gotokal er lunch ta aj abar add koro", "same ta abar dao", "last bazar er moto aj o bazar 1500" | Adds an earlier expense or earning again as a new entry (today unless you say a day), with the same account and kind. A new amount you say is used. If different entries match, it asks which |
+| "kon din beshi khoroch hoy?", "weekend e koto khoroch hoy?" | The shape of your spending (the last 3 months unless you say a period): daily spending by day of the week, the highest and lowest day, weekends (Fri–Sat) against other days, the first half of the month against the second, the busiest day and days with no spending |
+| "kivabe khoroch komabo?", "kothay save korte pari?" | Where you could spend less, from the last 90 days: small things that add up, eating out and delivery, subscriptions, weekends, a kind that is up this month and a big kind with no budget. Each with about how much a month it saves, and the total for a month and a year. Nothing is saved |
+| "Rahim ar amar dhar kata-kati koro" | When you lent someone money and also borrowed from them, cuts the two against each other: both go down by the smaller one (oldest loans first), no money moves and no account changes. Saved as repayments on both sides, after a preview |
+| "ei mash er hisab CSV file e dao", "last month er khoroch er PDF statement dao" | Opens History for that period (all time unless you say one, and only one type if you say it) and downloads it as an Excel (CSV) file, or opens the print window to save a PDF statement. It asks which if you don't say |
 | "cancel", "thak" | Drops the current draft |
 
 **Typing:** Enter starts a new line, so you can write one thing per line. Nothing is sent until you tap **Send** (on a keyboard, Ctrl + Enter or ⌘ + Enter also sends). If a single entry would leave out an amount you wrote ("bhat 120, rickshaw 40" saved as only Bhat), the preview says "You also wrote Rickshaw ৳40, which isn't in this preview", so nothing is lost silently.
@@ -325,7 +329,7 @@ Every entry the agent makes (and each project cost or payment it adds) also stor
 
 ```bash
 npm install
-npm test                 # 141 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages, month-by-month trends, income sources, entries written twice, monthly regulars, split bills, taking back the last save, money by account, loan reminder messages, several people's loans in one message, amounts left out of a preview, month reports, can I afford it, the last time, adding an entry again
+npm test                 # 148 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages, month-by-month trends, income sources, entries written twice, monthly regulars, split bills, taking back the last save, money by account, loan reminder messages, several people's loans in one message, amounts left out of a preview, month reports, can I afford it, the last time, adding an entry again, the shape of spending, where to spend less, loans cut against each other, statement downloads, names in Bangla letters, deleting many projects
 npm run test:firebase    # 40 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 
