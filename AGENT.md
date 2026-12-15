@@ -231,6 +231,8 @@ The agent can add, change and delete everything in MoTa. Every change shows a pr
 
 **Typing:** Enter starts a new line, so you can write one thing per line. Nothing is sent until you tap **Send** (on a keyboard, Ctrl + Enter or ⌘ + Enter also sends). If a single entry would leave out an amount you wrote ("bhat 120, rickshaw 40" saved as only Bhat), the preview says "You also wrote Rickshaw ৳40, which isn't in this preview", so nothing is lost silently.
 
+Tap **What I can do** at the top of the Agent page for this whole list in the app, by group, with a search box. Tap an example to put it in the message box, change it, then Send. Something that needs a feature that's off (an account type, EMI, Mess) says where to turn it on.
+
 To find an entry to change or delete, say what it was (a word from it, a name), its date or its amount. If several fit, it lists the newest six to pick from. To change or delete many at once, say which ones (a period, a date, an amount or a word); "delete everything" with nothing to narrow it down is refused.
 
 **Kinds of spending** (for budgets and "kothay beshi khoroch") are worked out on your device from each expense's description, like lunch or biriyani → Food, uber or rickshaw → Transport, Bashundhara or Daraz → Shopping. A kind you name yourself is saved with the expense and wins over the words. An expense whose description doesn't fit any kind is counted under *Other*.
@@ -329,7 +331,7 @@ Every entry the agent makes (and each project cost or payment it adds) also stor
 
 ```bash
 npm install
-npm test                 # 148 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages, month-by-month trends, income sources, entries written twice, monthly regulars, split bills, taking back the last save, money by account, loan reminder messages, several people's loans in one message, amounts left out of a preview, month reports, can I afford it, the last time, adding an entry again, the shape of spending, where to spend less, loans cut against each other, statement downloads, names in Bangla letters, deleting many projects
+npm test                 # 149 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages, month-by-month trends, income sources, entries written twice, monthly regulars, split bills, taking back the last save, money by account, loan reminder messages, several people's loans in one message, amounts left out of a preview, month reports, can I afford it, the last time, adding an entry again, the shape of spending, where to spend less, loans cut against each other, statement downloads, names in Bangla letters, deleting many projects, the What I can do list
 npm run test:firebase    # 40 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 

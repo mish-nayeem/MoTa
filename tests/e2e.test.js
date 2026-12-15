@@ -1401,6 +1401,35 @@ test("agent: a project named in Bangla is deleted, this month's projects togethe
   assert.match(await lastAgentMsg(),/^(Where you could spend less \(from the last \d+ days\):|I need some of your expenses|Your spending looks steady)/);
   assert.equal(await page.locator(".preview").count(),0);
 });
+test("agent: What I can do lists every ability by group, finds one by a word, and an example goes into the message box without sending",async()=>{
+  const{ABILITIES}=require("../agent/core.js");
+  await page.click("nav button[data-tab=agent]");
+  const users=await page.locator(".msg.user").count();
+  await page.fill("#agInput","");
+  await page.click("#agCan");
+  const sh=page.locator(".sheet.abil");
+  await sh.waitFor();
+  assert.equal(await sh.locator("h1").innerText(),"What I can do");
+  assert.deepEqual(await sh.locator(".abg h2").allInnerTexts(),ABILITIES.map(g=>g.group));
+  assert.equal(await sh.locator(".abi").count(),ABILITIES.reduce((n,g)=>n+g.items.length,0));
+  if(process.env.MOTA_SHOTS){await page.waitForSelector("#modal .overlay.still");await page.waitForTimeout(700);await page.screenshot({path:path.join(process.env.MOTA_SHOTS,"abilities.png")});
+    await sh.locator("#abq").fill("loan");await page.waitForTimeout(200);await page.screenshot({path:path.join(process.env.MOTA_SHOTS,"abilities-loan.png")});await sh.locator("#abq").fill("")}
+  // a word finds it; two words narrow it down; nothing found says so
+  await sh.locator("#abq").fill("pdf");
+  assert.deepEqual(await sh.locator(".abi:visible .t").allInnerTexts(),["Download a statement"]);
+  await sh.locator("#abq").fill("loan rahim");
+  assert.ok((await sh.locator(".abi:visible .t").allInnerTexts()).includes("Cut loans against each other"));
+  await sh.locator("#abq").fill("xyzq");
+  assert.equal(await sh.locator(".abi:visible").count(),0);assert.ok(await sh.locator(".mnone").isVisible());
+  await sh.locator("#abq").fill("");
+  // an example goes into the box, to change and send; nothing is sent yet
+  await sh.locator(".chip[data-try='kivabe khoroch komabo?']").click();
+  await page.waitForFunction(()=>!document.querySelector("#modal .overlay"));
+  assert.equal(await page.inputValue("#agInput"),"kivabe khoroch komabo?");
+  assert.equal(await page.locator(".msg.user").count(),users);
+  assert.ok(await page.evaluate(()=>document.activeElement&&document.activeElement.id==="agInput"));
+  await page.fill("#agInput","");
+});
 test("back: goes to the page you came from at the same spot; closes a sheet first; the page's own ‹ button doesn't grow the history; on Home it asks once",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:700}}),p=await ctx.newPage();
   p.on("pageerror",e=>{throw e});

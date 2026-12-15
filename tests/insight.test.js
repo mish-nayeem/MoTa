@@ -111,3 +111,18 @@ test("download: History for the period, as Excel (CSV) or PDF; asks which when n
   r=P_({action:"download",period:"all"},"sob hisab dao file e");assert.equal(r.kind,"ask");assert.equal(r.field,"format");
   assert.deepEqual(r.choices.map(c=>c.value),["csv","pdf"]);
 });
+
+test("What I can do: every action and question is listed, each with a line about it and something to try",()=>{
+  const listed=A.ABILITIES.flatMap(g=>g.items.flatMap(i=>i.do));
+  const need=[...A.ACTIONS.filter(a=>!["query","cancel","help","unsupported"].includes(a)),...A.QUERY_KINDS];
+  assert.deepEqual(need.filter(x=>!listed.includes(x)),[],"listed nowhere");
+  assert.deepEqual(listed.filter(x=>!need.includes(x)),[],"not an action or a question");
+  assert.equal(new Set(listed).size,listed.length,"listed twice");
+  const ex=[];
+  for(const g of A.ABILITIES){assert.ok(g.group&&g.items.length);assert.ok(!g.feat||["acct","emi","mess"].includes(g.feat));
+    for(const i of g.items){assert.ok(i.t&&i.d.endsWith("."),i.t);assert.ok(i.ex.length||i.paste,i.t);assert.ok(!i.feat||["acct","emi","mess"].includes(i.feat));ex.push(...i.ex)}}
+  assert.equal(new Set(ex).size,ex.length,"an example twice");
+  // the examples the model was taught answer as listed
+  const taught=new Map(P.EXAMPLES.map(([u,j])=>[u,JSON.parse(j)]));
+  for(const g of A.ABILITIES)for(const i of g.items)for(const x of i.ex)if(taught.has(x)){const j=taught.get(x);assert.ok(i.do.includes(j.action==="query"?j.query_kind:j.action),x)}
+});

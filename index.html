@@ -319,6 +319,17 @@ input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px}
 .mt:focus-visible{outline:2px solid var(--blue);outline-offset:-3px;border-radius:14px}
 .mt .soon{position:absolute;top:7px;right:7px;font-style:normal;font-size:9.5px;font-weight:600;padding:1px 6px;border-radius:6px;background:var(--blue-soft);color:var(--blue)}
 .mnone{text-align:center;margin:6px 0}
+/* Agent → What I can do: abilities by group, each with examples to try */
+.abg{display:flex;flex-direction:column;flex:none}
+.abg[hidden],.abi[hidden]{display:none}
+.abg h2{font-size:16.5px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink);padding-left:2px;margin:6px 0 2px}
+.abi{display:flex;flex-direction:column;gap:3px;padding:10px 2px;border-top:1px solid var(--line)}
+.abi.first{border-top:0}
+.abi .t{font-weight:600;font-size:14.5px}
+.abi .s{font-size:13px;color:var(--muted);line-height:1.4}
+.abi .off{font-size:12.5px;color:var(--blue)}
+.abi .qchips{margin-top:5px}
+.abi .qchips .chip{text-align:left}
 /* a feature that isn't on yet: tapping the tile turns it on */
 .mt.add svg{color:var(--muted)}
 .mt.add::after{content:"+";position:absolute;top:7px;right:9px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:600;line-height:1;background:var(--blue-soft);color:var(--blue)}
@@ -3356,6 +3367,32 @@ function agEdit(){
     };
   });
 }
+// "What I can do": every ability by group, with examples that go into the message box (the list is in agent/core.js)
+function agAbilities(){
+  const AB=window.MoTaAgent.ABILITIES;
+  const NEEDS={acct:["an account type (Cash, bKash, Bank…)","acct"],emi:["EMI","emi"],mess:["Mess & meals","mess"]};
+  const isOff=f=>f==="acct"?!anyAcct():f?!featOn(f):false;
+  const item=(it,g,i)=>{const f=it.feat||g.feat,off=isOff(f);
+    return `<div class="abi${i?"":" first"}" data-kw="${esc([g.group,it.t,it.d].concat(it.ex).join(" ").toLowerCase())}"><div class="t">${esc(it.t)}</div><div class="s">${esc(it.d)}</div>
+      ${off?`<div class="off">Turn on ${esc(NEEDS[f][0])} in More → Choose features first.</div>`:""}
+      ${it.ex.length||it.paste?`<div class="qchips">${it.ex.map(x=>`<button type="button" class="chip" data-try="${esc(x)}">${esc(x)}</button>`).join("")}${it.paste?`<button type="button" class="chip" data-paste>Paste an SMS</button>`:""}</div>`:""}</div>`};
+  showSheet(`<div class="more-h"><h1>What I can do</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <p class="phelp">Write in Bangla, Banglish or English${getSR()?", or tap the mic and say it":""}. Nothing is saved until you confirm the preview. Tap an example to put it in the message box, change it if you like, then Send.</p>
+    <label class="msearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input type="search" id="abq" placeholder="Search, like loan, budget or PDF" aria-label="Search what the agent can do" autocomplete="off"></label>
+    ${AB.map(g=>`<section class="abg"><h2>${esc(g.group)}</h2>${g.items.map((it,i)=>item(it,g,i)).join("")}</section>`).join("")}
+    <p class="muted mnone" hidden>Nothing matches. Just ask in your own words, I'll say if I can't do it.</p>`,sh=>{
+    sh.classList.add("more","abil");
+    sh.querySelector("[data-close]").onclick=closeSheet;
+    const q=sh.querySelector("#abq");
+    q.oninput=()=>{const w=q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);let any=false;
+      sh.querySelectorAll(".abg").forEach(g=>{let n=0;g.querySelectorAll(".abi").forEach(x=>{const on=w.every(k=>x.dataset.kw.includes(k));x.hidden=!on;x.classList.toggle("first",on&&!n);if(on)n++});g.hidden=!n;any=any||!!n});
+      sh.querySelector(".mnone").hidden=any};
+    sh.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+      if(b.dataset.try!=null){closeSheet();const inp=$("#agInput");if(!inp)return;if(voice.on)voiceStop(true);
+        inp.value=b.dataset.try;ag.input=inp.value;inp.dispatchEvent(new Event("input"));inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length)}
+      else if(b.hasAttribute("data-paste")){closeSheet();agPasteSms()}});
+  },{noFocus:true});
+}
 function agConnect(){
   const c=agConn();
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
@@ -3497,7 +3534,7 @@ function renderAgent(){
   }
   if(!$("#agentRoot")){
     v.innerHTML=`<div class="ag-root" id="agentRoot">
-      <div class="row spread"><h1>Agent</h1><button class="btn ghost" style="padding:6px 14px;font-size:13px" id="agConnect">Settings</button></div>
+      <div class="row spread"><h1>Agent</h1><div class="row" style="gap:8px"><button class="btn ghost" style="padding:6px 14px;font-size:13px" id="agCan" aria-haspopup="dialog">What I can do</button><button class="btn ghost" style="padding:6px 14px;font-size:13px" id="agConnect">Settings</button></div></div>
       <div class="ag-status" id="agStatus" aria-live="polite"></div>
       <div class="msgs" id="agMsgs" aria-live="polite"></div>
       <form class="ag-form" id="agForm">${getSR()?`<button type="button" class="ag-lang" id="agLang"></button>`:""}<textarea id="agInput" rows="1" maxlength="4000" placeholder="aj lunch 250 taka" aria-label="Message"></textarea>${getSR()?`<button type="button" class="ag-mic isw" id="agMic" aria-pressed="false"></button>`:""}<button class="btn" type="submit" id="agSendBtn">Send</button></form>
@@ -3507,7 +3544,7 @@ function renderAgent(){
     // Enter starts a new line; Send sends (Ctrl or ⌘ + Enter too, on a keyboard)
     inp.onkeydown=e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();$("#agForm").requestSubmit()}};
     $("#agForm").onsubmit=e=>{e.preventDefault();if(voice.on)voiceStop(true);const t=inp.value.trim();if(!t||ag.busy)return;dissolve(inp,inp.value);inp.value="";ag.input="";inp.style.height="auto";agSend(t)};
-    $("#agConnect").onclick=agConnect;
+    $("#agConnect").onclick=agConnect;$("#agCan").onclick=agAbilities;
     if($("#agMic")){$("#agMic").onclick=voiceToggle;$("#agLang").onclick=()=>{voiceStop(true);
       try{localStorage.setItem("mota-voice-lang",voiceLang()==="bn-BD"?"en-US":"bn-BD")}catch(e){}paintMic();toast("Voice: "+VOICE_LANG[voiceLang()][1])};paintMic()}
     $("#agMsgs").addEventListener("click",e=>{
@@ -3518,6 +3555,7 @@ function renderAgent(){
       else if(b.dataset.copy!=null)agCopy(ag.msgs[+b.dataset.copy]);
       else if(b.dataset.share!=null){const m=ag.msgs[+b.dataset.share];if(m&&m.copy)navigator.share({text:m.copy}).catch(e=>{if(!(e&&e.name==="AbortError"))agCopy(m)})}
       else if(b.hasAttribute("data-paste"))agPasteSms();
+      else if(b.hasAttribute("data-abilities"))agAbilities();
     });
     if(ag.status==="unknown")agCheck();
   }
@@ -3529,7 +3567,7 @@ function renderAgent(){
   let html=ag.msgs.map((m,i)=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}">${okText(m)}${m.copy?`<span class="msgacts"><button class="chip" data-copy="${i}">Copy</button>${navigator.share?`<button class="chip" data-share="${i}">Share</button>`:""}</span>`:""}${m.basis?`<span class="basis">${esc(m.basis)}</span>`:""}</div>`).join("");
   if(!ag.msgs.length)html=`<div class="card empty"><div class="h">Tell me what happened</div><div>Add, change or delete anything, one at a time or many at once: money, accounts, transfers, EMIs, projects and your mess. Set budgets and monthly bills, and ask about any of it. Write in Bangla, Banglish or English${getSR()?", or tap the mic and say it":""}, or paste an SMS from bKash, Nagad, Rocket or your bank. I'll show a preview before anything is saved.</div>
     <div>${moreLink(DOCS+"AGENT.md","How the agent works")}</div>
-    <div class="examples">${["আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো","aj bhat 120, rickshaw 40, cha 20","Food e mash e 5000 budget","proti mash er 1 tarikh e basa bhara 8000","kothay beshi khoroch holo?","mash sheshe koto thakbe?","ei mash er report dao","6 mash e 50000 takar phone kinte chai, kivabe save korbo?","help"].map(x=>`<button class="chip" data-example="${esc(x)}">${esc(x)}</button>`).join("")}<button class="chip" data-paste>Paste a bKash, Nagad or bank SMS</button></div></div>`;
+    <div class="examples">${["আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো","aj bhat 120, rickshaw 40, cha 20","Food e mash e 5000 budget","proti mash er 1 tarikh e basa bhara 8000","kothay beshi khoroch holo?","mash sheshe koto thakbe?","ei mash er report dao","6 mash e 50000 takar phone kinte chai, kivabe save korbo?","help"].map(x=>`<button class="chip" data-example="${esc(x)}">${esc(x)}</button>`).join("")}<button class="chip" data-paste>Paste a bKash, Nagad or bank SMS</button><button class="chip" data-abilities>See everything I can do</button></div></div>`;
   if(p&&p.stage==="ask"&&p.choices&&p.choices.length)html+=`<div class="chips">${p.choices.map(c=>`<button class="chip" data-choice="${esc(c.value)}">${esc(c.label)}</button>`).join("")}</div>`;
   if(p&&(p.stage==="preview"||p.stage==="saving")){
     const d=p.draft,del=agIsDelete(d),editable=AG_EDITABLE.includes(d.type);

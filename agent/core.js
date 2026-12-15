@@ -278,6 +278,66 @@ const UNSUPPORTED_TEXT={
   bulk:"I won't change or delete everything at once. Tell me which ones, like \"gotokal er sob khoroch delete koro\" or \"ei mash er sob Uber\", and I'll show them before anything changes.",
   other:"I can't do that. Say \"help\" to see what I can do."
 };
+/* ---------- everything the agent can do, for the "What I can do" list on the Agent page ----------
+   t = what it is, d = one line about it, ex = messages to try, do = the actions and questions it covers
+   (a test checks every action and question is listed), feat = a feature it needs turned on */
+const ABILITIES=[
+  {group:"Add",items:[
+    {t:"Earnings and expenses",d:"From or into any account. It remembers micro or macro and the account you chose before for the same place.",ex:["aj lunch 250","bKash theke bazar 800","salary 30000 pelam bank e"],do:["add_expense","add_earning"]},
+    {t:"Several at once",d:"Many entries in one message, each saved on its own.",ex:["aj nasta 80, bus 30, bhat 150"],do:["add_many"]},
+    {t:"Loans given or taken",d:"With a return date if you say one. Several people with their own amounts become one loan each.",ex:["Rahim ke 2000 dhar dilam aj","nayeem 6000 ar jisan 7000, oder theke loan nilam aj"],do:["add_loan_given","add_loan_taken"]},
+    {t:"Loan paid back",d:"Part or all of it. The money goes back into its account.",ex:["Rahim 500 ferot dilo aj","Karim er puro taka shodh korlam"],do:["loan_repayment"]},
+    {t:"Split a bill with friends",d:"Your share is your expense; the rest is saved as loans between you and them.",ex:["Rahim ar ami lunch 600, ami dilam"],do:["split_expense"]},
+    {t:"The same entry again",d:"An earlier expense or earning added again, today unless you say a day.",ex:["gotokal er lunch ta aj abar add koro"],do:["repeat_entry"]},
+    {t:"From an SMS",d:"Paste a bKash, Nagad, Rocket, bank or card SMS and Send. It's read on your phone, never sent to the AI.",ex:[],paste:true,do:[]}]},
+  {group:"Change, delete and undo",items:[
+    {t:"Change or delete one entry",d:"Say a word from it, a date or the amount. If more than one fits, it asks which.",ex:["gotokal er lunch 250 na, 200 hobe","Rahim er loan ta delete koro"],do:["edit_entry","delete_entry"]},
+    {t:"Change or delete many",d:"Up to 100 at once, by a period, a date, an amount or a word. Projects too. Undo brings them back.",ex:["ajker sob micro ke macro koro","ei mash er sob project delete koro"],do:["bulk_edit","bulk_delete"]},
+    {t:"Take back the last save",d:"Deletes what the agent saved last, with Undo.",ex:["last ta delete koro"],do:["undo_last"]},
+    {t:"Entries written twice",d:"Finds the same amount on the same day written more than once.",ex:["kono entry ki duibar likhe felsi?"],do:["duplicates"]}]},
+  {group:"Accounts",feat:"acct",items:[
+    {t:"New account",d:"Cash, bKash, Nagad, bank, card or savings, with what's in it now.",ex:["Nagad account khulo, 3000 ache"],do:["add_account"]},
+    {t:"Set a balance",d:"Say what's in an account now, and its balance is set to that.",ex:["bKash e ekhon 4500 ache"],do:["set_balance"]},
+    {t:"Transfers, cash out and card bills",d:"Between your accounts, with the fee.",ex:["bKash theke 2000 cash out","card bill 5000 dilam bank theke"],do:["add_transfer"]},
+    {t:"Balances",d:"One account, or all of them and what you're worth.",ex:["bKash e koto taka ache?"],do:["balances"]},
+    {t:"Keep an account apart",d:"Out of your main total, or back in. Ask what changes your total.",ex:["bKash alada rakho","bKash e taka ashle total bodlabe?"],do:["set_account_total","how_counted"]},
+    {t:"Money by account",d:"What went in and out of each account.",ex:["ei mashe kon account theke koto khoroch holo?"],do:["by_account"]},
+    {t:"EMIs",d:"Things bought in installments: what's paid and what's left.",ex:["phone EMI 2500 taka 12 mash","EMI koto baki?"],do:["add_emi","emis"],feat:"emi"}]},
+  {group:"Loans and people",items:[
+    {t:"Who owes whom",d:"Every open loan, both ways.",ex:["ke amar kache koto pay?"],do:["loans"]},
+    {t:"Everything with one person",d:"Loans, repayments and what you shared, with one name.",ex:["Rahim er sathe sob hisab"],do:["person"]},
+    {t:"A message to ask for it back",d:"A polite message with the amount, with Copy and Share.",ex:["Rahim ke taka ferot chawar ekta message likhe dao"],do:["reminder_text"]},
+    {t:"Cut loans against each other",d:"When you lent someone and also borrowed from them, both go down by the smaller one. No money moves.",ex:["Rahim ar amar dhar kata-kati koro"],do:["offset_loans"]}]},
+  {group:"Projects and mess",items:[
+    {t:"New project or trip",d:"With the people and how to split it.",ex:["notun project Cox trip, Nayeem, Noman, Jinan"],do:["add_project"]},
+    {t:"Project costs and income",d:"Who paid, the kind of cost, and money received for it.",ex:["Cox trip e hotel 6000, Noman dise aj","Shoot er client 20000 dise aj"],do:["add_project_cost","add_project_income"]},
+    {t:"Shares, profit and who pays whom",d:"For a project or the mess.",ex:["Cox trip e ke kake koto dibe?","Shoot e koto lav holo?","mess er hisab dao"],do:["project_status","project_profit"]},
+    {t:"Mess meals and deposits",d:"Meals by day, deposits to the manager, settle-up payments.",ex:["aj Rafi 2, Sabbir 3 meal","Sabbir manager ke 2000 dise aj"],do:["add_meals","add_payment"],feat:"mess"},
+    {t:"Next mess month",d:"Starts it with the same people and bills, and carries over who owes whom.",ex:["next month shuru koro"],do:["mess_next_month"],feat:"mess"}]},
+  {group:"Budgets and every month",items:[
+    {t:"Budgets",d:"A monthly limit for a kind of spending, and what's left of it.",ex:["Food e mash e 5000 budget","budget koto baki?"],do:["set_budget","budget"]},
+    {t:"Monthly bills and salary",d:"Shows up on Home when it's due. Say \"auto\" and it adds itself.",ex:["proti mash er 1 tarikh e basa bhara 8000"],do:["add_recurring"]},
+    {t:"What's due soon",d:"Card bills, EMIs, loans to return and monthly repeats.",ex:["samne ki ki bill ar EMI dite hobe?"],do:["upcoming"]},
+    {t:"What comes back every month",d:"Subscriptions and bills you could set as monthly repeats.",ex:["proti mash e ki ki subscription e taka jay?"],do:["regulars"]}]},
+  {group:"Ask about your money",items:[
+    {t:"Earned, spent and left",d:"For any period.",ex:["ei mashe koto khoroch holo?","koto baki ache?"],do:["summary","money_left"]},
+    {t:"Where it went",d:"The top kinds of spending.",ex:["kothay beshi khoroch holo?"],do:["top_spending"]},
+    {t:"Compare with last month",d:"The same days, part way through a month.",ex:["last month er sathe compare koro"],do:["compare"]},
+    {t:"Find and total",d:"Every entry with a word, a person or a kind, with the total.",ex:["Foodpanda te 3 mash e koto gese?"],do:["list"]},
+    {t:"Month by month",d:"One kind, earnings, or everything, for the last 6 months.",ex:["Food e protimash koto jay?"],do:["trend"]},
+    {t:"Where income comes from",d:"By source or person.",ex:["kar kach theke beshi income?"],do:["income_sources"]},
+    {t:"Month report",d:"Earned, spent, kept, top kinds, the biggest cost and what's higher than usual.",ex:["ei mash er report dao"],do:["month_report"]},
+    {t:"The last time",d:"When you last did something, and about when it comes again.",ex:["last kobe bazar korsilam?"],do:["last_time"]},
+    {t:"Which days you spend most",d:"By day of the week, weekends, and the two halves of the month.",ex:["kon din beshi khoroch hoy?"],do:["spending_pattern"]}]},
+  {group:"Plan and save",items:[
+    {t:"Where the month is heading",d:"How the month ends at this pace, and what you can spend a day.",ex:["mash sheshe koto thakbe?"],do:["forecast"]},
+    {t:"Can I afford it?",d:"How the month ends after it, what's in your accounts and what's due.",ex:["5000 takar jacket kinle ki hobe?"],do:["can_afford"]},
+    {t:"Saving for something",d:"How much a month, and where it can come from.",ex:["6 mash e 50000 takar bike kinte chai, kivabe save korbo?"],do:["savings_plan"]},
+    {t:"Where to spend less",d:"Small things that add up, eating out, subscriptions, weekends, with what each saves.",ex:["kivabe khoroch komabo?"],do:["save_tips"]}]},
+  {group:"Pages and files",items:[
+    {t:"Open a page",d:"Any page, account, project, or History for a period.",ex:["bKash er page khulo","last month er expense dekhao"],do:["open_page"]},
+    {t:"Download a statement",d:"Excel (CSV) or a PDF, for any period and type.",ex:["ei mash er hisab CSV file e dao","last month er PDF statement dao"],do:["download"]}]}];
+
 const HELP_TEXT=["I can add, change and delete anything in MoTa. I always show a preview first and save only when you confirm. I remember what you chose before for the same place, like Bashundhara → macro, from bKash.",
   "• Earnings, expenses, loans and repayments, from or into an account: \"bKash theke lunch 250\"",
   "• Accounts and balances: \"Nagad account khulo, 3000 ache\", \"bKash e ekhon 4500 ache\"",
@@ -302,7 +362,8 @@ const HELP_TEXT=["I can add, change and delete anything in MoTa. I always show a
   "• Month report: \"ei mash er report dao\", \"last month kemon gelo?\". Before buying: \"5000 takar jacket kinle ki hobe?\"",
   "• When last: \"last kobe bazar korsilam?\". The same again: \"gotokal er lunch ta aj abar add koro\"",
   "• Patterns and saving: \"kon din beshi khoroch hoy?\", \"kivabe khoroch komabo?\". Loans both ways: \"Rahim ar amar dhar kata-kati koro\". A file: \"ei mash er hisab PDF dao\"",
-  "• Questions: \"ei mashe koto khoroch?\", \"kothay beshi khoroch holo?\", \"last month er sathe compare koro\", \"Foodpanda te 3 mash e koto gese?\", \"bKash e koto ache?\", \"ke koto pabe?\", \"samne ki ki dite hobe?\""].join("\n");
+  "• Questions: \"ei mashe koto khoroch?\", \"kothay beshi khoroch holo?\", \"last month er sathe compare koro\", \"Foodpanda te 3 mash e koto gese?\", \"bKash e koto ache?\", \"ke koto pabe?\", \"samne ki ki dite hobe?\"",
+  "The full list, with examples to try: tap What I can do at the top of the Agent page."].join("\n");
 
 // which account money came into or went out of: the one the user named, or the one they picked
 function linkAccount(intent,ctx,dirIn,w,mem){
@@ -2534,5 +2595,5 @@ return{MAX_POISHA,toPoisha,entryPoisha,sumPoisha,parseExprPoisha,fmtTk,normDigit
   plan,pairsIn,phonKey,soundsLike,validateDraft,describeDraft,doneText,newOperationId,draftToOp,commitOp,OpError,periodRange,runQuery,TYPE_LABEL,KIND_NAME,guessKind,resolveAccount,
   blankIntent,smsOpId,fromSms,smsFollowUp,ITEM_FIELDS,ITEM_ACTIONS,hashId,spendCat,budgetName,budgetHits,budgetStatus,budgetWhat,
   recurringDue,recurringNext,recurringDraft,upcomingList,occId,skipOp,ordinal,monthName,itemSig,knownCat,recall,consensus,weekInsight,SPEND_CATS,
-  PAGES,QUERY_KINDS,mainOnly,apartOf,monthTotals};
+  PAGES,QUERY_KINDS,mainOnly,apartOf,monthTotals,ABILITIES};
 });
