@@ -196,6 +196,7 @@ The agent can add, change and delete everything in MoTa. Every change shows a pr
 | "Sunday shoot e lav koto?" | Shows project income, costs and net |
 | "mess er hisab", "Cox trip e ke koto dibe?" | Shows the meal rate, each person's share and who pays whom |
 | "আজকে ১৫,০০০ টাকা বেতন পেলাম ব্যাংকে, ওখান থেকে ৫,০০০ টাকা বিকাশে পাঠিয়েছি আর ১,২০০ টাকার বাজার করেছি ক্যাশ থেকে", "aj nasta 80, bus 30, dupure bhat 150" | Adds several entries of any kind from one message (up to 20): one preview with every line and the totals, one *Confirm*. If a line is unclear it asks about that line by name ("Bus ৳30 — micro or macro?"). A line it can't use is left out, and the preview says so |
+| "loan create koro nayeem 6000 pay jisan 7000 pay, ajke oder theke loan nisi", "Rahim ke 500 ar Karim ke 700 dhar dilam" | Several people, each with their own amount: one loan (or repayment) for each person in one preview. If the AI hands back only one of them, MoTa still finds every "name amount" pair written the same way and makes one entry each. Words like bus or bazar, and accounts, are never taken for a person |
 | "Food e mash e 5000 budget", "mash e total khoroch 30000 budget" | Sets a monthly budget for all spending, for one kind (Food, Groceries, Transport, Rent, Bills, Shopping, Health, Education, Fun, Fees, micro or macro) or for a word like "Foodpanda". An expense's preview shows how much of the budget is used, and Home shows a bar for each |
 | "proti mash er 1 tarikh e basa bhara 8000", "mash er 5 tarikh salary 45000 City Bank e" | Sets a monthly repeat. From its day, Home shows it under *Due now* with *Add* (saves that month's entry, with *Undo*) and *Skip*, and under *Coming up* 3 days before. If you add it yourself ("basa bhara 8000 dilam"), that month counts as done |
 | "proti mash er 5 tarikh e Netflix 1100 auto kete nao card theke" | A monthly repeat that adds itself: on its day, the first time MoTa is open (on any of your devices), it saves that month's entry and shows a toast with *Undo*. Undo leaves that month skipped. "Netflix auto bondho koro" turns it off |
@@ -219,6 +220,8 @@ The agent can add, change and delete everything in MoTa. Every change shows a pr
 | "ei mashe kon account theke koto khoroch holo?" | Money in and out of each account in a period: earned, spent, transfers and loans, plus what wasn't linked to an account |
 | "Rahim ke taka ferot chawar ekta message likhe dao" | Writes a polite message asking for an open loan back, with what's left and the return date. *Copy* and *Share* buttons sit under it; nothing is sent by itself |
 | "cancel", "thak" | Drops the current draft |
+
+**Typing:** Enter starts a new line, so you can write one thing per line. Nothing is sent until you tap **Send** (on a keyboard, Ctrl + Enter or ⌘ + Enter also sends). If a single entry would leave out an amount you wrote ("bhat 120, rickshaw 40" saved as only Bhat), the preview says "You also wrote Rickshaw ৳40, which isn't in this preview", so nothing is lost silently.
 
 To find an entry to change or delete, say what it was (a word from it, a name), its date or its amount. If several fit, it lists the newest six to pick from. To change or delete many at once, say which ones (a period, a date, an amount or a word); "delete everything" with nothing to narrow it down is refused.
 
@@ -318,7 +321,7 @@ Every entry the agent makes (and each project cost or payment it adds) also stor
 
 ```bash
 npm install
-npm test                 # 131 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages, month-by-month trends, income sources, entries written twice, monthly regulars, split bills, taking back the last save, money by account, loan reminder messages
+npm test                 # 136 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages, month-by-month trends, income sources, entries written twice, monthly regulars, split bills, taking back the last save, money by account, loan reminder messages, several people's loans in one message, amounts left out of a preview
 npm run test:firebase    # 40 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 
