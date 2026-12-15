@@ -180,6 +180,14 @@ nav .wrap{pointer-events:auto;display:grid;grid-template-columns:repeat(var(--n,
 nav button{border:0;background:none;padding:7px 0 6px;border-radius:19px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;min-width:0;font-weight:500;color:var(--muted);cursor:pointer}
 nav svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 nav button[aria-current="page"]{color:var(--blue);font-weight:600}
+/* duotone icons: the outline in the icon's colour, and a soft fill of the same colour behind it
+   (.dt keeps its outline and is filled softly; .df is the soft fill alone; .db is a lighter disc behind arrows).
+   The open tab's fill is stronger */
+svg{--duo:.3}
+svg .dt{fill:currentColor;fill-opacity:var(--duo)}
+svg .df{fill:currentColor;fill-opacity:var(--duo);stroke:none}
+svg .db{fill:currentColor;fill-opacity:calc(var(--duo)*.6);stroke:none}
+nav button[aria-current="page"] svg{--duo:.5}
 /* the active-tab pill is one element that slides under the buttons (--i = tab index, set by renderTabs) */
 nav .wrap{position:relative;isolation:isolate}
 nav .wrap::before{content:"";box-sizing:border-box;position:absolute;z-index:-1;top:6px;bottom:6px;left:6px;width:calc((100% - 12px - (var(--n,7) - 1)*2px)/var(--n,7));border-radius:19px;
@@ -1066,7 +1074,7 @@ html[data-theme="glass"]::before{background:
     <button id="monthLbl" aria-haspopup="dialog" aria-expanded="false"></button>
     <button class="icon-btn" id="nextM" aria-label="Next month">›</button>
   </div>
-  <div class="hd-ag" id="hdAg" role="toolbar" aria-label="Agent" hidden><button type="button" class="can" id="agCan" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3.5l1.9 5.1 5.1 1.9-5.1 1.9L11 17.5l-1.9-5.1L4 10.5l5.1-1.9z"/><path d="M18.5 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>What I can do</button><button type="button" class="ic" id="agConnect" aria-haspopup="dialog" aria-label="Agent settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button></div>
+  <div class="hd-ag" id="hdAg" role="toolbar" aria-label="Agent" hidden><button type="button" class="can" id="agCan" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dt" d="M11 3.5l1.9 5.1 5.1 1.9-5.1 1.9L11 17.5l-1.9-5.1L4 10.5l5.1-1.9z"/><path class="dt" d="M18.5 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>What I can do</button><button type="button" class="ic" id="agConnect" aria-haspopup="dialog" aria-label="Agent settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle class="dt" cx="15" cy="7" r="2.2"/><circle class="dt" cx="9" cy="17" r="2.2"/></svg></button></div>
   <button class="icon-btn isw" id="themeBtn" aria-label="Theme"></button>
   <button class="btn ghost" id="acct" hidden>Sign in</button>
 </div></header>
@@ -1116,10 +1124,10 @@ function likelySignedIn(){const h=lsGet(LP_IN);if(h!=null)return h==="1";
   try{for(let i=0;i<localStorage.length;i++)if(/^hisab-migrated-/.test(localStorage.key(i)))return true}catch(e){}return false}
 const G_LOGO='<svg class="lp-g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 const LP_ICONS={
-  month:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
-  wallet:'<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="4" y="8" width="16" height="11" rx="2.5"/><path d="M16 13.5h.01"/>',
-  people:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.6a3.2 3.2 0 0 1 0 6.3M18 14.3c1.9.8 3 2.8 3 5.7"/>',
-  cloud:'<path d="M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z"/><path d="M9.5 13.6l2 2 3.5-3.6"/>'};
+  month:'<rect class="dt" x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  wallet:'<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect class="dt" x="4" y="8" width="16" height="11" rx="2.5"/><path d="M16 13.5h.01"/>',
+  people:'<path class="df" d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6z"/><circle class="dt" cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.6a3.2 3.2 0 0 1 0 6.3M18 14.3c1.9.8 3 2.8 3 5.7"/>',
+  cloud:'<path class="dt" d="M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z"/><path d="M9.5 13.6l2 2 3.5-3.6"/>'};
 const LP_ARROW='<svg class="ar" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 // the picture beside the headline: soft waves, four rising bars and an arrow climbing over them
 const LP_ART=`<div class="lp-art" aria-hidden="true"><svg class="lp-waves" viewBox="0 0 400 360" preserveAspectRatio="none">
@@ -1143,7 +1151,7 @@ function landingHtml(){
     ${google("Sign in","sm")}</div>
   <section class="lp-hero">
     <div class="lp-copy">
-      <span class="lp-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="13" width="4.5" height="8" rx="1.2"/><rect x="9.75" y="8" width="4.5" height="13" rx="1.2"/><rect x="16.5" y="3" width="4.5" height="18" rx="1.2"/></svg>Smart money manager</span>
+      <span class="lp-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="dt" x="3" y="13" width="4.5" height="8" rx="1.2"/><rect class="dt" x="9.75" y="8" width="4.5" height="13" rx="1.2"/><rect class="dt" x="16.5" y="3" width="4.5" height="18" rx="1.2"/></svg>Smart money manager</span>
       <h1 id="lpTitle">${words} <em class="w" style="--w:4">finances</em></h1>
       <p class="lp-sub">Track spending, set budgets, keep loans straight and split shared costs. Say it in Bangla or English, and MoTa writes it down.</p>
       <div class="lp-acts">${google("Get started","big")}<button class="btn ghost big" data-lp="local">Try without an account</button></div>
@@ -1338,13 +1346,13 @@ function daysUntil(d){if(!d)return null;return Math.round((new Date(d+"T00:00")-
 
 /* ---------- tabs ---------- */
 const ICONS={
-  home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
-  earning:'<path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>',
-  expense:'<path d="M12 5v14"/><path d="M6 13l6 6 6-6"/>',
-  loan:'<path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/>',
-  project:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>',
-  tasks:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
-  agent:'<path d="M4 5h16v11H9l-5 4z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/>'};
+  home:'<path class="df" d="M5 9.6 12 4.3l7 5.3V20H5z"/><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+  earning:'<circle class="db" cx="12" cy="12" r="9"/><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>',
+  expense:'<circle class="db" cx="12" cy="12" r="9"/><path d="M12 5v14"/><path d="M6 13l6 6 6-6"/>',
+  loan:'<circle class="db" cx="12" cy="12" r="9"/><path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/>',
+  project:'<rect class="dt" x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>',
+  tasks:'<circle class="df" cx="5" cy="6" r="2.8"/><circle class="df" cx="5" cy="12" r="2.8"/><circle class="df" cx="5" cy="18" r="2.8"/><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
+  agent:'<path class="dt" d="M4 5h16v11H9l-5 4z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/>'};
 /* ---------- motion: page slides, sliding tab/segment indicators, sheets slide down ---------- */
 const RM=window.matchMedia?matchMedia("(prefers-reduced-motion: reduce)"):{matches:false};
 const motionOff=()=>RM.matches;
@@ -1708,7 +1716,7 @@ $("#agCan").onclick=()=>agAbilities();$("#agConnect").onclick=()=>agConnect();
 const THEMES={olive:{label:"Olive",meta:"#3B443C",scheme:"dark",bar:"black-translucent"},glass:{label:"Glass",meta:"#E3ECF8",scheme:"light",bar:"default"}};
 const curTheme=()=>document.documentElement.getAttribute("data-theme")==="glass"?"glass":"olive";
 function paintThemeBtn(){const cur=THEMES[curTheme()],next=THEMES[curTheme()==="glass"?"olive":"glass"],b=$("#themeBtn");
-  iconSwap(b,curTheme(),`<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 ${curTheme()==="glass"?0:1} 0 17z" fill="currentColor" stroke="none"/>`);
+  iconSwap(b,curTheme(),`<circle class="dt" cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 ${curTheme()==="glass"?0:1} 0 17z" fill="currentColor" stroke="none"/>`);
   b.setAttribute("aria-label",`Theme: ${cur.label}. Switch to ${next.label}`);b.title=`Switch to ${next.label} theme`}
 function setTheme(t){
   const T=THEMES[t],m=n=>document.querySelector(`meta[name="${n}"]`);
@@ -1754,7 +1762,7 @@ function sparkline(vals,months,label){
     <circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="4" fill="currentColor" class="end" stroke-width="2"/>
     ${pts.map((p,i)=>`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="9" fill="transparent"><title>${esc(name(months[i])+": "+tk(vals[i]))}</title></circle>`).join("")}</svg>`;
 }
-const QA_ICONS={doc:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>'};
+const QA_ICONS={doc:'<rect class="dt" x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>'};
 function vHome(){
   const earn=sum(ofType("earning").filter(inMonth).filter(inMain));
   const micro=sum(ofType("micro").filter(inMonth).filter(inMain)),macro=sum(ofType("macro").filter(inMonth).filter(inMain));
@@ -1932,7 +1940,7 @@ const PJ=window.MoTaProject;
 const calcProject=p=>PJ.calc(p);
 const PJ_ICON={
   add:'<path d="M12 5v14M5 12h14"/>',
-  people:'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.8 14.2c2.3.2 3.9 1.8 4.4 4.8"/>',
+  people:'<path class="df" d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5z"/><circle class="dt" cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.8 14.2c2.3.2 3.9 1.8 4.4 4.8"/>',
   arrow:'<path d="M5 12h13M13 6l6 6-6 6"/>',
   check:'<path d="M5 12.5l4.2 4.2L19 7"/>'};
 const pjIcon=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${PJ_ICON[k]}</svg>`;
@@ -2095,24 +2103,24 @@ function vTasks(){
 /* ---------- accounts: cash, mobile banking, bank, credit cards, savings; transfers and EMIs (maths in lib/accounts.js) ---------- */
 const AC=window.MoTaAccounts;
 const AC_ICON={
-  all:'<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H17v2.5"/><rect x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M15.5 13.5h2"/>',
-  cash:'<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>',
-  mfs:'<rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.5 18.5h3"/><path d="M9.5 9l2.5 2.5L14.5 9"/>',
-  bank:'<path d="M3.5 9.5L12 4.5l8.5 5"/><path d="M6 10.5v6.5M10 10.5v6.5M14 10.5v6.5M18 10.5v6.5"/><path d="M3.5 20h17"/>',
-  card:'<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/>',
-  savings:'<rect x="3.5" y="4" width="17" height="15" rx="2.5"/><circle cx="12" cy="11.5" r="3.2"/><path d="M12 8.3v1M12 13.7v1M15.2 11.5h-1M9.8 11.5h-1M7 19v1.5M17 19v1.5"/>',
-  transfer:'<path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/>',
-  cashout:'<rect x="3" y="8" width="18" height="11" rx="2.2"/><circle cx="12" cy="13.5" r="2.3"/><path d="M12 2.5v3.5M10 4.5l2 1.8 2-1.8"/>',
-  paybill:'<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/><path d="M13.5 15l1.8 1.8 3.2-3.3"/>',
-  emi:'<rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/><path d="M3.5 9.5h17M8 2.5v4M16 2.5v4"/><path d="M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 16.8h2M11 16.8h2"/>',
-  sms:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.3h8M8 12.3h5"/>',
+  all:'<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H17v2.5"/><rect class="dt" x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M15.5 13.5h2"/>',
+  cash:'<rect class="dt" x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>',
+  mfs:'<rect class="dt" x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.5 18.5h3"/><path d="M9.5 9l2.5 2.5L14.5 9"/>',
+  bank:'<path class="df" d="M3.5 9.5 12 4.5l8.5 5z"/><path d="M3.5 9.5L12 4.5l8.5 5"/><path d="M6 10.5v6.5M10 10.5v6.5M14 10.5v6.5M18 10.5v6.5"/><path d="M3.5 20h17"/>',
+  card:'<rect class="dt" x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/>',
+  savings:'<rect class="dt" x="3.5" y="4" width="17" height="15" rx="2.5"/><circle cx="12" cy="11.5" r="3.2"/><path d="M12 8.3v1M12 13.7v1M15.2 11.5h-1M9.8 11.5h-1M7 19v1.5M17 19v1.5"/>',
+  transfer:'<circle class="db" cx="12" cy="12" r="9"/><path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/>',
+  cashout:'<rect class="dt" x="3" y="8" width="18" height="11" rx="2.2"/><circle cx="12" cy="13.5" r="2.3"/><path d="M12 2.5v3.5M10 4.5l2 1.8 2-1.8"/>',
+  paybill:'<rect class="dt" x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/><path d="M13.5 15l1.8 1.8 3.2-3.3"/>',
+  emi:'<rect class="dt" x="3.5" y="4.5" width="17" height="16" rx="2.5"/><path d="M3.5 9.5h17M8 2.5v4M16 2.5v4"/><path d="M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 16.8h2M11 16.8h2"/>',
+  sms:'<path class="dt" d="M4 5h16v11H9l-5 4z"/><path d="M8 9.3h8M8 12.3h5"/>',
   history:QA_ICONS.doc,project:ICONS.project,agent:ICONS.agent,tasks:ICONS.tasks,
-  split:'<path d="M5 4.5h14v15l-2.3-1.5-2.4 1.5-2.3-1.5-2.3 1.5-2.4-1.5L5 19.5z"/><path d="M9 9h6M9 12.5h6"/>',
-  mess:'<path d="M4 13h16a8 8 0 0 1-16 0z"/><path d="M8.5 9.5c0-1.2 1-1.4 1-2.6M12 9.5c0-1.2 1-1.4 1-2.6M15.5 9.5c0-1.2 1-1.4 1-2.6"/>',
-  backup:'<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.5 9.6 4.5 4.5 0 0 0 7 18.5z"/><path d="M12 16v-5.5M9.7 12.6 12 10.3l2.3 2.3"/>',
-  features:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>',
-  theme:'<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/>'};
-ICONS.more='<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>';
+  split:'<path class="dt" d="M5 4.5h14v15l-2.3-1.5-2.4 1.5-2.3-1.5-2.3 1.5-2.4-1.5L5 19.5z"/><path d="M9 9h6M9 12.5h6"/>',
+  mess:'<path class="dt" d="M4 13h16a8 8 0 0 1-16 0z"/><path d="M8.5 9.5c0-1.2 1-1.4 1-2.6M12 9.5c0-1.2 1-1.4 1-2.6M15.5 9.5c0-1.2 1-1.4 1-2.6"/>',
+  backup:'<path class="dt" d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.5 9.6 4.5 4.5 0 0 0 7 18.5z"/><path d="M12 16v-5.5M9.7 12.6 12 10.3l2.3 2.3"/>',
+  features:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle class="dt" cx="15" cy="7" r="2.2"/><circle class="dt" cx="9" cy="17" r="2.2"/>',
+  theme:'<circle class="dt" cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/>'};
+ICONS.more='<rect class="dt" x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect class="dt" x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>';
 const acctIcon=k=>`<span class="ai" aria-hidden="true"><svg viewBox="0 0 24 24">${AC_ICON[k]||AC_ICON.all}</svg></span>`;
 const acctSum=()=>AC.summarize(entries,today());
 const acctName=id=>{const a=entries.find(e=>e.id===id&&e.type==="account");return a?a.name:"a deleted account"};
@@ -2141,7 +2149,7 @@ function moreSections(){
 }
 function openMore(){
   showSheet(`<div class="more-h"><h1>More</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
-    <label class="msearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input type="search" id="mq" placeholder="Search, like bKash or EMI" aria-label="Search in More" autocomplete="off"></label>
+    <label class="msearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="dt" cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input type="search" id="mq" placeholder="Search, like bKash or EMI" aria-label="Search in More" autocomplete="off"></label>
     ${moreSections().map(([h,items])=>`<section class="mgrp"><h2>${h}</h2><div class="mwrap"><div class="mgrid">${items.map(([ic,l,act,kw,,add])=>
       `<button type="button" class="mt${add?" add":""}" data-more="${act}" data-kw="${esc((l+" "+kw).toLowerCase())}"${add?` aria-label="Add ${esc(l)}"`:""}><svg viewBox="0 0 24 24" aria-hidden="true">${AC_ICON[ic]}</svg><span>${l}</span>${act.startsWith("soon:")||ic==="tasks"?`<i class="soon">Soon</i>`:""}</button>`).join("")}</div></div></section>`).join("")}
     <p class="muted mnone" hidden>Nothing matches. Try “bKash”, “card” or “EMI”.</p>`,sh=>{
@@ -2481,10 +2489,10 @@ function openEntry(en){
    "MoTa backups" folder; MoTa can only see files it made there) or shared, and restored later: restore adds and
    updates entries by id and never deletes. */
 const BK=window.MoTaBackup;
-const BK_ICON={csv:'<rect x="3.5" y="4.5" width="17" height="15" rx="2.2"/><path d="M3.5 9.5h17M3.5 14.5h17M10 9.5v10"/>',
-  download:'<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 16.5v2a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-2"/>',
-  share:'<circle cx="17.5" cy="5.5" r="2.5"/><circle cx="6.5" cy="12" r="2.5"/><circle cx="17.5" cy="18.5" r="2.5"/><path d="M8.7 10.8l6.6-4M8.7 13.2l6.6 4"/>',
-  restore:'<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v3.8h3.8"/><path d="M12 8.5V12l2.5 1.8"/>'};
+const BK_ICON={csv:'<rect class="dt" x="3.5" y="4.5" width="17" height="15" rx="2.2"/><path d="M3.5 9.5h17M3.5 14.5h17M10 9.5v10"/>',
+  download:'<path class="df" d="M4.5 16.5h15v2a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 16.5v2a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-2"/>',
+  share:'<circle class="dt" cx="17.5" cy="5.5" r="2.5"/><circle class="dt" cx="6.5" cy="12" r="2.5"/><circle class="dt" cx="17.5" cy="18.5" r="2.5"/><path d="M8.7 10.8l6.6-4M8.7 13.2l6.6 4"/>',
+  restore:'<circle class="df" cx="12" cy="12" r="7.5"/><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v3.8h3.8"/><path d="M12 8.5V12l2.5 1.8"/>'};
 function downloadFile(name,text,type){
   const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement("a");
   a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
@@ -2877,7 +2885,7 @@ function fieldHtml([k,l,type,ph],val){
   const im=type==="amt"||type==="amtexpr"?'inputmode="decimal" autocomplete="off"':'';
   return `<div class="field"><label for="${id}">${l}</label><input id="${id}" name="${k}" type="text" ${im} placeholder="${esc(ph||"")}" value="${esc(val)}">${type==="amtexpr"?`<div class="hint" id="exprTotal">Total ৳0</div>`:type==="amt"?`<div class="hint">You can type a sum like 1500+200</div>`:""}</div>`;
 }
-const TRASH=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>`;
+const TRASH=`<svg viewBox="0 0 24 24" aria-hidden="true"><path class="df" d="M6 7h12l-1 13H7z"/><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>`;
 const delBtnHtml=what=>`<button type="button" class="btn danger" id="delBtn">${TRASH}<span>Delete${what?" "+what:""}</span></button>`;
 // first tap arms the button, the second deletes; returns true when it's armed and should go ahead
 const armed=b=>{if(b.classList.contains("armed"))return true;b.classList.add("armed");b.lastChild.textContent="Tap again to delete";impact(b);return false};
@@ -3423,10 +3431,10 @@ function agEdit(){
 // "What I can do": every ability by group, with examples that go into the message box (the list is in agent/core.js)
 function agAbilities(){
   const AB=window.MoTaAgent.ABILITIES;
-  const ICON={add:'<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>',change:'<path d="M4.5 19.5l1-4.2L15.8 5a2.1 2.1 0 0 1 3 3L8.7 18.3z"/><path d="M13.8 7l3 3"/>',
-    accounts:AC_ICON.all,loans:'<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9.5" r="2.4"/><path d="M15.8 14.3a4.3 4.3 0 0 1 4.7 4.2"/>',
-    projects:AC_ICON.split,budgets:AC_ICON.emi,ask:'<circle cx="12" cy="12" r="8.5"/><path d="M9.7 9.6a2.4 2.4 0 1 1 3.3 2.2c-.6.3-1 .8-1 1.5v.3"/><path d="M12 16.6h.01"/>',
-    plan:'<path d="M4 19.5h16"/><path d="M5.5 15.5l4-4 3 3 5.5-6"/><path d="M14.5 8.5H18V12"/>',files:AC_ICON.history};
+  const ICON={add:'<circle class="dt" cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>',change:'<path class="dt" d="M4.5 19.5l1-4.2L15.8 5a2.1 2.1 0 0 1 3 3L8.7 18.3z"/><path d="M13.8 7l3 3"/>',
+    accounts:AC_ICON.all,loans:'<path class="df" d="M3.5 19a5.5 5.5 0 0 1 11 0z"/><circle class="dt" cx="9" cy="8.5" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9.5" r="2.4"/><path d="M15.8 14.3a4.3 4.3 0 0 1 4.7 4.2"/>',
+    projects:AC_ICON.split,budgets:AC_ICON.emi,ask:'<circle class="dt" cx="12" cy="12" r="8.5"/><path d="M9.7 9.6a2.4 2.4 0 1 1 3.3 2.2c-.6.3-1 .8-1 1.5v.3"/><path d="M12 16.6h.01"/>',
+    plan:'<path class="df" d="M5.5 15.5l4-4 3 3 5.5-6v11h-13z"/><path d="M4 19.5h16"/><path d="M5.5 15.5l4-4 3 3 5.5-6"/><path d="M14.5 8.5H18V12"/>',files:AC_ICON.history};
   const NEEDS={acct:["an account type (Cash, bKash, Bank…)","acct"],emi:["EMI","emi"],mess:["Mess & meals","mess"]};
   const isOff=f=>f==="acct"?!anyAcct():f?!featOn(f):false;
   const item=(it,g,i)=>{const f=it.feat||g.feat,off=isOff(f);
@@ -3435,7 +3443,7 @@ function agAbilities(){
       ${it.ex.length||it.paste?`<div class="qchips">${it.ex.map(x=>`<button type="button" class="chip" data-try="${esc(x)}">${esc(x)}</button>`).join("")}${it.paste?`<button type="button" class="chip" data-paste>Paste an SMS</button>`:""}</div>`:""}</div>`};
   showSheet(`<div class="more-h"><h1>What I can do</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <p class="phelp">Write in Bangla, Banglish or English${getSR()?", or tap the mic and say it":""}. Nothing is saved until you confirm the preview. Tap an example to put it in the message box, change it if you like, then Send.</p>
-    <label class="msearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input type="search" id="abq" placeholder="Search, like loan, budget or PDF" aria-label="Search what the agent can do" autocomplete="off"></label>
+    <label class="msearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="dt" cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input type="search" id="abq" placeholder="Search, like loan, budget or PDF" aria-label="Search what the agent can do" autocomplete="off"></label>
     ${AB.map(g=>`<section class="abg" style="--c:var(--ab-${g.key})"><h2><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[g.key]}</svg></span>${esc(g.group)}</h2>${g.items.map((it,i)=>item(it,g,i)).join("")}</section>`).join("")}
     <p class="muted mnone" hidden>Nothing matches. Just ask in your own words, I'll say if I can't do it.</p>`,sh=>{
     sh.classList.add("more","abil");
@@ -3508,7 +3516,7 @@ const voiceLang=()=>{try{return localStorage.getItem("mota-voice-lang")==="en-US
 function paintMic(){
   const b=$("#agMic"),l=$("#agLang"),inp=$("#agInput"),L=VOICE_LANG[voiceLang()];if(!b)return;
   b.classList.toggle("rec",voice.on);b.setAttribute("aria-pressed",String(voice.on));
-  iconSwap(b,voice.on?"stop":"mic",voice.on?'<rect x="7" y="7" width="10" height="10" rx="2.6" fill="currentColor" stroke="none"/>':'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/>');
+  iconSwap(b,voice.on?"stop":"mic",voice.on?'<rect x="7" y="7" width="10" height="10" rx="2.6" fill="currentColor" stroke="none"/>':'<rect class="dt" x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/>');
   b.setAttribute("aria-label",voice.on?"Stop listening":"Speak a message in "+L[1]);
   l.textContent=L[0];l.setAttribute("aria-label","Voice language: "+L[1]+". Switch");
   if(inp)inp.placeholder=voice.on?L[2]:"aj lunch 250 taka";

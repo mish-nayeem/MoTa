@@ -70,6 +70,8 @@ Two themes; switch with the round half-filled button at the top right (remembere
 - **Olive** (default): dark olive & sage with raised icon buttons, a floating bottom bar and 6-month trend lines on Home
 - **Glass**: white & sky-blue liquid glass on a soft sky-blue background, with frosted cards, a glass bottom bar and sky-blue glass buttons
 
+Icons are duotone in both themes: the outline in the icon's colour with a soft fill of the same colour inside (the open tab's fill is a little stronger). The favourite heart stays an outline until you turn it on.
+
 Fonts: Outfit (Latin), Hind Siliguri (Bangla), Kalam (logo). The History PDF looks the same in either theme.
 
 Back: the phone's Back button (or the back swipe) goes to the page you came from, at the spot you left it. An open form, menu or the Add menu closes first. On Home, the first Back says so and the next one leaves MoTa. A page's own ‹ button works the same way, and reloading stays on the page you were on.
