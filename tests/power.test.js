@@ -191,7 +191,7 @@ test("many at once: yesterday's micro expenses become macro; fees and other days
     {id:"t1_fee",type:"micro",date:y,amount:37,desc:"Transaction fee",expr:"37",accountId:"bk",transferId:"t1"}];
   const db=dbOf(list);
   let r=A.plan(I({action:"bulk_edit",target_type:"expense",expense_kind:"macro"}),ctx(entriesOf(db),["sob micro ke macro koro"]));
-  assert.equal(r.kind,"answer");assert.match(r.text,/won't change or delete everything/,"there must be a filter");
+  assert.equal(r.kind,"answer");assert.match(r.text,/won't change everything/,"a change needs a filter");
   r=A.plan(I({action:"bulk_edit",target_type:"expense",target_date:"yesterday",expense_kind:"macro"}),ctx(entriesOf(db),["gotokal er sob micro ke macro koro"]));
   assert.equal(r.kind,"preview",JSON.stringify(r));
   const d=r.draft,rows=A.describeDraft(d);
@@ -243,9 +243,14 @@ test("many at once: move to an account, copy into a project, delete a period wit
   await commit(r.draft,db);
   assert.ok(!db.docs.has("u1")&&!db.docs.has("u2")&&!db.docs.has("u3")&&db.docs.has("l1"));
 
-  const many=Array.from({length:101},(_,i)=>({id:"x"+i,type:"micro",date:TODAY,amount:10,desc:"Tea",expr:"10"}));
-  r=A.plan(I({action:"bulk_delete",target_type:"expense",period:"today"}),ctx(many,["ajker sob delete"]));
-  assert.equal(r.kind,"answer");assert.match(r.text,/up to 100 at once/);
+  // a delete can be big: 450 in one go is saved in parts of 200; more than 5000 is too many
+  const many=Array.from({length:450},(_,i)=>({id:"x"+i,type:"micro",date:TODAY,amount:10,desc:"Tea",expr:"10"})),mdb=dbOf(many);
+  r=A.plan(I({action:"bulk_delete",target_type:"expense",period:"today"}),ctx(entriesOf(mdb),["ajker sob delete"]));
+  assert.equal(r.kind,"preview");assert.equal(r.draft.count,450);
+  const big=A.draftToOp(r.draft,{uid:"u",opId:"op1",now:1});assert.equal(big.chunk,200);
+  await commit(r.draft,mdb);assert.equal(mdb.docs.size,0);
+  r=A.plan(I({action:"bulk_delete",target_type:"expense",period:"all"}),ctx(Array.from({length:5001},(_,i)=>({id:"y"+i,type:"micro",date:TODAY,amount:10,desc:"Tea",expr:"10"})),["sob khoroch delete"]));
+  assert.equal(r.kind,"answer");assert.match(r.text,/up to 5000 at once/);
 });
 
 test("one entry: a micro expense can become macro (saved again under a new id)",async()=>{
@@ -295,4 +300,57 @@ test("possessive day words count as saying the day (ajker, gotokaler, porshur)",
 test("a budget for all spending can be named in two words (total khoroch, মোট খরচ)",()=>{
   for(const n of["All spending","all","total khoroch","sob khoroch","মোট খরচ","total expenses"])assert.equal(A.budgetName(n),"All spending",n);
   assert.equal(A.budgetName("Foodpanda"),"Foodpanda");assert.equal(A.budgetName("food"),"Food");
+});
+
+test("delete everything, or all of one kind: only when the user says all or picks it; shown first, kept for undo, saved in parts",async()=>{
+  const p={id:"p1",type:"project",name:"Cox trip",date:"2026-12-01",members:[{name:"Nayeem"},{name:"Noman"}],
+    items:[{cat:"Food",label:"Lunch",amount:800,paidBy:"Noman"},{cat:"Transportation",label:"Uber",amount:300,paidBy:"Noman"},{cat:"Food",label:"Dinner",amount:900,paidBy:"Nayeem"}]};
+  const list=[...ACCTS,p,{id:"u1",type:"micro",date:"2026-12-12",amount:300,desc:"Uber",expr:"300",accountId:"bk"},{id:"u2",type:"macro",date:"2026-11-02",amount:8000,desc:"Rent"},
+    {id:"e1",type:"earning",date:"2026-12-01",amount:45000,desc:"Salary"},{id:"l1",type:"loanOut",date:"2026-12-03",amount:2000,party:"Rahim",repayments:[{amount:500,date:"2026-12-10"}]},
+    {id:"l2",type:"loanIn",date:"2026-10-03",amount:1000,party:"Karim"},{id:"b1",type:"budget",name:"Food",amount:3000},
+    {id:"r1",type:"recurring",name:"Wi-Fi",amount:1000,entryType:"macro",day:5,date:"2026-12-05",done:[]},{id:"m1",type:"emi",name:"Phone",amount:2000,months:6,date:"2026-11-01"}];
+  let db=dbOf(list);
+  // a project's costs: some of them, by a word; the others stay in the project
+  let r=A.plan(I({action:"bulk_delete",target_type:"project_cost",project:"cox",target_text:"food",period:"all"}),ctx(entriesOf(db),["Cox trip er sob food cost delete koro"]));
+  assert.equal(r.kind,"preview",JSON.stringify(r));
+  assert.deepEqual(A.describeDraft(r.draft),[["Type","Delete 2 project costs"],["Which","“food”"],["Entries","Cox trip · Lunch · ৳800"],["","Cox trip · Dinner · ৳900"],["Total","৳1,700"]]);
+  assert.deepEqual(r.draft.ops.map(o=>o.idx),[2,0],"the last one first");
+  await commit(r.draft,db);
+  assert.deepEqual(db.docs.get("p1").items.map(i=>i.label),["Uber"]);
+  // all of one kind, said with "sob": loans with their repayments; the rest stays
+  r=A.plan(I({action:"bulk_delete",target_type:"loan",period:"all"}),ctx(entriesOf(db),["sob loan delete koro"]));
+  assert.equal(r.kind,"preview");assert.equal(r.draft.all,true);
+  assert.deepEqual(A.describeDraft(r.draft)[0],["Type","Delete all 2 loans"]);assert.match(r.draft.warnings.join(" "),/1 repayment goes with them\. Undo shows for a few seconds after/);
+  await commit(r.draft,db);assert.ok(!db.docs.has("l1")&&!db.docs.has("l2")&&db.docs.has("u1"));
+  // accounts: what used them stays; budgets, repeats and EMIs have no money total
+  r=A.plan(I({action:"bulk_delete",target_type:"account",period:"all"}),ctx(entriesOf(db),["amar sob account muche dao"]));
+  assert.match(r.draft.warnings.join(" "),/1 entry used them; they stay, without an account\./);assert.ok(!A.describeDraft(r.draft).some(([k])=>k==="Total"));
+  r=A.plan(I({action:"bulk_delete",target_type:"recurring",period:"all"}),ctx(entriesOf(db),["sob repeat bondho kore delete koro"]));
+  assert.deepEqual(A.describeDraft(r.draft)[0],["Type","Delete all 1 monthly repeat"]);
+  // without "all", it asks which: all of them, this month or today
+  r=A.plan(I({action:"bulk_delete",target_type:"expense"}),ctx(entriesOf(db),["khoroch gula delete koro"]));
+  assert.equal(r.kind,"ask");assert.equal(r.field,"scope");assert.deepEqual(r.choices.map(c=>c.label),["All 2 expenses","This month","Today"]);
+  r=A.plan(I({action:"bulk_delete",target_type:"expense"}),ctx(entriesOf(db),["khoroch gula delete koro"],{scope:"this_month"}));
+  assert.equal(r.kind,"preview");assert.equal(r.draft.count,1);assert.equal(r.draft.all,false);
+  // everything: the model's "all", said in Bangla
+  const n=db.docs.size;
+  r=A.plan(I({action:"bulk_delete",target_type:"all",period:"all"}),ctx(entriesOf(db),["যত ডাটা আছে সবগুলো ডিলিট করে দাও"]));
+  assert.equal(r.kind,"preview",JSON.stringify(r));
+  const rows=A.describeDraft(r.draft);
+  assert.deepEqual(rows.slice(0,3),[["Type","Delete everything: "+n+" entries"],["Which","Everything"],["What","Earnings 1 · ৳45,000"]]);
+  for(const w of["Expenses 2 · ৳8,300","Projects and mess months 1","Accounts 2","EMIs 1","Budgets 1","Monthly repeats 1"])assert.ok(rows.some(([,v])=>v===w),w);
+  assert.match(r.draft.warnings.join(" "),/Everything saved in MoTa goes: entries, accounts, projects, EMIs, budgets and repeats\. Your settings on this phone stay\./);
+  assert.equal(r.draft.entries.length,n,"kept for undo");assert.equal(A.doneText(r.draft),"Deleted ✓ everything: "+n+" entries.");
+  // asked as one delete, or without "all": the same, after a question
+  assert.equal(A.plan(I({action:"delete_entry",target_type:"all"}),ctx(entriesOf(db),["sob data delete koro"])).kind,"preview");
+  r=A.plan(I({action:"bulk_delete",target_type:"all"}),ctx(entriesOf(db),["data delete koro"]));
+  assert.equal(r.kind,"ask");assert.equal(r.choices[0].label,"Everything ("+n+" entries)");assert.equal(r.choices[0].value,"all");
+  r=A.plan(I({action:"bulk_delete",target_type:"all"}),ctx(entriesOf(db),["data delete koro"],{scope:"all"}));
+  assert.equal(r.kind,"preview");
+  await commit(r.draft,db);assert.equal(db.docs.size,0,"all gone");
+  // a kind isn't named: Everything is one of the choices; nothing saved: nothing to ask
+  r=A.plan(I({action:"bulk_delete"}),ctx(list,["delete koro"]));assert.equal(r.choices.at(-1).label,"Everything");
+  assert.match(A.plan(I({action:"bulk_delete",target_type:"all"}),ctx([],["data delete koro"])).text,/nothing saved yet/);
+  // one entry can't be "all": it asks which kind
+  assert.equal(A.plan(I({action:"edit_entry",target_type:"all",amount:5}),ctx(list,["sob 5 taka koro"])).field,"target_type");
 });

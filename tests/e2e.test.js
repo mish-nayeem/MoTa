@@ -1540,6 +1540,48 @@ test("every card opens out of what was tapped, like the floating Add: Add cost u
   assert.ok((await opensFrom("#agCan")).dy<0);assert.ok((await opensFrom("#agConnect")).dy<0);
   await opensFrom("nav button[data-tab=more]");
 });
+test("agent: delete all of one kind or everything, after a question when \"all\" wasn't said; two taps, a backup first, and Undo brings it all back",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  const all=()=>firestoreDocs(uid);
+  const until=async(fn,what)=>{for(let i=0;i<80;i++){const d=await all();if(fn(d))return d;await page.waitForTimeout(100)}assert.fail("timed out waiting for "+what)};
+  const say=async t=>{const n=await page.locator(".msg.agent:not(.typing)").count();await page.fill("#agInput",t);await page.click("#agSendBtn");
+    await page.waitForFunction(n=>document.querySelectorAll(".msg.agent:not(.typing)").length>n&&!document.querySelector(".msg.typing"),n)};
+  const agentSaid=t=>page.waitForFunction(t=>[...document.querySelectorAll(".msg.agent")].some(m=>m.textContent.includes(t)),t);
+  const str=f=>f&&f.stringValue,flat=s=>s.replace(/\s+/g," ").trim();
+  const costs=d=>(d.find(x=>str(x.f.type)==="project"&&str(x.f.name)==="Lunch club")?.f.items?.arrayValue?.values||[]).length;
+  Object.assign(SCRIPT,{
+    "Lunch club er sob cost delete koro":blank({action:"bulk_delete",target_type:"project_cost",project:"Lunch club",period:"all"}),
+    "data gula delete koro":blank({action:"bulk_delete",target_type:"all"}),
+    "যত ডাটা আছে সবগুলো ডিলিট করে দাও":blank({action:"bulk_delete",target_type:"all",period:"all"})});
+  await page.click("nav button[data-tab=agent]");
+  const n0=(await all()).length;assert.ok(n0>0);
+  // all of a project's costs: the first tap asks for a second
+  await say("Lunch club er sob cost delete koro");
+  assert.match(flat(await page.locator(".preview").innerText()),/Type Delete all 2 project costs Which All of them/);
+  await page.click("#agOk");assert.equal(flat(await page.textContent("#agOk")),"Tap again to delete");
+  assert.equal(costs(await all()),2,"nothing is deleted on the first tap");
+  await page.click("#agOk");await until(d=>costs(d)===0,"the costs gone");
+  await page.click(".toast button:has-text('Undo')");await until(d=>costs(d)===2,"the costs back");
+  // everything, without saying "all": it asks first, and offers a backup
+  await say("data gula delete koro");
+  assert.match(await lastAgentMsg(),/^Delete everything in MoTa\?/);
+  await page.click(".chip[data-choice='all']");await page.waitForSelector(".preview");
+  const prev=flat(await page.locator(".preview").innerText());
+  assert.match(prev,new RegExp("Type Delete everything: "+n0+" "+(n0===1?"entry":"entries")+" Which Everything What "));
+  assert.match(prev,/Everything saved in MoTa goes/);
+  const[dl]=await Promise.all([page.waitForEvent("download"),page.click("#agBackup")]);
+  assert.match(dl.suggestedFilename(),/\.json$/);
+  if(process.env.MOTA_SHOTS){await page.locator(".preview").scrollIntoViewIfNeeded();await page.click("#agOk");await page.waitForTimeout(500);
+    await page.screenshot({path:path.join(process.env.MOTA_SHOTS,"delete-all.png")})}
+  await page.click("#agNo");
+  // said with সব: straight to the preview; two taps; all of it goes; Undo puts it all back
+  await say("যত ডাটা আছে সবগুলো ডিলিট করে দাও");
+  await page.click("#agOk");await page.click("#agOk");
+  await until(d=>d.length===0,"everything deleted");
+  await agentSaid("Deleted ✓ everything: "+n0+" "+(n0===1?"entry":"entries")+".");
+  await page.click(".toast button:has-text('Undo')");
+  await until(d=>d.length===n0,"everything back");
+});
 test("back: goes to the page you came from at the same spot; closes a sheet first; the page's own ‹ button doesn't grow the history; on Home it asks once",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:700}}),p=await ctx.newPage();
   p.on("pageerror",e=>{throw e});

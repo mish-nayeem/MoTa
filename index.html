@@ -299,7 +299,8 @@ input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px}
 .listhint{display:flex;align-items:center;gap:6px;margin:-4px 2px 0;font-size:12.5px;color:var(--muted)}
 .listhint::before{content:"";width:13px;height:13px;flex:none;background:currentColor;-webkit-mask:var(--pen) center/contain no-repeat;mask:var(--pen) center/contain no-repeat}
 .btn.danger{display:inline-flex;align-items:center;gap:6px}
-.btn.danger svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn.danger svg,#agBackup svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#agBackup{align-self:flex-start;display:inline-flex;align-items:center;gap:7px}
 .toast.act{display:flex;align-items:center;gap:12px;padding:6px 6px 6px 18px}
 .toast button{font:inherit;font-size:13.5px;font-weight:700;color:inherit;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);border-radius:99px;padding:6px 14px;cursor:pointer}
 .reps{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;overflow:hidden}
@@ -1322,7 +1323,7 @@ function toast(msg,act){
   if(act&&act.ok)t.insertAdjacentHTML("beforeend",OKC);
   const m=document.createElement("span");m.textContent=msg;t.appendChild(m);if(act&&act.err)setTimeout(()=>glitch(m),180);
   if(btn){const b=document.createElement("button");b.type="button";b.textContent=act.label;b.onclick=()=>{t.remove();act.run()};t.appendChild(b)}
-  document.body.appendChild(t);setTimeout(()=>t.remove(),btn?6000:3200);
+  document.body.appendChild(t);setTimeout(()=>t.remove(),act&&act.ms||(btn?6000:3200));
 }
 
 /* ---------- helpers ---------- */
@@ -3333,6 +3334,7 @@ function agChoose(value,label){
   else if(f==="account")T.accountId=value;
   else if(f==="to_account")T.toAccountId=value;
   else if(f==="target")T.targetKey=value;
+  else if(f==="scope")T.scope=value;   // delete all of them, or a period
   else if(f==="fee")T.feeP=num;
   else if(f==="balance")T.balanceP=num;
   else if(f==="months")T.months=num;
@@ -3347,6 +3349,8 @@ async function agConfirm(){
   const p=ag.pending;if(!p||p.stage!=="preview"||ag.busy)return;
   const errs=A.validateDraft(p.draft,{entries});
   if(errs.length){agSay(errs.join(" "),{err:true});return renderAgent()}
+  // all of a kind, or everything: the first tap asks to tap again
+  if(p.draft.type==="bulk"&&p.draft.all&&!p.armed){p.armed=true;agSave();renderAgent();impact($("#agOk"));return}
   const op=A.draftToOp(p.draft,{uid:store.uid,opId:p.opId,now:Date.now()});
   p.stage="saving";agSave();ag.busy=true;renderAgent(); // operation id is stored before the write, so a retry can't save twice
   try{
@@ -3370,8 +3374,8 @@ async function agConfirm(){
 // a delete from the chat can be undone like one from a list: the entries come back as they were
 function agUndoToast(d){
   const strip=x=>{const c=Object.assign({},x);delete c.id;return c};
-  toast(A.doneText(d).replace(" ✓",""),{label:"Undo",run:async()=>{
-    if(d.type==="bulk"){if(await safe(()=>store.putMany([...d.entries,...(d.also||[])])))toast("Restored "+d.count+" "+(d.count===1?"entry":"entries"));return}
+  toast(A.doneText(d).replace(" ✓",""),{label:"Undo",ms:d.type==="bulk"&&d.all?12000:0,run:async()=>{
+    if(d.type==="bulk"){if(await safe(()=>store.putMany([...d.entries,...(d.also||[])])))toast(d.targetType==="project_cost"?"Restored "+d.count+" "+(d.count===1?"cost":"costs"):"Restored "+d.count+" "+(d.count===1?"entry":"entries"));return}
     if(d.idx!=null){
       const cur=entries.find(x=>x.id===d.targetId);if(!cur)return toast("That project was deleted");
       const back=(cur.items||[]).slice();back.splice(Math.min(d.idx,back.length),0,d.entry);
@@ -3603,7 +3607,7 @@ function renderAgent(){
     $("#agMsgs").addEventListener("click",e=>{
       const b=e.target.closest("button");if(!b)return;
       if(b.dataset.choice!=null)agChoose(b.dataset.choice,b.textContent);
-      else if(b.id==="agOk")agConfirm();else if(b.id==="agEditBtn")agEdit();else if(b.id==="agNo")agCancel();
+      else if(b.id==="agOk")agConfirm();else if(b.id==="agBackup"){const name=backupName();downloadFile(name,backupJson(),"application/json");toast("Downloaded "+name,{ok:true})}else if(b.id==="agEditBtn")agEdit();else if(b.id==="agNo")agCancel();
       else if(b.id==="agRetry")agSend(ag.retry,true);else if(b.dataset.example)agSend(b.dataset.example);
       else if(b.dataset.copy!=null)agCopy(ag.msgs[+b.dataset.copy]);
       else if(b.dataset.share!=null){const m=ag.msgs[+b.dataset.share];if(m&&m.copy)navigator.share({text:m.copy}).catch(e=>{if(!(e&&e.name==="AbortError"))agCopy(m)})}
@@ -3626,7 +3630,8 @@ function renderAgent(){
     const d=p.draft,del=agIsDelete(d),editable=AG_EDITABLE.includes(d.type);
     html+=`<div class="preview${del?" del":""}"><h2>${del?"Delete — not deleted yet":"Preview — not saved yet"}</h2><table>${A.describeDraft(d).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="${k==="Amount"?"num":""}">${esc(v)}</td></tr>`).join("")}</table>
       ${(d.warnings||[]).map(w=>`<div class="note">${esc(w)}</div>`).join("")}
-      <div class="row spread"><button class="btn ${del?"ghost":"danger"}" id="agNo" ${ag.busy?"disabled":""}>Cancel</button><div class="row">${editable?`<button class="btn ghost" id="agEditBtn" ${ag.busy?"disabled":""}>Edit</button>`:""}<button class="btn${del?" danger":""}" id="agOk" data-swap="agOk" ${ag.busy?"disabled":""}>${p.stage==="saving"?`<span class="shim">${del?"Deleting…":"Saving…"}</span>`:(del?"Delete":"Confirm & save")}</button></div></div></div>`;
+      ${d.type==="bulk"&&d.all&&p.stage==="preview"?`<button class="btn ghost sm" id="agBackup"><svg viewBox="0 0 24 24" aria-hidden="true">${BK_ICON.download}</svg><span>Download a backup first</span></button>`:""}
+      <div class="row spread"><button class="btn ${del?"ghost":"danger"}" id="agNo" ${ag.busy?"disabled":""}>Cancel</button><div class="row">${editable?`<button class="btn ghost" id="agEditBtn" ${ag.busy?"disabled":""}>Edit</button>`:""}<button class="btn${del?" danger":""}" id="agOk" data-swap="agOk" ${ag.busy?"disabled":""}>${p.stage==="saving"?`<span class="shim">${del?"Deleting…":"Saving…"}</span>`:p.armed?"Tap again to delete":(del?"Delete":"Confirm & save")}</button></div></div></div>`;
   }
   if(ag.busy&&!(p&&p.stage==="saving"))html+=`<div class="msg agent typing"><span class="shim">Thinking…</span></div>`;
   if(ag.retry&&!ag.busy)html+=`<div class="chips"><button class="chip" id="agRetry">Retry</button></div>`;
