@@ -210,6 +210,10 @@ The agent can add, change and delete everything in MoTa. Every change shows a pr
 | "ei vabe khoroch korle mash sheshe koto thakbe?" | Where the month is heading: earned and spent so far, the daily pace of micro spending (last month's in the first week), monthly repeats still to come, what's left at the end, and the most you can spend a day without going below zero |
 | "Rahim er sathe amar sob hisab" | Everything with one person: loans both ways (what's left, overdue days), money they paid you, expenses that name them, their share in projects and the mess, and who owes whom in all. An exact name wins over a longer one ("Rahim" leaves out "Rahim Uddin") |
 | "bKash er page khulo", "last month er macro khoroch dekhao", "3 mash er history" | Opens that page (Home, Earning, Expense, Loan, Projects, Mess, Accounts or History), an account, a project or the mess, for a month or a period. Back comes back to the chat |
+| "Food e protimash koto khoroch hoy?", "6 mash er income", "Netflix e mash e koto jay?" | Month by month for the last 6 months (or 3, or this year): one kind of spending, a word, earnings, or earned, spent and left. With the average of the full months, the highest and lowest, and this month so far against the average |
+| "ei bochor kar kach theke beshi income holo?" | Where the money came from in a period, by the person or company (or the description when no one is named), with each one's share |
+| "kono entry ki duibar likhe felsi?" | Lists entries that may have been written twice: same kind, date and amount, with matching or empty descriptions. Nothing is changed; it says how to delete one |
+| "proti mash e ki ki subscription e taka jay?", "aj ar koto khoroch korte pari?" | Finds spending that comes back every month (in 3 or more of the last 6 full months, once or twice a month, at about the same amount) and says how to set it as a monthly repeat. The second one is the month forecast with the daily limit |
 | "cancel", "thak" | Drops the current draft |
 
 To find an entry to change or delete, say what it was (a word from it, a name), its date or its amount. If several fit, it lists the newest six to pick from. To change or delete many at once, say which ones (a period, a date, an amount or a word); "delete everything" with nothing to narrow it down is refused.
@@ -310,7 +314,7 @@ Every entry the agent makes (and each project cost or payment it adds) also stor
 
 ```bash
 npm install
-npm test                 # 126 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages
+npm test                 # 128 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages, month-by-month trends, income sources, entries written twice, monthly regulars
 npm run test:firebase    # 40 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 
