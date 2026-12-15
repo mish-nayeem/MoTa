@@ -219,6 +219,10 @@ The agent can add, change and delete everything in MoTa. Every change shows a pr
 | "ekhon je ta save korla seta bhul, muche dao", "last ta delete koro" | Takes back the last thing the agent saved: shows it (all of it, when several were saved at once) as a delete preview with when it was saved. After Confirm, *Undo* brings it back |
 | "ei mashe kon account theke koto khoroch holo?" | Money in and out of each account in a period: earned, spent, transfers and loans, plus what wasn't linked to an account |
 | "Rahim ke taka ferot chawar ekta message likhe dao" | Writes a polite message asking for an open loan back, with what's left and the return date. *Copy* and *Share* buttons sit under it; nothing is sent by itself |
+| "ei mash er report dao", "last month kemon gelo?" | A month in one look: earned, spent and what you kept, spending against last month (the same days, part way through a month), the top kinds, the biggest cost, kinds higher than usual, days with no spending, budgets and loans |
+| "5000 takar jacket kinle ki hobe?", "30000 er phone kinte pari?" | Whether you can afford it now: how this month ends after it, the money in your accounts (cards not counted), what's due in the next 30 days (card bills, loans to return, monthly repeats) and the budget it counts in. Nothing is saved |
+| "last kobe bazar korsilam?", "Rahim ke last kobe taka dilam?" | The last time, the times before, how many in 90 days and, when it comes regularly, about when the next one is |
+| "gotokal er lunch ta aj abar add koro", "same ta abar dao", "last bazar er moto aj o bazar 1500" | Adds an earlier expense or earning again as a new entry (today unless you say a day), with the same account and kind. A new amount you say is used. If different entries match, it asks which |
 | "cancel", "thak" | Drops the current draft |
 
 **Typing:** Enter starts a new line, so you can write one thing per line. Nothing is sent until you tap **Send** (on a keyboard, Ctrl + Enter or ⌘ + Enter also sends). If a single entry would leave out an amount you wrote ("bhat 120, rickshaw 40" saved as only Bhat), the preview says "You also wrote Rickshaw ৳40, which isn't in this preview", so nothing is lost silently.
@@ -321,7 +325,7 @@ Every entry the agent makes (and each project cost or payment it adds) also stor
 
 ```bash
 npm install
-npm test                 # 136 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages, month-by-month trends, income sources, entries written twice, monthly regulars, split bills, taking back the last save, money by account, loan reminder messages, several people's loans in one message, amounts left out of a preview
+npm test                 # 141 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages, month-by-month trends, income sources, entries written twice, monthly regulars, split bills, taking back the last save, money by account, loan reminder messages, several people's loans in one message, amounts left out of a preview, month reports, can I afford it, the last time, adding an entry again
 npm run test:firebase    # 40 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 

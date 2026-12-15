@@ -67,14 +67,14 @@ function resolveDate(tok,texts,today){
 /* ---------- intent schema (AI-003) ---------- */
 const ACTIONS=["add_earning","add_expense","add_loan_given","add_loan_taken","loan_repayment","add_project_cost","add_project_income",
   "add_transfer","add_account","set_balance","add_emi","add_project","add_meals","add_payment","mess_next_month","edit_entry","delete_entry",
-  "add_many","set_budget","add_recurring","bulk_edit","bulk_delete","set_account_total","open_page","split_expense","undo_last",
+  "add_many","set_budget","add_recurring","bulk_edit","bulk_delete","set_account_total","open_page","split_expense","undo_last","repeat_entry",
   "query","cancel","help","unsupported"];
 const MORE_ACTIONS=["add_transfer","add_account","set_balance","add_emi","add_project","add_meals","add_payment","mess_next_month","edit_entry","delete_entry",
   "set_budget","add_recurring","bulk_edit","bulk_delete"];
 const PERIODS=["today","yesterday","this_week","last_week","this_month","last_month","last_3_months","last_6_months","this_year","all","custom"];
 const UNSUPPORTED=["task","receivable","bulk","other"];
 const QUERY_KINDS=["summary","money_left","loans","project_profit","balances","emis","project_status","list","top_spending","compare","budget","upcoming","savings_plan",
-  "how_counted","forecast","person","trend","income_sources","duplicates","regulars","by_account","reminder_text"];
+  "how_counted","forecast","person","trend","income_sources","duplicates","regulars","by_account","reminder_text","month_report","can_afford","last_time"];
 // pages the agent can open ("expense page khulo", "bKash er page dekhao")
 const PAGES=["home","earning","expense","loan","project","mess","accounts","history"];
 const TARGET_KINDS=["earning","expense","loan","project_cost","transfer","emi","account","project","budget","recurring"];
@@ -267,6 +267,8 @@ const HELP_TEXT=["I can add, change and delete anything in MoTa. I always show a
   "• Month by month: \"Food e protimash koto jay?\", \"6 mash er income\". Where money comes from: \"kar kach theke beshi income?\"",
   "• Checks: \"kono entry ki duibar likhsi?\", \"proti mash e ki ki khoroch hoy?\" (to set them as monthly repeats), \"kon account theke koto gelo?\"",
   "• Share a bill: \"Rahim ar ami lunch 600, ami dilam\". Take back the last save: \"last ta delete koro\". Ask for a loan back: \"Rahim ke taka chawar message likhe dao\"",
+  "• Month report: \"ei mash er report dao\", \"last month kemon gelo?\". Before buying: \"5000 takar jacket kinle ki hobe?\"",
+  "• When last: \"last kobe bazar korsilam?\". The same again: \"gotokal er lunch ta aj abar add koro\"",
   "• Questions: \"ei mashe koto khoroch?\", \"kothay beshi khoroch holo?\", \"last month er sathe compare koro\", \"Foodpanda te 3 mash e koto gese?\", \"bKash e koto ache?\", \"ke koto pabe?\", \"samne ki ki dite hobe?\""].join("\n");
 
 // which account money came into or went out of: the one the user named, or the one they picked
@@ -331,6 +333,7 @@ function planOne(intent,ctx){
   if(MORE_ACTIONS.includes(a)){const r=planMore(a,intent,ctx,base);if(r)return r}
   if(a==="undo_last")return planUndoLast(intent,ctx,base);
   if(a==="split_expense")return planSplit(intent,ctx,base);
+  if(a==="repeat_entry")return planRepeat(intent,ctx,base);
 
   if(a==="add_earning"||a==="add_project_income"){
     let project=null;
@@ -1808,7 +1811,8 @@ function howCounted(q,ctx){
   return{text:L.join("\n"),basis:"The rules MoTa uses for the totals on Home, with this month's entries by date."+apartNote(ctx)};
 }
 /* ---------- where this month is heading: today's pace plus the repeats still to come ---------- */
-function forecast(q,ctx){
+// this month's numbers so far and at its end, from today's pace and the repeats still to come (Home's accounts kept apart are left out)
+function monthAhead(ctx){
   const{today}=ctx,entries=mainOnly(ctx.entries,ctx),ap=apartOf(ctx),m=today.slice(0,7),D=monthDays(m),d=+today.slice(8,10),rest=D-d;
   const t=monthTotals(entries,m),micro=entries.filter(e=>e.type==="micro"&&(e.date||"").slice(0,7)===m&&e.date<=today);
   // small daily costs set the pace; in the first week last month's pace is steadier
@@ -1819,8 +1823,12 @@ function forecast(q,ctx){
   const reps=ctx.entries.filter(r=>r.type==="recurring"&&!(r.accountId&&ap.has(r.accountId))).map(r=>({r,date:dueIn(m,+r.day),p:entryPoisha(r)}))
     .filter(x=>x.date>=(x.r.date||"")&&!(x.r.done||[]).includes(m)&&!ctx.entries.some(e=>e.id===occId(x.r,m))).sort((a,b)=>a.date.localeCompare(b.date));
   const repOut=reps.filter(x=>x.r.entryType!=="earning").reduce((s,x)=>s+x.p,0),repIn=reps.filter(x=>x.r.entryType==="earning").reduce((s,x)=>s+x.p,0);
-  if(!t.earnP&&!t.spentP&&!reps.length&&!pace)return{text:"I need some of "+monthName(m)+"'s earnings and expenses to see where the month is heading. Add them and ask again."};
   const more=pace*rest,spendEnd=t.spentP+more+repOut,earnEnd=t.earnP+repIn,leftEnd=earnEnd-spendEnd;
+  return{m,D,d,rest,t,pace,from,reps,repOut,repIn,more,spendEnd,earnEnd,leftEnd,empty:!t.earnP&&!t.spentP&&!reps.length&&!pace};
+}
+function forecast(q,ctx){
+  const{today}=ctx,{m,D,d,rest,t,pace,from,reps,repOut,more,spendEnd,earnEnd,leftEnd,empty}=monthAhead(ctx);
+  if(empty)return{text:"I need some of "+monthName(m)+"'s earnings and expenses to see where the month is heading. Add them and ask again."};
   const L=[monthName(m)+(rest?", "+rest+" day"+(rest===1?"":"s")+" to go:":", last day:"),
     "So far: earned "+fmtTk(t.earnP)+", spent "+fmtTk(t.spentP)+" (micro "+fmtTk(t.microP)+", macro "+fmtTk(t.macroP)+"), left "+sign(t.leftP)+"."];
   if(rest&&pace)L.push("Daily spending: about "+fmtTk(pace)+" a day"+(from?" (from "+from+")":"")+", so about "+fmtTk(more)+" more by the "+ordinal(D)+".");
@@ -2072,6 +2080,142 @@ function reminderText(q,ctx){
   return{text:"Here's a message for "+who+" ("+fmtTk(left)+" still owed to you). Copy it or share it:\n\n"+msg,copy:msg,
     basis:"Written on your phone from your open loans to "+who+": what's left after repayments"+(due?" and the return date":"")+". Nothing is sent by itself."};
 }
+/* ---------- a month in one look: earned, spent, kept, where it went, what was higher than usual ---------- */
+function monthReport(q,ctx){
+  const{today}=ctx,entries=ctx.entries,cur=today.slice(0,7);
+  const m=q.period==="last_month"?shiftMonth(cur,-1):q.period==="custom"&&q.period_from&&ISO_RE.test(q.period_from)?q.period_from.slice(0,7):cur;
+  if(m>cur)return{text:monthName(m)+" hasn't started yet."};
+  const partial=m===cur,D=monthDays(m),d=partial?+today.slice(8,10):D,from=m+"-01",to=partial?today:m+"-"+pad2(D);
+  const t=monthTotals(entries,m),spend=spendIn(entries,from,to);
+  if(!t.earnP&&!t.spentP&&!entries.some(e=>(e.type==="loanIn"||e.type==="loanOut")&&(e.date||"").slice(0,7)===m))
+    return{text:"There's nothing in "+monthName(m)+" yet: no earnings or expenses."};
+  const L=[monthName(m)+(partial?", so far ("+d+" of "+D+" days):":":")];
+  L.push("Earned "+fmtTk(t.earnP)+" · Spent "+fmtTk(t.spentP)+" (micro "+fmtTk(t.microP)+", macro "+fmtTk(t.macroP)+") · Left "+sign(t.leftP));
+  if(t.earnP)L.push(t.leftP>=0?"You kept "+pctOf(t.leftP,t.earnP)+"% of what you earned.":"You spent "+fmtTk(-t.leftP)+" more than you earned.");
+  // last month, the same number of days when this month isn't over
+  const pm=shiftMonth(m,-1),pTo=pm+"-"+pad2(Math.min(d,monthDays(pm))),pSpent=sumPoisha(spendIn(entries,pm+"-01",partial?pTo:pm+"-"+pad2(monthDays(pm))));
+  if(pSpent)L.push("Spending vs "+MONTH_NAMES[+pm.slice(5)-1]+(partial?" (first "+d+" days)":"")+": "+change(t.spentP,pSpent)+" ("+fmtTk(pSpent)+").");
+  if(spend.length){
+    const cats=Object.entries(byCat(spend)).sort((a,b)=>b[1]-a[1]);
+    L.push("Where it went: "+cats.slice(0,3).map(([c,p])=>c+" "+fmtTk(p)+" ("+pctOf(p,t.spentP)+"%)").join(", ")+".");
+    const big=spend.slice().sort((a,b)=>entryPoisha(b)-entryPoisha(a))[0];
+    L.push("Biggest: "+candLabel({e:big},entries,today)+".");
+    // a kind well above its average in the months before that have spending; part way through a month only daily (micro)
+    // costs are compared, for the same share of the month, since rent and bills come once
+    const only=x=>partial?x.filter(e=>e.type==="micro"):x,now=byCat(only(spend));
+    const pc=[1,2,3].map(k=>shiftMonth(m,-k)).map(x=>byCat(only(spendIn(entries,x+"-01",x+"-"+pad2(monthDays(x)))))).filter(x=>Object.keys(x).length);
+    if(pc.length>=2){
+      const high=Object.entries(now).sort((a,b)=>b[1]-a[1]).filter(([c])=>pc.filter(x=>x[c]).length>=2)
+        .map(([c,p])=>({c,p,avg:Math.round(pc.reduce((s,x)=>s+(x[c]||0),0)/pc.length*(d/D)/10000)*10000}))   // to the nearest ৳100
+        .filter(x=>x.p>=x.avg*1.5&&x.p-x.avg>=50000).slice(0,3);
+      if(high.length)L.push("Higher than usual: "+high.map(x=>x.c+" "+fmtTk(x.p)+" (usually about "+fmtTk(x.avg)+(partial?" by now":"")+")").join(", ")+".");
+    }
+  }
+  const days=new Set(spend.map(e=>e.date)),none=d-[...days].filter(x=>x>=from&&x<=to).length;
+  if(spend.length&&none>0)L.push("Days with no spending: "+none+" of "+d+".");
+  const bs=entries.filter(e=>e.type==="budget");
+  if(bs.length){
+    const row=b=>{const sp=sumPoisha(entries.filter(e=>(e.date||"").slice(0,7)===m&&budgetHits(b.name,e))),lim=entryPoisha(b);
+      return b.name+" "+(sp>lim?"over by "+fmtTk(sp-lim):fmtTk(sp)+" of "+fmtTk(lim))};
+    L.push("Budgets: "+bs.slice(0,5).map(row).join(", ")+".");
+  }
+  const lo=entries.filter(e=>(e.type==="loanIn"||e.type==="loanOut")&&(e.date||"").slice(0,7)===m);
+  const rep=entries.filter(e=>e.type==="loanIn"||e.type==="loanOut").flatMap(l=>(l.repayments||[]).filter(r=>(r.date||"").slice(0,7)===m).map(r=>({l,p:entryPoisha(r)})));
+  const lent=sumPoisha(lo.filter(e=>e.type==="loanOut")),borrowed=sumPoisha(lo.filter(e=>e.type==="loanIn"));
+  const back=rep.filter(x=>x.l.type==="loanOut").reduce((s,x)=>s+x.p,0),paid=rep.filter(x=>x.l.type==="loanIn").reduce((s,x)=>s+x.p,0);
+  const ln=[lent&&"lent "+fmtTk(lent),borrowed&&"borrowed "+fmtTk(borrowed),back&&"got back "+fmtTk(back),paid&&"paid back "+fmtTk(paid)].filter(Boolean);
+  if(ln.length)L.push("Loans: "+ln.join(", ")+" (not counted in Spent or Earned).");
+  if(partial)L.push("For where the month is heading, ask \"mash sheshe koto thakbe?\".");
+  return{text:L.join("\n"),basis:"Your earnings and micro and macro expenses dated in "+monthName(m)+(partial?" up to today":"")+". \"Usually\" is the average of the months before (up to 3) that have spending"+(partial?", daily spending only, for the same share of the month":"")+". Kinds come from the words in each description."};
+}
+/* ---------- "can I buy it?": this month after it, the money in your accounts, and what's due soon ---------- */
+function canAfford(q,ctx){
+  const{entries,today}=ctx,texts=ctx.texts||[],p=q.amount!=null?toPoisha(q.amount):NaN;
+  if(!(p>0&&p<MAX_POISHA&&amountMentioned(p,texts)))return{text:"How much is it? Say it like \"5000 takar jacket kinle ki hobe?\"."};
+  const what=String(q.description||"").trim(),F=monthAhead(ctx),L=[(what?what[0].toUpperCase()+what.slice(1)+" for ":"Spending ")+fmtTk(p)+" now:"];
+  const after=F.leftEnd-p,mon=MONTH_NAMES[+F.m.slice(5)-1];
+  if(!F.empty)L.push("• This month: about "+sign(F.leftEnd)+" left by the end of "+mon+" at your pace; after this, about "+sign(after)+".");
+  // money you have now (cards aren't money you have) and what you must pay in the next 30 days
+  const rows=entries.filter(e=>e.type==="account").map(a=>acctRowOf(entries,a.id,today)).filter(r=>r&&r.kind!=="card");
+  const cash=rows.length?rows.reduce((s,r)=>s+Math.max(0,r.balP),0):null;
+  const dues=upcomingList(entries,today,30).filter(x=>x.kind==="card"||x.kind==="loan"&&/^You return/.test(x.label)||x.kind==="recurring"&&x.entryType!=="earning");
+  const dueP=dues.reduce((s,x)=>s+x.amountP,0);
+  if(cash!==null)L.push("• Your accounts: "+fmtTk(cash)+" now (cards not counted); after paying, "+sign(cash-p)+".");
+  if(dues.length)L.push("• Due in the next 30 days: "+fmtTk(dueP)+" ("+dues.slice(0,4).map(x=>x.label+" "+fmtTk(x.amountP)+" on "+shortDay(x.date)).join(", ")+(dues.length>4?", …":"")+").");
+  // the budget it would count in
+  const cat=knownCat(q.category),pseudo={type:"micro",desc:what,cat:cat||undefined,amount:p/100};
+  const b=entries.filter(e=>e.type==="budget").find(x=>budgetHits(x.name,pseudo));
+  let over="";
+  if(b){const s=budgetStatus(b,mainOnly(entries,ctx),today),left=s.leftP-p;
+    L.push("• "+b.name+" budget: "+fmtTk(Math.max(0,s.leftP))+" left this month; "+(left>=0?"after this, "+fmtTk(left)+".":"this goes over it by "+fmtTk(-left)+"."));
+    if(left<0)over=" It goes over your "+b.name+" budget by "+fmtTk(-left)+"."}
+  let v;
+  if(cash!==null&&cash<p)v="Not right now: your accounts have "+fmtTk(cash)+", less than "+fmtTk(p)+".";
+  else if(cash!==null&&cash-p-dueP<0)v="You can pay for it now, but then you'd be "+fmtTk(-(cash-p-dueP))+" short for what's due in the next 30 days.";
+  else if(!F.empty&&after<0)v=cash!==null?"You can pay for it from what you have, but "+mon+" would end about "+fmtTk(-after)+" below zero.":"It would put "+mon+" about "+fmtTk(-after)+" below zero.";
+  else if(cash===null&&F.empty)v="I can't tell yet: add your accounts or this month's earnings and expenses, and ask again.";
+  else v="Yes, you can afford it."+(cash!==null?" You'd still have about "+fmtTk(cash-p-dueP)+" after it"+(dues.length?" and what's due":"")+".":"")+(!F.empty?" "+mon+" would end with about "+fmtTk(after)+" left.":"");
+  L.push(v+over);
+  return{text:L.join("\n"),basis:"Worked out on your phone: this month's pace (as in \"mash sheshe koto thakbe?\"), your account balances without cards, and what's due in the next 30 days: card bills, loans you have to return and monthly repeats not added yet. Nothing was saved."+apartNote(ctx)};
+}
+/* ---------- "last kobe bazar korsilam?": the last time, the ones before, and how often ---------- */
+function lastTime(q,ctx){
+  const{entries,today}=ctx,word=String(q.target_text||q.description||q.person||"").trim(),n=low(word),cat=knownCat(q.category);
+  if(!n&&!cat)return{text:"The last time of what? Say it like \"last kobe bazar korsilam?\" or \"Rahim ke last kobe taka dilam?\"."};
+  const types=q.target_type&&TARGET_TYPES[q.target_type]&&q.target_type!=="account"?TARGET_TYPES[q.target_type]:["micro","macro","earning","loanIn","loanOut","transfer"];
+  // "given": money went from the user to them; "taken": it came from them to the user
+  const dirOf={loanOut:"given",micro:"given",macro:"given",loanIn:"taken",earning:"taken"},want=q.loan_direction,ev=[];
+  entries.filter(e=>types.includes(e.type)&&e.date&&e.date<=today).forEach(e=>{
+    const hit=(!n||candText({e},entries).includes(n))&&(!cat||(e.type==="micro"||e.type==="macro")&&spendCat(e)===cat);
+    if(hit&&(!want||dirOf[e.type]===want))ev.push({date:e.date,p:entryPoisha(e),label:candLabel({e},entries,today)});
+    // money paid back on a loan with that person counts as a time too
+    if((e.type==="loanIn"||e.type==="loanOut")&&n&&low(e.party).includes(n)&&(!want||(e.type==="loanOut"?"taken":"given")===want))(e.repayments||[]).forEach(r=>{if(r.date&&r.date<=today)
+      ev.push({date:r.date,p:entryPoisha(r),label:shortDay(r.date)+" · "+(e.type==="loanOut"?(e.party||"—")+" paid you back":"You paid "+(e.party||"—")+" back")+" · "+fmtTk(entryPoisha(r))})});
+  });
+  const what=word||cat;
+  if(!ev.length)return{text:"I can't find any “"+what+"” in your entries."};
+  ev.sort((a,b)=>b.date.localeCompare(a.date));
+  const ago=x=>{const k=Math.round((Date.parse(today+"T00:00:00Z")-Date.parse(x+"T00:00:00Z"))/864e5);return k===0?"today":k===1?"yesterday":k+" days ago"};
+  const L=["Last time: "+ev[0].label+" ("+ago(ev[0].date)+")."];
+  if(ev.length>1)L.push("Before that: "+ev.slice(1,4).map(x=>shortDay(x.date)+" "+fmtTk(x.p)).join(", ")+".");
+  const since=addDays(today,-90),r=ev.filter(x=>x.date>=since);
+  if(r.length>=2){
+    L.push("In the last 90 days: "+r.length+" times, "+fmtTk(r.reduce((s,x)=>s+x.p,0))+" in all.");
+    const days=[...new Set(r.map(x=>x.date))].sort();
+    if(days.length>=3){const gap=Math.round((Date.parse(days[days.length-1])-Date.parse(days[0]))/864e5/(days.length-1));
+      if(gap>=2){const next=addDays(days[days.length-1],gap);L.push("That's about every "+gap+" days"+(next>=today?", so the next one is likely around "+shortDay(next)+".":"."))}}
+  }
+  return{text:L.join("\n"),basis:"Your entries "+(n?"with “"+word+"” in them":"of the kind "+cat)+", newest first, up to today"+(types.length<6?" ("+(TARGET_NAME[q.target_type]||"entries")+" only)":"")+"."};
+}
+/* ---------- the same again: a copy of an earlier expense or earning on a new day ("gotokal er lunch ta aj abar") ---------- */
+function planRepeat(intent,ctx,base){
+  const{entries,today}=ctx,w=base.warnings;
+  const tt=intent.target_type==="earning"||intent.target_type==="expense"?[intent.target_type]:["expense","earning"];
+  const text=intent.target_text||intent.description||null,hinted=!!(text||intent.target_date||intent.target_amount!=null);
+  let c=null;
+  if(ctx.targetKey){const e=entries.find(x=>x.id===ctx.targetKey&&["micro","macro","earning"].includes(x.type));if(e)c={key:e.id,e,date:e.date||""}}
+  if(!c&&hinted){
+    const found=tt.map(t=>findTarget(Object.assign({},intent,{target_type:t,target_text:text}),ctx));
+    const all=found.flatMap(f=>f.one?[f.one]:f.many||[]).sort((a,b)=>byRecent({date:a.date,createdAt:a.e.createdAt},{date:b.date,createdAt:b.e.createdAt}));
+    if(!all.length)return{kind:"answer",text:"I can't find "+(text?"“"+text+"”":"that entry")+" to add again. Say what it was, like \"gotokal er lunch ta aj abar\"."};
+    // several of the same thing ("bazar" three times): the newest one; different things: ask
+    const same=all.every(x=>x.e.type===all[0].e.type&&low(x.e.desc)===low(all[0].e.desc));
+    if(all.length>1&&!same)
+      return ask(intent,"target",{question:"Which one should I add again? (কোনটা?)",choices:all.slice(0,6).map(x=>({label:candLabel(x,entries,today),value:x.key}))});
+    c=all[0];
+  }
+  if(!c){const last=entries.filter(e=>["micro","macro","earning"].includes(e.type)&&tt.some(t=>TARGET_TYPES[t].includes(e.type))).sort((a,b)=>(+b.createdAt||0)-(+a.createdAt||0)||byRecent(a,b))[0];
+    if(!last)return{kind:"answer",text:"There's nothing to add again yet."};c={key:last.id,e:last,date:last.date||""}}
+  const e=c.e,isEarn=e.type==="earning",amount=base.amount||entryPoisha(e),date=base.date||today;
+  w.push("A copy of "+candLabel(c,entries,today)+(base.amount&&base.amount!==entryPoisha(e)?", with the new amount":"")+".");
+  if(date===e.date)w.push("That one is on the same day, so you'd have it twice on "+shortDay(date)+".");
+  // the same account as before, unless another one was named
+  let acc={};
+  if(intent.account){acc=linkAccount(intent,ctx,isEarn,w);if(acc.ask)return acc.ask}
+  else if(e.accountId){const x=entries.find(a=>a.id===e.accountId&&a.type==="account");if(x)acc={item:x}}
+  return preview(withAccount(Object.assign(base,{type:e.type,amount,date,desc:e.desc||"",expr:e.type==="micro"?String(amount/100):null},
+    isEarn?{party:e.party||"",projectId:null,projectName:null}:{},!isEarn&&e.cat?{cat:e.cat}:{}),acc,ctx,isEarn),ctx);
+}
 function runQuery(q,ctx){
   const k=q.query_kind;
   if(k==="how_counted")return howCounted(q,ctx);
@@ -2083,6 +2227,9 @@ function runQuery(q,ctx){
   if(k==="regulars")return regulars(q,ctx);
   if(k==="by_account")return byAccount(q,ctx);
   if(k==="reminder_text")return reminderText(q,ctx);
+  if(k==="can_afford")return canAfford(q,ctx);
+  if(k==="month_report"){const r=monthReport(q,Object.assign({},ctx,{apart:null,entries:mainOnly(ctx.entries,ctx)}));if(r.basis)r.basis+=apartNote(ctx);return r}
+  if(k==="last_time")return lastTime(q,ctx);
   // the month's numbers leave out accounts kept apart; a named account's own spending is still answered in full
   const note=["summary","money_left","compare","budget","savings_plan"].includes(k)||(k==="top_spending"&&!q.account)?apartNote(ctx):"";
   if(note){const r=runQuery(q,Object.assign({},ctx,{apart:null,allEntries:ctx.entries,entries:mainOnly(ctx.entries,ctx)}));if(r.basis)r.basis+=note;return r}

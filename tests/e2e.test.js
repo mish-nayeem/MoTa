@@ -1300,6 +1300,42 @@ test("agent: Enter starts a new line and only Send sends; two people's loans in 
   assert.deepEqual(d.filter(x=>str(x.f.type)==="loanIn"&&["Nayeem","Jisan"].includes(str(x.f.party))).map(x=>str(x.f.party)+" "+num(x.f.amount)+" "+str(x.f.source)).sort(),
     ["Jisan 7000 ai_agent","Nayeem 6000 ai_agent"]);
 });
+test("agent: a month report, can I afford it, the last time, and the same entry added again",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  const all=()=>firestoreDocs(uid);
+  const until=async(fn,what)=>{for(let i=0;i<60;i++){const d=await all();if(fn(d))return d;await page.waitForTimeout(100)}assert.fail("timed out waiting for "+what)};
+  const say=async t=>{const n=await page.locator(".msg.agent:not(.typing)").count();await page.fill("#agInput",t);await page.click("#agSendBtn");
+    await page.waitForFunction(n=>document.querySelectorAll(".msg.agent:not(.typing)").length>n&&!document.querySelector(".msg.typing"),n)};
+  const str=f=>f&&f.stringValue,num=f=>f&&Number(f.integerValue??f.doubleValue);
+  const sing=d=>d.filter(x=>str(x.f.desc)==="Singara");
+  Object.assign(SCRIPT,{
+    "aj singara 40":blank({action:"add_expense",amount:40,description:"Singara",expense_kind:"micro",date:"today"}),
+    "singara ta abar dao":blank({action:"repeat_entry",target_type:"expense",target_text:"singara"}),
+    "last kobe singara khailam?":blank({action:"query",query_kind:"last_time",target_text:"singara",target_type:"expense"}),
+    "ei mash er report dao":blank({action:"query",query_kind:"month_report",period:"this_month"}),
+    "5000 takar jacket kinle ki hobe?":blank({action:"query",query_kind:"can_afford",amount:5000,description:"Jacket",category:"Shopping"})});
+  await page.click("nav button[data-tab=agent]");
+  await say("aj singara 40");
+  await page.click("#agOk");
+  await until(d=>sing(d).length===1,"the singara");
+  // the same again: a preview that says what it copies, then a second one
+  await say("singara ta abar dao");
+  const prev=await page.locator(".preview").innerText();
+  assert.match(prev,/Singara/);assert.match(prev,/A copy of \d+ \w+ · Singara · ৳40\./);
+  await page.click("#agOk");
+  const d=await until(d=>sing(d).length===2,"the copy");
+  assert.deepEqual(sing(d).map(x=>str(x.f.type)+" "+num(x.f.amount)+" "+str(x.f.source)),["micro 40 ai_agent","micro 40 ai_agent"]);
+  await say("last kobe singara khailam?");
+  assert.match(await lastAgentMsg(),/^Last time: \d+ \w+ · Singara · ৳40 \(today\)\.\nBefore that: \d+ \w+ ৳40\./);
+  await say("ei mash er report dao");
+  const rep=await lastAgentMsg();
+  assert.match(rep,/^\w+ \d{4}, so far \(\d+ of \d+ days\):\nEarned ৳[\d,.]+ · Spent ৳[\d,.]+ \(micro/);assert.match(rep,/Where it went: /);
+  await say("5000 takar jacket kinle ki hobe?");
+  const aff=await lastAgentMsg();
+  assert.match(aff,/^Jacket for ৳5,000 now:/);
+  assert.match(aff.split("\n").filter(l=>!/^(•|Based|Worked)/.test(l)).at(-1),/^(Yes, you can afford it\.|You can pay for it|Not right now: |It would put)/);
+  assert.equal(await page.locator(".preview").count(),0);   // a question saves nothing
+});
 test("back: goes to the page you came from at the same spot; closes a sheet first; the page's own ‹ button doesn't grow the history; on Home it asks once",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:700}}),p=await ctx.newPage();
   p.on("pageerror",e=>{throw e});
