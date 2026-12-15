@@ -1412,7 +1412,8 @@ test("agent: What I can do lists every ability by group, finds one by a word, an
   assert.equal(await sh.locator("h1").innerText(),"What I can do");
   assert.deepEqual(await sh.locator(".abg h2").allInnerTexts(),ABILITIES.map(g=>g.group));
   assert.equal(await sh.locator(".abi").count(),ABILITIES.reduce((n,g)=>n+g.items.length,0));
-  if(process.env.MOTA_SHOTS)await page.screenshot({path:path.join(process.env.MOTA_SHOTS,"abilities.png")});
+  if(process.env.MOTA_SHOTS){await page.waitForSelector("#modal .overlay.still");await page.waitForTimeout(700);await page.screenshot({path:path.join(process.env.MOTA_SHOTS,"abilities.png")});
+    await sh.locator("#abq").fill("loan");await page.waitForTimeout(200);await page.screenshot({path:path.join(process.env.MOTA_SHOTS,"abilities-loan.png")});await sh.locator("#abq").fill("")}
   // a word finds it; two words narrow it down; nothing found says so
   await sh.locator("#abq").fill("pdf");
   assert.deepEqual(await sh.locator(".abi:visible .t").allInnerTexts(),["Download a statement"]);
