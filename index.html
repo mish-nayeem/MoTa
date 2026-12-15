@@ -462,6 +462,7 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
 .msg.agent{align-self:flex-start;background:var(--sheet);border:1px solid var(--line);border-bottom-left-radius:6px}
 .msg.err{border-color:rgba(242,165,148,.5);color:var(--neg)}
 .msg .basis{display:block;margin-top:6px;font-size:12px;color:var(--muted)}
+.msg .msgacts{display:flex;gap:8px;margin-top:8px}
 .msg.typing{color:var(--muted)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);color:var(--ink);background:#2F342F;border-radius:999px;padding:7px 13px;font-weight:500;cursor:pointer;font-size:13px}
@@ -3211,7 +3212,7 @@ function agPlan(p,keep){
   if(r.kind==="answer"){ag.pending=keep||null;
     const off=r.nav&&agNavOff(r.nav);if(off){agSay(off);return}
     if(r.apply&&r.apply.apart)setApart(r.apply.apart.id,r.apply.apart.on);   // a setting on this device, not an entry
-    agSay(r.text,{basis:r.basis});
+    agSay(r.text,Object.assign({basis:r.basis},r.copy?{copy:r.copy}:{}));
     if(r.nav)agOpen(r.nav);
     return}
   if(r.loanId)p.extras.loanId=r.loanId;
@@ -3223,6 +3224,13 @@ function agPlan(p,keep){
   agSay(agIsDelete(d)?"Here's what I'll delete. Check it, then confirm.":d.type==="edit"||d.type==="bulk"?"Here's the change. Check it, then confirm.":"Here's what I'll save. Check it, then confirm.");
 }
 const agIsDelete=d=>d.type==="delete"||d.type==="bulk"&&d.mode==="delete";
+// a message the agent wrote for the user to send (asking for a loan back): copied as it is
+async function agCopy(m){
+  if(!m||!m.copy)return;
+  let ok=false;try{await navigator.clipboard.writeText(m.copy);ok=true}catch(e){}
+  if(!ok){const ta=document.createElement("textarea");ta.value=m.copy;ta.setAttribute("readonly","");ta.style.cssText="position:fixed;opacity:0";document.body.appendChild(ta);ta.select();try{ok=document.execCommand("copy")}catch(_){}ta.remove()}
+  toast(ok?"Message copied":"Couldn't copy. Press and hold the message to copy it.",ok?{ok:true}:undefined);
+}
 // "expense page khulo": a page the agent opens, unless that feature is turned off
 function agNavOff(n){
   const off=n.tab==="mess"&&!featOn("mess")?"Mess":n.tab==="accounts"&&!anyAcct()&&!featOn("emi")?"Accounts":"";
@@ -3503,6 +3511,8 @@ function renderAgent(){
       if(b.dataset.choice!=null)agChoose(b.dataset.choice,b.textContent);
       else if(b.id==="agOk")agConfirm();else if(b.id==="agEditBtn")agEdit();else if(b.id==="agNo")agCancel();
       else if(b.id==="agRetry")agSend(ag.retry,true);else if(b.dataset.example)agSend(b.dataset.example);
+      else if(b.dataset.copy!=null)agCopy(ag.msgs[+b.dataset.copy]);
+      else if(b.dataset.share!=null){const m=ag.msgs[+b.dataset.share];if(m&&m.copy)navigator.share({text:m.copy}).catch(e=>{if(!(e&&e.name==="AbortError"))agCopy(m)})}
       else if(b.hasAttribute("data-paste"))agPasteSms();
     });
     if(ag.status==="unknown")agCheck();
@@ -3512,7 +3522,7 @@ function renderAgent(){
   const p=ag.pending;
   // "Saved ✓": the tick is drawn (the ✓ stays in the text for screen readers)
   const okText=m=>m.role!=="user"&&!m.err&&/^(Saved|Deleted|Added|Done)\b[^✓]{0,3}✓/.test(m.text)?esc(m.text).replace("✓",OKC.replace("</svg></span>",'</svg><span class="vh">✓</span></span>')):esc(m.text);
-  let html=ag.msgs.map(m=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}">${okText(m)}${m.basis?`<span class="basis">${esc(m.basis)}</span>`:""}</div>`).join("");
+  let html=ag.msgs.map((m,i)=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}">${okText(m)}${m.copy?`<span class="msgacts"><button class="chip" data-copy="${i}">Copy</button>${navigator.share?`<button class="chip" data-share="${i}">Share</button>`:""}</span>`:""}${m.basis?`<span class="basis">${esc(m.basis)}</span>`:""}</div>`).join("");
   if(!ag.msgs.length)html=`<div class="card empty"><div class="h">Tell me what happened</div><div>Add, change or delete anything, one at a time or many at once: money, accounts, transfers, EMIs, projects and your mess. Set budgets and monthly bills, and ask about any of it. Write in Bangla, Banglish or English${getSR()?", or tap the mic and say it":""}, or paste an SMS from bKash, Nagad, Rocket or your bank. I'll show a preview before anything is saved.</div>
     <div>${moreLink(DOCS+"AGENT.md","How the agent works")}</div>
     <div class="examples">${["আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো","aj bhat 120, rickshaw 40, cha 20","Food e mash e 5000 budget","proti mash er 1 tarikh e basa bhara 8000","kothay beshi khoroch holo?","mash sheshe koto thakbe?","6 mash e 50000 takar phone kinte chai, kivabe save korbo?","help"].map(x=>`<button class="chip" data-example="${esc(x)}">${esc(x)}</button>`).join("")}<button class="chip" data-paste>Paste a bKash, Nagad or bank SMS</button></div></div>`;

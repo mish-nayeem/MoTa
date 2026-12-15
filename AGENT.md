@@ -214,6 +214,10 @@ The agent can add, change and delete everything in MoTa. Every change shows a pr
 | "ei bochor kar kach theke beshi income holo?" | Where the money came from in a period, by the person or company (or the description when no one is named), with each one's share |
 | "kono entry ki duibar likhe felsi?" | Lists entries that may have been written twice: same kind, date and amount, with matching or empty descriptions. Nothing is changed; it says how to delete one |
 | "proti mash e ki ki subscription e taka jay?", "aj ar koto khoroch korte pari?" | Finds spending that comes back every month (in 3 or more of the last 6 full months, once or twice a month, at about the same amount) and says how to set it as a monthly repeat. The second one is the month forecast with the daily limit |
+| "aj Rahim ar ami lunch 600, ami dilam bKash theke", "Karim, Joy ar ami pizza 1500, Karim dise" | Splits a bill equally. Your share is an expense. If you paid, the others' shares become loans you gave them (owed to you), from the account you paid with. If someone else paid, your share is also a loan from them (you owe it). One preview, one Confirm |
+| "ekhon je ta save korla seta bhul, muche dao", "last ta delete koro" | Takes back the last thing the agent saved: shows it (all of it, when several were saved at once) as a delete preview with when it was saved. After Confirm, *Undo* brings it back |
+| "ei mashe kon account theke koto khoroch holo?" | Money in and out of each account in a period: earned, spent, transfers and loans, plus what wasn't linked to an account |
+| "Rahim ke taka ferot chawar ekta message likhe dao" | Writes a polite message asking for an open loan back, with what's left and the return date. *Copy* and *Share* buttons sit under it; nothing is sent by itself |
 | "cancel", "thak" | Drops the current draft |
 
 To find an entry to change or delete, say what it was (a word from it, a name), its date or its amount. If several fit, it lists the newest six to pick from. To change or delete many at once, say which ones (a period, a date, an amount or a word); "delete everything" with nothing to narrow it down is refused.
@@ -314,7 +318,7 @@ Every entry the agent makes (and each project cost or payment it adds) also stor
 
 ```bash
 npm install
-npm test                 # 128 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages, month-by-month trends, income sources, entries written twice, monthly regulars
+npm test                 # 131 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages, month-by-month trends, income sources, entries written twice, monthly regulars, split bills, taking back the last save, money by account, loan reminder messages
 npm run test:firebase    # 40 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 

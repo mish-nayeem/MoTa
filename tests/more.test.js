@@ -209,3 +209,68 @@ test("income sources, things written twice, and spending that comes back every m
   assert.match(r.text,/Already set as monthly repeats: House rent\./);assert.match(r.text,/"proti mash er 5 tarikh e Netflix 1100"/);
   assert.match(A.runQuery(I({action:"query",query_kind:"regulars"}),ctx([])).text,/didn't find spending that comes back/);
 });
+
+function fakeDb(list){
+  const docs=new Map(list.map(e=>{const d=Object.assign({},e);delete d.id;return[e.id,JSON.parse(JSON.stringify(d))]}));
+  return{docs,doc:id=>({id}),async runTransaction(fn){const writes=[];
+    const tx={get:async ref=>({exists:docs.has(ref.id),data:()=>JSON.parse(JSON.stringify(docs.get(ref.id)))}),
+      set:(ref,d)=>writes.push(()=>docs.set(ref.id,JSON.parse(JSON.stringify(d)))),
+      update:(ref,patch)=>writes.push(()=>docs.set(ref.id,Object.assign(docs.get(ref.id),JSON.parse(JSON.stringify(patch))))),
+      delete:ref=>writes.push(()=>docs.delete(ref.id))};
+    const r=await fn(tx);writes.forEach(w=>w());return r}};
+}
+const SAVED=E.concat([
+  {id:"a1",type:"micro",amount:120,date:"2026-12-13",desc:"Bhat",source:"ai_agent",operationId:"a1",createdAt:Date.parse("2026-12-13T09:00:00")},
+  {id:"a2",type:"micro",amount:40,date:"2026-12-14",desc:"Rickshaw",source:"ai_agent",operationId:"a2",createdAt:Date.parse("2026-12-14T13:05:00")},
+  {id:"a3",type:"loanOut",amount:1000,date:"2026-12-14",party:"Joy",source:"ai_agent",operationId:"a3",createdAt:Date.parse("2026-12-14T13:05:00")}]);
+
+test("take back the last save: everything saved at once is shown and deleted together; one; nothing to take back",async()=>{
+  let r=A.plan(I({action:"undo_last"}),ctx(SAVED));
+  assert.equal(r.kind,"preview");assert.equal(r.draft.type,"bulk");assert.equal(r.draft.mode,"delete");assert.equal(r.draft.count,2);
+  const rows=A.describeDraft(r.draft);
+  assert.deepEqual(rows[0],["Type","Delete 2 entries"]);assert.ok(rows.some(([,v])=>v==="14 Dec · Loan to Joy · ৳1,000"));
+  assert.match(r.draft.warnings[0],/^The last thing I saved \(2 entries at once\), at 13:05 today\. Undo brings it back\./);
+  assert.deepEqual(A.validateDraft(r.draft,{entries:SAVED}),[]);
+  const db=fakeDb(SAVED),res=await A.commitOp(A.draftToOp(r.draft,{uid:"u1",opId:A.newOperationId(),now:1}),db);
+  assert.equal(res.status,"saved");assert.ok(!db.docs.has("a2")&&!db.docs.has("a3")&&db.docs.has("a1"));
+  assert.equal(A.doneText(r.draft),"Deleted ✓ 2 entries.");
+  r=A.plan(I({action:"undo_last"}),ctx(SAVED.filter(e=>e.id!=="a2"&&e.id!=="a3")));
+  assert.equal(r.draft.type,"delete");assert.match(r.draft.warnings[0],/at 09:00 on 13 Dec/);
+  assert.match(A.plan(I({action:"undo_last"}),ctx(E)).text,/nothing I saved that I can take back/);
+});
+
+test("split a bill: my share is spent, the others' shares are owed to me; someone else paid; odd amounts; asks",()=>{
+  const sx=(o,t)=>A.plan(I(Object.assign({action:"split_expense",date:"today",expense_kind:"micro"},o)),Object.assign(ctx(E),{texts:[t]}));
+  let r=sx({amount:600,people:"Rahim, ami",description:"Lunch",account:"bKash"},"aj Rahim ar ami lunch 600, ami dilam bKash theke");
+  assert.equal(r.kind,"preview");assert.equal(r.draft.type,"batch");
+  assert.deepEqual(r.draft.items.map(d=>[d.type,d.amount,d.party||"",d.accountId||""]),[["micro",30000,"","bk"],["loanOut",30000,"Rahim","bk"]]);
+  assert.match(r.draft.warnings[0],/^৳600 split equally between you and Rahim: ৳300 each\. You paid, so Rahim's share is saved as money owed to you\./);
+  r=sx({amount:1000,people:"Rahim, Karim",description:"Dinner"},"aj Rahim, Karim ar ami dinner 1000");
+  assert.deepEqual(r.draft.items.map(d=>d.amount),[33334,33333,33333]);assert.match(r.draft.warnings[0],/between you, Rahim and Karim: ৳333.33 each \(yours ৳333.34\)/);
+  r=sx({amount:900,people:"Rahim, Karim",paid_by:"Karim",description:"Pizza"},"aj Rahim, Karim ar ami pizza 900, Karim dise");
+  assert.deepEqual(r.draft.items.map(d=>[d.type,d.amount,d.party||""]),[["micro",30000,""],["loanIn",30000,"Karim"]]);
+  assert.match(r.draft.warnings[0],/Karim paid, so your share is also saved as money you owe Karim\./);
+  // an amount the user never wrote isn't split
+  assert.equal(sx({amount:700,people:"Rahim"},"aj Rahim ar ami lunch khailam").field,"amount");
+  assert.equal(sx({amount:600},"aj 600 bill share korlam").field,"people");
+  // micro or macro is asked about when it can't be remembered from earlier entries
+  r=A.plan(I({action:"split_expense",date:"today",amount:600,people:"Rahim",description:"Kacchi"}),Object.assign(ctx(E),{texts:["aj Rahim ar ami kacchi 600"]}));
+  assert.equal(r.field,"expense_kind");assert.match(r.question,/^Kacchi ৳300 — /);
+  // an account picked from the chips goes on every line
+  r=A.plan(I({action:"split_expense",date:"today",amount:600,people:"Rahim",description:"Lunch",expense_kind:"micro"}),Object.assign(ctx(E),{texts:["aj Rahim ar ami lunch 600"],accountId:"cs"}));
+  assert.deepEqual(r.draft.items.map(d=>d.accountId),["cs","cs"]);
+});
+
+test("by account, and a message asking for a loan back",()=>{
+  let r=A.runQuery(I({action:"query",query_kind:"by_account"}),ctx(E,{apart:["bk"]}));
+  assert.match(r.text,/^By account, this month:\n• Cash: earned ৳40,000, spent ৳12,280 · moved in ৳2,000, out ৳0\n• bKash \(kept apart\): earned ৳5,000, spent ৳700 · moved in ৳0, out ৳2,000/);
+  assert.match(r.text,/Most spending went out of Cash\./);
+  assert.match(A.runQuery(I({action:"query",query_kind:"by_account"}),ctx(E.filter(e=>e.type!=="account"))).text,/no accounts yet/);
+  r=A.runQuery(I({action:"query",query_kind:"reminder_text",person:"rahim"}),ctx(E));
+  assert.equal(r.copy,"Rahim, kemon achen? 2 Nov e je ৳3,000 dhar nisilen, tar ৳1,000 peyechi, baki ৳2,000. 10 Dec er moddhe dewar kotha chilo. Shubidha moto diye dile khub upokar hoy. Dhonnobad!");
+  assert.match(r.text,/^Here's a message for Rahim \(৳2,000 still owed to you\)/);
+  r=A.runQuery(I({action:"query",query_kind:"reminder_text",person:"Uddin"}),ctx(E));assert.match(r.copy,/^Rahim Uddin, kemon achen\? 1 Dec e je ৳900 dhar nisilen, seta ekhono baki ache\. Shubidha/);
+  const owe=[{id:"x",type:"loanIn",amount:500,date:"2026-12-01",party:"Joy"}];
+  r=A.runQuery(I({action:"query",query_kind:"reminder_text",person:"Joy"}),ctx(owe));assert.equal(r.copy,undefined);assert.match(r.text,/You owe Joy ৳500/);
+  assert.match(A.runQuery(I({action:"query",query_kind:"reminder_text",person:"Nobody"}),ctx(E)).text,/No open loan with “Nobody”/);
+});
