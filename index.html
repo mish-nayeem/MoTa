@@ -1452,7 +1452,7 @@ function openDial(){
       p.it.animate([{transform:p.from,opacity:0},{opacity:0,offset:.5},{transform:"none",opacity:1}],o)}
   }
   bg.onclick=()=>closeDial();
-  items.addEventListener("click",e=>{const b=e.target.closest("[data-pick]");if(b){sheetFrom={r:b.getBoundingClientRect(),t:performance.now()};closeDial(true);openForm(b.dataset.pick)}});
+  items.addEventListener("click",e=>{const b=e.target.closest("[data-pick]");if(b){closeDial(true);openForm(b.dataset.pick)}});
   document.addEventListener("keydown",dialKey);
   items.firstElementChild.focus({preventScroll:true});
 }
@@ -2814,7 +2814,7 @@ $("#view").addEventListener("change",e=>{
     toast(on?acctName(id)+" counts in the main total":acctName(id)+" kept apart from the main total");return}
   if(e.target.id==="h-from"||e.target.id==="h-to"){st.hist[e.target.id==="h-from"?"from":"to"]=e.target.value;render()}
 });
-$("#fab").onclick=()=>{const ty=$("#fab").dataset.type;if(ty!=="pick")sheetFrom={r:$("#fab").getBoundingClientRect(),t:performance.now()};if(ty==="pick")openDial();else if(ty==="account")openAccount();else if(ty==="emi")openEmi();else if(ty==="mess")openForm("project",null,{split:"meals"});else if(ty==="item")openItem(entries.find(x=>x.id===st.project),-1);else openForm(ty)};
+$("#fab").onclick=()=>{const ty=$("#fab").dataset.type;if(ty==="pick")openDial();else if(ty==="account")openAccount();else if(ty==="emi")openEmi();else if(ty==="mess")openForm("project",null,{split:"meals"});else if(ty==="item")openItem(entries.find(x=>x.id===st.project),-1);else openForm(ty)};
 
 /* ---------- forms ---------- */
 const FORMS={
@@ -2831,26 +2831,34 @@ function openPicker(only){
   ${all.filter(([k])=>!only||only.includes(k)).map(([k,l])=>`<button class="btn ghost" data-pick="${k}">${l}</button>`).join("")}</div>`,
   sh=>sh.addEventListener("click",e=>{const b=e.target.closest("[data-pick]");if(b){closeSheet();openForm(b.dataset.pick)}}));
 }
-// where the next sheet grows from (the Add button or a menu choice), if it was just tapped
+// where the next sheet grows from: whatever was just tapped (a button, a row, a chip, a menu choice), with its corners
 let sheetFrom=null;
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button,a,[role=button],summary");if(!b)return;
+  const cs=getComputedStyle(b);sheetFrom={r:b.getBoundingClientRect(),rad:parseFloat(cs.borderTopLeftRadius)||0,t:performance.now()}},true);
 function showSheet(html,bind,opt){
-  const from=sheetFrom&&performance.now()-sheetFrom.t<600?sheetFrom.r:null;sheetFrom=null;
+  const src=sheetFrom&&performance.now()-sheetFrom.t<600?sheetFrom:null,from=src&&src.r;sheetFrom=null;
   const m=$("#modal");m.innerHTML=`<div class="overlay"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
   const ov=m.firstChild,sh=ov.firstChild;ov.addEventListener("click",e=>{if(e.target===ov)closeSheet()});
   document.addEventListener("keydown",escClose);
   // the frosted glass comes on once the sheet has stopped rising (blurring while it moves drops frames on phones);
   // its contents follow it up one after another
   const still=()=>ov.classList.add("still");sh.addEventListener("animationend",e=>{if(e.target===sh)still()});setTimeout(still,600);
-  // shape transition: the sheet opens out of the button's own pill shape when the button sits inside it
-  if(from&&!motionOff()){sh.style.animation="none";const b=sh.getBoundingClientRect(),cs=getComputedStyle(sh);
-    if(from.top>=b.top&&from.bottom<=b.bottom+1&&from.left>=b.left-1&&from.right<=b.right+1){
-      const rad=[cs.borderTopLeftRadius,cs.borderTopRightRadius,cs.borderBottomRightRadius,cs.borderBottomLeftRadius].join(" ");
-      sh.animate([{clipPath:`inset(${from.top-b.top}px ${b.right-from.right}px ${b.bottom-from.bottom}px ${from.left-b.left}px round ${from.height/2}px)`},
-        {clipPath:`inset(0px 0px 0px 0px round ${rad})`}],{duration:540,easing:"cubic-bezier(.3,.85,.25,1)"}).finished.then(still,()=>{});
-    }else sh.style.animation=""}
   if(!motionOff())[...sh.querySelectorAll(":scope>:not(form),:scope>form>*")].slice(0,8).forEach((el,i)=>
     el.animate([{opacity:0,transform:"translate3d(0,14px,0)"},{opacity:1,transform:"none"}],{duration:380,delay:70+i*26,easing:"cubic-bezier(.2,.9,.25,1)",fill:"backwards"}));
-  bind&&bind(ov.firstChild);const f=ov.querySelector(opt&&opt.noFocus?"[data-close]":"input");f&&f.focus({preventScroll:true});
+  bind&&bind(ov.firstChild);
+  // shape transition: the sheet opens out of what was tapped, in its shape and place (measured once it's filled in).
+  // When that sits outside where the sheet ends up (a button near the top of the page), the sheet starts moved over it
+  // and glides into place as it opens
+  if(from&&!motionOff()){sh.style.animation="none";const b=sh.getBoundingClientRect(),cs=getComputedStyle(sh);
+    if(from.width>=4&&from.height>=4&&from.width<=b.width+1&&from.height<=b.height+1){
+      const dx=from.left<b.left?from.left-b.left:from.right>b.right?from.right-b.right:0,
+        dy=from.top<b.top?from.top-b.top:from.bottom>b.bottom?from.bottom-b.bottom:0,
+        r=Math.min(src.rad,from.height/2,from.width/2),
+        rad=[cs.borderTopLeftRadius,cs.borderTopRightRadius,cs.borderBottomRightRadius,cs.borderBottomLeftRadius].join(" ");
+      sh.animate([{transform:`translate3d(${dx}px,${dy}px,0)`,clipPath:`inset(${from.top-b.top-dy}px ${b.right+dx-from.right}px ${b.bottom+dy-from.bottom}px ${from.left-b.left-dx}px round ${r}px)`},
+        {transform:"translate3d(0,0,0)",clipPath:`inset(0px 0px 0px 0px round ${rad})`}],{duration:540,easing:"cubic-bezier(.3,.85,.25,1)"}).finished.then(still,()=>{});
+    }else sh.style.animation=""}
+  const f=ov.querySelector(opt&&opt.noFocus?"[data-close]":"input");f&&f.focus({preventScroll:true});
 }
 function escClose(e){if(e.key==="Escape")closeSheet()}
 function closeSheet(){
