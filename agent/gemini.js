@@ -23,6 +23,9 @@ function explain(e,model){
     return err("not_allowed","The Firebase API key in the app isn't valid.");
   if(code==="api-not-enabled"||reasons.includes("SERVICE_DISABLED")||/not been used|is disabled/i.test(text))
     return err("ai_not_enabled","Gemini isn't turned on for this Firebase project yet. In the Firebase console open AI Logic, press Get started and choose the Gemini Developer API. If you just did, wait a few minutes.");
+  // Google's servers are full for a moment (429 GEMINI_DEVELOPER_OVERLOADED, 503 UNAVAILABLE): not the user's limit
+  if(status===503||reasons.some(r=>/OVERLOADED/i.test(r))||/overloaded|high demand/i.test(text)||/\bUNAVAILABLE\b/.test(text))
+    return err("overloaded","Gemini is busy right now: Google's servers are overloaded (your free limit isn't used up). I tried a few times. Wait a minute and tap Retry.");
   if(status===429||/quota|RESOURCE_EXHAUSTED|rate limit/i.test(text))
     return err("quota","Gemini's free limit is used up for now. Wait a minute, or try again tomorrow if the daily limit is reached.");
   if(status===404||/is not found|not supported for generateContent/i.test(text))
@@ -41,12 +44,14 @@ function withTimeout(promise,ms){
   let t;
   return Promise.race([promise,new Promise((_,fail)=>{t=setTimeout(()=>fail(new GeminiError("timeout","Gemini didn't answer in time. Check your internet connection and tap Retry.")),ms)})]).finally(()=>clearTimeout(t));
 }
+// waits before asking again while Google's servers are overloaded (they usually clear within seconds)
+const BUSY_WAITS=[1500,4000,8000];
 // getModel(params) -> GenerativeModel from firebase/ai; returns a validated intent or throws GeminiError
-async function parseIntent(getModel,{today,messages,pending},modelName,timeoutMs=60000){
+async function parseIntent(getModel,{today,messages,pending},modelName,timeoutMs=60000,waits=BUSY_WAITS){
   const model=modelName||DEFAULT_MODEL;
   const req=prompt.buildGemini({today,messages,pending});
-  let schema=true;
-  for(let attempt=0;attempt<3;attempt++){
+  let schema=true,bad=0,busy=0;
+  for(;;){
     let raw;
     try{
       const m=getModel({model,systemInstruction:req.systemInstruction,
@@ -56,15 +61,17 @@ async function parseIntent(getModel,{today,messages,pending},modelName,timeoutMs
       const status=e&&e.customErrorData&&e.customErrorData.status;
       // a model that rejects the schema still gets the JSON-only instruction; the app validates the result either way
       if(schema&&status===400){schema=false;continue}
-      throw explain(e,model);
+      const x=explain(e,model);
+      if(x.code==="overloaded"&&busy<waits.length){await new Promise(r=>setTimeout(r,waits[busy++]));continue}
+      throw x;
     }
     let parsed=null;
     try{parsed=JSON.parse(String(raw).replace(/^\s*```(?:json)?\s*|\s*```\s*$/g,""))}catch(e){}
     const v=core.validateIntent(parsed);
     if(v.ok)return v.intent;
-    if(attempt>=1)break; // one retry for malformed output
+    if(++bad>=2)break; // one retry for malformed output
   }
   throw new GeminiError("invalid_model_output","The model's answer didn't make sense. Try saying it another way.");
 }
-return{DEFAULT_MODEL,parseIntent,explain,GeminiError};
+return{DEFAULT_MODEL,BUSY_WAITS,parseIntent,explain,GeminiError};
 });

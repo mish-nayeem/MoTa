@@ -3203,6 +3203,7 @@ const AG_STATUS={unknown:["","Checking the agent…"],ready:["ok","Ready"],not_p
   service_offline:["bad","Agent service isn't running on this computer"],ollama_offline:["bad","Ollama isn't running"],
   model_missing:["bad","Model not available — check Settings"],busy:["warn","Thinking…"],
   ai_not_enabled:["bad","Gemini isn't turned on in Firebase yet"],quota:["warn","Free Gemini limit reached for now"],
+  overloaded:["warn","Gemini is busy right now"],
   not_allowed:["bad","Gemini access is blocked for this site"],app_check:["bad","Security check (App Check) failed"],
   timeout:["warn","Gemini didn't answer in time"],offline:["bad","Offline"]};
 
@@ -3210,7 +3211,7 @@ function agContext(){
   // only the messages of the draft being worked on go to the model, never older conversations
   let lastUser=ag.msgs.length-1;while(lastUser>0&&ag.msgs[lastUser].role!=="user")lastUser--;
   const from=ag.pending?ag.pending.from:lastUser;
-  return ag.msgs.slice(Math.max(from,ag.msgs.length-6)).filter(m=>m.role==="user"||!m.err).map(m=>({role:m.role==="user"?"user":"assistant",content:m.sms?"(an SMS the app read itself)":A.normDigits(m.text).slice(0,1000)}));
+  return ag.msgs.slice(Math.max(from,ag.msgs.length-6)).filter(m=>m.role==="user"||!m.err).map(m=>({role:m.role==="user"?"user":"assistant",content:m.sms?"(an SMS the app read itself)":A.normNumbers(m.text).slice(0,1000)}));
 }
 async function agSend(text,isRetry){
   if(ag.busy)return;
@@ -3218,6 +3219,9 @@ async function agSend(text,isRetry){
   // a pasted bank or wallet SMS is read right here, without the AI
   const sms=!isRetry&&window.MoTaSms?MoTaSms.split(text):[];
   if(sms.length){ag.msgs.push({role:"user",text,sms:true});ag.retry=null;ag.smsQ=[];agSmsStart(sms);agSave();return renderAgent()}
+  // "1300", "তেরশো টাকা" or "Nov 10" answering the question that's open: read here, no model call
+  const q=ag.pending,local=!isRetry&&q&&q.stage==="ask"&&A.localAnswer(q.field,text,today());
+  if(local){ag.msgs.push({role:"user",text});ag.retry=null;agAnswer(q,local.amount!=null?local.amount:local.date,text);return}
   if(!isRetry){ag.msgs.push({role:"user",text});agSave()}
   ag.retry=null;ag.busy=true;renderAgent();
   try{
@@ -3228,7 +3232,7 @@ async function agSend(text,isRetry){
     agApply(intent,text,prev);
   }catch(e){
     if(e.code==="not_paired"){const c=agConn();c.token=null;try{localStorage.setItem(agKey("conn"),JSON.stringify(c))}catch(_){}ag.status="not_paired"}
-    else if(["service_offline","ollama_offline","model_missing","ai_not_enabled","quota","not_allowed","app_check","timeout","offline"].includes(e.code))ag.status=e.code;
+    else if(["service_offline","ollama_offline","model_missing","ai_not_enabled","quota","overloaded","not_allowed","app_check","timeout","offline"].includes(e.code))ag.status=e.code;
     if(e.detail)console.warn("Agent error detail:",e.detail);
     agSay(e.message+" Your message is kept — tap Retry when it's fixed.",{err:true,basis:e.detail?"Details: "+e.detail:null});ag.retry=text;
   }finally{ag.busy=false;agSave();renderAgent()}
@@ -3240,6 +3244,10 @@ function agApply(intent,text,prev){
   }
   // a question, opening a page or keeping an account apart leaves the draft being worked on as it was
   const isQuery=["query","help","open_page","download"].includes(intent.action);
+  // "1500 ammu" while a list waits: it fills that person's line, and the other lines stay
+  const into=prev&&A.intoList(prev.intent,intent,prev.extras&&prev.extras.askItem);
+  if(into){const X=prev.extras;delete X.askItem;agMoveLine(X,prev.intent.items[into.at],into.intent.items[into.at]);
+    return agPlan(Object.assign({},prev,{intent:into.intent,texts:prev.texts.concat([text])}))}
   const same=prev&&prev.intent.action===intent.action&&!isQuery;
   const p=same?Object.assign({},prev,{intent:A.mergeIntent(prev.intent,intent),texts:prev.texts.concat([text])})
     :{intent,texts:[text],extras:{confirmedDates:[]},from:ag.msgs.length-1,opId:null};
@@ -3324,19 +3332,32 @@ function agOpen(n){
 function agChoose(value,label){
   const p=ag.pending;if(!p||p.stage!=="ask"||ag.busy)return;
   ag.msgs.push({role:"user",text:label});
+  agAnswer(p,value);
+}
+// a line's own answers are kept by what the line is; when its amount changes they move with it
+function agMoveLine(X,from,to){
+  const a=A.itemSig(from),b=A.itemSig(to);
+  if(a===b||!X.itemExtras||!X.itemExtras[a])return;
+  X.itemExtras=Object.assign({},X.itemExtras,{[b]:X.itemExtras[a]});delete X.itemExtras[a];
+}
+// the answer to the open question: a chip's value, or a number or date the app read from what was typed (typed = that text)
+function agAnswer(p,value,typed){
   const f=p.field;
-  // a chip answers the question with a value the app made, so nothing here comes from the model
+  // a chip answers the question with a value the app made, and a typed answer is read on this device, so nothing here comes from the model
   const X=p.extras,num=+value;
   if(f==="sms_balance"||f==="sms_account"){agSmsFollow(p,value);agSave();return renderAgent()}
-  // a question about one line of several: the answer belongs to that line only
+  if(typed)p.texts=p.texts.concat([typed]);
+  // a question about one line of several: the answer belongs to that line only (a date goes to every line without its own)
   const i=X.askItem;delete X.askItem;
   let T=X,set=o=>{p.intent=Object.assign({},p.intent,o)};
   if(i!=null&&p.intent.items&&p.intent.items[i]){
     const items=p.intent.items.slice(),sig=A.itemSig(items[i]);
     X.itemExtras=Object.assign({},X.itemExtras);T=X.itemExtras[sig]=Object.assign({confirmedDates:[]},X.itemExtras[sig]);
-    set=o=>{items[i]=Object.assign({},items[i],o);p.intent=Object.assign({},p.intent,{items})};
+    set=o=>{const was=items[i];items[i]=Object.assign({},was,o);agMoveLine(X,was,items[i]);p.intent=Object.assign({},p.intent,{items})};
+    if(f==="date"){p.intent=Object.assign({},p.intent,{date:value});(X.confirmedDates=X.confirmedDates||[]).push(value)}
   }
   if(f==="date"){set({date:value});(T.confirmedDates=T.confirmedDates||[]).push(value)}
+  else if(f==="amount"&&typed)set({amount:num,amount_expr:null,repay_full:null});
   else if(f==="project")T.projectId=value;
   else if(f==="loan")T.loanId=value;
   else if(f==="account")T.accountId=value;
