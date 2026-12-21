@@ -37,6 +37,10 @@ document.documentElement.setAttribute("data-theme","plum");document.querySelecto
   --bubble:linear-gradient(160deg,#2C322E 0%,#222725 100%); --compose:rgba(26,30,28,.94);
   --f-disp:"Fraunces",Georgia,"Times New Roman",serif; --f-ui:"Outfit","Hind Siliguri",system-ui,-apple-system,"Segoe UI",sans-serif; --f-num:var(--f-ui);
   --r:18px;
+  /* motion: four curves for everything that moves. out = arrives fast and settles softly (pages, reveals), in = leaves
+     (sheets going down, toasts closing), spring = small things with a little give (pills, checks, icons, presses),
+     sheet = the iOS sheet curve (sheets, menus, the card morph) */
+  --ease-out:cubic-bezier(.16,1,.3,1); --ease-in:cubic-bezier(.4,0,1,1); --ease-spring:cubic-bezier(.34,1.32,.64,1); --ease-sheet:cubic-bezier(.32,.72,0,1);
 }
 *{box-sizing:border-box}
 html{background:#2F3730}
@@ -579,24 +583,25 @@ button{touch-action:manipulation}
 .sheet{overscroll-behavior:contain}
 .scroll,.stmt-box{overscroll-behavior-x:contain}
 @media screen and (prefers-reduced-motion:no-preference){
-  #view.in-next{animation:in-next .36s cubic-bezier(.2,.85,.25,1)}
-  #view.in-prev{animation:in-prev .36s cubic-bezier(.2,.85,.25,1)}
-  @keyframes in-next{from{opacity:0;transform:translate3d(40px,0,0)}}
-  @keyframes in-prev{from{opacity:0;transform:translate3d(-40px,0,0)}}
-  nav .wrap::before{transition:transform .4s cubic-bezier(.3,1.2,.4,1),opacity .2s}
+  #view.in-next{animation:in-next .5s var(--ease-out)}
+  #view.in-prev{animation:in-prev .5s var(--ease-out)}
+  @keyframes in-next{0%{opacity:0;transform:translate3d(26px,0,0)}40%{opacity:1}}
+  @keyframes in-prev{0%{opacity:0;transform:translate3d(-26px,0,0)}40%{opacity:1}}
+  nav .wrap::before{transition:transform .46s var(--ease-spring),opacity .2s}
   nav button{transition:color .25s}
-  nav button svg{transition:transform .2s cubic-bezier(.3,.7,.4,1)}
-  nav button:active svg{transform:scale(.86)}
-  .seg.ind::before{animation:seg-slide .36s cubic-bezier(.3,1.15,.4,1)}
+  nav button svg{transition:transform .34s var(--ease-spring)}
+  nav button:active svg{transform:scale(.86);transition-duration:.1s}
+  .seg.ind::before{animation:seg-slide .42s var(--ease-spring)}
   @keyframes seg-slide{from{transform:translateX(calc(var(--from)*(100% + 2px)))}}
   .seg button{transition:color .25s}
-  .btn,.chip,.icon-btn,.histlink,.item{transition:transform .18s cubic-bezier(.3,.7,.4,1),background-color .2s,border-color .2s,box-shadow .2s,color .2s,filter .2s}
-  .btn:active,.chip:active,.icon-btn:active{transform:scale(.95)}
-  .histlink:active{transform:scale(.985)}
-  .overlay{animation:fade-in .28s ease-out}
-  .sheet{animation:sheet-up .42s cubic-bezier(.2,.9,.25,1)}
+  /* presses: down at once (0.1s), back up with a little spring */
+  .btn,.chip,.icon-btn,.histlink,.item{transition:transform .38s var(--ease-spring),background-color .2s,border-color .2s,box-shadow .2s,color .2s,filter .2s}
+  .btn:active,.chip:active,.icon-btn:active{transform:scale(.95);transition-duration:.1s}
+  .histlink:active{transform:scale(.985);transition-duration:.1s}
+  .overlay{animation:fade-in .3s ease-out}
+  .sheet{animation:sheet-up .52s var(--ease-sheet)}
   .overlay.closing{animation:fade-out .26s ease-in forwards;pointer-events:none}
-  .overlay.closing .sheet{animation:sheet-down .26s cubic-bezier(.4,0,1,1) forwards}
+  .overlay.closing .sheet{animation:sheet-down .26s var(--ease-in) forwards}
   @keyframes fade-in{from{opacity:0}}
   @keyframes fade-out{to{opacity:0}}
   @keyframes sheet-up{from{transform:translate3d(0,100%,0)}}
@@ -722,42 +727,42 @@ input[type=checkbox]:not(.sw):focus-visible{outline:2px solid var(--blue);outlin
   .hero .sheen::after{animation:blob-b 17s ease-in-out infinite alternate}
   @keyframes blob-a{50%{transform:translate(38%,26%) rotate(80deg);border-radius:60% 40% 35% 65%/55% 62% 38% 45%}100%{transform:translate(70%,8%) rotate(160deg)}}
   @keyframes blob-b{50%{transform:translate(-55%,-22%) rotate(-70deg);border-radius:38% 62% 45% 55%/60% 35% 65% 40%}100%{transform:translate(-90%,12%) rotate(-140deg)}}
-  .popch{animation:num-pop .55s cubic-bezier(.2,.9,.3,1.25) both;animation-delay:calc(min(var(--i),14)*34ms)}
-  @keyframes num-pop{from{opacity:0;transform:translateY(.5em) scale(.55);filter:blur(5px)}}
+  .popch{animation:num-pop .6s var(--ease-out) both;animation-delay:calc(min(var(--i),14)*26ms)}
+  @keyframes num-pop{from{opacity:0;transform:translateY(.55em)}}
   [data-old]::after{content:attr(data-old);position:absolute;left:0;right:0;top:50%;translate:0 -50%;white-space:nowrap;overflow:hidden;text-align:inherit;pointer-events:none;
-    animation:sw-out .3s cubic-bezier(.4,0,1,1) forwards}
-  .sw-n{animation:sw-in .42s cubic-bezier(.2,.9,.25,1) both}
-  @keyframes sw-out{to{opacity:0;transform:translateY(-95%);filter:blur(4px)}}
-  @keyframes sw-in{from{opacity:0;transform:translateY(80%);filter:blur(4px)}}
-  .isw .in{animation:ic-in .42s cubic-bezier(.2,.9,.3,1.3)}
-  .isw .out{animation:ic-out .26s ease-in forwards}
-  @keyframes ic-in{from{opacity:0;transform:rotate(-120deg) scale(.3);filter:blur(3px)}}
-  @keyframes ic-out{to{opacity:0;transform:rotate(120deg) scale(.3);filter:blur(3px)}}
-  .toast .okc circle,.fresh .okc circle{transform-origin:center;animation:ok-ring .4s cubic-bezier(.3,1.4,.5,1) both}
-  .toast .okc path,.fresh .okc path{stroke-dasharray:1;stroke-dashoffset:1;animation:ok-draw .4s .2s cubic-bezier(.3,.7,.4,1) forwards}
+    animation:sw-out .24s var(--ease-in) forwards}
+  .sw-n{animation:sw-in .46s var(--ease-out) both}
+  @keyframes sw-out{to{opacity:0;transform:translateY(-70%)}}
+  @keyframes sw-in{from{opacity:0;transform:translateY(60%)}}
+  .isw .in{animation:ic-in .46s var(--ease-spring)}
+  .isw .out{animation:ic-out .22s var(--ease-in) forwards}
+  @keyframes ic-in{from{opacity:0;transform:rotate(-90deg) scale(.5)}}
+  @keyframes ic-out{to{opacity:0;transform:rotate(90deg) scale(.5)}}
+  .toast .okc circle,.fresh .okc circle{transform-origin:center;animation:ok-ring .42s var(--ease-spring) both}
+  .toast .okc path,.fresh .okc path{stroke-dasharray:1;stroke-dashoffset:1;animation:ok-draw .42s .18s var(--ease-out) forwards}
   @keyframes ok-ring{from{transform:scale(0)}}
   @keyframes ok-draw{to{stroke-dashoffset:0}}
   .av{transition:margin .32s cubic-bezier(.3,1.35,.5,1),transform .25s cubic-bezier(.3,1.35,.5,1)}
   .item:hover .av:hover{transform:translateY(-3px) scale(1.12)}
   .stack i{transition:transform .38s cubic-bezier(.3,1.3,.5,1)}
-  .shake,button.err{animation:shake .44s cubic-bezier(.36,.07,.19,.97)}
-  @keyframes shake{15%,55%{transform:translateX(-7px)}35%,75%{transform:translateX(6px)}90%{transform:translateX(-2px)}}
+  .shake,button.err{animation:shake .42s cubic-bezier(.36,.07,.19,.97)}
+  @keyframes shake{18%{transform:translateX(-6px)}42%{transform:translateX(5px)}66%{transform:translateX(-3px)}86%{transform:translateX(1px)}}
   .dissolve span{animation:dissolve .62s cubic-bezier(.4,0,.7,1) forwards;animation-delay:calc(min(var(--i),60)*8ms)}
-  @keyframes dissolve{to{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(.3);filter:blur(5px)}}
+  @keyframes dissolve{to{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(.3)}}
   .sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.08),transparent);animation:sk-sweep 1.4s ease-in-out infinite}
   @keyframes sk-sweep{to{transform:translateX(100%)}}
-  #view.reveal>*{animation:rise .55s cubic-bezier(.2,.9,.25,1) both;animation-delay:calc(min(var(--n,0),8)*60ms)}
-  @keyframes rise{from{opacity:0;transform:translateY(16px)}}
-  .msg.agent.fresh .w{display:inline-block;animation:w-in .5s cubic-bezier(.2,.9,.25,1) both;animation-delay:calc(min(var(--i),45)*24ms)}
-  @keyframes w-in{from{opacity:0;filter:blur(6px);transform:translateY(5px)}}
-  .msg.user.fresh{animation:msg-in .38s cubic-bezier(.2,.9,.3,1.2);transform-origin:100% 100%}
-  @keyframes msg-in{from{opacity:0;transform:translateY(10px) scale(.92)}}
+  #view.reveal>*{animation:rise .65s var(--ease-out) both;animation-delay:calc(min(var(--n,0),8)*55ms)}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}}
+  .msg.agent.fresh .w{display:inline-block;animation:w-in .5s var(--ease-out) both;animation-delay:calc(min(var(--i),45)*16ms)}
+  @keyframes w-in{from{opacity:0;transform:translateY(5px)}}
+  .msg.user.fresh{animation:msg-in .44s var(--ease-spring);transform-origin:100% 100%}
+  @keyframes msg-in{from{opacity:0;transform:translateY(10px) scale(.95)}}
   .shim{--sa:var(--muted);--sb:var(--ink);background:linear-gradient(100deg,var(--sa) 0%,var(--sa) 38%,var(--sb) 50%,var(--sa) 62%,var(--sa) 100%);background-size:260% 100%;
     -webkit-background-clip:text;background-clip:text;color:transparent;animation:shim 1.7s linear infinite}
   .btn .shim{--sa:rgba(22,32,26,.5);--sb:var(--on-accent)}
   @keyframes shim{from{background-position:100% 0}to{background-position:-60% 0}}
-  .more-link::after{transition:transform .38s cubic-bezier(.2,.9,.25,1)}
-  .more-link svg{transition:transform .38s cubic-bezier(.3,1.5,.5,1)}
+  .more-link::after{transition:transform .4s var(--ease-out)}
+  .more-link svg{transition:transform .4s var(--ease-spring)}
   .fav svg{transition:fill .2s,transform .2s}
   .fav:active svg{transform:scale(.82)}
   .fav.pop svg{animation:heart .55s cubic-bezier(.2,.9,.3,1.4)}
@@ -771,12 +776,12 @@ input[type=checkbox]:not(.sw):focus-visible{outline:2px solid var(--blue);outlin
   input[type=checkbox]:not(.sw):active{transform:scale(.85)}
   input[type=checkbox]:not(.sw):checked{animation:chk-pop .36s cubic-bezier(.3,1.5,.5,1)}
   @keyframes chk-pop{0%{transform:scale(.8)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
-  .toast{animation:toast-open .5s cubic-bezier(.2,.9,.25,1) backwards,toast-close .34s cubic-bezier(.4,0,1,1) 2.86s forwards}
-  .toast.act{animation:toast-open .5s cubic-bezier(.2,.9,.25,1) backwards,toast-close .34s cubic-bezier(.4,0,1,1) 5.66s forwards}
-  .toast>*{animation:toast-ink .45s .14s cubic-bezier(.2,.9,.25,1) backwards}
+  .toast{animation:toast-open .55s var(--ease-out) backwards,toast-close .32s var(--ease-in) 2.88s forwards}
+  .toast.act{animation:toast-open .55s var(--ease-out) backwards,toast-close .32s var(--ease-in) 5.68s forwards}
+  .toast>*{animation:toast-ink .45s .14s var(--ease-out) backwards}
   @keyframes toast-open{0%{opacity:0;clip-path:inset(0 calc(50% - 20px) round 999px);transform:translate(-50%,14px) scale(.9)}35%{opacity:1}100%{clip-path:inset(0 0 round 999px)}}
   @keyframes toast-close{0%{clip-path:inset(0 0 round 999px)}45%{color:transparent}100%{opacity:0;color:transparent;clip-path:inset(0 calc(50% - 20px) round 999px);transform:translate(-50%,10px) scale(.9)}}
-  @keyframes toast-ink{from{opacity:0;filter:blur(4px);transform:translateY(5px)}}
+  @keyframes toast-ink{from{opacity:0;transform:translateY(5px)}}
 }
 /* ===== more motion: zoom through, count-up, kinetic titles, parallax, glitch, burst, the Add button growing into its
    form, typed hints, a motion trail, a calendar flip, liquid pills, lines that draw, overshoot, a light sweep, the theme
@@ -787,8 +792,6 @@ input[type=checkbox]:not(.sw):focus-visible{outline:2px solid var(--blue);outlin
 /* the counting digits and a drawing line get their own layer, so only they repaint each frame, not the whole card */
 .hero .big.counting::after{content:attr(data-cu);position:absolute;left:0;top:0;white-space:nowrap;-webkit-text-fill-color:currentColor;will-change:transform}
 .okc{position:relative}
-.glitch{position:relative}
-.glitch::before,.glitch::after{content:attr(data-text);position:absolute;inset:0;padding:inherit;white-space:inherit;pointer-events:none;opacity:0}
 .lsw{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none}
 .lsw::before,.sweep::after{content:"";position:absolute;top:-30%;bottom:-30%;left:0;width:34%;pointer-events:none;opacity:0;
   background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-140%) skewX(-18deg)}
@@ -798,36 +801,30 @@ nav .trail{position:absolute;z-index:-1;top:6px;bottom:6px;left:6px;border-radiu
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 @media screen and (prefers-reduced-motion:no-preference){
   /* zoom through: a page you open comes toward you from where you tapped; going back it settles from in front */
-  #view.zoom-in{animation:zoom-in .46s cubic-bezier(.2,.85,.25,1)}
-  #view.zoom-out{animation:zoom-out .42s cubic-bezier(.2,.85,.25,1)}
-  @keyframes zoom-in{from{opacity:0;transform:scale(.86)}}
-  @keyframes zoom-out{from{opacity:0;transform:scale(1.08)}}
-  /* kinetic titles: each letter springs up into place */
-  .kt{display:inline-block;animation:kt-in .56s cubic-bezier(.2,1.5,.45,1) both;animation-delay:calc(var(--i)*30ms)}
-  @keyframes kt-in{from{opacity:0;transform:translateY(.6em) rotate(12deg) scale(.7)}}
-  /* glitch: a system error flickers in red and cyan for half a second */
-  .glitch{animation:gl-jit .5s steps(1,end)}
-  .glitch::before{color:#FF3B6B;animation:gl-a .5s steps(1,end)}
-  .glitch::after{color:#22D3EE;animation:gl-b .5s steps(1,end)}
-  @keyframes gl-jit{0%{transform:translate(2px,0)}20%{transform:translate(-2px,1px)}40%{transform:translate(1px,-1px)}60%{transform:translate(-1px,0)}80%,100%{transform:none}}
-  @keyframes gl-a{0%{opacity:.9;transform:translateX(-3px);clip-path:inset(8% 0 62% 0)}25%{opacity:.9;transform:translateX(3px);clip-path:inset(55% 0 18% 0)}
-    50%{opacity:.9;transform:translateX(-2px);clip-path:inset(30% 0 44% 0)}75%{opacity:.9;clip-path:inset(72% 0 4% 0)}100%{opacity:0}}
-  @keyframes gl-b{0%{opacity:.9;transform:translateX(3px);clip-path:inset(60% 0 14% 0)}25%{opacity:.9;transform:translateX(-3px);clip-path:inset(4% 0 70% 0)}
-    50%{opacity:.9;transform:translateX(2px);clip-path:inset(40% 0 30% 0)}75%{opacity:.9;clip-path:inset(14% 0 60% 0)}100%{opacity:0}}
+  #view.zoom-in{animation:zoom-in .52s var(--ease-out)}
+  #view.zoom-out{animation:zoom-out .46s var(--ease-out)}
+  @keyframes zoom-in{0%{opacity:0;transform:scale(.94)}40%{opacity:1}}
+  @keyframes zoom-out{0%{opacity:0;transform:scale(1.035)}40%{opacity:1}}
+  /* kinetic titles: the letters rise into place one after another */
+  .kt{display:inline-block;animation:kt-in .55s var(--ease-out) both;animation-delay:calc(var(--i)*16ms)}
+  @keyframes kt-in{from{opacity:0;transform:translateY(.38em)}}
+  /* a system error: the bubble gives one short, soft shake; the words stay still and readable */
+  .glitch{animation:soft-shake .42s cubic-bezier(.36,.07,.19,.97)}
+  @keyframes soft-shake{20%{transform:translateX(-5px)}45%{transform:translateX(4px)}70%{transform:translateX(-2px)}}
   /* burst: short rays fly out of a success check */
   .toast .okc::after,.fresh .okc::after{content:"";position:absolute;inset:-7px;border-radius:50%;pointer-events:none;
     background:repeating-conic-gradient(currentColor 0 7deg,transparent 7deg 45deg);
     -webkit-mask:radial-gradient(circle,transparent 55%,#000 56% 72%,transparent 73%);mask:radial-gradient(circle,transparent 55%,#000 56% 72%,transparent 73%);
-    animation:burst .55s .34s cubic-bezier(.2,.8,.3,1) both}
+    animation:burst .55s .32s var(--ease-out) both}
   @keyframes burst{from{transform:scale(.5);opacity:1}to{transform:scale(1.5);opacity:0}}
   /* liquid: a segment pill stretches like a drop on its way and settles round */
-  .seg.ind.moved::before{animation:seg-liquid .52s cubic-bezier(.3,1,.4,1)}
+  .seg.ind.moved::before{animation:seg-liquid .5s var(--ease-out)}
   @keyframes seg-liquid{from{transform:translateX(calc(var(--from)*(100% + 2px)))}
-    45%{transform:translateX(calc((var(--from) + var(--i))*.5*(100% + 2px))) scale(1.3,.8)}}
+    40%{transform:translateX(calc((var(--from) + var(--i))*.5*(100% + 2px))) scale(1.1,.94)}}
   /* line draw: the 6-month trend lines draw themselves, then their end dot pops */
   .fcards.drawing .spark{will-change:transform}
   .fcards.drawing .spark path{stroke-dasharray:1;animation:line-draw 1s .15s cubic-bezier(.4,0,.2,1) both}
-  .fcards.drawing .spark .end{animation:end-pop .45s 1s cubic-bezier(.3,1.7,.5,1) both}
+  .fcards.drawing .spark .end{animation:end-pop .45s 1s var(--ease-spring) both}
   @keyframes line-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
   @keyframes end-pop{from{transform:scale(0)}}
   /* light sweep: one band of light crosses the card (or the Confirm button) */
@@ -835,8 +832,8 @@ nav .trail{position:absolute;z-index:-1;top:6px;bottom:6px;left:6px;border-radiu
   .btn.sweep::after{animation:lsweep 1s .35s cubic-bezier(.45,0,.2,1)}
   @keyframes lsweep{from{opacity:1;transform:translateX(-140%) skewX(-18deg)}to{opacity:1;transform:translateX(420%) skewX(-18deg)}}
   /* impact: Delete, once armed, takes a hit */
-  .impact{animation:impact .5s cubic-bezier(.36,.07,.19,.97)}
-  @keyframes impact{12%{transform:scale(.88)}28%{transform:translateX(-7px) scale(1.05)}44%{transform:translateX(6px)}60%{transform:translateX(-4px)}76%{transform:translateX(2px)}}
+  .impact{animation:impact .46s cubic-bezier(.36,.07,.19,.97)}
+  @keyframes impact{12%{transform:scale(.94)}30%{transform:translateX(-5px) scale(1.02)}50%{transform:translateX(4px)}70%{transform:translateX(-2px)}}
 }
 /* parallax: the background drifts slower than the page as you scroll (runs off the scroll itself, no script) */
 @supports (animation-timeline:scroll()){@media screen and (prefers-reduced-motion:no-preference){
@@ -1349,6 +1346,8 @@ const ICONS={
   agent:'<path class="dt" d="M4 5h16v11H9l-5 4z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/>'};
 /* ---------- motion: page slides, sliding tab/segment indicators, sheets slide down ---------- */
 const RM=window.matchMedia?matchMedia("(prefers-reduced-motion: reduce)"):{matches:false};
+// the same four curves as the CSS (--ease-out, --ease-in, --ease-spring, --ease-sheet)
+const EASE={out:"cubic-bezier(.16,1,.3,1)",in:"cubic-bezier(.4,0,1,1)",spring:"cubic-bezier(.34,1.32,.64,1)",sheet:"cubic-bezier(.32,.72,0,1)"};
 const motionOff=()=>RM.matches;
 const PAGE_ORDER=["home","history","earning","expense","loan","project","mess","accounts","tasks","agent"];
 const go=dir=>{st.slide=dir};   // the next render() slides the page in from this side
@@ -1531,21 +1530,21 @@ function bindTilt(root){root.querySelectorAll(".hero").forEach(h=>{
 // count-up: the big number runs from what it showed before (0 the first time) to the new total; the real text stays in the page
 function countUp(el,from,to){
   if(motionOff()||!isFinite(from)||!isFinite(to)||from===to)return;
-  const t0=performance.now(),D=850,show=v=>"৳"+Math.round(v).toLocaleString("en-IN");
+  const t0=performance.now(),D=900,show=v=>"৳"+Math.round(v).toLocaleString("en-IN");
   el.classList.add("counting");el.dataset.cu=show(from);
-  const step=now=>{if(!el.isConnected)return;const p=Math.min(1,(now-t0)/D),e=1-Math.pow(1-p,3);
+  const step=now=>{if(!el.isConnected)return;const p=Math.min(1,(now-t0)/D),e=p>=1?1:1-Math.pow(2,-10*p);
     el.dataset.cu=show(from+(to-from)*e);if(p<1)requestAnimationFrame(step);else{el.classList.remove("counting");delete el.dataset.cu}};
   requestAnimationFrame(step);
 }
 const numOf=t=>t==null?0:+String(t).replace(/[^\d.-]/g,"")||0;
-// kinetic title: each letter springs up, then the title goes back to plain text
+// kinetic title: the letters rise one after another, then the title goes back to plain text
 function kinetic(el){
   if(!el||motionOff()||el.children.length)return;const txt=el.textContent;if(!txt.trim()||txt.length>30)return;
   el.textContent="";let i=0;
   for(const ch of txt){if(ch===" "){el.append(" ");continue}const sp=document.createElement("span");sp.className="kt";sp.style.setProperty("--i",i++);sp.textContent=ch;el.appendChild(sp)}
   setTimeout(()=>{if(el.isConnected&&el.querySelector(".kt"))el.textContent=txt},1200);
 }
-// glitch: the words of a system error flicker in red and cyan (the copies are drawn by CSS, not in the page text)
+// a system error: the bubble gives one soft shake (data-text keeps the words it showed)
 function glitch(el){if(!el||motionOff())return;el.dataset.text=[...el.childNodes].filter(n=>!(n.classList&&n.classList.contains("basis"))).map(n=>n.textContent).join("");el.classList.remove("glitch");void el.offsetWidth;el.classList.add("glitch");
   el.addEventListener("animationend",e=>{if(e.target===el)el.classList.remove("glitch")},{once:true})}
 function impact(el){if(!el||motionOff())return;el.classList.remove("impact");void el.offsetWidth;el.classList.add("impact");
@@ -1553,19 +1552,19 @@ function impact(el){if(!el||motionOff())return;el.classList.remove("impact");voi
 // motion trail: faint copies of the tab pill follow it to the new tab
 function tabTrail(w,from,to,n){
   if(motionOff()||!w.clientWidth)return;const pw=(w.clientWidth-12-(n-1)*2)/n,x=k=>k*(pw+2);
-  [.34,.2,.1].forEach((o,k)=>{const g=document.createElement("i");g.className="trail";g.setAttribute("aria-hidden","true");g.style.width=pw+"px";w.appendChild(g);
+  [.22,.12,.06].forEach((o,k)=>{const g=document.createElement("i");g.className="trail";g.setAttribute("aria-hidden","true");g.style.width=pw+"px";w.appendChild(g);
     g.animate([{transform:`translateX(${x(from)}px)`,opacity:o},{transform:`translateX(${x(to)}px)`,opacity:0}],
-      {duration:440+k*70,delay:k*50,easing:"cubic-bezier(.3,1,.4,1)",fill:"backwards"}).finished.then(()=>g.remove(),()=>g.remove())});
+      {duration:460+k*60,delay:k*45,easing:EASE.out,fill:"backwards"}).finished.then(()=>g.remove(),()=>g.remove())});
 }
-// flip: a new month turns in like a calendar page, card after card
+// a new month: the cards rise in from below (the next month) or come down from above (an earlier one), one after another
 function flipIn(v,dir){
-  if(motionOff())return;const o=dir>0?"50% 0%":"50% 100%";
-  [...v.children].filter(c=>c.offsetHeight).slice(0,4).forEach((c,i)=>c.animate([{transform:`perspective(900px) rotateX(${dir>0?-70:70}deg)`,opacity:0,transformOrigin:o},{transform:"none",opacity:1,transformOrigin:o}],
-    {duration:480,delay:i*50,easing:"cubic-bezier(.2,.85,.3,1.08)",fill:"backwards"}));
+  if(motionOff())return;
+  [...v.children].filter(c=>c.offsetHeight).slice(0,5).forEach((c,i)=>c.animate([{transform:`translate3d(0,${dir>0?22:-22}px,0)`,opacity:0},{transform:"none",opacity:1}],
+    {duration:560,delay:i*45,easing:EASE.out,fill:"backwards"}));
 }
 // overshoot: things that arrive go a little past their place and settle back
-function overshoot(els,step){if(motionOff())return;els.forEach((el,i)=>el.animate([{transform:"translateY(14px) scale(.7)",opacity:0},{transform:"none",opacity:1}],
-  {duration:560,delay:60+i*(step||55),easing:"cubic-bezier(.3,1.55,.5,1)",fill:"backwards"}))}
+function overshoot(els,step){if(motionOff())return;els.forEach((el,i)=>el.animate([{transform:"translateY(10px) scale(.88)",opacity:0},{transform:"none",opacity:1}],
+  {duration:520,delay:50+i*(step||45),easing:EASE.spring,fill:"backwards"}))}
 // pop-in: the row you just saved pops into its list
 let popRow=null;
 function markNew(id){if(!id||motionOff())return;popRow={id,t:performance.now()};requestAnimationFrame(tryPopRow)}
@@ -1573,7 +1572,7 @@ function tryPopRow(){
   if(!popRow)return;if(performance.now()-popRow.t>2500){popRow=null;return}
   const el=$("#view").querySelector(`[data-edit="${CSS.escape(popRow.id)}"]`);if(!el)return;popRow=null;
   const hi=getComputedStyle(document.documentElement).getPropertyValue("--blue-soft").trim()||"rgba(166,196,163,.2)";
-  el.animate([{transform:"scale(.93)",backgroundColor:hi},{transform:"scale(1.02)",backgroundColor:hi,offset:.55},{transform:"none",backgroundColor:"transparent"}],{duration:700,easing:"cubic-bezier(.3,1.2,.5,1)"});
+  el.animate([{transform:"scale(.93)",backgroundColor:hi},{transform:"scale(1.02)",backgroundColor:hi,offset:.55},{transform:"none",backgroundColor:"transparent"}],{duration:700,easing:"cubic-bezier(.34,1.2,.5,1)"});
 }
 // typewriter: while the agent box is empty, it types out things you can say
 const TYPE_HINTS=["aj lunch 250 taka","cha 20 taka","Rahim ke 2000 dilam","bKash e 4500 ache","basa bhara 8000"];
@@ -1605,7 +1604,7 @@ function openMonthMenu(){
   Object.assign(m.style,{left:left+"px",top:R.top+"px"});
   mmenu={m,shade,R,left};btn.setAttribute("aria-expanded","true");document.addEventListener("keydown",mmKey);
   if(!motionOff()){
-    m.animate([{clipPath:mmClip(R,left,W,H)},{clipPath:"inset(0px 0px 0px 0px round 22px)"}],{duration:440,easing:"cubic-bezier(.2,.9,.25,1)"});
+    m.animate([{clipPath:mmClip(R,left,W,H)},{clipPath:"inset(0px 0px 0px 0px round 22px)"}],{duration:480,easing:EASE.sheet});
     [...m.children].forEach((c,i)=>c.animate([{opacity:0,transform:"translateY(-8px)"},{opacity:1,transform:"none"}],{duration:320,delay:110+i*60,easing:"ease-out",fill:"backwards"}));
   }
   shade.onclick=()=>closeMonthMenu();
@@ -1725,7 +1724,7 @@ $("#themeBtn").onclick=()=>{
   const r=$("#themeBtn").getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,R=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
   const vt=document.startViewTransition(run);
   vt.ready.then(()=>document.documentElement.animate({clipPath:[`circle(0px at ${x}px ${y}px)`,`circle(${R}px at ${x}px ${y}px)`]},
-    {duration:650,easing:"cubic-bezier(.3,.7,.2,1)",pseudoElement:"::view-transition-new(root)"})).catch(()=>{});
+    {duration:700,easing:EASE.sheet,pseudoElement:"::view-transition-new(root)"})).catch(()=>{});
 };
 paintThemeBtn();
 
@@ -2767,7 +2766,7 @@ function render(){
   const fabType={home:"pick",earning:"earning",expense:st.expSeg,loan:st.loanSeg,project:st.project?"item":"project",mess:st.project?"item":"mess",accounts:st.account?null:anyAcct()?"account":"emi"}[st.tab];
   const fab=$("#fab"),shown=!fab.hidden;
   fab.hidden=!fabType||st.readOnly;fab.dataset.type=fabType||"";paintFab(fabType,shown&&!fab.hidden);
-  if(!shown&&!fab.hidden&&!first&&!motionOff())fab.animate([{transform:"scale(.3)",opacity:0},{transform:"none",opacity:1}],{duration:560,easing:"cubic-bezier(.3,1.6,.5,1)"});
+  if(!shown&&!fab.hidden&&!first&&!motionOff())fab.animate([{transform:"scale(.6)",opacity:0},{transform:"none",opacity:1}],{duration:460,easing:EASE.spring});
   if(fabType==="pick")fab.setAttribute("aria-expanded",String(!!dial));else{fab.removeAttribute("aria-expanded");closeDial(true)}
 }
 
@@ -2851,7 +2850,7 @@ function showSheet(html,bind,opt){
   // its contents follow it up one after another
   const still=()=>ov.classList.add("still");sh.addEventListener("animationend",e=>{if(e.target===sh)still()});setTimeout(still,600);
   if(!motionOff())[...sh.querySelectorAll(":scope>:not(form),:scope>form>*")].slice(0,8).forEach((el,i)=>
-    el.animate([{opacity:0,transform:"translate3d(0,14px,0)"},{opacity:1,transform:"none"}],{duration:380,delay:70+i*26,easing:"cubic-bezier(.2,.9,.25,1)",fill:"backwards"}));
+    el.animate([{opacity:0,transform:"translate3d(0,12px,0)"},{opacity:1,transform:"none"}],{duration:460,delay:60+i*24,easing:EASE.out,fill:"backwards"}));
   bind&&bind(ov.firstChild);
   // shape transition: the sheet opens out of what was tapped, in its shape and place (measured once it's filled in).
   // When that sits outside where the sheet ends up (a button near the top of the page), the sheet starts moved over it
@@ -2863,7 +2862,7 @@ function showSheet(html,bind,opt){
         r=Math.min(src.rad,from.height/2,from.width/2),
         rad=[cs.borderTopLeftRadius,cs.borderTopRightRadius,cs.borderBottomRightRadius,cs.borderBottomLeftRadius].join(" ");
       sh.animate([{transform:`translate3d(${dx}px,${dy}px,0)`,clipPath:`inset(${from.top-b.top-dy}px ${b.right+dx-from.right}px ${b.bottom+dy-from.bottom}px ${from.left-b.left-dx}px round ${r}px)`},
-        {transform:"translate3d(0,0,0)",clipPath:`inset(0px 0px 0px 0px round ${rad})`}],{duration:540,easing:"cubic-bezier(.3,.85,.25,1)"}).finished.then(still,()=>{});
+        {transform:"translate3d(0,0,0)",clipPath:`inset(0px 0px 0px 0px round ${rad})`}],{duration:560,easing:EASE.sheet}).finished.then(still,()=>{});
     }else sh.style.animation=""}
   const f=ov.querySelector(opt&&opt.noFocus?"[data-close]":"input");f&&f.focus({preventScroll:true});
 }

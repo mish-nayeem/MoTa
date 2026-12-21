@@ -78,12 +78,12 @@ Fonts: Outfit (Latin), Hind Siliguri (Bangla), Fraunces (the logo, Home's greeti
 
 Back: the phone's Back button (or the back swipe) goes to the page you came from, at the spot you left it. An open form, menu or the Add menu closes first. On Home, the first Back says so and the next one leaves MoTa. A page's own ‹ button works the same way, and reloading stays on the page you were on.
 
-Motion: pages slide in from the side you're heading, the active tab and segment pills slide between choices, sheets rise and sink (the row you tapped stays lit underneath), and buttons give under the finger. Tap the open tab again to glide back to the top. Also:
-- **Pages you open** (History, a project, an account) zoom toward you from where you tapped. Page titles spring in letter by letter, and the tab pill leaves a short trail.
-- **A new month** turns in like a calendar page. The big number counts up to its total, the trend lines draw themselves and a band of light crosses the card.
+Motion: everything moves on one small set of curves (a quick glide that settles softly, a gentle spring for taps and pills, and an iOS-style curve for sheets), and nothing animates a blur, so it stays smooth on phones. Pages slide in from the side you're heading, the active tab and segment pills slide between choices, sheets rise and sink (the row you tapped stays lit underneath), and buttons give under the finger and spring back. Tap the open tab again to glide back to the top. Also:
+- **Pages you open** (History, a project, an account) zoom toward you from where you tapped. Page titles rise in letter by letter, and the tab pill leaves a faint trail.
+- **A new month** rises in card by card, from below for a later month and from above for an earlier one. The big number counts up to its total, the trend lines draw themselves and a band of light crosses the card.
 - **The background** drifts slower than the page as you scroll.
 - **Opening and saving:** every card opens out of what you tapped, in its shape and place, like the floating + Add: + Add cost, Edit, a row, the top bar buttons, More. When the button sits above where the card ends up, the card starts over it and glides down into place. The saved row pops into its list, and the success check bursts.
-- **Errors and Delete:** a failed save or agent error glitches, and Delete takes a hit when it's armed.
+- **Errors and Delete:** a failed save or agent error gives a soft shake, and Delete takes a small hit when it's armed.
 - **Theme:** a new theme wipes in from the theme button.
 - **Agent:** the empty agent box types out things you can say.
 
