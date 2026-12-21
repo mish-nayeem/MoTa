@@ -187,7 +187,7 @@ test("Ollama offline: clear error, message kept, Retry works once it's back",asy
   await page.fill("#agInput","aj 900 taka pelam");await page.click("#agSendBtn");
   await page.waitForSelector("#agRetry");
   assert.match(await lastAgentMsg(),/Ollama isn't running|Can't reach/);
-  assert.match(await page.locator(".msg.agent.err").last().getAttribute("data-text"),/Ollama isn't running|Can't reach/,"the error glitches");
+  assert.match(await page.locator(".msg.agent.err").last().getAttribute("data-text"),/Ollama isn't running|Can't reach/,"the error bubble keeps its text and shakes");
   assert.match(await page.locator(".msg.user").last().innerText(),/aj 900 taka pelam/);
   assert.match(await page.locator("#agStatus").innerText(),/Ollama isn't running/);
   ollamaUp=true;
