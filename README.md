@@ -89,7 +89,9 @@ Motion: everything moves on one small set of curves (a quick glide that settles 
 
 If the phone is set to reduce motion, all of this is off.
 
-MoTa has a web app manifest and icons (`manifest.webmanifest`, `icons/`), so it opens full screen like an app:
+MoTa has a web app manifest and icons (`manifest.webmanifest`, `icons/`), so it opens full screen like an app. The icon is a cream tile with a violet border and a violet *MoTa* in Fraunces; the Android version keeps its border inside the part every launcher shape shows (round, Samsung or Xiaomi style). The same icon sits next to the name on the landing page.
+
+To install it:
 - **Android (Chrome):** open the site → ⋮ menu → **Install app** / **Add to Home screen**
 - **iPhone (Safari):** open the site → Share → **Add to Home Screen**
 
