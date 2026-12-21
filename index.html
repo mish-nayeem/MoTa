@@ -9,18 +9,19 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MoTa">
-<script>/* pick the saved theme before the first paint: olive (default) or glass */
-(function(){var t;try{t=localStorage.getItem("mota-theme")}catch(e){}if(t!=="glass")return;var m=function(n){return document.querySelector('meta[name="'+n+'"]')};
-document.documentElement.setAttribute("data-theme","glass");m("theme-color").content="#E3ECF8";m("color-scheme").content="light";m("apple-mobile-web-app-status-bar-style").content="default"})();</script>
+<script>/* pick the saved theme before the first paint: olive (default) or plum. Glass was retired: it opens as plum */
+(function(){var t;try{t=localStorage.getItem("mota-theme")}catch(e){}if(t!=="plum"&&t!=="glass")return;
+document.documentElement.setAttribute("data-theme","plum");document.querySelector('meta[name="theme-color"]').content="#2D1E2F"})();</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>MoTa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@700&family=Outfit:wght@300;400;500;600;700&family=Hind+Siliguri:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,600&family=Outfit:wght@300;400;500;600;700&family=Hind+Siliguri:wght@400;500;600&display=swap">
 <style>
 /* Look: two themes. Olive (default, below): dark olive & sage, cards float on a soft olive gradient, icon tiles
-   are raised, the bottom bar floats. Glass (html[data-theme=glass], further down): white & sky-blue liquid glass.
+   are raised, the bottom bar floats. Plum (html[data-theme=plum], further down): obsidian plum #2D1E2F and plum
+   #4E2A4F with white, plum pills with a thin light rim on a fine grain.
    Either way the History page prints as a light A4 statement. */
 :root{
   color-scheme:dark;
@@ -31,7 +32,10 @@ document.documentElement.setAttribute("data-theme","glass");m("theme-color").con
   --ab-add:#A9DBA3; --ab-change:#F2A594; --ab-accounts:#93C5EE; --ab-loans:#E8BC6A; --ab-projects:#C4B0F2; --ab-budgets:#86D3C8; --ab-ask:#EEA6C8; --ab-plan:#D6D27E; --ab-files:#B9C2B6;
   --raise:0 10px 22px -10px rgba(0,0,0,.65),0 2px 5px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.08);
   --tile:linear-gradient(150deg,#363D37 0%,#232826 100%);
-  --f-hand:"Kalam",cursive; --f-ui:"Outfit","Hind Siliguri",system-ui,-apple-system,"Segoe UI",sans-serif; --f-num:var(--f-ui);
+  /* the agent's orb, your chat bubbles, the agent's bubbles and the chat box */
+  --orb:linear-gradient(140deg,#D6E8D2 0%,#A6C4A3 48%,#6F8D70 100%); --ubub:linear-gradient(140deg,#C3DABF 0%,#9CBA98 100%);
+  --bubble:linear-gradient(160deg,#2C322E 0%,#222725 100%); --compose:rgba(26,30,28,.94);
+  --f-disp:"Fraunces",Georgia,"Times New Roman",serif; --f-ui:"Outfit","Hind Siliguri",system-ui,-apple-system,"Segoe UI",sans-serif; --f-num:var(--f-ui);
   --r:18px;
 }
 *{box-sizing:border-box}
@@ -48,7 +52,7 @@ header{transition:box-shadow .25s ease}
 header.scrolled{box-shadow:0 10px 26px -18px rgba(0,0,0,.9)}
 header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:rgba(56,64,57,.72);-webkit-backdrop-filter:saturate(1.2) blur(16px);backdrop-filter:saturate(1.2) blur(16px);border-bottom:1px solid var(--line)}
 header .wrap{display:flex;align-items:center;gap:8px;padding-block:10px;flex-wrap:wrap}
-.logo{font-family:var(--f-hand);font-size:27px;color:var(--blue);line-height:1;margin-right:auto;letter-spacing:.01em}
+.logo{font-family:var(--f-disp);font-style:italic;font-weight:600;font-size:27px;color:var(--blue);line-height:1;margin-right:auto;letter-spacing:-.015em}
 .month{display:flex;align-items:center;gap:2px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:3px}
 /* the Agent page's What I can do and Settings, in the top bar so they're there however long the chat is */
 .hd-ag{display:flex;align-items:center;gap:2px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:2px}
@@ -81,6 +85,12 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--mute
 .hero::before{width:250px;height:250px;right:-120px;top:-120px}
 .hero::after{width:170px;height:170px;right:-30px;top:-60px}
 .hero h2{color:rgba(22,32,26,.66);font-weight:600}
+.hero .hpill{position:relative;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:999px;background:rgba(22,32,26,.12);color:rgba(22,32,26,.78);white-space:nowrap}
+/* Home's greeting: the day, then good morning / afternoon / evening and your first name */
+.greet{display:flex;flex-direction:column;gap:2px;padding:2px 4px 0}
+.greet .gd{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--muted);font-weight:500}
+.greet .gh{font-family:var(--f-disp);font-weight:600;font-size:27px;line-height:1.15;letter-spacing:-.015em;color:var(--ink)}
+.greet .gh em{color:var(--blue)}
 .hero .big{font-size:42px;font-weight:600;line-height:1.05;letter-spacing:-.03em}
 .hero .big small{font-size:.5em;opacity:.65;letter-spacing:0}
 .hero .bar{background:rgba(22,32,26,.14);height:8px}
@@ -124,6 +134,9 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--mute
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 .stat{background:var(--sheet);border:1px solid var(--line);border-radius:var(--r);padding:13px 15px;display:flex;flex-direction:column;gap:2px;min-width:0;box-shadow:0 14px 30px -22px rgba(0,0,0,.7)}
 .stat small{color:var(--muted);font-size:12.5px}
+.stat{position:relative}
+.stat .si{position:absolute;top:11px;right:11px;width:30px;height:30px;border-radius:11px;display:grid;place-items:center;background:var(--tile);box-shadow:var(--raise)}
+.stat .si svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .stat b{font-size:20px;font-weight:600}
 .pos{color:var(--pos)} .neg{color:var(--neg)} .muted{color:var(--muted)}
 
@@ -134,7 +147,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--mute
 .seg.ind{position:relative;isolation:isolate}
 .seg.ind::before{content:"";box-sizing:border-box;position:absolute;z-index:-1;top:4px;bottom:4px;left:4px;width:calc((100% - 8px - 2px * (var(--n) - 1)) / var(--n));border-radius:999px;
   transform:translateX(calc(var(--i)*(100% + 2px)));background:var(--blue);box-shadow:0 4px 12px -6px rgba(166,196,163,.6)}
-.seg.ind button[aria-pressed="true"],[data-theme="glass"] .seg.ind button[aria-pressed="true"]{background:none;box-shadow:none}
+.seg.ind button[aria-pressed="true"]{background:none;box-shadow:none}
 
 /* lists: dark panels with raised date tiles */
 .panel{background:rgba(24,28,26,.92);border:1px solid var(--line);border-radius:26px;padding:16px 0 4px;box-shadow:0 20px 40px -22px rgba(0,0,0,.8)}
@@ -160,7 +173,10 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--mute
 .daytotal{display:flex;justify-content:space-between;padding:8px 16px;background:rgba(0,0,0,.18);font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
 
 .empty{text-align:center;padding:28px 16px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:10px}
-.empty .h{font-family:var(--f-hand);font-size:23px;color:var(--blue)}
+.empty .h{font-family:var(--f-disp);font-style:italic;font-weight:600;font-size:23px;line-height:1.15;letter-spacing:-.01em;color:var(--ink)}
+/* the little picture over an empty list: a notebook and a pen in a soft glow */
+.eart{width:84px;height:84px;padding:12px;border-radius:50%;color:var(--blue);background:radial-gradient(closest-side,var(--blue-soft),transparent);
+  fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;margin-bottom:-2px}
 .panel .empty{box-shadow:none;border:0;background:none}
 
 /* buttons: filled sage (main), outlined (ghost), muted sage (sec) */
@@ -445,7 +461,7 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
 .print-only{display:none}
 .print-head{border-bottom:1.5px solid var(--blue);padding-bottom:8px}
 .ph-top{display:flex;justify-content:space-between;align-items:baseline}
-.ph-logo{font-family:var(--f-hand);font-size:28px;color:var(--blue);line-height:1}
+.ph-logo{font-family:var(--f-disp);font-style:italic;font-weight:600;font-size:28px;color:var(--blue);line-height:1}
 .ph-doc{font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);font-weight:600}
 .ph-meta{font-size:10.5px;color:var(--muted);margin-top:4px}
 .ph-foot{font-size:10px;color:var(--muted);border-top:1px solid var(--line);padding-top:6px}
@@ -492,7 +508,7 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
 .dot.ok{background:var(--pos);box-shadow:0 0 0 3px rgba(169,219,163,.18)} .dot.warn{background:var(--warn)} .dot.bad{background:var(--neg)}
 .msgs{display:flex;flex-direction:column;gap:8px;flex:1}
 .msg{max-width:88%;padding:10px 14px;border-radius:18px;white-space:pre-line;overflow-wrap:anywhere;font-size:14.5px}
-.msg.user{align-self:flex-end;background:var(--blue);color:var(--on-accent);border-bottom-right-radius:6px}
+.msg.user{align-self:flex-end;background:var(--blue);background:var(--ubub);color:var(--on-accent);border-bottom-right-radius:6px}
 .msg.agent{align-self:flex-start;background:var(--sheet);border:1px solid var(--line);border-bottom-left-radius:6px}
 .msg.err{border-color:rgba(242,165,148,.5);color:var(--neg)}
 .msg .basis{display:block;margin-top:6px;font-size:12px;color:var(--muted)}
@@ -508,11 +524,11 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
 .preview td:first-child{color:var(--muted);width:40%;padding-right:10px}
 .preview.del{border-color:rgba(242,165,148,.55)}
 .preview .note{font-size:12.5px;color:var(--warn);background:var(--warn-soft);border-radius:10px;padding:7px 11px}
-.ag-form{position:sticky;bottom:calc(88px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;align-items:flex-end;padding:6px;border-radius:28px;background:rgba(26,30,28,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:0 14px 34px -14px rgba(0,0,0,.8)}
+.ag-form{position:sticky;bottom:calc(88px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;align-items:flex-end;padding:6px;border-radius:28px;background:var(--compose);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:0 14px 34px -14px rgba(0,0,0,.8)}
 .ag-form textarea{flex:1;min-width:0;resize:none;border:0;background:transparent;color:var(--ink);border-radius:22px;padding:10px 12px;font:inherit;max-height:120px}
 .ag-form textarea:focus{outline:none}
 .ag-form textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media (max-width:374px){.ag-form textarea{padding-inline:8px}.ag-form .btn{padding-inline:14px}}
+@media (max-width:374px){.ag-form textarea{padding-inline:8px}}
 .ag-form:focus-within{border-color:rgba(166,196,163,.55)}
 .ag-mic,.ag-lang{flex:none;height:42px;border-radius:21px;border:1px solid var(--line);background:var(--paper);cursor:pointer;display:grid;place-items:center}
 .ag-mic{width:42px;color:var(--blue)}
@@ -520,6 +536,41 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
 .ag-mic.rec{background:var(--neg);border-color:transparent;color:#fff}
 .ag-lang{min-width:42px;padding:0 9px;color:var(--muted);font-weight:600;font-size:12.5px}
 .examples{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+/* the agent page: a header with the agent's orb (it breathes while the agent thinks), chat bubbles with a small orb
+   beside the agent's last one in a row, a green "Saved" bubble, a marked preview and a round Send arrow */
+.ag-top{display:flex;align-items:center;gap:13px;padding:2px 2px 4px}
+.ag-top h1{line-height:1.1}
+.ag-top .ag-status{margin-top:3px}
+.ag-orb{position:relative;width:48px;height:48px;flex:none;border-radius:17px;display:grid;place-items:center;color:var(--on-accent);background:var(--orb);
+  box-shadow:var(--raise),inset 0 1px 0 rgba(255,255,255,.5)}
+.ag-orb svg{width:25px;height:25px;fill:currentColor;fill-opacity:.85}
+.ag-orb.big{width:68px;height:68px;border-radius:24px}
+.ag-orb.big svg{width:34px;height:34px}
+.ag-orb::after{content:"";position:absolute;inset:-5px;border-radius:21px;border:2px solid var(--blue);opacity:0;pointer-events:none}
+#agMsgs{gap:10px}
+#agMsgs .msg{padding:11px 15px;line-height:1.45;box-shadow:0 12px 24px -18px rgba(0,0,0,.9)}
+#agMsgs .msg.user{border-radius:20px 20px 6px 20px;box-shadow:0 12px 24px -16px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.4)}
+#agMsgs .msg.agent{position:relative;margin-left:36px;border-radius:20px 20px 20px 6px;background:var(--bubble);box-shadow:0 12px 24px -18px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.05)}
+#agMsgs .msg.agent::before{content:"";position:absolute;left:-36px;bottom:0;width:28px;height:28px;border-radius:10px;box-shadow:var(--raise);
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000' fill-opacity='.6'%3E%3Cpath d='M11 2.5Q12 10 19.5 11Q12 12 11 19.5Q10 12 2.5 11Q10 10 11 2.5Z'/%3E%3Cpath d='M19 15.2Q19.4 18.6 22.8 19Q19.4 19.4 19 22.8Q18.6 19.4 15.2 19Q18.6 18.6 19 15.2Z'/%3E%3C/svg%3E") center/16px no-repeat,var(--orb)}
+#agMsgs .msg.agent:has(+.msg.agent)::before{visibility:hidden}
+#agMsgs .msg.ok{border-color:rgba(169,219,163,.32);background:radial-gradient(130% 160% at 0% 50%,rgba(169,219,163,.16) 0%,transparent 62%),var(--bubble)}
+#agMsgs .msg.ok .okc{color:var(--pos)}
+#agMsgs>.chips{margin-left:36px}
+#agMsgs .chips .chip{border-color:color-mix(in srgb,var(--blue) 40%,transparent)}
+.preview{position:relative;overflow:hidden;border-radius:22px;padding:18px}
+.preview::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,var(--blue),transparent 85%)}
+.preview.del::before{background:linear-gradient(90deg,var(--neg),transparent 85%)}
+.preview h2{display:flex;align-items:center;gap:9px}
+.preview h2::before{content:"";width:8px;height:8px;border-radius:50%;flex:none;background:var(--blue);box-shadow:0 0 0 4px var(--blue-soft)}
+.preview.del h2::before{background:var(--neg);box-shadow:0 0 0 4px rgba(242,165,148,.16)}
+.preview td:last-child{font-weight:500}
+.ag-form{border-radius:30px;box-shadow:0 18px 36px -16px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.06)}
+.ag-form .ag-send{width:42px;height:42px;padding:0;flex:none;border-radius:50%;display:grid;place-items:center}
+.ag-send svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.ag-hello{gap:12px;padding:26px 18px 20px}
+.ag-hello>div:not(.h):not(.examples){font-size:14px;line-height:1.55;max-width:46ch}
+.ag-hello .examples{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:7px;margin-top:4px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(100px + env(safe-area-inset-bottom,0px));background:var(--blue);color:var(--on-accent);font-weight:600;padding:10px 18px;border-radius:999px;font-size:14px;z-index:30;width:max-content;max-width:calc(100% - 32px);box-shadow:0 12px 28px -10px rgba(0,0,0,.7)}
 /* motion (both themes): pages slide in from the side you're going, pills slide, sheets rise and sink, buttons give
    under the finger. Screen only (a PDF never catches a page mid-slide), and off when the phone asks for reduced motion. */
@@ -546,13 +597,15 @@ button{touch-action:manipulation}
   .sheet{animation:sheet-up .42s cubic-bezier(.2,.9,.25,1)}
   .overlay.closing{animation:fade-out .26s ease-in forwards;pointer-events:none}
   .overlay.closing .sheet{animation:sheet-down .26s cubic-bezier(.4,0,1,1) forwards}
-  [data-theme="glass"] .overlay:not(.still) .sheet,[data-theme="glass"] .overlay.closing .sheet{-webkit-backdrop-filter:none;backdrop-filter:none;
-    background:linear-gradient(180deg,rgba(248,250,253,.985),rgba(236,240,246,.975))}
   @keyframes fade-in{from{opacity:0}}
   @keyframes fade-out{to{opacity:0}}
   @keyframes sheet-up{from{transform:translate3d(0,100%,0)}}
   @keyframes sheet-down{to{transform:translate3d(0,100%,0)}}
   .ag-mic.rec{animation:mic-pulse 1.3s ease-in-out infinite}
+  .ag-orb.busy{animation:orb-breathe 1.6s ease-in-out infinite}
+  .ag-orb.busy::after{animation:orb-ring 1.6s ease-out infinite}
+  @keyframes orb-breathe{50%{transform:scale(.92)}}
+  @keyframes orb-ring{0%{opacity:.6;transform:scale(.9)}100%{opacity:0;transform:scale(1.25)}}
   @keyframes mic-pulse{50%{box-shadow:0 0 0 7px rgba(242,165,148,.22)}}
 }
 @media screen and (prefers-reduced-motion:no-preference) and (min-width:640px){
@@ -622,8 +675,6 @@ button{touch-action:manipulation}
 .skel{display:flex;flex-direction:column;gap:16px}
 .sk{position:relative;overflow:hidden;background:rgba(255,255,255,.055);border-radius:var(--r)}
 .sk.hero-s{height:156px}
-.sk-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;justify-items:center}
-.sk.dot{width:60px;height:60px;border-radius:21px}
 .sk.card{height:94px}
 .sk.line{height:12px;border-radius:6px}
 .skel .lbl{font-size:13px;color:var(--muted);text-align:center}
@@ -727,22 +778,6 @@ input[type=checkbox]:not(.sw):focus-visible{outline:2px solid var(--blue);outlin
   @keyframes toast-close{0%{clip-path:inset(0 0 round 999px)}45%{color:transparent}100%{opacity:0;color:transparent;clip-path:inset(0 calc(50% - 20px) round 999px);transform:translate(-50%,10px) scale(.9)}}
   @keyframes toast-ink{from{opacity:0;filter:blur(4px);transform:translateY(5px)}}
 }
-[data-theme="glass"] .dial{--dial:#9AB7E6}
-[data-theme="glass"] .dial-bg{background:rgba(220,226,236,.45)}
-[data-theme="glass"] .av{border-color:rgba(255,255,255,.95)}
-[data-theme="glass"] .av.more{background:#E3E8F0;color:var(--muted)}
-[data-theme="glass"] .sk{background:rgba(255,255,255,.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.8)}
-[data-theme="glass"] .sk::after{background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent)}
-[data-theme="glass"] .mmenu{background:rgba(246,248,251,.9);border-color:var(--edge);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);
-  box-shadow:var(--glass-rim-sm),0 26px 50px -20px rgba(28,38,58,.5)}
-[data-theme="glass"] .mmenu .mg button{background:rgba(255,255,255,.55)}
-[data-theme="glass"] .mmenu .mg button.now{border-color:rgba(53,97,176,.45)}
-[data-theme="glass"] .mmenu .mg button[aria-current=true]{background:var(--sky);color:var(--on-accent);box-shadow:var(--sky-lift)}
-[data-theme="glass"] .fav{background:rgba(255,255,255,.55);border-color:var(--edge)}
-[data-theme="glass"] .fav[aria-pressed=true]{color:#D9503A}
-[data-theme="glass"] .favs .chip svg{fill:#D9503A}
-[data-theme="glass"] input[type=checkbox]:not(.sw)::before{background:#fff}
-[data-theme="glass"] .dissolve{color:var(--ink)}
 /* ===== more motion: zoom through, count-up, kinetic titles, parallax, glitch, burst, the Add button growing into its
    form, typed hints, a motion trail, a calendar flip, liquid pills, lines that draw, overshoot, a light sweep, the theme
    wiping in from its button and an impact when Delete is armed. The looks need JS to start; the movement only runs when
@@ -759,7 +794,6 @@ input[type=checkbox]:not(.sw):focus-visible{outline:2px solid var(--blue);outlin
   background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-140%) skewX(-18deg)}
 .btn.sweep{position:relative;overflow:hidden}
 nav .trail{position:absolute;z-index:-1;top:6px;bottom:6px;left:6px;border-radius:19px;background:#141816;pointer-events:none}
-[data-theme="glass"] nav .trail{background:#9AB7E6}
 .spark .end{transform-box:fill-box;transform-origin:center}
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 @media screen and (prefers-reduced-motion:no-preference){
@@ -811,7 +845,7 @@ nav .trail{position:absolute;z-index:-1;top:6px;bottom:6px;left:6px;border-radiu
 }}
 /* ===== landing: the first screen for someone who isn't signed in. Get started (Google sign-in), or try MoTa without an
    account on this phone (remembered until the next sign-out). The app behind it is hidden, not just covered.
-   Colours come from the theme, so it's sage on olive and blue on glass. ===== */
+   Colours come from the theme, so it's sage on olive and white on plum. ===== */
 body.lp-on>header,body.lp-on>main,body.lp-on>nav,body.lp-on>#fab{display:none!important}
 body.lp-on{padding-bottom:0}
 .lp{max-width:1080px;position:relative;display:flex;flex-direction:column;gap:56px;padding-top:12px;padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));
@@ -912,153 +946,113 @@ body.lp-on{padding-bottom:0}
   @keyframes lp-out{to{opacity:0;transform:translateY(-14px) scale(.98)}}
 }
 
-/* ===== Glass theme: white & sky-blue liquid glass. Screen only: print keeps the light statement above.
-   Every glass piece is a slab: a thin dark outer line, a bright white rim with a faint inner hairline (the glass
-   edge), light gathering along the bottom lip, and a soft shadow under it. Clear glass lets the background show;
-   blue glass is tinted. ===== */
-html[data-theme="glass"]{
-  color-scheme:light;
-  --paper:rgba(255,255,255,.3); --sheet:rgba(255,255,255,.3); --sheet-2:rgba(255,255,255,.45); --ink:#14171C; --muted:#535A67; --line:rgba(24,34,52,.1);
-  --blue:#3561B0; --blue-soft:rgba(110,152,222,.14); --sage-2:rgba(110,152,222,.18); --on-accent:#0E1828; --margin:#6E5F36;
-  --pos:#18703D; --neg:#B0381F; --warn:#85540A; --warn-soft:rgba(232,170,60,.16);
-  --ab-add:#2C6B36; --ab-change:#A3321F; --ab-accounts:#1F5F99; --ab-loans:#8A5A00; --ab-projects:#5B3FA8; --ab-budgets:#0F6B60; --ab-ask:#9C2F66; --ab-plan:#6B6510; --ab-files:#4F5A4C;
-  --edge:rgba(92,100,114,.34);
-  /* clear glass */
-  --glass:linear-gradient(180deg,rgba(255,255,255,.4) 0%,rgba(255,255,255,.12) 50%,rgba(255,255,255,.28) 100%);
-  --glass-rim:inset 0 0 0 1.5px rgba(255,255,255,.98),inset 0 0 0 3.5px rgba(255,255,255,.42),inset 0 0 0 4.5px rgba(96,104,118,.13),
-    inset 0 8px 10px -8px rgba(40,50,70,.1),inset 0 -9px 10px -7px rgba(255,255,255,.95);
-  --glass-drop:0 1.5px 0 rgba(255,255,255,.85),0 18px 30px -18px rgba(28,38,58,.48),0 4px 8px -4px rgba(28,38,58,.12);
-  --glass-rim-sm:inset 0 0 0 1px rgba(255,255,255,.98),inset 0 0 0 2.5px rgba(255,255,255,.4),inset 0 0 0 3.5px rgba(96,104,118,.12),inset 0 -6px 7px -5px rgba(255,255,255,.95);
-  --glass-drop-sm:0 1px 0 rgba(255,255,255,.8),0 8px 16px -10px rgba(28,38,58,.45);
-  /* blue glass */
-  --sky:linear-gradient(180deg,rgba(255,255,255,.32) 0%,rgba(255,255,255,0) 42%),linear-gradient(180deg,#A9C2EC 0%,#8FAFE2 60%,#9AB7E6 82%,#BFD2F2 100%);
-  --sky-line:rgba(60,96,160,.5);
-  --sky-lift:inset 0 0 0 1.5px rgba(255,255,255,.55),inset 0 0 0 3px rgba(255,255,255,.16),inset 0 2px 1px -1px #fff,inset 0 -9px 10px -7px rgba(232,241,255,.95),
-    0 1.5px 0 rgba(255,255,255,.7),0 14px 24px -12px rgba(62,108,186,.6),0 4px 8px -4px rgba(62,108,186,.28);
-  /* white glass knobs (icon tiles) */
-  --tile:linear-gradient(180deg,#FFFFFF 0%,#F1F3F7 70%,#E9EDF3 100%);
-  --raise:inset 0 0 0 1.5px rgba(255,255,255,.9),inset 0 -5px 7px -4px rgba(90,102,124,.16),0 1px 0 rgba(255,255,255,.8),0 12px 20px -12px rgba(28,38,58,.5),0 3px 5px -2px rgba(28,38,58,.12);
+/* ===== Plum theme: obsidian plum #2D1E2F, plum #4E2A4F and white. Cards and pills are plum gradients with a thin
+   light rim and a soft dark shadow, on a fine grain; white is the accent (buttons, the chosen tab, your chat bubbles).
+   The rules below are wrapped in :where(), so they weigh no more than the olive rules they replace and every variant
+   (.btn.danger, .chip.on, .pill.warn…) keeps working. Screen only: print keeps the light statement above. ===== */
+html[data-theme="plum"]{
+  --paper:#241726; --sheet:#2D1E2F; --sheet-2:#3A2340; --ink:#FFFFFF; --muted:#C9B8CB; --line:rgba(255,255,255,.12);
+  --blue:#FFFFFF; --blue-soft:rgba(255,255,255,.1); --sage-2:#4E2A4F; --on-accent:#2D1E2F; --margin:#ECD5B2;
+  --pos:#B8E6C6; --neg:#FFB4C2; --warn:#F4D294; --warn-soft:rgba(244,210,148,.12);
+  --raise:0 10px 22px -10px rgba(10,3,12,.85),0 2px 5px rgba(10,3,12,.35),inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(255,255,255,.07);
+  --tile:linear-gradient(150deg,#5C3461 0%,#3A2340 100%);
+  --plum:linear-gradient(155deg,#482849 0%,#2D1E2F 100%);
+  --drop:0 18px 36px -20px rgba(10,3,12,.95),0 4px 10px -6px rgba(10,3,12,.5);
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 -.21'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --orb:linear-gradient(140deg,#FFFFFF 0%,#EBD8EB 45%,#B88DBA 100%); --ubub:linear-gradient(140deg,#FFFFFF 0%,#EFE2EF 100%);
+  --bubble:linear-gradient(160deg,#452748 0%,#2D1E2F 100%); --compose:rgba(42,27,44,.94);
 }
 @media screen{
-html[data-theme="glass"]{background:#DAE4F1}
-html[data-theme="glass"]::before{background:
-  radial-gradient(70% 38% at 100% 0%,rgba(140,180,240,.4) 0%,transparent 70%),
-  radial-gradient(55% 34% at 0% 42%,rgba(156,192,244,.36) 0%,transparent 70%),
-  radial-gradient(60% 34% at 100% 92%,rgba(166,198,244,.4) 0%,transparent 72%),
-  radial-gradient(45% 28% at 25% 12%,rgba(255,255,255,.75) 0%,transparent 70%),
-  radial-gradient(45% 28% at 70% 60%,rgba(255,255,255,.55) 0%,transparent 70%),
-  linear-gradient(160deg,rgba(176,208,250,.42) 0%,rgba(204,224,252,.22) 48%,rgba(166,200,246,.4) 100%),
-  linear-gradient(180deg,#E7EDF5 0%,#D8E1EC 100%)}
-[data-theme="glass"] body::before{background:rgba(228,237,249,.9)}
-[data-theme="glass"] header{background:rgba(236,243,252,.55);border-bottom-color:rgba(255,255,255,.85);box-shadow:0 1px 0 rgba(92,100,114,.18);-webkit-backdrop-filter:saturate(1.8) blur(20px);backdrop-filter:saturate(1.8) blur(20px)}
-[data-theme="glass"] header.scrolled{box-shadow:0 1px 0 rgba(92,100,114,.18),0 10px 26px -18px rgba(28,38,58,.5)}
+html[data-theme="plum"]{background:#221523}
+html[data-theme="plum"]::before{background:var(--grain),
+  radial-gradient(95% 48% at 100% 0%,rgba(110,58,112,.6) 0%,transparent 66%),
+  radial-gradient(75% 42% at 0% 64%,rgba(78,42,79,.62) 0%,transparent 72%),
+  linear-gradient(172deg,#40254A 0%,#2D1E2F 42%,#251827 74%,#1C111D 100%)}
+:where([data-theme="plum"]) body::before{background:rgba(45,30,47,.95)}
+:where([data-theme="plum"]) header{background:rgba(45,30,47,.76);border-bottom-color:rgba(255,255,255,.1)}
+:where([data-theme="plum"]) header.scrolled{box-shadow:0 10px 26px -16px rgba(10,3,12,.95)}
+:where([data-theme="plum"]) .logo{text-shadow:0 2px 14px rgba(255,255,255,.18)}
 
-/* clear glass slabs. Real backdrop blur only on the layers that float over moving content (header, bottom bar,
-   sheets, chat box): blur on every card makes scrolling heavy on phones, and the background behind cards is soft anyway. */
-[data-theme="glass"] .card,[data-theme="glass"] .stat,[data-theme="glass"] .list,[data-theme="glass"] .stmt-box,[data-theme="glass"] .preview,
-[data-theme="glass"] .msg.agent,[data-theme="glass"] .fcard,[data-theme="glass"] .panel{
-  background:var(--glass);border:1px solid var(--edge);box-shadow:var(--glass-rim),var(--glass-drop)}
-[data-theme="glass"] .panel .list,[data-theme="glass"] .panel .empty{background:none;border:0;box-shadow:none}
-[data-theme="glass"] .panel{border-radius:26px}
-[data-theme="glass"] .item:first-child{border-top:0}
+/* plum slabs: plum fading to obsidian, a thin light rim, a soft shadow */
+:where([data-theme="plum"]) .card,:where([data-theme="plum"]) .stat,:where([data-theme="plum"]) .list,:where([data-theme="plum"]) .stmt-box{background:var(--plum);border-color:rgba(255,255,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),var(--drop)}
+:where([data-theme="plum"]) .panel{background:linear-gradient(170deg,rgba(64,37,68,.95) 0%,rgba(37,23,39,.96) 100%);border-color:rgba(255,255,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),var(--drop)}
+:where([data-theme="plum"]) .daytotal,:where([data-theme="plum"]) .cat-h{background:rgba(10,3,12,.22)}
 
-/* balance card: big blue glass slab */
-[data-theme="glass"] .hero{background:linear-gradient(180deg,rgba(255,255,255,.34) 0%,rgba(255,255,255,0) 38%),linear-gradient(160deg,#BCD0F1 0%,#9AB7E6 55%,#8DAEE2 78%,#B4CBF0 100%);
-  border:1px solid var(--sky-line);
-  box-shadow:inset 0 0 0 2px rgba(255,255,255,.6),inset 0 0 0 4px rgba(255,255,255,.18),inset 0 3px 2px -2px #fff,inset 0 -14px 14px -10px rgba(234,242,255,.9),
-    0 1.5px 0 rgba(255,255,255,.7),0 22px 36px -18px rgba(56,98,170,.6),0 5px 10px -5px rgba(56,98,170,.25)}
-[data-theme="glass"] .hero::before,[data-theme="glass"] .hero::after{border-color:rgba(255,255,255,.5)}
-[data-theme="glass"] .hero h2{color:rgba(14,24,40,.66)}
-[data-theme="glass"] .hero .bar{background:rgba(255,255,255,.45);box-shadow:inset 0 1px 2px rgba(30,60,110,.2),0 1px 0 rgba(255,255,255,.6)}
-[data-theme="glass"] .hero .bar i{background:#1F3A66}
-[data-theme="glass"] .hero .muted{color:rgba(14,24,40,.74)!important}
-[data-theme="glass"] .hero .neg{color:#8E2414}
+/* balance card: the richest plum, grain and a light from the corner */
+:where([data-theme="plum"]) .hero{color:#fff;background:var(--grain),radial-gradient(80% 90% at 100% 0%,rgba(255,255,255,.06) 0%,transparent 60%),linear-gradient(140deg,#58305B 0%,#4E2A4F 38%,#2D1E2F 100%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),inset 0 1px 0 rgba(255,255,255,.28),0 24px 40px -20px rgba(10,3,12,.95),0 6px 14px -8px rgba(10,3,12,.6)}
+:where([data-theme="plum"]) .hero::before,:where([data-theme="plum"]) .hero::after{border-color:rgba(255,255,255,.16)}
+:where([data-theme="plum"]) .hero .sheen{opacity:.22}
+:where([data-theme="plum"]) .hero h2{color:rgba(255,255,255,.74)}
+:where([data-theme="plum"]) .hero .hpill{background:rgba(255,255,255,.14);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+:where([data-theme="plum"]) .hero .bar{background:rgba(255,255,255,.14);box-shadow:inset 0 1px 2px rgba(10,3,12,.35)}
+:where([data-theme="plum"]) .hero .bar i{background:linear-gradient(90deg,#D9B9DA,#FFFFFF)}
+:where([data-theme="plum"]) .hero .muted{color:rgba(255,255,255,.76)!important}
+:where([data-theme="plum"]) .hero .neg{color:#FFB4C2}
 
-/* white glass knobs and blue glass icons */
-[data-theme="glass"] .qi,[data-theme="glass"] .date,[data-theme="glass"] .ai{border:1px solid rgba(92,100,114,.26)}
-[data-theme="glass"] .msearch{background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.08) 55%,rgba(255,255,255,.22));border-color:var(--edge);box-shadow:var(--glass-rim-sm),inset 0 6px 8px -6px rgba(40,50,70,.1)}
-[data-theme="glass"] .msearch:focus-within{border-color:rgba(53,97,176,.6)}
-[data-theme="glass"] .mt{border-color:rgba(24,34,52,.09)}
-[data-theme="glass"] .sw{background:rgba(24,34,52,.12);border-color:rgba(24,34,52,.14)}
-[data-theme="glass"] .sw::after{background:#fff;box-shadow:0 1px 3px rgba(24,34,52,.35)}
-[data-theme="glass"] .sw:checked{background:var(--blue);border-color:transparent}
-[data-theme="glass"] .sw:checked::after{background:#fff}
-[data-theme="glass"] .qa:active .qi{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.9),inset 0 2px 5px rgba(90,102,124,.18),0 4px 8px -6px rgba(28,38,58,.5)}
-[data-theme="glass"] .fi{background:var(--sky);color:var(--on-accent);border:1px solid var(--sky-line);box-shadow:var(--sky-lift)}
-[data-theme="glass"] .fcard.out .fi{background:var(--tile);color:var(--ink);border-color:rgba(92,100,114,.26);box-shadow:var(--raise)}
-[data-theme="glass"] .fcard.out .spark{color:#6A7384}
-[data-theme="glass"] .spark .end{stroke:#fff}
-[data-theme="glass"] .bar{background:rgba(110,152,222,.2);box-shadow:inset 0 1px 2px rgba(30,60,110,.12)}
-[data-theme="glass"] .bar i{background:linear-gradient(90deg,#93B4E7,#4F80D2)}
+/* earned / spent cards */
+:where([data-theme="plum"]) .fcard{border-color:rgba(255,255,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),var(--drop)}
+:where([data-theme="plum"]) .fcard.in{background:linear-gradient(135deg,#5B3360 0%,#3A2340 100%)}
+:where([data-theme="plum"]) .fcard.out{background:linear-gradient(135deg,#3B2440 0%,#291A2B 100%)}
+:where([data-theme="plum"]) .fi{background:linear-gradient(150deg,#FFFFFF,#EAD9EA);color:#2D1E2F}
+:where([data-theme="plum"]) .fcard.out .fi{background:var(--tile);color:#fff}
+:where([data-theme="plum"]) .spark{color:#fff}
+:where([data-theme="plum"]) .spark .end{stroke:#3E2544}
+:where([data-theme="plum"]) .fcard.out .spark{color:rgba(255,255,255,.7)}
+:where([data-theme="plum"]) .fcard.out .spark .end{stroke:#2B1B2D}
 
-/* controls: clear glass tracks and buttons, blue glass for the main and the chosen one */
-[data-theme="glass"] .seg,[data-theme="glass"] .month,[data-theme="glass"] .hd-ag{background:var(--glass);border:1px solid var(--edge);box-shadow:var(--glass-rim-sm),var(--glass-drop-sm)}
-[data-theme="glass"] .seg button[aria-pressed="true"]{background:var(--sky);color:var(--on-accent);box-shadow:var(--sky-lift)}
-[data-theme="glass"] .seg.ind::before{background:var(--sky);border:1px solid var(--sky-line);box-shadow:var(--sky-lift)}
-[data-theme="glass"] .seg button{color:#3F4654}
-[data-theme="glass"] .icon-btn{background:var(--glass);border-color:var(--edge);box-shadow:var(--glass-rim-sm),var(--glass-drop-sm)}
-[data-theme="glass"] .month .icon-btn{background:transparent;border-color:transparent;box-shadow:none}
-[data-theme="glass"] .btn{background:var(--sky);color:var(--on-accent);border-color:var(--sky-line);box-shadow:var(--sky-lift)}
-[data-theme="glass"] .btn.ghost{background:linear-gradient(180deg,rgba(255,255,255,.72) 0%,rgba(255,255,255,.38) 55%,rgba(255,255,255,.55) 100%);color:var(--ink);border-color:var(--edge);box-shadow:var(--glass-rim-sm),var(--glass-drop-sm)}
-[data-theme="glass"] .btn.sec{background:linear-gradient(180deg,rgba(214,228,250,.8),rgba(184,206,242,.55));color:#1F4A92;border-color:rgba(60,96,160,.32);box-shadow:var(--glass-rim-sm),var(--glass-drop-sm)}
-[data-theme="glass"] .btn.danger{background:var(--glass);color:var(--neg);border-color:rgba(176,56,31,.4);box-shadow:var(--glass-rim-sm),var(--glass-drop-sm)}
-[data-theme="glass"] .btn.danger.armed{background:linear-gradient(180deg,rgba(255,255,255,.25),rgba(255,255,255,0) 45%),#B0381F;color:#fff;border-color:#8E2A15}
-[data-theme="glass"] .btn:disabled{box-shadow:none}
-[data-theme="glass"] .btn.fab{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55),inset 0 2px 1px -1px #fff,inset 0 -9px 10px -7px rgba(232,241,255,.95),0 18px 30px -12px rgba(56,98,170,.65),0 5px 10px -5px rgba(56,98,170,.3)}
-[data-theme="glass"] .chip{background:linear-gradient(180deg,rgba(255,255,255,.65),rgba(255,255,255,.3));border-color:var(--edge);box-shadow:var(--glass-rim-sm),var(--glass-drop-sm)}
-[data-theme="glass"] .chip:hover{border-color:rgba(53,97,176,.5)}
-[data-theme="glass"] .chip.on{background:var(--sky);color:var(--on-accent);border-color:var(--sky-line);box-shadow:var(--sky-lift)}
-[data-theme="glass"] .chip.plain{background:transparent;box-shadow:none}
-[data-theme="glass"] .qchips .chip[aria-pressed="true"],[data-theme="glass"] .chip[data-split][aria-pressed="true"],[data-theme="glass"] .chip[data-even][aria-pressed="true"]{background:var(--sky);color:var(--on-accent);border-color:var(--sky-line);box-shadow:var(--sky-lift)}
-[data-theme="glass"] .gq{background:var(--sky);border:1px solid var(--sky-line);box-shadow:var(--sky-lift)}
-[data-theme="glass"] .steps li::before,[data-theme="glass"] .ni{border:1px solid rgba(92,100,114,.26)}
+/* controls: obsidian tracks, white for the chosen one */
+:where([data-theme="plum"]) .seg,:where([data-theme="plum"]) .month,:where([data-theme="plum"]) .hd-ag,:where([data-theme="plum"]) .msearch{background:rgba(24,13,25,.5);border-color:rgba(255,255,255,.14);box-shadow:inset 0 1px 3px rgba(10,3,12,.45)}
+:where([data-theme="plum"]) .seg button[aria-pressed="true"],:where([data-theme="plum"]) .seg.ind::before{box-shadow:0 6px 14px -6px rgba(10,3,12,.9)}
+:where([data-theme="plum"]) .icon-btn{background:rgba(24,13,25,.5);border-color:rgba(255,255,255,.14)}
+:where([data-theme="plum"]) .btn{background:linear-gradient(180deg,#FFFFFF 0%,#F0E5F0 100%);box-shadow:0 10px 22px -12px rgba(10,3,12,.95),inset 0 -2px 0 rgba(78,42,79,.12)}
+:where([data-theme="plum"]) .btn.ghost{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.3)}
+:where([data-theme="plum"]) .btn.sec{background:linear-gradient(160deg,#613665,#4E2A4F);color:#fff;border-color:rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+:where([data-theme="plum"]) .btn.danger{background:transparent;border-color:rgba(255,180,194,.45)}
+:where([data-theme="plum"]) .btn.danger.armed{background:var(--neg);border-color:var(--neg)}
+:where([data-theme="plum"]) .fab{box-shadow:0 16px 30px -12px rgba(10,3,12,.95),0 0 26px -8px rgba(235,216,235,.55)}
+:where([data-theme="plum"]) .chip{background:rgba(78,42,79,.62);border-color:rgba(255,255,255,.16)}
+:where([data-theme="plum"]) .chip:hover{border-color:rgba(255,255,255,.45)}
+:where([data-theme="plum"]) .chip.on{background:#fff}
+:where([data-theme="plum"]) .chip.plain{background:transparent}
+:where([data-theme="plum"]) .pill{background:rgba(255,255,255,.1);color:#F1E6F1}
+:where([data-theme="plum"]) .pill.g{background:#4E2A4F;color:#fff;border-color:rgba(255,255,255,.16)}
+:where([data-theme="plum"]) .pill.ok{border-color:rgba(184,230,198,.5)}
+:where([data-theme="plum"]) .pill.warn{border-color:rgba(244,210,148,.55)}
+:where([data-theme="plum"]) .pill.v{border-color:rgba(236,213,178,.45)}
+:where([data-theme="plum"]) .sw::after{background:#EADDEB}
+:where([data-theme="plum"]) .histlink{background:linear-gradient(120deg,#5E3561 0%,#4E2A4F 50%,#34203A 100%);border-color:rgba(255,255,255,.16);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),var(--drop)}
+:where([data-theme="plum"]) .msearch:focus-within,:where([data-theme="plum"]) .field input:focus,:where([data-theme="plum"]) .field select:focus{border-color:rgba(255,255,255,.6);box-shadow:0 0 0 3px rgba(255,255,255,.1)}
+:where([data-theme="plum"]) .field input::placeholder,:where([data-theme="plum"]) textarea::placeholder{color:#9F8BA1}
 
-/* floating glass bar */
-[data-theme="glass"] nav .wrap{background:linear-gradient(180deg,rgba(255,255,255,.62),rgba(255,255,255,.38));border:1px solid var(--edge);
-  box-shadow:var(--glass-rim-sm),0 1px 0 rgba(255,255,255,.8),0 20px 40px -16px rgba(28,38,58,.45),0 4px 10px -6px rgba(28,38,58,.14);
-  -webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8)}
-[data-theme="glass"] nav button{color:#4D5462}
-[data-theme="glass"] nav button[aria-current="page"]{color:#14305E}
-[data-theme="glass"] nav .wrap::before{background:var(--sky);border:1px solid var(--sky-line);box-shadow:var(--sky-lift)}
+/* floating bottom bar */
+:where([data-theme="plum"]) nav .wrap{background:rgba(38,24,40,.86);border-color:rgba(255,255,255,.14);box-shadow:0 18px 40px -14px rgba(10,3,12,.95),inset 0 1px 0 rgba(255,255,255,.08)}
+:where([data-theme="plum"]) nav button{color:#BBA8BD}
+:where([data-theme="plum"]) nav button[aria-current="page"]{color:#fff}
+:where([data-theme="plum"]) nav .wrap::before{background:linear-gradient(160deg,#6A3B6C 0%,#4E2A4F 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),inset 0 1px 0 rgba(255,255,255,.2),0 6px 14px -8px rgba(10,3,12,.9)}
+:where([data-theme="plum"]) nav .trail{background:#4E2A4F}
 
-/* sheets and fields (search-bar style) */
-[data-theme="glass"] .overlay{background:rgba(40,56,84,.3)}
-[data-theme="glass"] .sheet{background:linear-gradient(180deg,rgba(248,250,253,.9),rgba(236,240,246,.86));border-color:var(--edge);
-  box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.95),inset 0 0 0 3.5px rgba(255,255,255,.35),0 -20px 50px -20px rgba(28,38,58,.4);
-  -webkit-backdrop-filter:blur(28px) saturate(1.6);backdrop-filter:blur(28px) saturate(1.6)}
-[data-theme="glass"] .sheet::before{background:rgba(24,34,52,.2)}
-[data-theme="glass"] .field input,[data-theme="glass"] .field select{background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.08) 55%,rgba(255,255,255,.22));
-  border:1px solid var(--edge);box-shadow:var(--glass-rim-sm),inset 0 6px 8px -6px rgba(40,50,70,.1),var(--glass-drop-sm)}
-[data-theme="glass"] .field input::placeholder,[data-theme="glass"] textarea::placeholder{color:#6F7684}
-[data-theme="glass"] .field input:focus,[data-theme="glass"] .field select:focus{border-color:rgba(53,97,176,.6);box-shadow:var(--glass-rim-sm),0 0 0 3px rgba(110,152,222,.28)}
-
-/* lists, pills, statement */
-[data-theme="glass"] .pill{background:rgba(24,34,52,.07);color:#363D4A}
-[data-theme="glass"] .pill.g{background:rgba(110,152,222,.2);color:#1F4A92}
-[data-theme="glass"] .pill.warn{background:transparent;border-color:rgba(133,84,10,.45)}
-[data-theme="glass"] .pill.ok{background:transparent;border-color:rgba(24,112,61,.45)}
-[data-theme="glass"] .pill.v{background:transparent;border-color:rgba(110,95,54,.45)}
-[data-theme="glass"] .pill.line{background:transparent;border-color:var(--line)}
-[data-theme="glass"] .pill.apart{background:transparent;border-color:var(--line);color:var(--muted)}
-[data-theme="glass"] .daytotal,[data-theme="glass"] .cat-h,[data-theme="glass"] .stmt .grp th{background:rgba(24,34,52,.04)}
-[data-theme="glass"] .banner{border-color:rgba(133,84,10,.3)}
-[data-theme="glass"] .col{border-color:rgba(24,34,52,.18)}
-[data-theme="glass"] .flow{border-top-color:rgba(24,34,52,.16)}
-[data-theme="glass"] .stmt tfoot td{border-top-color:rgba(24,34,52,.35)}
-[data-theme="glass"] .histlink{color:var(--ink);background:linear-gradient(180deg,rgba(255,255,255,.3) 0%,rgba(255,255,255,0) 45%),linear-gradient(120deg,rgba(208,224,249,.85) 0%,rgba(168,196,240,.7) 100%);
-  border-color:rgba(60,96,160,.38);box-shadow:var(--glass-rim),var(--glass-drop)}
-[data-theme="glass"] .histlink svg{background:var(--tile);color:var(--blue);border:1px solid rgba(92,100,114,.26);box-shadow:var(--raise)}
+/* sheets, menus, the Add menu */
+:where([data-theme="plum"]) .overlay{background:rgba(16,7,17,.64)}
+:where([data-theme="plum"]) .sheet{background:linear-gradient(180deg,#3A2340 0%,#2D1E2F 38%);border-color:rgba(255,255,255,.14);box-shadow:0 -20px 50px -20px rgba(10,3,12,.85),inset 0 1px 0 rgba(255,255,255,.1)}
+:where([data-theme="plum"]) .mmenu{background:linear-gradient(170deg,#43264A,#2D1E2F);border-color:rgba(255,255,255,.16)}
+:where([data-theme="plum"]) .mmenu .mg button.now{border-color:rgba(255,255,255,.5)}
+:where([data-theme="plum"]) .dial-bg{background:rgba(20,8,22,.5)}
+:where([data-theme="plum"]) .av{color:#2D1E2F}
+:where([data-theme="plum"]) .av.more{background:#4E2A4F;color:#fff}
+:where([data-theme="plum"]) .toast{background:linear-gradient(180deg,#FFFFFF,#F0E5F0);box-shadow:0 14px 30px -10px rgba(10,3,12,.85)}
 
 /* agent */
-[data-theme="glass"] .msg.user{background:var(--sky);color:var(--on-accent);border:1px solid var(--sky-line);box-shadow:var(--sky-lift)}
-[data-theme="glass"] .msg.err{border-color:rgba(176,56,31,.45)}
-[data-theme="glass"] .preview{border-color:rgba(60,96,160,.4)}
-[data-theme="glass"] .preview.del{border-color:rgba(176,56,31,.45)}
-[data-theme="glass"] .ag-form{background:linear-gradient(180deg,rgba(255,255,255,.66),rgba(255,255,255,.42));border-color:var(--edge);
-  box-shadow:var(--glass-rim-sm),0 1px 0 rgba(255,255,255,.8),0 16px 34px -16px rgba(28,38,58,.45);
-  -webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6)}
-[data-theme="glass"] .ag-form:focus-within{border-color:rgba(53,97,176,.55)}
-[data-theme="glass"] .toast{background:var(--sky);color:var(--on-accent);border:1px solid var(--sky-line);box-shadow:var(--sky-lift)}
+:where([data-theme="plum"]) .ag-orb{box-shadow:0 10px 24px -8px rgba(10,3,12,.9),0 0 26px -6px rgba(235,216,235,.45),inset 0 1px 0 #fff}
+:where([data-theme="plum"]) #agMsgs .msg.user{box-shadow:0 12px 26px -16px rgba(10,3,12,.95),inset 0 -2px 0 rgba(78,42,79,.1)}
+:where([data-theme="plum"]) #agMsgs .msg.agent{border-color:rgba(255,255,255,.13)}
+:where([data-theme="plum"]) #agMsgs .msg.ok{border-color:rgba(184,230,198,.34);background:radial-gradient(130% 160% at 0% 50%,rgba(184,230,198,.16) 0%,transparent 62%),var(--bubble)}
+:where([data-theme="plum"]) .preview{background:var(--plum);border-color:rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),var(--drop)}
+:where([data-theme="plum"]) .preview.del{border-color:rgba(255,180,194,.45)}
+:where([data-theme="plum"]) .ag-form{border-color:rgba(255,255,255,.16);box-shadow:0 18px 36px -14px rgba(10,3,12,.95),inset 0 1px 0 rgba(255,255,255,.08)}
+:where([data-theme="plum"]) .ag-form:focus-within{border-color:rgba(255,255,255,.5)}
+:where([data-theme="plum"]) .ag-mic,:where([data-theme="plum"]) .ag-lang{background:rgba(24,13,25,.5);border-color:rgba(255,255,255,.14)}
 }
 </style>
 <style>:root{padding-top:env(safe-area-inset-top,0px)}body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
@@ -1413,7 +1407,7 @@ function confetti(from){
   if(motionOff())return;
   const r=from&&from.getBoundingClientRect?from.getBoundingClientRect():null;
   const x0=r?r.left+r.width/2:innerWidth/2,y0=r?r.top+r.height/2:innerHeight*.42;
-  const cols=curTheme()==="glass"?["#3561B0","#8FAFE2","#E8AA3C","#D9503A","#18703D","#FFFFFF"]:["#A6C4A3","#E3B868","#F2A594","#A9DBA3","#D7C9A3","#9CB8E0"];
+  const cols=curTheme()==="plum"?["#FFFFFF","#E7C6E4","#B07FB2","#F3D08F","#FFB3C1","#B5E5C4"]:["#A6C4A3","#E3B868","#F2A594","#A9DBA3","#D7C9A3","#9CB8E0"];
   const box=document.createElement("div");box.className="confetti";box.setAttribute("aria-hidden","true");document.body.appendChild(box);
   for(let i=0;i<46;i++){
     const p=document.createElement("i");if(i%3===0)p.className="r";p.style.background=cols[i%cols.length];box.appendChild(p);
@@ -1513,7 +1507,7 @@ function dissolve(inp,text){
 }
 // skeleton while the ledger opens; the first real page then rises in, piece by piece
 const SKELETON=`<div class="skel" aria-busy="true"><div class="lbl"><span class="shim">Opening your ledger…</span></div><div class="sk hero-s"></div>
-  <div class="sk-row">${'<div class="sk dot"></div>'.repeat(4)}</div><div class="sk card"></div><div class="sk card"></div>
+  <div class="sk card"></div><div class="sk card"></div>
   <div class="sk line" style="width:62%"></div><div class="sk line" style="width:86%"></div></div>`;
 function revealView(v){
   if(motionOff())return;[...v.children].forEach((c,i)=>c.style.setProperty("--n",i));
@@ -1712,21 +1706,21 @@ function shiftMonth(n){let[y,m]=st.month.split("-").map(Number);m+=n;if(m<1){m=1
 $("#prevM").onclick=()=>shiftMonth(-1);$("#nextM").onclick=()=>shiftMonth(1);
 $("#agCan").onclick=()=>agAbilities();$("#agConnect").onclick=()=>agConnect();
 
-/* ---------- theme: olive (default) or glass, remembered on this device ---------- */
-const THEMES={olive:{label:"Olive",meta:"#3B443C",scheme:"dark",bar:"black-translucent"},glass:{label:"Glass",meta:"#E3ECF8",scheme:"light",bar:"default"}};
-const curTheme=()=>document.documentElement.getAttribute("data-theme")==="glass"?"glass":"olive";
-function paintThemeBtn(){const cur=THEMES[curTheme()],next=THEMES[curTheme()==="glass"?"olive":"glass"],b=$("#themeBtn");
-  iconSwap(b,curTheme(),`<circle class="dt" cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 ${curTheme()==="glass"?0:1} 0 17z" fill="currentColor" stroke="none"/>`);
+/* ---------- theme: olive (default) or plum, remembered on this device ---------- */
+const THEMES={olive:{label:"Olive",meta:"#3B443C",scheme:"dark",bar:"black-translucent"},plum:{label:"Plum",meta:"#2D1E2F",scheme:"dark",bar:"black-translucent"}};
+const curTheme=()=>document.documentElement.getAttribute("data-theme")==="plum"?"plum":"olive";
+function paintThemeBtn(){const cur=THEMES[curTheme()],next=THEMES[curTheme()==="plum"?"olive":"plum"],b=$("#themeBtn");
+  iconSwap(b,curTheme(),`<circle class="dt" cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 ${curTheme()==="plum"?0:1} 0 17z" fill="currentColor" stroke="none"/>`);
   b.setAttribute("aria-label",`Theme: ${cur.label}. Switch to ${next.label}`);b.title=`Switch to ${next.label} theme`}
 function setTheme(t){
   const T=THEMES[t],m=n=>document.querySelector(`meta[name="${n}"]`);
-  if(t==="glass")document.documentElement.setAttribute("data-theme","glass");else document.documentElement.removeAttribute("data-theme");
+  if(t==="plum")document.documentElement.setAttribute("data-theme","plum");else document.documentElement.removeAttribute("data-theme");
   m("theme-color").content=T.meta;m("color-scheme").content=T.scheme;m("apple-mobile-web-app-status-bar-style").content=T.bar;
   try{localStorage.setItem("mota-theme",t)}catch(e){}
   paintThemeBtn();
 }
 $("#themeBtn").onclick=()=>{
-  const next=curTheme()==="glass"?"olive":"glass",run=()=>{setTheme(next);toast(THEMES[next].label+" theme")};
+  const next=curTheme()==="plum"?"olive":"plum",run=()=>{setTheme(next);toast(THEMES[next].label+" theme")};
   if(!document.startViewTransition||motionOff())return run();
   const r=$("#themeBtn").getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,R=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
   const vt=document.startViewTransition(run);
@@ -1762,6 +1756,12 @@ function sparkline(vals,months,label){
     <circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="4" fill="currentColor" class="end" stroke-width="2"/>
     ${pts.map((p,i)=>`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="9" fill="transparent"><title>${esc(name(months[i])+": "+tk(vals[i]))}</title></circle>`).join("")}</svg>`;
 }
+/* Home's greeting: the day, good morning / afternoon / evening, and the first name on the Google account */
+function greeting(){
+  const now=new Date(),h=now.getHours(),part=h>=5&&h<12?"Good morning":h>=12&&h<17?"Good afternoon":"Good evening";
+  const nm=store.user&&store.user.displayName?store.user.displayName.trim().split(/\s+/)[0]:"";
+  return `<div class="greet"><span class="gd">${esc(now.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"}))}</span><span class="gh">${part}${nm?`, <em>${esc(nm)}</em>`:""}</span></div>`;
+}
 const QA_ICONS={doc:'<rect class="dt" x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>'};
 function vHome(){
   const earn=sum(ofType("earning").filter(inMonth).filter(inMain));
@@ -1777,25 +1777,23 @@ function vHome(){
   const prevM=MONTHS[+months[4].slice(5)-1];
   const change=(cur,prev)=>prev>0?`${cur>=prev?"▲":"▼"} ${Math.round(Math.abs(cur-prev)/prev*100)}% vs ${prevM}`:"";
   const mName=MONTHS_L[+st.month.slice(5)-1];
-  const qa=(attr,icon,label)=>`<button class="qa" ${attr}><span class="qi"><svg viewBox="0 0 24 24">${icon}</svg></span>${label}</button>`;
   const fv=st.readOnly?[]:favs();
-  return `${banner()}
+  return `${banner()}${greeting()}
   <section class="card hero">
-    <h2>Left this month</h2>
+    <div class="row spread"><h2>Left this month</h2><span class="hpill">${earn>0?Math.round(spent/earn*100)+"% spent":spent>0?"Nothing earned yet":"A fresh month"}</span></div>
     <div class="big num ${left<0?"neg":""}">${tkBig(left)}</div>
     <div class="bar" role="img" aria-label="Spent ${Math.round(pct)}% of earning"><i style="width:${pct}%"></i></div>
     <div class="row spread muted" style="font-size:13px"><span>Spent <span class="num">${tk(spent)}</span></span><span>Earned <span class="num">${tk(earn)}</span></span></div>
     ${apartLine()}
   </section>
-  <div class="quick">${st.readOnly?"":qa('data-add="earning"',ICONS.earning,"Earning")+qa('data-add="micro"',ICONS.expense,"Expense")+qa('data-pickloan',ICONS.loan,"Loan")}${qa('data-hist="all"',QA_ICONS.doc,"History")}</div>
   ${fv.length?`<div class="favs" role="group" aria-label="Favourites: tap to add again">${fv.map((f,i)=>`<button class="chip" data-fav="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg>${esc(f.desc||FORMS[f.type].title)}${+f.amount>0?` · <span class="num">${tk(+f.amount)}</span>`:""}</button>`).join("")}</div>`:""}
   <div class="fcards">
     <div class="fcard in"><span class="fi"><svg viewBox="0 0 24 24">${ICONS.earning}</svg></span><div style="min-width:0"><b class="num pos">+${tk(earn)}</b><small>Earned in ${mName}</small>${change(earn,sums[4].earn)?`<small>${change(earn,sums[4].earn)}</small>`:""}</div>${sparkline(sums.map(x=>x.earn),months,"Earned")}</div>
     <div class="fcard out"><span class="fi"><svg viewBox="0 0 24 24">${ICONS.expense}</svg></span><div style="min-width:0"><b class="num">−${tk(spent)}</b><small>Spent · Micro <span class="num">${tk(micro)}</span> · Macro <span class="num">${tk(macro)}</span></small>${change(spent,sums[4].spent)?`<small>${change(spent,sums[4].spent)}</small>`:""}</div>${sparkline(sums.map(x=>x.spent),months,"Spent")}</div>
   </div>
   <div class="stats">
-    <div class="stat"><small>You owe</small><b class="num neg">${tk(owe)}</b></div>
-    <div class="stat"><small>Owed to you</small><b class="num pos">${tk(owed)}</b></div>
+    <div class="stat"><span class="si neg" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONS.expense}</svg></span><small>You owe</small><b class="num neg">${tk(owe)}</b></div>
+    <div class="stat"><span class="si pos" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONS.earning}</svg></span><small>Owed to you</small><b class="num pos">${tk(owed)}</b></div>
   </div>
   <button class="histlink" data-hist="all"><svg viewBox="0 0 24 24">${QA_ICONS.doc}</svg><span><b>Full history</b><small>Every earning, expense and loan · PDF</small></span><span class="go" aria-hidden="true">›</span></button>
   ${anyAcct()?`<button class="histlink" data-page="accounts">${acs.rows.length?cardStack(acs.rows):`<svg viewBox="0 0 24 24">${AC_ICON.all}</svg>`}<span><b>Accounts</b><small>${acs.rows.length?`Net worth <span class="num">${tk(net)}</span> · ${acs.rows.length} ${acs.rows.length===1?"account":"accounts"}`:"Your balances and net worth"}</small></span><span class="go" aria-hidden="true">›</span></button>`
@@ -1886,7 +1884,8 @@ async function recSkip(key){
   if(await safe(()=>recMonths(id,m=>m.concat([month]))))toast("Skipped "+r.name+" for "+A.monthName(month),{label:"Undo",run:async()=>{
     if(await safe(()=>recMonths(id,m=>m.filter(v=>v!==month))))toast("Undone")}});
 }
-function emptyBox(h,p,btn){return `<div class="card empty"><div class="h">${esc(h)}</div><div>${esc(p)}</div>${btn}</div>`}
+const EMPTY_ART=`<svg class="eart" viewBox="0 0 64 64" aria-hidden="true"><rect class="dt" x="13" y="9" width="32" height="44" rx="6"/><path d="M13 19h-3M13 31h-3M13 43h-3"/><path d="M21 21h16M21 29h16M21 37h9"/><path d="M41 50l12.5-12.5a3.2 3.2 0 0 1 4.5 4.5L45.5 54.5 40 56z" class="dt"/></svg>`;
+function emptyBox(h,p,btn){return `<div class="card empty">${EMPTY_ART}<div class="h">${esc(h)}</div><div>${esc(p)}</div>${btn}</div>`}
 function simpleRow(e){
   const label={earning:"Earning",micro:"Micro",macro:"Macro"}[e.type];
   const sign=e.type==="earning"?"pos":"";
@@ -2137,7 +2136,7 @@ const MORE=[
   ["Split with others",[["split","Split bill","split:","splitwise split bill trip tour friends group share settle"],["mess","Mess & meals","tab:mess",FEAT_KW.mess,"mess"],
     ["project","Projects","tab:project","shoot trip event split"]]],
   ["More in MoTa",[["history","History & PDF","hist:","statement pdf download"],["backup","Backup & export","bk:","backup export excel csv sheet drive google cloud restore download json"],
-    ["agent","Ask the agent","tab:agent",FEAT_KW.agent,"agent"],["theme","Theme","theme:","olive glass dark light colour color"],
+    ["agent","Ask the agent","tab:agent",FEAT_KW.agent,"agent"],["theme","Theme","theme:","olive plum purple dark light colour color"],
     ["sms","Paste SMS","soon:sms","sms message bkash bank paste"],["tasks","Tasks","tab:tasks","todo team"],
     ["features","Choose features","feat:","add remove turn on off features settings customize simple basic accounts bkash bank card emi mess agent"]]]];
 function moreSections(){
@@ -2778,7 +2777,6 @@ $("#view").addEventListener("click",e=>{
   else if(t.dataset.hist){zoomFrom(t);st.tab="history";st.hist.period=t.dataset.hist;window.scrollTo(0,0);render()}
   else if(t.dataset.recadd)recAdd(t.dataset.recadd,t);
   else if(t.dataset.recskip)recSkip(t.dataset.recskip);
-  else if(t.hasAttribute("data-pickloan"))openPicker(["loanIn","loanOut"]);
   else if(t.hasAttribute("data-feats"))openFeatures();
   else if(t.dataset.hp){st.hist.period=t.dataset.hp;if(t.dataset.hp==="custom"&&!st.hist.from&&!st.hist.to){st.hist.from=st.month+"-01";st.hist.to=today()}render()}
   else if(t.dataset.ht){st.hist.type=t.dataset.ht;render()}
@@ -2849,7 +2847,7 @@ function showSheet(html,bind,opt){
   const m=$("#modal");m.innerHTML=`<div class="overlay"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
   const ov=m.firstChild,sh=ov.firstChild;ov.addEventListener("click",e=>{if(e.target===ov)closeSheet()});
   document.addEventListener("keydown",escClose);
-  // the frosted glass comes on once the sheet has stopped rising (blurring while it moves drops frames on phones);
+  // anything costly (a blur) waits until the sheet has stopped rising (blurring while it moves drops frames on phones);
   // its contents follow it up one after another
   const still=()=>ov.classList.add("still");sh.addEventListener("animationend",e=>{if(e.target===sh)still()});setTimeout(still,600);
   if(!motionOff())[...sh.querySelectorAll(":scope>:not(form),:scope>form>*")].slice(0,8).forEach((el,i)=>
@@ -3612,6 +3610,8 @@ function freshMsg(el){
       c.replaceWith(f)}else if(c.nodeType===1&&!c.classList.contains("okc"))walk(c)}};
   walk(el);
 }
+/* the agent's mark: a big and a small four-point star */
+const AG_SPARK=`<svg viewBox="0 0 24 24"><path d="M11 2.5Q12 10 19.5 11Q12 12 11 19.5Q10 12 2.5 11Q10 10 11 2.5Z"/><path d="M19 15.2Q19.4 18.6 22.8 19Q19.4 19.4 19 22.8Q18.6 19.4 15.2 19Q18.6 18.6 19 15.2Z"/></svg>`;
 function renderAgent(){
   const v=$("#view"),fresh=!$("#agentRoot");
   $("#hdAg").hidden=!(st.tab==="agent"&&agentReady());
@@ -3621,10 +3621,9 @@ function renderAgent(){
   }
   if(!$("#agentRoot")){
     v.innerHTML=`<div class="ag-root" id="agentRoot">
-      <h1>Agent</h1>
-      <div class="ag-status" id="agStatus" aria-live="polite"></div>
+      <div class="ag-top"><span class="ag-orb" id="agOrb" aria-hidden="true">${AG_SPARK}</span><div><h1>Agent</h1><div class="ag-status" id="agStatus" aria-live="polite"></div></div></div>
       <div class="msgs" id="agMsgs" aria-live="polite"></div>
-      <form class="ag-form" id="agForm">${getSR()?`<button type="button" class="ag-lang" id="agLang"></button>`:""}<textarea id="agInput" rows="1" maxlength="4000" placeholder="aj lunch 250 taka" aria-label="Message"></textarea>${getSR()?`<button type="button" class="ag-mic isw" id="agMic" aria-pressed="false"></button>`:""}<button class="btn" type="submit" id="agSendBtn">Send</button></form>
+      <form class="ag-form" id="agForm">${getSR()?`<button type="button" class="ag-lang" id="agLang"></button>`:""}<textarea id="agInput" rows="1" maxlength="4000" placeholder="aj lunch 250 taka" aria-label="Message"></textarea>${getSR()?`<button type="button" class="ag-mic isw" id="agMic" aria-pressed="false"></button>`:""}<button class="btn ag-send" type="submit" id="agSendBtn" aria-label="Send" title="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form>
     </div>`;
     const inp=$("#agInput");inp.value=ag.input;typeHints();
     inp.oninput=()=>{if(voice.on)voiceStop(true);ag.input=inp.value;inp.style.height="auto";inp.style.height=Math.min(inp.scrollHeight,120)+"px"};
@@ -3646,12 +3645,14 @@ function renderAgent(){
     if(ag.status==="unknown")agCheck();
   }
   const[cls,label]=ag.busy?AG_STATUS.busy:(AG_STATUS[ag.status]||["bad",ag.status]);
+  $("#agOrb").classList.toggle("busy",!!ag.busy);
   $("#agStatus").innerHTML=`<span class="dot ${cls}"></span><span data-swap="agStatus"><span class="${ag.busy?"shim":""}">${esc(label)}${ag.model&&!ag.busy&&ag.status!=="service_offline"?" · "+esc(ag.model):""}</span></span>`;
   const p=ag.pending;
   // "Saved ✓": the tick is drawn (the ✓ stays in the text for screen readers)
-  const okText=m=>m.role!=="user"&&!m.err&&/^(Saved|Deleted|Added|Done)\b[^✓]{0,3}✓/.test(m.text)?esc(m.text).replace("✓",OKC.replace("</svg></span>",'</svg><span class="vh">✓</span></span>')):esc(m.text);
-  let html=ag.msgs.map((m,i)=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}">${okText(m)}${m.copy?`<span class="msgacts"><button class="chip" data-copy="${i}">Copy</button>${navigator.share?`<button class="chip" data-share="${i}">Share</button>`:""}</span>`:""}${m.basis?`<span class="basis">${esc(m.basis)}</span>`:""}</div>`).join("");
-  if(!ag.msgs.length)html=`<div class="card empty"><div class="h">Tell me what happened</div><div>Add, change or delete anything, one at a time or many at once: money, accounts, transfers, EMIs, projects and your mess. Set budgets and monthly bills, and ask about any of it. Write in Bangla, Banglish or English${getSR()?", or tap the mic and say it":""}, or paste an SMS from bKash, Nagad, Rocket or your bank. I'll show a preview before anything is saved.</div>
+  const isOk=m=>m.role!=="user"&&!m.err&&/^(Saved|Deleted|Added|Done)\b[^✓]{0,3}✓/.test(m.text);
+  const okText=m=>isOk(m)?esc(m.text).replace("✓",OKC.replace("</svg></span>",'</svg><span class="vh">✓</span></span>')):esc(m.text);
+  let html=ag.msgs.map((m,i)=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}${isOk(m)?" ok":""}">${okText(m)}${m.copy?`<span class="msgacts"><button class="chip" data-copy="${i}">Copy</button>${navigator.share?`<button class="chip" data-share="${i}">Share</button>`:""}</span>`:""}${m.basis?`<span class="basis">${esc(m.basis)}</span>`:""}</div>`).join("");
+  if(!ag.msgs.length)html=`<div class="card empty ag-hello"><span class="ag-orb big" aria-hidden="true">${AG_SPARK}</span><div class="h">Tell me what happened</div><div>Add, change or delete anything, one at a time or many at once: money, accounts, transfers, EMIs, projects and your mess. Set budgets and monthly bills, and ask about any of it. Write in Bangla, Banglish or English${getSR()?", or tap the mic and say it":""}, or paste an SMS from bKash, Nagad, Rocket or your bank. I'll show a preview before anything is saved.</div>
     <div>${moreLink(DOCS+"AGENT.md","How the agent works")}</div>
     <div class="examples">${["আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো","aj bhat 120, rickshaw 40, cha 20","Food e mash e 5000 budget","proti mash er 1 tarikh e basa bhara 8000","kothay beshi khoroch holo?","mash sheshe koto thakbe?","ei mash er report dao","6 mash e 50000 takar phone kinte chai, kivabe save korbo?","help"].map(x=>`<button class="chip" data-example="${esc(x)}">${esc(x)}</button>`).join("")}<button class="chip" data-paste>Paste a bKash, Nagad or bank SMS</button><button class="chip" data-abilities>See everything I can do</button></div></div>`;
   if(p&&p.stage==="ask"&&p.choices&&p.choices.length)html+=`<div class="chips">${p.choices.map(c=>`<button class="chip" data-choice="${esc(c.value)}">${esc(c.label)}</button>`).join("")}</div>`;

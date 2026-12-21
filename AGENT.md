@@ -234,7 +234,7 @@ The agent can add, change and delete everything in MoTa. Every change shows a pr
 | "ei mash er hisab CSV file e dao", "last month er khoroch er PDF statement dao" | Opens History for that period (all time unless you say one, and only one type if you say it) and downloads it as an Excel (CSV) file, or opens the print window to save a PDF statement. It asks which if you don't say |
 | "cancel", "thak" | Drops the current draft |
 
-**Typing:** Enter starts a new line, so you can write one thing per line. Nothing is sent until you tap **Send** (on a keyboard, Ctrl + Enter or ⌘ + Enter also sends). If a single entry would leave out an amount you wrote ("bhat 120, rickshaw 40" saved as only Bhat), the preview says "You also wrote Rickshaw ৳40, which isn't in this preview", so nothing is lost silently.
+**Typing:** Enter starts a new line, so you can write one thing per line. Nothing is sent until you tap the round **↑** Send button (on a keyboard, Ctrl + Enter or ⌘ + Enter also sends). If a single entry would leave out an amount you wrote ("bhat 120, rickshaw 40" saved as only Bhat), the preview says "You also wrote Rickshaw ৳40, which isn't in this preview", so nothing is lost silently.
 
 Tap **What I can do** in the top bar on the Agent page for this whole list in the app: each group in its own colour, with a search box. It and the Settings button (sliders) sit in the top bar, so they're there however far down the chat you are. Tap an example to put it in the message box, change it, then Send. Something that needs a feature that's off (an account type, EMI, Mess) says where to turn it on.
 

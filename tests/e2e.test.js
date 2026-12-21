@@ -401,33 +401,43 @@ test("history: lifetime statement, month and custom periods, type filter, PDF",a
   await page.click("[data-home]");
   await page.waitForSelector(".hero");
 });
-test("home: quick actions open the right forms; trend cards describe the last 6 months",async()=>{
-  await page.click("nav button[data-tab=home]");
-  await page.click(".qa[data-add=earning]");await page.waitForSelector("#frm");
+test("home: a greeting, no quick-action row (the bottom bar has them), + Add opens the right forms; trend cards describe the last 6 months",async()=>{
+  await page.click("nav button[data-tab=home]");await page.waitForSelector("#view .hero");
+  assert.equal(await page.locator("#view .quick").count(),0,"Earning / Expense / Loan / History buttons are gone from Home");
+  assert.match(await page.locator("#view .greet .gh").innerText(),/^Good (morning|afternoon|evening)/);
+  assert.match(await page.locator(".hero .hpill").innerText(),/% spent$|^Nothing earned yet$|^A fresh month$/);
+  const font=await page.evaluate(()=>[getComputedStyle(document.querySelector(".logo")).fontFamily,getComputedStyle(document.querySelector(".greet .gh")).fontFamily]);
+  assert.ok(font.every(f=>/^"?Fraunces/.test(f)),"the display font is Fraunces, not the old handwriting: "+font);
+  await page.click("#fab");await page.click(".dial [data-pick=earning]");await page.waitForSelector("#frm");
   assert.match(await page.locator("#frm h1").innerText(),/New earning/);await page.click("[data-close]");
-  await page.click(".qa[data-pickloan]");await page.waitForSelector("[data-pick]");
-  assert.deepEqual(await page.locator("[data-pick]").allInnerTexts(),["Loan received","Loan given"]);
-  await page.click("[data-pick=loanOut]");await page.waitForSelector("#frm");
+  await page.waitForFunction(()=>document.querySelector("#modal").children.length===0);
+  await page.click("#fab");await page.click(".dial [data-pick=loanOut]");await page.waitForSelector("#frm");
   assert.match(await page.locator("#frm h1").innerText(),/New loan given/);await page.click("[data-close]");
+  await page.waitForFunction(()=>document.querySelector("#modal").children.length===0);
   const labels=await page.locator(".spark").evaluateAll(els=>els.map(e=>e.getAttribute("aria-label")));
   assert.equal(labels.length,2);
   assert.match(labels[0],/^Earned, last 6 months: (\w{3} \d{4} ৳[\d,.]+, ){5}\w{3} \d{4} ৳[\d,.]+$/);
   assert.match(labels[1],/^Spent, last 6 months:/);
   assert.equal(await page.getAttribute("link[rel=manifest]","href"),"manifest.webmanifest");
 });
-test("theme: switches between Olive and Glass and is remembered after reload",async()=>{
+test("theme: switches between Olive and Plum and is remembered after reload; a saved Glass opens as Plum",async()=>{
   const look=()=>page.evaluate(()=>({theme:document.documentElement.getAttribute("data-theme"),meta:document.querySelector("meta[name=theme-color]").content,
-    scheme:getComputedStyle(document.documentElement).colorScheme,bg:getComputedStyle(document.querySelector(".btn")).backgroundImage,
+    scheme:getComputedStyle(document.documentElement).colorScheme,bg:getComputedStyle(document.querySelector("#fab")).backgroundImage,
     label:document.querySelector("#themeBtn").getAttribute("aria-label")}));
   const olive=await look();
-  assert.equal(olive.theme,null);assert.equal(olive.scheme,"dark");assert.equal(olive.label,"Theme: Olive. Switch to Glass");
+  assert.equal(olive.theme,null);assert.equal(olive.scheme,"dark");assert.equal(olive.label,"Theme: Olive. Switch to Plum");
   await page.click("#themeBtn");
-  await page.waitForSelector(".toast:has-text('Glass theme')");
-  const glass=await look();
-  assert.deepEqual([glass.theme,glass.meta,glass.scheme,glass.label],["glass","#E3ECF8","light","Theme: Glass. Switch to Olive"]);
-  assert.match(glass.bg,/linear-gradient/);
+  await page.waitForSelector(".toast:has-text('Plum theme')");
+  const plum=await look();
+  assert.deepEqual([plum.theme,plum.meta,plum.scheme,plum.label],["plum","#2D1E2F","dark","Theme: Plum. Switch to Olive"]);
+  assert.match(plum.bg,/linear-gradient/);
+  const paint=await page.evaluate(()=>[getComputedStyle(document.querySelector(".hero")).backgroundImage,getComputedStyle(document.body).color]);
+  assert.match(paint[0],/rgb\(78, 42, 79\)/,"the balance card is plum #4E2A4F");assert.equal(paint[1],"rgb(255, 255, 255)","text is white");
   await page.reload();await page.waitForSelector(".hero");
-  assert.equal((await look()).theme,"glass");
+  assert.equal((await look()).theme,"plum");
+  await page.evaluate(()=>localStorage.setItem("mota-theme","glass"));
+  await page.reload();await page.waitForSelector(".hero");
+  assert.equal((await look()).theme,"plum","the old Glass theme opens as Plum");
   await page.click("#themeBtn");
   await page.waitForFunction(()=>!document.documentElement.hasAttribute("data-theme"));
   assert.deepEqual(await look(),olive);
