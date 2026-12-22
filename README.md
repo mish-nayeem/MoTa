@@ -15,7 +15,7 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
 - **The choice is remembered on that device**, like the theme. On another device, add-ons with saved entries are on by themselves.
 - **New users see an *Add what you use* link on Home** until they open Choose features once.
 
-- **Home** – monthly earning, spending, money left, loan totals, upcoming loan returns. The **+ Add** button opens the six kinds of entry right above it. Tap the month at the top to jump to any month.
+- **Home** – monthly earning, spending, money left, loan totals, upcoming loan returns. **The theme switch** sits beside the date at the top: a pill with an Olive and a Plum swatch, where the theme in use shows its name. Tap the other swatch and the new colours spread out from it. (It's also in the round **You** menu and in More.) The **+ Add** button opens the six kinds of entry right above it. Tap the month at the top to jump to any month.
   - **The balance card** shows what's left with a ring for how much of the earning is spent (it turns warm once you spend more than you earned). Under it, for this month: *About ৳X a day for the N days left* (or how much you're over); for an earlier month, what a day cost on average.
   - **Accounts** (once you add one) are cards like the real ones, side by side: swipe for more, tap one to open it. *Net worth* above them opens all accounts.
   - The *Earned* and *Spent* cards open Earning and Expense.
@@ -88,7 +88,7 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
 ## Look & install as an app
 Totals pop in when they change, cards lean toward your finger, saves end with a check that draws itself, and a loan paid back in full gets confetti. With **Reduce motion** on in the phone's settings, MoTa keeps still.
 
-The round button at the top right is you: your Google photo (or first letter) once signed in. It opens a small menu with your name and email, **Theme** and **Sign in with Google** / **Sign out**.
+The round button at the top right is you: your Google photo (or first letter) once signed in. It opens a small menu with your name and email, **Theme**, **App lock** and **Sign in with Google** / **Sign out**.
 
 Two themes; switch in that menu (remembered on that device):
 - **Olive** (default): dark olive & sage with raised icon buttons, a floating bottom bar and 6-month trend lines on Home

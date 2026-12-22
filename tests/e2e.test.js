@@ -466,6 +466,22 @@ test("theme: switches between Olive and Plum and is remembered after reload; a s
   assert.deepEqual(await look(),olive);
   await page.reload();await page.waitForSelector(".hero");
   assert.equal((await look()).theme,null);
+  // the switch on Home: a swatch for each theme, the one in use shows its name; tap the other to switch
+  const pill=()=>page.locator(".thsw [data-theme-to]").evaluateAll(b=>b.map(x=>x.dataset.themeTo+":"+x.getAttribute("aria-pressed")+":"+(x.querySelector(".tl").getBoundingClientRect().width>10)));
+  assert.equal(await page.getAttribute(".thsw","aria-label"),"Theme");
+  assert.deepEqual(await pill(),["olive:true:true","plum:false:false"]);
+  await page.click(".thsw [data-theme-to=plum]");
+  await page.waitForSelector(".toast:has-text('Plum theme')");
+  assert.equal((await look()).theme,"plum");
+  await page.waitForTimeout(600);
+  assert.deepEqual(await pill(),["olive:false:false","plum:true:true"]);
+  assert.equal((await look()).label,"Theme: Plum. Switch to Olive","the You menu follows");
+  await page.click(".thsw [data-theme-to=plum]");await page.waitForTimeout(400);
+  assert.equal((await look()).theme,"plum","tapping the one in use changes nothing");
+  await page.click(".thsw [data-theme-to=olive]");
+  await page.waitForFunction(()=>!document.documentElement.hasAttribute("data-theme"));
+  await page.waitForFunction(()=>document.querySelector(".thsw [data-theme-to=olive]").getAttribute("aria-pressed")==="true");
+  assert.deepEqual(await look(),olive);
 });
 test("motion: pages slide by direction, tab and segment pills slide, sheets sink then go away",async()=>{
   const pill=()=>page.evaluate(()=>getComputedStyle(document.querySelector("#tabs")).getPropertyValue("--i"));
