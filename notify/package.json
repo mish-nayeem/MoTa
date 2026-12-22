@@ -1,0 +1,11 @@
+{
+  "name": "mota-notify",
+  "private": true,
+  "description": "Sends MoTa's nightly summary (run by .github/workflows/daily-summary.yml)",
+  "scripts": {
+    "send": "node daily-summary.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.7.0"
+  }
+}

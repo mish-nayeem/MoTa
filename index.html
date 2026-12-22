@@ -1210,6 +1210,7 @@ html[data-theme="plum"]::before{background:var(--grain),
   <div class="mehead"><span class="mface" id="meFace"></span><div class="mewho"><b id="meName">On this phone</b><small id="meMail">Entries stay on this phone.</small></div></div>
   <button type="button" class="merow" id="themeBtn" aria-label="Theme"><span class="isw" id="themeIc"></span><span class="ml">Theme</span><b id="themeName">Olive</b></button>
   <button type="button" class="merow" id="lockBtn"><span class="isw" id="lockIc"></span><span class="ml">App lock</span><b id="lockName">Off</b></button>
+  <button type="button" class="merow" id="notifyBtn"><span class="isw" id="notifyIc"></span><span class="ml">Nightly summary</span><b id="notifyName">Off</b></button>
   <button type="button" class="btn" id="acct" hidden>Sign in</button>
 </div>
 
@@ -1244,6 +1245,7 @@ html[data-theme="plum"]::before{background:var(--grain),
 <script src="lib/accounts.js"></script>
 <script src="lib/sms.js"></script>
 <script src="lib/backup.js"></script>
+<script src="lib/summary.js"></script>
 <script src="agent/prompt.js"></script>
 <script src="agent/gemini.js"></script>
 <script>
@@ -1416,6 +1418,7 @@ const store={col:null,unsub:null,auth:null,user:null,fs:null,uid:null,
     this.col=col;
     this.unsub=col.onSnapshot(s=>{entries=s.docs.map(d=>Object.assign({id:d.id},d.data()));st.ready=true;render();autoRepeats(s)},
       e=>{toast("Couldn't load your data. Reload the page.")});
+    pushSoon(true);
   },
   // copy this browser's local entries into the account once, keeping their ids so a retry can't duplicate them
   async migrate(uid,col,fs){
@@ -1438,7 +1441,7 @@ const store={col:null,unsub:null,auth:null,user:null,fs:null,uid:null,
       else if(!(e&&e.code==="auth/popup-closed-by-user"||e&&e.code==="auth/cancelled-popup-request"))toast("Couldn't sign in. Try again.");
     }
   },
-  async signOut(){lsSet(LP_SKIP,null);try{await this.auth.signOut()}catch(e){toast("Couldn't sign out. Try again.")}},   // signed out: the landing again
+  async signOut(){lsSet(LP_SKIP,null);await pushForget();try{await this.auth.signOut()}catch(e){toast("Couldn't sign out. Try again.")}},   // signed out: the landing again
   saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify(entries))}catch(e){}},
   async put(id,data){
     if(this.col){const ref=id?this.col.doc(id):this.col.doc();await ref.set(data);return ref.id}
@@ -1871,11 +1874,11 @@ function setFeat(k,on){featPref[k]=on;try{localStorage.setItem("mota-features",J
 let apartIds=[];try{apartIds=(JSON.parse(localStorage.getItem("mota-apart")||"[]")||[]).filter(x=>typeof x==="string")}catch(e){}
 let apartNow=new Set();   // the ones that still exist, worked out on each render
 const apartLive=()=>{apartNow=new Set(apartIds.filter(id=>entries.some(e=>e.id===id&&e.type==="account")));return apartNow};
-function setApart(id,on){apartIds=apartIds.filter(x=>x!==id).concat(on?[id]:[]);try{localStorage.setItem("mota-apart",JSON.stringify(apartIds))}catch(e){}apartLive()}
+function setApart(id,on){apartIds=apartIds.filter(x=>x!==id).concat(on?[id]:[]);try{localStorage.setItem("mota-apart",JSON.stringify(apartIds))}catch(e){}pushSoon();apartLive()}
 /* loans in Left ("Count loans in Left" on the Loan page; off by default and kept on this phone, like accounts kept apart):
    a loan you take and money paid back to you add to Left this month on Home; a loan you give and money you pay back take away */
 let loansIn=false;try{loansIn=localStorage.getItem("mota-loans-in")==="1"}catch(e){}
-function setLoansIn(on){loansIn=!!on;try{localStorage.setItem("mota-loans-in",loansIn?"1":"0")}catch(e){}}
+function setLoansIn(on){loansIn=!!on;try{localStorage.setItem("mota-loans-in",loansIn?"1":"0")}catch(e){}pushSoon()}
 const loanFlowOf=m=>loansIn&&window.MoTaAgent?MoTaAgent.loanFlow(entries,m):null;
 const isApart=e=>!!e.accountId&&(e.type==="earning"||e.type==="micro"||e.type==="macro")&&apartNow.has(e.accountId);
 const inMain=e=>!isApart(e);
@@ -2109,6 +2112,110 @@ async function openLock(){
   });
 }
 $("#lockBtn").onclick=()=>openLock();
+
+/* ---------- the nightly summary: a note at night (10 PM unless you pick another hour) with today's spending and earning,
+   what's left this month, budgets near their limit and what's due tomorrow. notify/daily-summary.js sends it every
+   night through Firebase Cloud Messaging; this phone keeps its token and choices in users/<uid>/devices/<id>,
+   and sw.js shows it. ---------- */
+const PUSH_KEY="mota-push",FB_MSG="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js";
+let push=null;try{push=JSON.parse(localStorage.getItem(PUSH_KEY)||"null")}catch(e){}
+const pushSave=p=>{push=p;try{p?localStorage.setItem(PUSH_KEY,JSON.stringify(p)):localStorage.removeItem(PUSH_KEY)}catch(e){}paintNotifyRow()};
+const pushOn=()=>!!(push&&push.on&&store.user&&push.uid===store.user.uid);
+const PUSH_EMU=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&new URLSearchParams(location.search).has("emulators");
+const pushSupported=()=>"serviceWorker" in navigator&&"Notification" in window&&"PushManager" in window&&isSecureContext;
+const iosNeedsInstall=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)&&!(navigator.standalone||matchMedia("(display-mode: standalone)").matches);
+const NT_HOURS=[[20,"8 PM"],[21,"9 PM"],[22,"10 PM"],[23,"11 PM"]];
+const hourName=h=>(NT_HOURS.find(x=>x[0]===h)||[0,(h%12||12)+(h<12?" AM":" PM")])[1];
+function paintNotifyRow(){const n=$("#notifyName");if(n)n.textContent=pushOn()?hourName(push.hour):"Off"}
+iconSwap($("#notifyIc"),"bell",'<path class="dt" d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/><path d="M12 3v2"/>');
+paintNotifyRow();
+async function swReg(){const r=await navigator.serviceWorker.register("sw.js");await navigator.serviceWorker.ready;return r}
+function msgSdk(){return window.firebase&&firebase.messaging?Promise.resolve():new Promise((ok,no)=>{const x=document.createElement("script");x.src=FB_MSG;x.onload=ok;x.onerror=()=>no(new Error("Couldn't load Firebase Messaging"));document.head.append(x)})}
+async function pushToken(reg){
+  if(PUSH_EMU)return "emulator-token-"+push.id;   // the emulators have no Cloud Messaging
+  await msgSdk();return firebase.messaging().getToken({serviceWorkerRegistration:reg});
+}
+const devRef=()=>store.fs.collection("users/"+store.user.uid+"/devices").doc(push.id);
+const devData=token=>({token,on:true,hour:push.hour,tz:(Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Dhaka").slice(0,64),
+  amounts:push.amounts!==false,apart:apartIds.slice(0,100),loansInLeft:loansIn,updatedAt:Date.now()});
+const devSig=d=>JSON.stringify([d.token,d.hour,d.tz,d.amounts,d.apart,d.loansInLeft]);
+// the Permissions API first: some browsers report Notification.permission late or wrong
+async function permState(){try{const q=await navigator.permissions.query({name:"notifications"});if(q&&q.state)return q.state==="prompt"?"default":q.state}catch(e){}return Notification.permission}
+async function askPermission(){const p=await permState()==="granted"?"granted":await Notification.requestPermission();
+  if(p!=="granted"){const e=new Error(p);e.code=p==="denied"?"blocked":"dismissed";throw e}}
+async function pushEnable(){
+  if(!push||push.uid!==store.user.uid)push={id:(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)).replace(/-/g,"").slice(0,32),uid:store.user.uid,hour:22,amounts:true};
+  await askPermission();
+  const token=await pushToken(await swReg()),data=Object.assign(devData(token),{createdAt:push.createdAt||Date.now()});
+  await devRef().set(data,{merge:true});
+  pushSave(Object.assign(push,{on:true,createdAt:data.createdAt,sig:devSig(data)}));
+}
+async function pushDisable(){
+  if(pushOn())await devRef().delete();
+  try{if(!PUSH_EMU&&window.firebase&&firebase.messaging)await firebase.messaging().deleteToken()}catch(e){}
+  if(push)pushSave(Object.assign(push,{on:false,sig:null}));
+}
+// signing out: this phone stops getting that account's summary
+async function pushForget(){if(!pushOn())return;try{await devRef().delete()}catch(e){}pushSave(Object.assign(push,{on:false,sig:null}))}
+// keep the token (it can change), the hour and what's kept apart or counted up to date; after signing in, write it once anyway
+let pushT=0;
+function pushSoon(always){clearTimeout(pushT);pushT=setTimeout(()=>pushSync(always).catch(()=>{}),always?1500:600)}
+async function pushSync(always){
+  if(!pushOn()||!pushSupported())return;
+  // notifications blocked for MoTa since: this phone can't show it, so stop sending
+  if(await permState()!=="granted"){try{await devRef().delete()}catch(e){}return pushSave(Object.assign(push,{on:false,sig:null}))}
+  const data=devData(await pushToken(await swReg())),sig=devSig(data);
+  if(!always&&sig===push.sig)return;
+  await devRef().set(data,{merge:true});pushSave(Object.assign(push,{sig}));
+}
+// what tonight's note would say, shown now on this phone
+async function pushPreview(){
+  await askPermission();
+  const m=MoTaSummary.daySummary(entries,today(),{apart:apartIds,loansInLeft:loansIn,hideAmounts:!!push&&push.amounts===false});
+  await(await swReg()).showNotification(m.title,{body:m.body,tag:"mota-preview",icon:"icons/icon-192.png?v=2",badge:"icons/badge-96.png",data:{url:"./"}});
+}
+function pushErr(e){
+  return e&&e.code==="blocked"?"Notifications are blocked for MoTa. Allow them in this browser's site settings (the icon next to the address), then try again."
+    :e&&e.code==="dismissed"?"Tap Allow when your browser asks, to get the summary."
+    :e&&e.code==="permission-denied"?"The database refused this. Publish the new Firestore rules (see README), then try again."
+    :"Couldn't turn it on. Check your connection and try again.";
+}
+function openNotify(){
+  closeMe(true);
+  const sup=pushSupported(),ios=sup&&iosNeedsInstall(),hour=push&&Number.isInteger(push.hour)?push.hour:22,amounts=!push||push.amounts!==false;
+  const sw=(id,t,sub,on)=>`<div class="list"><label class="item feat apartsw"><span class="main"><span class="t">${t}</span><span class="s"${id==="nt-on"?' id="ntState"':""}>${sub}</span></span><input type="checkbox" class="sw" role="switch" id="${id}" ${on?"checked":""} aria-label="${t}"></label></div>`;
+  const when=()=>{const h=new Date().getHours();return(h>=push.hour?"tomorrow":"tonight")+" at about "+hourName(push.hour)};
+  showSheet(`<div style="display:flex;flex-direction:column;gap:12px">
+    ${formHead("Nightly summary")}
+    <p class="muted" style="margin:0;font-size:13.5px">A short note on this phone every night: what you spent and earned today, what's left this month, budgets near their limit and what's due tomorrow.</p>
+    ${!sup?`<p class="hint" style="margin:0">This browser can't show notifications from MoTa. Try Chrome, Edge or Samsung Internet, or MoTa added to the Home Screen on an iPhone.</p>`
+      :ios?`<p class="hint" style="margin:0">On an iPhone, add MoTa to your Home Screen first (Share, then <b>Add to Home Screen</b>), open it from there and turn this on.</p>`
+      :!store.user?`<p class="hint" style="margin:0">${st.cloud?"Sign in with Google first. The summary is made from the entries in your account, so it can come even when MoTa is closed.":"The summary needs MoTa online with a Google account."}</p>${st.cloud?`<button type="button" class="btn" id="ntSign">Sign in with Google</button>`:""}`
+      :`${sw("nt-on","Every night",pushOn()?"On for this phone. The next one comes "+when()+".":"Off",pushOn())}
+    <div class="field"><label for="nt-hour">At</label><select id="nt-hour">${NT_HOURS.map(([v,l])=>`<option value="${v}" ${v===hour?"selected":""}>${l}</option>`).join("")}</select><div class="hint">On this phone's clock. It can come a few minutes after.</div></div>
+    ${sw("nt-amt","Show amounts","Turn off to keep amounts off the lock screen.",amounts)}`}
+    <div class="err" id="ferr"></div>
+    ${sup&&!ios?`<div class="row spread"><span></span><button type="button" class="btn ghost" id="ntPrev">Preview</button></div>`:""}
+  </div>`,sh=>{
+    sh.querySelector("[data-close]").onclick=closeSheet;
+    const err=sh.querySelector("#ferr"),on=sh.querySelector("#nt-on"),st8=sh.querySelector("#ntState");
+    const sign=sh.querySelector("#ntSign");if(sign)sign.onclick=()=>{closeSheet();store.signIn()};
+    const prev=sh.querySelector("#ntPrev");
+    if(prev)prev.onclick=async()=>{err.textContent="";try{await pushPreview();toast("Sent to this phone",{ok:true})}catch(e){err.textContent=pushErr(e).replace("to get the summary","to see it")}};
+    if(!on)return;
+    const paint=()=>{st8.textContent=pushOn()?"On for this phone. The next one comes "+when()+".":"Off";on.checked=pushOn()};
+    on.onchange=async()=>{err.textContent="";on.disabled=true;st8.textContent=on.checked?"Turning on…":"Turning off…";
+      try{if(on.checked){push=push&&push.uid===store.user.uid?push:null;await pushEnable();toast("Nightly summary on",{ok:true})}else{await pushDisable();toast("Nightly summary off",{ok:true})}}
+      catch(e){err.textContent=pushErr(e)}
+      on.disabled=false;paint()};
+    const keep=async(k,v)=>{if(!push||push.uid!==store.user.uid)push={id:"",uid:store.user.uid,hour:22,amounts:true};
+      push[k]=v;if(!push.id){push.id=(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)).replace(/-/g,"").slice(0,32);push.on=false}
+      pushSave(push);if(pushOn())try{await pushSync()}catch(e){err.textContent=pushErr(e)}paint()};
+    sh.querySelector("#nt-hour").onchange=e=>keep("hour",+e.target.value);
+    sh.querySelector("#nt-amt").onchange=e=>keep("amounts",e.target.checked);
+  });
+}
+$("#notifyBtn").onclick=()=>openNotify();
 if(lockCfg)showLock();else document.documentElement.classList.remove("locked");
 
 /* ---------- views ---------- */
@@ -2617,6 +2724,7 @@ const AC_ICON={
   budget:'<circle class="dt" cx="12" cy="12" r="8.5"/><path d="M12 3.5V12l6 6"/><path d="M12 12h8.5"/>',
   goal:'<circle class="dt" cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6.5-6.5M16 5.5h2.5V8"/>',
   lock:'<rect class="dt" x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2"/>',
+  bell:'<path class="dt" d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/><path d="M12 3v2"/>',
   all:'<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H17v2.5"/><rect class="dt" x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M15.5 13.5h2"/>',
   cash:'<rect class="dt" x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>',
   mfs:'<rect class="dt" x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.5 18.5h3"/><path d="M9.5 9l2.5 2.5L14.5 9"/>',
@@ -2652,7 +2760,7 @@ const MORE=[
     ["project","Projects","tab:project","shoot trip event split"]]],
   ["Plan",[["budget","Budgets","bud:","budget limit monthly cap food khoroch alert"],["goal","Savings goals","goal:","save saving goal target laptop phone eid emergency fund"]]],
   ["More in MoTa",[["history","History & PDF","hist:","statement pdf download"],["backup","Backup & export","bk:","backup export excel csv sheet drive google cloud restore download json"],
-    ["agent","Ask the agent","tab:agent",FEAT_KW.agent,"agent"],["theme","Theme","theme:","olive plum purple dark light colour color"],["lock","App lock","lock:","pin fingerprint face lock password security privacy"],
+    ["agent","Ask the agent","tab:agent",FEAT_KW.agent,"agent"],["theme","Theme","theme:","olive plum purple dark light colour color"],["lock","App lock","lock:","pin fingerprint face lock password security privacy"],["bell","Nightly summary","notify:","notification notify summary reminder night daily 10 pm alert push"],
     ["sms","Paste SMS","soon:sms","sms message bkash bank paste"],["tasks","Tasks","tab:tasks","todo team"],
     ["features","Choose features","feat:","add remove turn on off features settings customize simple basic accounts bkash bank card emi mess agent"]]]];
 function moreSections(){
@@ -2690,6 +2798,7 @@ function moreGo(act){
   else if(k==="bud"){if(ofType("budget").length)goPage("home","budgets");else if(!st.readOnly)openBudget(null)}
   else if(k==="goal"){if(ofType("goal").length)goPage("home","goals");else if(!st.readOnly)openGoal(null)}
   else if(k==="lock")openLock();
+  else if(k==="notify")openNotify();
   else if(k==="split"){goPage("project");if(!st.readOnly)openForm("project",null,v?{split:v}:null)}
   else if(k==="add"){setFeat(v,true);render();toast(FEATS.find(f=>f[0]===v)[1]+" added. Change it in More → Choose features");moreGo(FEAT_GO[v])}
   else if(k==="feat")openFeatures();
