@@ -2105,6 +2105,21 @@ test("agent plans: a savings goal and money put aside, budgets made for you, a s
   await p.click("#agConnect");assert.equal(await p.inputValue("#f-speak"),"off");await p.selectOption("#f-speak","always");await p.click("[data-close]");await p.waitForSelector("#modal .overlay",{state:"detached"});
   await say("amar goal koto dur?");await p.waitForFunction(()=>window.__said.length===4);
   assert.match((await said())[3].text,/^Laptop: 15,000 taka of 80,000 taka/);
+  // a follow-up: "Total?" goes to the model with the question before it and what the model made of it, never the reply
+  Object.assign(SCRIPT,{"Amar total koto taka loan baki":blank({action:"query",query_kind:"loans"}),"Total?":blank({action:"query",query_kind:"loans"})});
+  await say("Amar total koto taka loan baki");
+  await say("Total?");
+  let C=gemini.last.body.contents;
+  assert.deepEqual(C.slice(-3).map(c=>c.role),["user","model","user"]);
+  assert.equal(C.at(-3).parts[0].text,"Amar total koto taka loan baki");
+  assert.deepEqual(JSON.parse(C.at(-2).parts[0].text),{action:"query",query_kind:"loans"});
+  assert.ok(!JSON.stringify(C).includes("Owed to you"),"the answers, worked out from the ledger, are never sent");
+  assert.match(await last(),/^Owed to you: ৳0/);
+  // after a save (or a draft), a follow-up starts afresh: nothing saved is offered again
+  await say("Laptop goal e 2000 rakhlam");await p.click("#agNo");
+  await say("Total?");
+  C=gemini.last.body.contents;
+  assert.equal(C.at(-3).parts[0].text,require("../agent/prompt.js").EXAMPLES.at(-1)[0],"no earlier turns: the examples come right before it");
   // the agent's list of abilities shows the new ones
   await p.click("#agCan");
   const ab=await p.locator(".sheet").innerText();

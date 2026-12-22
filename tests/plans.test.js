@@ -204,3 +204,14 @@ test("the model is taught each new action, and every example is a valid answer",
   assert.match(P.systemPrompt(TODAY),/plan_salary/);
   for(const k of["hour","enabled","show_amounts"])assert.ok(k in P.GEMINI_SCHEMA.properties,k);
 });
+
+test("loans: what's left each way, and one number for all of it",()=>{
+  const L=[{id:"a",type:"loanOut",date:"2026-11-01",amount:10000,party:"Jisan"},{id:"b",type:"loanOut",date:"2026-11-02",amount:3600,party:"Noman",repayments:[{date:"2026-12-01",amount:600}]},
+    {id:"c",type:"loanIn",date:"2026-11-03",amount:100000,party:"Jamal vai"},{id:"d",type:"loanIn",date:"2026-11-04",amount:30800,party:"Nibir"}];
+  let r=plan(L,{action:"query",query_kind:"loans"},"amar total koto taka loan baki");
+  assert.equal(r.text,["Owed to you: ৳13,000","• Jisan: ৳10,000","• Noman: ৳3,000 left of ৳3,600","You owe: ৳1,30,800","• Jamal vai: ৳1,00,000","• Nibir: ৳30,800",
+    "In all: you owe ৳1,17,800 more than you're owed."].join("\n"));
+  assert.match(plan(L.slice(0,2).concat([{id:"e",type:"loanIn",date:"2026-11-05",amount:2000,party:"Rahim"}]),{action:"query",query_kind:"loans"},"loan koto").text,/In all: you're owed ৳11,000 more than you owe\.$/);
+  assert.doesNotMatch(plan(L.slice(0,2),{action:"query",query_kind:"loans"},"loan koto").text,/In all/,"one way only: its total is the answer");
+  assert.match(plan([],{action:"query",query_kind:"loans"},"loan koto").text,/No open loans\.$/);
+});

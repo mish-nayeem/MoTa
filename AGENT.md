@@ -28,6 +28,7 @@ MoTa in your browser ──► agent service on your PC (127.0.0.1:8787) ──�
 ```
 
 - **The model only reads your message.** It returns a fixed JSON "intent" (action, amount, date…). It never sees your ledger and never gets a database path or a tool name.
+- **Follow-ups:** so that "Total?" or "ar last month e?" continues the question before it, your last 2 questions from the past 30 minutes go along, each with the JSON the model returned for it. The replies never go: they're worked out from your ledger. After a save or a draft, the next message starts afresh, so a follow-up can't save something twice.
 - **The app checks everything the model says** (`agent/core.js`):
   - An amount you didn't type is thrown away.
   - A date is kept only if you said "today/aj/আজ", "yesterday/gotokal/গতকাল" or the day number.
@@ -345,7 +346,7 @@ Every entry the agent makes (and each project cost or payment it adds) also stor
 
 ```bash
 npm install
-npm test                 # 179 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages, month-by-month trends, income sources, entries written twice, monthly regulars, split bills, taking back the last save, money by account, loan reminder messages, several people's loans in one message, amounts left out of a preview, month reports, can I afford it, the last time, adding an entry again, the shape of spending, where to spend less, loans cut against each other, statement downloads, names in Bangla letters, deleting many projects, the What I can do list, a project cost paid by several people, deleting all of a kind or everything, numbers in words, replies read on the phone, Gemini's busy servers, savings goals, budgets made for you, salary plans, the nightly summary
+npm test                 # 180 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages, month-by-month trends, income sources, entries written twice, monthly regulars, split bills, taking back the last save, money by account, loan reminder messages, several people's loans in one message, amounts left out of a preview, month reports, can I afford it, the last time, adding an entry again, the shape of spending, where to spend less, loans cut against each other, statement downloads, names in Bangla letters, deleting many projects, the What I can do list, a project cost paid by several people, deleting all of a kind or everything, numbers in words, replies read on the phone, Gemini's busy servers, savings goals, budgets made for you, salary plans, the nightly summary
 npm run test:firebase    # 62 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 
