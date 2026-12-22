@@ -362,8 +362,12 @@ test("loan with a repayment shows what's left, and editing it keeps the repaymen
   await page.click("nav button[data-tab=loan]");
   await page.click(".seg button[data-lseg=loanOut]");
   await page.waitForSelector(".item:has-text('To Rahim')");
-  assert.match(await page.locator(".item:has-text('To Rahim')").innerText(),/৳1,500 left of ৳2,000/);
+  assert.match(await page.locator(".item:has-text('To Rahim')").innerText(),/৳1,500 left of ৳2,000 · 25% back/);
+  assert.equal(await page.getAttribute(".item:has-text('To Rahim') .lbar","aria-label"),"25% paid back, ৳1,500 left");
+  assert.equal(await page.locator(".item:has-text('To Rahim') .lbar i").evaluate(i=>i.style.width),"25%");
   await page.click(".item:has-text('To Rahim')");
+  assert.equal(await page.getAttribute("#r-bar","aria-label"),"25% paid back");
+  assert.match(await page.textContent("#r-sum"),/Paid back ৳500 \(25%\) · ৳1,500 left/);
   await page.fill("#f-desc","For books");
   await page.click("#frm button[type=submit]");
   await page.waitForSelector(".item:has-text('For books')");
@@ -771,7 +775,7 @@ test("more: menu sheet; accounts, card spending, cash out with a fee, EMI, card 
   const amt=f=>Number(f.integerValue??f.doubleValue);
   // the More sheet: a grid of sections, search, and ✕ to close
   await page.click("nav button[data-tab=more]");await page.waitForSelector(".sheet.more");
-  assert.deepEqual(await page.locator(".mgrp h2").allInnerTexts(),["Split with others","More in MoTa","Add to MoTa"]);
+  assert.deepEqual(await page.locator(".mgrp h2").allInnerTexts(),["Split with others","Plan","More in MoTa","Add to MoTa"]);
   await page.fill("#mq","nagad");
   assert.deepEqual(await page.locator(".mt:visible").allInnerTexts(),["Mobile banking"]);
   await page.click(".sheet.more [data-close]");await page.waitForSelector(".sheet.more",{state:"detached"});
@@ -788,7 +792,7 @@ test("more: menu sheet; accounts, card spending, cash out with a fee, EMI, card 
   const acc=await docs(d=>d.f.type.stringValue==="account",3);
   const card=acc.find(d=>d.f.kind.stringValue==="card");
   await page.click("nav button[data-tab=more]");
-  assert.deepEqual(await page.locator(".mgrp h2").allInnerTexts(),["Accounts","Move money","Split with others","More in MoTa","Add to MoTa"]);
+  assert.deepEqual(await page.locator(".mgrp h2").allInnerTexts(),["Accounts","Move money","Split with others","Plan","More in MoTa","Add to MoTa"]);
   assert.deepEqual(await page.locator(".mgrp:has(h2:text-is('Move money')) .mt").allInnerTexts(),["Transfer","Cash out","Pay card bill","EMI"]);
   await page.click(".sheet.more [data-close]");await page.waitForSelector(".sheet.more",{state:"detached"});
   assert.equal(amt(card.f.limit),50000);assert.equal(amt(card.f.dueDay),due.getDate());
@@ -982,7 +986,7 @@ test("features: a new user starts with the basics; Choose features adds or remov
   await p.waitForSelector("[data-feats]");
   assert.deepEqual(await tabs(),["home","money","loan","more","agent"]);
   assert.equal(await p.locator("[data-page=accounts]").count(),0);
-  assert.deepEqual(await more(),["Split with others","More in MoTa","Add to MoTa"]);
+  assert.deepEqual(await more(),["Split with others","Plan","More in MoTa","Add to MoTa"]);
   assert.deepEqual(await tiles("Split with others"),["Split bill","Projects"]);
   assert.deepEqual(await tiles("Add to MoTa"),["Cash","Mobile banking","Bank","Credit card","Savings & FDR","EMI","Mess & meals"]);
   assert.equal(await p.getAttribute("[data-more='add:mfs']","aria-label"),"Add Mobile banking");
@@ -1000,7 +1004,7 @@ test("features: a new user starts with the basics; Choose features adds or remov
   await close();
   assert.equal(await p.locator("[data-feats]").count(),0);   // the pointer goes once the sheet has been seen
   await p.waitForSelector("[data-page=accounts]");
-  assert.deepEqual(await more(),["Accounts","Move money","Split with others","More in MoTa","Add to MoTa"]);
+  assert.deepEqual(await more(),["Accounts","Move money","Split with others","Plan","More in MoTa","Add to MoTa"]);
   assert.deepEqual(await tiles("Accounts"),["All accounts","Mobile banking"]);
   assert.deepEqual(await tiles("Move money"),["Transfer","Cash out"]);
   assert.deepEqual(await tiles("Split with others"),["Split bill","Mess & meals","Projects"]);
@@ -1698,6 +1702,177 @@ test("agent: delete all of one kind or everything, after a question when \"all\"
   await agentSaid("Deleted ✓ everything: "+n0+" "+(n0===1?"entry":"entries")+".");
   await page.click(".toast button:has-text('Undo')");
   await until(d=>d.length===n0,"everything back");
+});
+test("plans: a budget set in the app with a heads-up at 80% and over the limit; a savings goal with progress, a month's share and a finish",async()=>{
+  const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
+  const until=async(fn,what)=>{for(let i=0;i<60;i++){const d=await firestoreDocs(uid);if(fn(d))return d;await page.waitForTimeout(100)}assert.fail("timed out waiting for "+what)};
+  const str=f=>f&&f.stringValue,num=f=>f&&Number(f.integerValue??f.doubleValue);
+  const today=await page.evaluate(()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")});
+  const closed=()=>page.waitForSelector("#modal .overlay",{state:"detached"});
+  await page.click("nav button[data-tab=home]");
+  // More › Plan › Budgets: with budgets it goes to them on Home (else it starts one); a kind that has one can't be picked twice
+  const foodHas=(await firestoreDocs(uid)).some(x=>str(x.f.type)==="budget"&&str(x.f.name)==="Food");
+  await page.click("nav button[data-tab=more]");await page.waitForSelector(".sheet.more");
+  assert.deepEqual(await page.locator(".mgrp:has(h2:text-is('Plan')) .mt").allInnerTexts(),["Budgets","Savings goals"]);
+  await page.click("[data-more='bud:']");await page.waitForTimeout(700);
+  if(!await page.locator("#frm [data-bcat]").count()){await closed();await page.click("#budgets [data-addbud]")}
+  await page.waitForSelector("#frm [data-bcat]");
+  assert.equal(await page.locator("[data-bcat='Food']").isDisabled(),foodHas);
+  await page.click("[data-bcat='Health']");
+  await page.click("#frm button[type=submit]");
+  assert.match(await page.textContent("#ferr"),/monthly limit/);
+  await page.fill("#f-amount","1000");
+  assert.match(await page.textContent("#budHint"),/Spent on Health this month: ৳0 · 0%/);
+  await page.click("#frm button[type=submit]");await closed();
+  await page.waitForSelector(".toast:has-text('Health budget set')");
+  let d=await until(d=>d.some(x=>str(x.f.type)==="budget"&&str(x.f.name)==="Health"),"the Health budget");
+  assert.equal(num(d.find(x=>str(x.f.name)==="Health").f.amount),1000);
+  await page.waitForSelector("#budgets .item.bud:has-text('Health')");
+  // an expense in that kind takes it to 85%: a heads-up after the "Added"
+  await goTab(page,"expense");await page.click("#fab");await page.waitForSelector("#frm #f-expr");
+  await page.fill("#f-desc","Napa");
+  assert.match(await page.textContent("#catHint"),/Tap one so it counts/);
+  await page.fill("#f-desc","Medicine for fever");
+  assert.match(await page.textContent("#catHint"),/Looks like Health/);
+  await page.click("[data-ecat='Health']");
+  assert.equal(await page.getAttribute("[data-ecat='Health']","aria-pressed"),"true");
+  assert.match(await page.textContent("#catHint"),/Counts in your Health budget/);
+  await page.fill("#f-expr","850");await page.click("#frm button[type=submit]");await closed();
+  await page.waitForSelector(".toast:has-text('Health budget: 85% used, ৳150 left')");
+  d=await until(d=>d.some(x=>str(x.f.desc)==="Medicine for fever"),"the expense");
+  assert.equal(str(d.find(x=>str(x.f.desc)==="Medicine for fever").f.cat),"Health");
+  // read from its description, no tap: past the limit
+  await page.click("#fab");await page.waitForSelector("#frm #f-expr");
+  await page.fill("#f-desc","Doctor visit");await page.fill("#f-expr","200");await page.click("#frm button[type=submit]");await closed();
+  await page.waitForSelector(".toast:has-text('Health budget is used up: over by ৳50')");
+  // Home: over the limit, in its colour; tap it to change the amount, then delete it with Undo
+  await page.click("nav button[data-tab=home]");
+  const row=page.locator("#budgets .item.bud:has-text('Health')");
+  await row.waitFor();
+  assert.match(await row.innerText(),/৳1,050 of ৳1,000 · over by ৳50[\s\S]*Over the limit[\s\S]*105%/);
+  await row.click();await page.waitForSelector("#frm #f-amount");
+  assert.equal(await page.inputValue("#f-amount"),"1000");
+  await page.fill("#f-amount","1500");await page.click("#frm button[type=submit]");await closed();
+  await page.waitForSelector("#budgets .item.bud:has-text('Health'):has-text('of ৳1,500')");
+  assert.match(await row.innerText(),/৳450 left[\s\S]*70%/);
+  assert.equal(await row.locator(".lim").count(),0,"under 80%: no warning line");
+  await row.click();await page.waitForSelector("#delBtn");
+  await page.click("#delBtn");await page.click("#delBtn");await closed();
+  await page.waitForSelector(".toast.act:has-text('Budget deleted')");
+  await page.waitForSelector("#budgets .item.bud:has-text('Health')",{state:"detached"});
+  await page.click(".toast.act button");
+  await page.waitForSelector("#budgets .item.bud:has-text('Health')");
+  // a savings goal: More › Savings goals starts one when there are none
+  await page.click("nav button[data-tab=more]");await page.waitForSelector(".sheet.more");
+  await page.click("[data-more='goal:']");await page.waitForSelector("#frm #d-amt");
+  await page.click("[data-fill='f-name']:text-is('Laptop')");
+  assert.equal(await page.inputValue("#f-name"),"Laptop");
+  await page.fill("#f-amount","12000");
+  const [y,m]=today.split("-").map(Number),by=new Date(y,m+1,15),byStr=by.getFullYear()+"-"+String(by.getMonth()+1).padStart(2,"0")+"-15";
+  await page.fill("#f-date",byStr);
+  await page.fill("#d-amt","3000");await page.click("#d-add");
+  assert.match(await page.textContent("#deps"),/৳3,000/);
+  assert.match(await page.textContent("#d-sum"),/Saved ৳3,000 \(25%\) · ৳9,000 to go · ৳3,000 a month to reach it by/);
+  assert.equal(await page.getAttribute("#d-bar","aria-label"),"25% saved");
+  await page.click("#frm button[type=submit]");await closed();
+  await page.waitForSelector(".toast:has-text('Goal added')");
+  d=await until(d=>d.some(x=>str(x.f.type)==="goal"),"the goal");
+  const g=d.find(x=>str(x.f.type)==="goal").f;
+  assert.deepEqual([str(g.name),num(g.amount),str(g.date),g.deposits.arrayValue.values.length],["Laptop",12000,byStr,1]);
+  await page.click("nav button[data-tab=home]");
+  const goal=page.locator("#goals .item.goal:has-text('Laptop')");await goal.waitFor();
+  assert.equal(await goal.locator(".gring").getAttribute("aria-label"),"25% saved");
+  assert.match(await goal.innerText(),/৳3,000 of ৳12,000 · ৳3,000 a month to reach it by[\s\S]*৳9,000/);
+  // the rest put aside: reached, with confetti
+  await goal.click();await page.waitForSelector("#frm #d-amt");
+  await page.fill("#d-amt","9000");
+  await page.click("#frm button[type=submit]");await closed();
+  await page.waitForSelector(".toast:has-text('You reached Laptop')");
+  await page.waitForSelector("#goals .item.goal:has-text('Reached')");
+  assert.equal(await goal.locator(".gring").getAttribute("aria-label"),"100% saved");
+  d=await until(d=>{const x=d.find(x=>str(x.f.type)==="goal");return x&&x.f.deposits.arrayValue.values.length===2},"the second deposit");
+  // a deposit can be taken out again, then the goal deleted
+  await goal.click();await page.waitForSelector("[data-rmdep='1']");
+  await page.click("[data-rmdep='1']");
+  assert.match(await page.textContent("#d-sum"),/25%/);
+  await page.click("#delBtn");await page.click("#delBtn");await closed();
+  await page.waitForSelector(".toast.act:has-text('Goal deleted')");
+  await until(d=>!d.some(x=>str(x.f.type)==="goal"),"the goal gone");
+  await page.waitForSelector("[data-addgoal]");
+});
+test("app lock: a PIN typed twice, the lock on reload and when coming back, wrong PINs, fingerprint, turning it off, and Forgot PIN signs out",async()=>{
+  const ctx=await browser.newContext({viewport:{width:390,height:844}}),p=await ctx.newPage();
+  p.on("pageerror",e=>{throw e});
+  await routeGoogle(p);
+  // a phone with a fingerprint reader
+  const cdp=await ctx.newCDPSession(p);await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator",{options:{protocol:"ctap2",transport:"internal",hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}});
+  await p.goto(origin+"/?emulators");await signIn(p,"lockie");
+  const isLocked=()=>p.evaluate(()=>document.documentElement.classList.contains("locked"));
+  const closed=()=>p.waitForSelector("#modal .overlay",{state:"detached"});
+  // the PIN is checked against its hash, which takes a moment
+  const ferr=re=>p.waitForFunction(re=>new RegExp(re).test(document.querySelector("#ferr").textContent),re.source);
+  assert.equal(await p.textContent("#lockName"),"Off");
+  await tapMe(p,"#lockBtn");await p.waitForSelector("#frm #l-new");
+  await p.fill("#l-new","12");await p.fill("#l-again","12");await p.click("#frm button[type=submit]");
+  assert.match(await p.textContent("#ferr"),/4 to 6 digits/);
+  await p.fill("#l-new","2468");await p.fill("#l-again","2469");await p.click("#frm button[type=submit]");
+  assert.match(await p.textContent("#ferr"),/don't match/);
+  await p.fill("#l-again","2468");await p.selectOption("#l-after","0");
+  await p.click("#frm button[type=submit]");await closed();
+  await p.waitForSelector(".toast:has-text('App lock on')");
+  const saved=await p.evaluate(()=>localStorage.getItem("mota-lock"));
+  assert.ok(!saved.includes("2468"),"only a hash of the PIN is kept");
+  assert.deepEqual(Object.keys(JSON.parse(saved)).sort(),["after","hash","len","salt","v"]);
+  assert.equal(await p.textContent("#lockName"),"PIN");
+  // opening MoTa again: the lock screen, nothing else
+  await p.reload();await p.waitForSelector("#lock .lk-pad");
+  assert.equal(await isLocked(),true);
+  assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector("#view")).visibility),"hidden");
+  assert.equal(await p.locator(".lk-bio").evaluate(b=>getComputedStyle(b).visibility),"hidden");
+  for(const k of "1111")await p.click(`[data-k='${k}']`);
+  await p.waitForSelector("#lkMsg:has-text('Wrong PIN')");
+  assert.equal(await isLocked(),true);
+  await p.keyboard.type("2468");
+  await p.waitForFunction(()=>!document.documentElement.classList.contains("locked"));
+  await p.waitForSelector("#view .hero");
+  // away and back, set to lock right away
+  await p.evaluate(()=>{Object.defineProperty(document,"hidden",{value:true,configurable:true});document.dispatchEvent(new Event("visibilitychange"))});
+  assert.equal(await isLocked(),true);
+  await p.evaluate(()=>{Object.defineProperty(document,"hidden",{value:false,configurable:true});document.dispatchEvent(new Event("visibilitychange"))});
+  // five wrong tries: a 30 second wait that a reload doesn't skip
+  for(let i=0;i<5;i++){await p.keyboard.type("0000");await p.waitForTimeout(80)}
+  await p.waitForSelector("#lkMsg:has-text('Too many tries')");
+  await p.keyboard.type("2468");await p.waitForTimeout(200);
+  assert.equal(await isLocked(),true,"no tries while it waits");
+  await p.reload();await p.waitForSelector("#lkMsg:has-text('Too many tries')");
+  await p.evaluate(()=>localStorage.removeItem("mota-lock-wait"));await p.reload();await p.waitForSelector("#lock .lk-pad");
+  await p.keyboard.type("2468");await p.waitForFunction(()=>!document.documentElement.classList.contains("locked"));
+  // fingerprint: set up with the PIN, then it opens MoTa by itself
+  await tapMe(p,"#lockBtn");await p.waitForSelector("#frm #l-bio");
+  await p.check("#l-bio");await p.click("#frm button[type=submit]");
+  await ferr(/isn't your PIN/);
+  await p.fill("#l-cur","2468");await p.click("#frm button[type=submit]");await closed();
+  assert.equal(await p.textContent("#lockName"),"PIN + fingerprint");
+  assert.ok(JSON.parse(await p.evaluate(()=>localStorage.getItem("mota-lock"))).bio);
+  await p.reload();
+  await p.waitForFunction(()=>window.firebase&&!document.documentElement.classList.contains("locked"),null,{timeout:8000});
+  // turning it off asks for the PIN
+  await tapMe(p,"#lockBtn");await p.waitForSelector("#lockOff");
+  await p.click("#lockOff");await ferr(/Type your PIN first/);
+  await p.fill("#l-cur","2468");await p.click("#lockOff");await closed();
+  await p.waitForSelector(".toast:has-text('App lock off')");
+  assert.equal(await p.evaluate(()=>localStorage.getItem("mota-lock")),null);
+  assert.equal(await p.textContent("#lockName"),"Off");
+  // Forgot PIN while signed in: signing out takes the lock away; the entries stay in the account
+  await tapMe(p,"#lockBtn");await p.waitForSelector("#frm #l-new");
+  await p.fill("#l-new","1357");await p.fill("#l-again","1357");await p.click("#frm button[type=submit]");await closed();
+  await p.reload();await p.waitForSelector("#lock .lk-pad");
+  await p.click("#lkForgot");await p.waitForSelector("#lkOut");
+  await p.click("#lkOut");
+  await p.waitForFunction(()=>!document.documentElement.classList.contains("locked")&&!localStorage.getItem("mota-lock"));
+  await p.waitForSelector("#landing:not([hidden])");
+  await ctx.close();
 });
 test("back: goes to the page you came from at the same spot; closes a sheet first; the page's own ‹ button doesn't grow the history; on Home it asks once",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:700}}),p=await ctx.newPage();

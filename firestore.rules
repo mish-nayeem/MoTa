@@ -53,6 +53,9 @@ service cloud.firestore {
         && (!('day' in d) || d.type == 'recurring')
         && (!('done' in d) || (d.type == 'recurring' && d.done is list && d.done.size() <= 600))
         && (!('auto' in d) || (d.type == 'recurring' && d.auto is bool))
+        // a savings goal: a name, the amount to reach, an optional date to reach it by, and what was put aside for it
+        && (d.type != 'goal' || (d.name is string && d.name.size() > 0 && d.name.size() <= 60))
+        && (!('deposits' in d) || (d.type == 'goal' && d.deposits is list && d.deposits.size() <= 1000))
         // an expense's kind of spending (Food, Shopping…), when the user named it or the agent remembered it
         && (!('cat' in d) || (d.type in ['micro', 'macro'] && d.cat is string && d.cat.size() > 0 && d.cat.size() <= 40));
     }
@@ -65,8 +68,8 @@ service cloud.firestore {
       return d.keys().hasOnly(['type', 'createdAt', 'date', 'amount', 'desc', 'party', 'expr', 'returnDate',
           'settled', 'name', 'members', 'items', 'projectId', 'repayments', 'source', 'operationId', 'createdBy',
           'accountId', 'kind', 'opening', 'limit', 'billDay', 'dueDay', 'maturity', 'from', 'to', 'transferId', 'cardId', 'months',
-          'split', 'payments', 'day', 'entryType', 'done', 'auto', 'cat'])
-        && d.type in ['earning', 'micro', 'macro', 'loanIn', 'loanOut', 'project', 'account', 'transfer', 'emi', 'budget', 'recurring']
+          'split', 'payments', 'day', 'entryType', 'done', 'auto', 'cat', 'deposits'])
+        && d.type in ['earning', 'micro', 'macro', 'loanIn', 'loanOut', 'project', 'account', 'transfer', 'emi', 'budget', 'recurring', 'goal']
         && (d.type in ['project', 'account'] || isAmount(d.amount))
         && (!('date' in d) || isDate(d.date))
         && (!('returnDate' in d) || isDate(d.returnDate))
