@@ -1462,6 +1462,8 @@ test("agent: a month report, can I afford it, the last time, and the same entry 
   await page.click("#agOk");
   const d=await until(d=>sing(d).length===2,"the copy");
   assert.deepEqual(sing(d).map(x=>str(x.f.type)+" "+num(x.f.amount)+" "+str(x.f.source)),["micro 40 ai_agent","micro 40 ai_agent"]);
+  await page.waitForTimeout(300);
+  assert.doesNotMatch(await lastAgentMsg(),/Heads-up/,"a copy asked for isn't called twice; its preview already said so");
   await say("last kobe singara khailam?");
   assert.match(await lastAgentMsg(),/^Last time: \d+ \w+ · Singara · ৳40 \(today\)\.\nBefore that: \d+ \w+ ৳40\./);
   await say("ei mash er report dao");
@@ -1472,6 +1474,11 @@ test("agent: a month report, can I afford it, the last time, and the same entry 
   assert.match(aff,/^Jacket for ৳5,000 now:/);
   assert.match(aff.split("\n").filter(l=>!/^(•|Based|Worked)/.test(l)).at(-1),/^(Yes, you can afford it\.|You can pay for it|Not right now: |It would put)/);
   assert.equal(await page.locator(".preview").count(),0);   // a question saves nothing
+  // the same thing said again without asking for a copy: saved, then a heads-up that it was already there
+  await say("aj singara 40");await page.click("#agOk");
+  await until(d=>sing(d).length===3,"the third singara");
+  await page.waitForSelector(".msg.agent:has-text('Heads-up: Entered twice? “Singara” ৳40 was already added today.')");
+  assert.match(await lastAgentMsg(),/If it was a mistake, say “last ta undo koro”\.$/);
 });
 test("agent: a project named in Bangla is deleted, this month's projects together, loans cut against each other, a statement file, the shape of spending and where to spend less",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
@@ -1729,7 +1736,7 @@ test("plans: a budget set in the app with a heads-up at 80% and over the limit; 
   // More › Plan › Budgets: with budgets it goes to them on Home (else it starts one); a kind that has one can't be picked twice
   const foodHas=(await firestoreDocs(uid)).some(x=>str(x.f.type)==="budget"&&str(x.f.name)==="Food");
   await page.click("nav button[data-tab=more]");await page.waitForSelector(".sheet.more");
-  assert.deepEqual(await page.locator(".mgrp:has(h2:text-is('Plan')) .mt").allInnerTexts(),["Budgets","Savings goals"]);
+  assert.deepEqual(await page.locator(".mgrp:has(h2:text-is('Plan')) .mt").allInnerTexts(),["Budgets","Savings goals","Wrapped"]);
   await page.click("[data-more='bud:']");await page.waitForTimeout(700);
   if(!await page.locator("#frm [data-bcat]").count()){await closed();await page.click("#budgets [data-addbud]")}
   await page.waitForSelector("#frm [data-bcat]");
@@ -2124,6 +2131,86 @@ test("agent plans: a savings goal and money put aside, budgets made for you, a s
   await p.click("#agCan");
   const ab=await p.locator(".sheet").innerText();
   for(const x of["Savings goals","Plan your salary","Budgets made for you","Nightly summary"])assert.ok(ab.includes(x),x);
+});
+test("heads-ups and Wrapped: written twice with Delete, a day far above usual, the day money runs out, the spending calendar, the year's story shared without amounts",async()=>{
+  const ctx=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true,timezoneId:"Asia/Dhaka"}),p=await ctx.newPage();
+  p.on("pageerror",e=>{throw e});
+  await ctx.clock.setFixedTime(new Date("2026-12-22T12:00:00+06:00"));   // a fixed day, so the month and the year read the same every run
+  await routeGoogle(p);
+  // 60 days of lunch at ৳300 to the 21st, a salary, rent and a big shop this month, and tea now and then
+  const E=[];let n=0;const pad=x=>String(x).padStart(2,"0"),add=o=>E.push(Object.assign({id:"s"+(n++),createdAt:n},o));
+  for(let i=0;i<60;i++)add({type:"micro",date:new Date(Date.UTC(2026,9,23+i)).toISOString().slice(0,10),amount:300,expr:"300",desc:"Lunch"});
+  add({type:"earning",date:"2026-12-01",amount:30000,desc:"Salary"});add({type:"macro",date:"2026-12-02",amount:12000,desc:"House rent"});
+  add({type:"macro",date:"2026-12-10",amount:10500,desc:"Shopping Bashundhara"});
+  for(let i=1;i<=10;i++)add({type:"micro",date:"2026-11-"+pad(i),amount:20,expr:"20",desc:"Cha"});
+  add({type:"micro",date:"2026-12-22",amount:20,expr:"20",desc:"Cha"});
+  await p.addInitScript(e=>{if(!localStorage.getItem("hisab-local-v1")){localStorage.setItem("hisab-local-v1",JSON.stringify(e));localStorage.setItem("mota-lp-skip","1")}},E);
+  await p.goto(origin+"/?emulators");await p.waitForSelector("#view .hero");
+  const saved=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("hisab-local-v1")));
+  const closed=()=>p.waitForSelector("#modal .overlay",{state:"detached"});
+  // Home: the day money runs out at this pace, with the runway, and the year's Wrapped
+  assert.equal((await p.textContent(".runout h2")).trim().toLowerCase(),"money may run out on the 27th");
+  assert.match(await p.textContent(".runout"),/runs out around 27 Dec\. Keep daily spending under ৳131 to make it to the 31st\./);
+  assert.deepEqual(await p.locator(".rw-keys span").allInnerTexts(),["Today","Money lasts","From 27 Dec"]);
+  assert.match(await p.textContent(".wcard"),/Your 2026, wrapped/);
+  // the same thing written twice today: said after the save, and Delete this one takes the new one away
+  await goTab(p,"expense");await p.click("#fab");await p.waitForSelector("#frm #f-expr");
+  await p.fill("#f-desc","Cha");await p.fill("#f-expr","20");await p.click("#frm button[type=submit]");await closed();
+  await p.waitForSelector(".toast.act:has-text('Entered twice? “Cha” ৳20 was already added today.')");
+  assert.equal((await saved()).filter(e=>e.desc==="Cha"&&e.date==="2026-12-22").length,2);
+  await p.click(".toast.act button:text-is('Delete this one')");
+  await p.waitForSelector(".toast:has-text('Deleted')");
+  assert.equal((await saved()).filter(e=>e.desc==="Cha"&&e.date==="2026-12-22").length,1);
+  // a Food day about 3 times a usual one
+  await p.click("#fab");await p.waitForSelector("#frm #f-expr");
+  await p.fill("#f-desc","Lunch");await p.fill("#f-expr","900");await p.click("#frm button[type=submit]");await closed();
+  await p.waitForSelector(".toast:has-text('Food today: ৳920, about 3 times a usual Food day (৳300).')");
+  // the spending calendar: a cell for each day of December from a Saturday start, the darkest the biggest, days ahead can't be tapped
+  await p.waitForSelector(".heat");
+  assert.equal(await p.locator(".heat .hc[data-hday]").count(),31);
+  assert.match(await p.textContent(".heat"),/Most: 2 Dec · ৳12,300/);
+  assert.match(await p.getAttribute(".hc[data-hday='2026-12-02']","class"),/\bl4\b/);
+  assert.equal(await p.locator(".hc[data-hday='2026-12-23']").isDisabled(),true);
+  assert.match(await p.getAttribute(".hc[data-hday='2026-12-10']","aria-label"),/10 December: ৳10,800 spent/);
+  await p.click(".hc[data-hday='2026-12-10']");await p.waitForSelector(".sheet:has-text('Shopping Bashundhara')");
+  assert.match(await p.textContent(".sheet"),/Spent ৳10,800/);
+  await p.click("[data-dayadd]");await p.waitForSelector("#frm #f-date");
+  assert.equal(await p.inputValue("#f-date"),"2026-12-10","adds on that day");
+  await p.keyboard.press("Escape");await closed();
+  // More › Plan › Wrapped lists the periods with entries; the year's story goes page by page
+  await p.click("nav button[data-tab=more]");await p.waitForSelector(".sheet.more");
+  assert.deepEqual(await p.locator(".mgrp:has(h2:text-is('Plan')) .mt").allInnerTexts(),["Budgets","Savings goals","Wrapped"]);
+  await p.click("[data-more='wrap:']");await p.waitForSelector("[data-wp]");
+  assert.deepEqual(await p.locator("[data-wp] .t").allInnerTexts(),["December 2026","November 2026","2026"]);
+  await p.click("[data-wp='2026']");await p.waitForSelector("#wrap[role=dialog]");
+  const page_=()=>p.textContent("#wrap .wstage"),pageNo=()=>p.textContent("#wrap .wnav span");
+  assert.match(await page_(),/Your 2026/);assert.equal(await pageNo(),"1 / 8","no best saving month: only December had money coming in, and it isn't over");
+  await p.click("[data-wnext]");assert.match(await page_(),/The year in and out.*Came in.*৳30,000.*Went out/s);
+  await p.keyboard.press("ArrowRight");assert.match(await page_(),/Where it went\s*Food/);
+  // a tap on the left side goes back, on the right goes on
+  await p.mouse.click(40,420);assert.match(await page_(),/The year in and out/);
+  await p.mouse.click(350,420);await p.mouse.click(350,420);
+  assert.match(await page_(),/11 cups of tea/);
+  for(let i=0;i<8&&!await p.locator("#wrap.wlast").count();i++)await p.click("[data-wnext]");
+  assert.equal(await pageNo(),"8 / 8");
+  assert.match(await p.textContent(".wsum"),/Biggest spend\s*House rent · ৳12,000/);
+  // Amounts hides every amount, here and in the picture, and is remembered
+  await p.click("[data-wtog]");
+  assert.equal(await p.getAttribute("[data-wtog]","aria-pressed"),"true");
+  assert.doesNotMatch(await p.textContent(".wsum"),/৳\d/);assert.deepEqual(await p.locator(".wsum b").allInnerTexts(),["Over by 39%","Food · 46%","11 cups of tea 🍵","House rent","0"]);
+  assert.equal(await p.evaluate(()=>localStorage.getItem("mota-wrap-hide")),"1");
+  const [dl]=await Promise.all([p.waitForEvent("download"),p.click("[data-wshare]")]);
+  assert.equal(dl.suggestedFilename(),"mota-wrapped-2026-no-amounts.png");
+  const png=fs.readFileSync(await dl.path());
+  assert.equal(png.subarray(1,4).toString(),"PNG");assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[1080,1350]);
+  await p.waitForSelector(".toast:has-text('Sharing isn\\'t available here, so the picture was saved')");
+  // Back closes the story and stays on the page; once seen, Home doesn't offer it again
+  await p.goBack();await p.waitForSelector("#wrap",{state:"detached"});
+  await p.click("nav button[data-tab=home]");await p.waitForSelector("#view .hero");
+  assert.equal(await p.locator(".wcard").count(),0);
+  if(process.env.MOTA_SHOTS){await p.click("nav button[data-tab=more]");await p.click("[data-more='wrap:']");await p.click("[data-wp='2026-12']");await p.waitForTimeout(1500);
+    await p.screenshot({path:path.join(process.env.MOTA_SHOTS,"e2e-wrapped.png")})}
+  await ctx.close();
 });
 test("back: goes to the page you came from at the same spot; closes a sheet first; the page's own ‹ button doesn't grow the history; on Home it asks once",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:700}}),p=await ctx.newPage();
