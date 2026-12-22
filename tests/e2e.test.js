@@ -1967,6 +1967,149 @@ test("nightly summary: turned on from the You menu saves this phone's token and 
   assert.match(await p.textContent(".sheet"),/Sign in with Google first/);
   assert.equal(await p.locator("#nt-on").count(),0);
 });
+test("agent plans: a savings goal and money put aside, budgets made for you, a salary plan from the chat and the form, the nightly summary by message, replies read aloud",async t=>{
+  const ctx=await browser.newContext({viewport:{width:390,height:844}});t.after(()=>ctx.close());
+  await ctx.grantPermissions(["notifications"],{origin});
+  // stand-ins for the browser's speech: what's read aloud is kept in __said; the mic says the next queued words
+  await ctx.addInitScript(()=>{
+    window.__said=[];window.SpeechSynthesisUtterance=class{constructor(t){this.text=t;this.lang="";this.voice=null}};
+    const s={cur:null,getVoices:()=>[{name:"English US",lang:"en-US",default:true},{name:"English India",lang:"en-IN"}],
+      speak(u){window.__said.push({text:u.text,lang:u.lang,voice:u.voice&&u.voice.name});this.cur=u},
+      cancel(){const u=this.cur;this.cur=null;if(u&&u.onerror)setTimeout(()=>u.onerror({error:"interrupted"}),0)}};
+    window.__endSpeech=()=>{const u=s.cur;s.cur=null;if(u&&u.onend)u.onend({})};
+    Object.defineProperty(window,"speechSynthesis",{value:s,configurable:true});
+    window.__heard=[];
+    window.SpeechRecognition=class{start(){const t=window.__heard.shift();if(t)setTimeout(()=>this.onresult&&this.onresult({results:[Object.assign([{transcript:t}],{isFinal:true})]}),20)}
+      stop(){setTimeout(()=>this.onend&&this.onend(),10)}abort(){setTimeout(()=>this.onend&&this.onend(),10)}}});
+  const p=await ctx.newPage();p.on("pageerror",e=>{throw e});
+  await routeGoogle(p);await p.goto(origin+"/?emulators");await signIn(p,"vera");
+  const uid=await p.evaluate(()=>firebase.auth().currentUser.uid);
+  const str=f=>f&&f.stringValue,num=f=>f&&Number(f.integerValue??f.doubleValue);
+  const until=async(fn,what)=>{for(let i=0;i<80;i++){const d=await firestoreDocs(uid);if(fn(d))return d;await p.waitForTimeout(100)}assert.fail("timed out waiting for "+what)};
+  const agentMsgs=()=>p.locator(".msg.agent:not(.typing)").count();
+  const settle=n=>p.waitForFunction(n=>document.querySelectorAll(".msg.agent:not(.typing)").length>n&&!document.querySelector(".msg.typing"),n);
+  const say=async t=>{const n=await agentMsgs();await p.fill("#agInput",t);await p.click("#agSendBtn");await settle(n)};
+  const last=()=>p.locator(".msg.agent").last().innerText();
+  const lastFlat=async()=>(await last()).replace(/\s+/g," ").trim();   // the ✓ is its own element, on its own line in innerText
+  const said=()=>p.evaluate(()=>window.__said.slice());
+  const shot=async n=>{if(process.env.MOTA_SHOTS){await p.locator(".preview").last().scrollIntoViewIfNeeded().catch(()=>{});await p.waitForTimeout(500);await p.screenshot({path:path.join(process.env.MOTA_SHOTS,n+".png")})}};
+  // three whole months of the same spending, before this one
+  const T=await p.evaluate(()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")});
+  const mBack=k=>{let[y,m]=T.split("-").map(Number);m-=k;while(m<1){m+=12;y--}while(m>12){m-=12;y++}return y+"-"+String(m).padStart(2,"0")};
+  await p.evaluate(async([uid,months])=>{const c=firebase.firestore().collection("users/"+uid+"/entries");let n=0;
+    for(const m of months)for(const[type,day,amount,desc]of[["earning","01",40000,"Salary"],["macro","02",12000,"House rent"],["micro","05",6200,"Lunch and dinner"],["micro","09",2100,"Rickshaw"],["macro","10",1800,"Electricity bill"]])
+      await c.doc("seed"+(n++)).set(Object.assign({type,date:m+"-"+day,amount,desc,createdAt:Date.now()},type==="micro"?{expr:String(amount)}:{}))},[uid,[mBack(3),mBack(2),mBack(1)]]);
+  Object.assign(SCRIPT,{
+    "Laptop er jonno 80000 er goal, 6 mash e":blank({action:"add_goal",description:"Laptop",amount:80000,months:6}),
+    "Laptop goal e 2000 rakhlam":blank({action:"goal_deposit",target_text:"Laptop",amount:2000}),
+    "amar goal koto dur?":blank({action:"query",query_kind:"goals"}),
+    "amar jonno budget banao":blank({action:"plan_budgets"}),
+    "salary 40000 pelam aj":blank({action:"add_earning",amount:40000,description:"Salary",date:"today"}),
+    "rat 9 tay summary dio":blank({action:"set_summary",hour:21}),
+    "summary te amount dekhabe na":blank({action:"set_summary",show_amounts:false}),
+    "rater summary bondho koro":blank({action:"set_summary",enabled:false})});
+  await p.click("nav button[data-tab=agent]");await p.waitForSelector("#agInput");
+  // a goal: 6 months, this one counted
+  await say("Laptop er jonno 80000 er goal, 6 mash e");
+  const gp=await p.locator(".preview").innerText();
+  assert.match(gp,/Saving for\s+Laptop/);assert.match(gp,/A month\s+৳13,334 for 6 months, this one counted/);
+  await p.click("#agOk");
+  let d=await until(d=>d.some(x=>str(x.f.type)==="goal"),"the goal");
+  const goalOf=x=>x.find(y=>str(y.f.type)==="goal"),goal=()=>goalOf(d);
+  assert.equal(str(goal().f.name),"Laptop");assert.equal(num(goal().f.amount),80000);assert.equal(str(goal().f.date),mBack(-5)+"-"+String(new Date(Date.UTC(+mBack(-5).slice(0,4),+mBack(-5).slice(5,7),0)).getUTCDate()));
+  assert.equal(str(goal().f.source),"ai_agent");
+  // money put aside: into the goal, once
+  await say("Laptop goal e 2000 rakhlam");
+  assert.match(await p.locator(".preview").innerText(),/Saved\s+৳0 → ৳2,000 of ৳80,000 \(2%\)/);
+  await p.click("#agOk");await p.waitForSelector(".msg.agent.ok:has-text('put aside for Laptop')");
+  assert.equal(await lastFlat(),"Saved ✓ ৳2,000 put aside for Laptop: ৳2,000 of ৳80,000 (2%).");
+  d=await until(x=>(goalOf(x)?.f.deposits?.arrayValue?.values||[]).length===1,"the deposit");
+  const dep=goal().f.deposits.arrayValue.values[0].mapValue.fields;
+  assert.deepEqual([str(dep.date),num(dep.amount),str(dep.source)],[T,2000,"ai_agent"]);
+  await say("amar goal koto dur?");
+  assert.match(await last(),/^• Laptop: ৳2,000 of ৳80,000 \(2%\) · ৳78,000 to go · ৳13,000 a month to reach it by /);
+  assert.deepEqual(await said(),[],"typed messages aren't read aloud unless Settings say always");
+  // budgets made for you from the 3 months: rent and bills stay, food and transport 10% lower
+  await say("amar jonno budget banao");
+  const bp=await p.locator(".preview").innerText();
+  assert.match(bp,/Budgets made for you/);assert.match(bp,/Rent\s+৳12,000 a month · usually ৳12,000/);assert.match(bp,/Food\s+৳5,500 a month · usually ৳6,200/);
+  assert.match(bp,/Total\s+৳21,200 a month · you spend about ৳22,100/);
+  await shot("plans-budgets");
+  await p.click("#agOk");
+  d=await until(d=>d.filter(x=>str(x.f.type)==="budget").length===4,"the budgets");
+  assert.deepEqual(d.filter(x=>str(x.f.type)==="budget").map(x=>str(x.f.name)+" "+num(x.f.amount)).sort(),["Bills 1800","Food 5500","Rent 12000","Transport 1900"]);
+  // a salary saved in the chat: a plan is offered; the goal's month is put aside
+  await say("salary 40000 pelam aj");await p.click("#agOk");
+  await p.waitForSelector(".chips .chip:has-text('Plan it')");
+  assert.match(await last(),/^Want a plan for this ৳40,000\?/);
+  await p.click(".chips .chip:has-text('Plan it')");await p.waitForSelector(".preview");
+  const sp=await p.locator(".preview").innerText();
+  assert.match(sp,/Salary plan/);assert.match(sp,/Put aside\s+৳13,000/);assert.match(sp,/Laptop ৳13,000 · its month, to reach it by/);assert.match(sp,/To spend\s+৳27,000 · about ৳\d[\d,]* a day/);
+  assert.match(sp,/Budgets\s+৳21,200 a month/);
+  await shot("plans-salary");
+  await p.click("#agOk");await p.waitForSelector(".msg.agent.ok:has-text('Put aside ৳13,000')");
+  d=await until(x=>(goalOf(x)?.f.deposits?.arrayValue?.values||[]).length===2,"the goal's share");
+  assert.equal(num(goal().f.deposits.arrayValue.values[1].mapValue.fields.amount),13000);
+  // a salary added with the form: Plan it opens the same plan in the agent
+  await goTab(p,"earning");await p.click("#fab");
+  await p.fill("#f-amount","30000");await p.fill("#f-desc","Salary bonus");await p.click("#frm button[type=submit]");
+  await p.click(".toast button:has-text('Plan it')");
+  await p.waitForSelector("#agentRoot .preview");
+  assert.equal(await p.locator(".msg.user").last().innerText(),"Plan my ৳30,000");
+  assert.match(await p.locator(".preview").innerText(),/Salary\s+৳30,000/);
+  await p.click("#agNo");
+  // the nightly summary by message: turning it on needs a tap in its sheet; then the time and amounts change from the chat
+  const devs=async()=>{const r=await(await fetch(`http://127.0.0.1:8080/v1/projects/${PID}/databases/(default)/documents/users/${uid}/devices`,{headers:{Authorization:"Bearer owner"}})).json();
+    return(r.documents||[]).map(x=>x.fields)};
+  await say("rat 9 tay summary dio");
+  assert.equal(await last(),"Turn on Every night below, then tap Allow when your browser asks. It comes at about 9 PM.");
+  await p.waitForSelector("#nt-on");assert.equal(await p.inputValue("#nt-hour"),"21");
+  await p.click("label:has(#nt-on)");await p.waitForSelector("#ntState:has-text('On for this phone')");
+  let dv;for(let i=0;i<50&&!(dv=(await devs())[0]);i++)await p.waitForTimeout(100);
+  assert.equal(num(dv.hour),21);assert.equal(dv.amounts.booleanValue,true);
+  await p.click("[data-close]");await p.waitForSelector("#modal .overlay",{state:"detached"});
+  await say("summary te amount dekhabe na");
+  assert.equal(await lastFlat(),"Done ✓ Nightly summary updated. It won't show amounts on the lock screen.");
+  for(let i=0;i<50&&(await devs())[0].amounts.booleanValue!==false;i++)await p.waitForTimeout(100);
+  assert.equal((await devs())[0].amounts.booleanValue,false);
+  await say("rater summary bondho koro");
+  assert.match(await lastFlat(),/^Done ✓ The nightly summary is off on this phone/);
+  assert.equal((await devs()).length,0);
+  // read aloud: a spoken message gets its reply read, in an Indian English voice, ৳ read as taka; the speaker reads it again
+  await p.evaluate(()=>window.__heard.push("amar goal koto dur?"));
+  await p.click("#agMic");await p.waitForFunction(()=>document.querySelector("#agInput").value==="amar goal koto dur?");
+  let n=await agentMsgs();await p.click("#agSendBtn");await settle(n);
+  await p.waitForFunction(()=>window.__said.length===1);
+  let s=(await said())[0];
+  assert.match(s.text,/^Laptop: 15,000 taka of 80,000 taka \(18%\), 65,000 taka to go, 10,834 taka a month to reach it by \w+( \d{4})?\. Last put aside: 13,000 taka for Laptop on \d+ \w+\.$/);
+  assert.deepEqual([s.lang,s.voice],["en-IN","English India"]);
+  const spk=p.locator(".msg.agent").last().locator(".msgspk");
+  assert.equal(await spk.getAttribute("aria-pressed"),"true","the reply being read shows its speaker on");
+  await shot("plans-voice");
+  await spk.click();assert.equal(await spk.getAttribute("aria-pressed"),"false","a tap stops it");
+  await spk.click();await p.waitForFunction(()=>window.__said.length===2);assert.equal((await said())[1].text,s.text);
+  await p.evaluate(()=>window.__endSpeech());await p.waitForSelector(".msg.agent:last-child .msgspk[aria-pressed=false]");
+  assert.equal(await p.locator(".msgspk").count(),1,"only the latest reply has a speaker");
+  // a preview read aloud says what it will save and what to tap
+  await p.evaluate(()=>window.__heard.push("Laptop goal e 2000 rakhlam"));
+  await p.click("#agMic");await p.waitForFunction(()=>document.querySelector("#agInput").value==="Laptop goal e 2000 rakhlam");
+  n=await agentMsgs();await p.click("#agSendBtn");await settle(n);await p.waitForFunction(()=>window.__said.length===3);
+  assert.equal((await said())[2].text,"Here's what I'll save. Check it, then confirm. Goal: Laptop. Amount: 2,000 taka. Date: "+(+T.slice(8,10))+" "+["January","February","March","April","May","June","July","August","September","October","November","December"][+T.slice(5,7)-1]+". Saved: 15,000 taka to 17,000 taka of 80,000 taka (21%). Tap Confirm to save it.");
+  await p.click("#agNo");
+  // Settings: never, then always (a typed message is read too)
+  await p.click("#agConnect");await p.selectOption("#f-speak","off");await p.click("[data-close]");await p.waitForSelector("#modal .overlay",{state:"detached"});
+  await p.evaluate(()=>window.__heard.push("amar goal koto dur?"));
+  await p.click("#agMic");await p.waitForFunction(()=>document.querySelector("#agInput").value==="amar goal koto dur?");
+  n=await agentMsgs();await p.click("#agSendBtn");await settle(n);await p.waitForTimeout(200);
+  assert.equal((await said()).length,3,"never: not read");
+  await p.click("#agConnect");assert.equal(await p.inputValue("#f-speak"),"off");await p.selectOption("#f-speak","always");await p.click("[data-close]");await p.waitForSelector("#modal .overlay",{state:"detached"});
+  await say("amar goal koto dur?");await p.waitForFunction(()=>window.__said.length===4);
+  assert.match((await said())[3].text,/^Laptop: 15,000 taka of 80,000 taka/);
+  // the agent's list of abilities shows the new ones
+  await p.click("#agCan");
+  const ab=await p.locator(".sheet").innerText();
+  for(const x of["Savings goals","Plan your salary","Budgets made for you","Nightly summary"])assert.ok(ab.includes(x),x);
+});
 test("back: goes to the page you came from at the same spot; closes a sheet first; the page's own ‹ button doesn't grow the history; on Home it asks once",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:700}}),p=await ctx.newPage();
   p.on("pageerror",e=>{throw e});
