@@ -1890,6 +1890,83 @@ test("app lock: a PIN typed twice, the lock on reload and when coming back, wron
   await p.waitForSelector("#landing:not([hidden])");
   await ctx.close();
 });
+test("nightly summary: turned on from the You menu saves this phone's token and choices; a preview and a pushed summary show; turning off and signing out remove it",async t=>{
+  // the headless shell has no notifications, so this test uses full Chromium in its new headless mode (closed even if the test fails)
+  const nb=await chromium.launch({channel:"chromium"});t.after(()=>nb.close());
+  const ctx=await nb.newContext({viewport:{width:390,height:844}});
+  await ctx.grantPermissions(["notifications"],{origin});
+  const p=await ctx.newPage();
+  p.on("pageerror",e=>{throw e});
+  await routeGoogle(p);
+  await p.goto(origin+"/?emulators");await signIn(p,"nina");
+  const uid=await p.evaluate(()=>firebase.auth().currentUser.uid);
+  // read with the emulator's owner access, so it works signed out too
+  const devs=async()=>{const r=await(await fetch(`http://127.0.0.1:8080/v1/projects/${PID}/databases/(default)/documents/users/${uid}/devices`,{headers:{Authorization:"Bearer owner"}})).json();
+    return(r.documents||[]).map(d=>{const f=d.fields,v=x=>x&&(x.stringValue??x.booleanValue??(x.integerValue!=null?+x.integerValue:x.arrayValue?(x.arrayValue.values||[]).map(v):undefined));
+      return Object.fromEntries(Object.entries(f).map(([k,x])=>[k,v(x)]))})};
+  const until=async(fn,what)=>{for(let i=0;i<80;i++){const d=await devs();if(fn(d))return d;await p.waitForTimeout(100)}assert.fail("timed out waiting for "+what)};
+  // headless Chromium closes a notification by itself after a moment, so catch each one while it shows
+  const shown=async(tag,title)=>{
+    for(let i=0;i<120;i++){
+      const n=await p.evaluate(async([tag,title])=>{const r=await navigator.serviceWorker.getRegistration();
+        return r?(await r.getNotifications({tag})).filter(n=>!title||n.title===title).map(n=>({title:n.title,body:n.body,tag:n.tag})):[]},[tag,title]);
+      if(n.length)return n;await p.waitForTimeout(50);
+    }
+    return[];
+  };
+  const closed=()=>p.waitForSelector("#modal .overlay",{state:"detached"});
+  assert.equal(await p.textContent("#notifyName"),"Off");
+  await tapMe(p,"#notifyBtn");await p.waitForSelector("#nt-on");
+  assert.equal(await p.locator("#nt-on").isChecked(),false);
+  await p.selectOption("#nt-hour","21");   // picked before it's on: kept
+  await p.check("#nt-on");
+  await p.waitForSelector(".toast:has-text('Nightly summary on')");
+  let d=await until(d=>d.length===1,"this phone");
+  assert.match(d[0].token,/^emulator-token-/);
+  assert.deepEqual([d[0].on,d[0].hour,d[0].amounts,d[0].loansInLeft,d[0].apart],[true,21,true,false,[]]);
+  assert.ok(d[0].tz.length>0);
+  assert.match(await p.textContent("#ntState"),/^On for this phone\. The next one comes (tonight|tomorrow) at about 9 PM\.$/);
+  // another hour, and amounts kept off the lock screen: saved for the job
+  await p.selectOption("#nt-hour","22");await until(d=>d[0]&&d[0].hour===22,"10 PM");
+  await p.uncheck("#nt-amt");await until(d=>d[0]&&d[0].amounts===false,"amounts hidden");
+  // Preview: tonight's note, now
+  await p.click("#ntPrev");
+  assert.deepEqual(await shown("mota-preview"),[{title:"Your MoTa summary for today",body:"Nothing added today.\nTap to see it in MoTa.",tag:"mota-preview"}]);
+  await p.waitForSelector(".toast:has-text('Sent to this phone')");
+  await p.check("#nt-amt");await until(d=>d[0]&&d[0].amounts===true,"amounts shown");
+  await p.click("#ntPrev");
+  assert.match((await shown("mota-preview","Nothing added today"))[0].body,/Spent anything\? Tap to add it/);
+
+  await p.click("[data-close]");await closed();
+  assert.equal(await p.textContent("#notifyName"),"10 PM");
+  // what the job sends comes as a push, and the service worker shows it
+  const cdp=await ctx.newCDPSession(p);
+  const found=new Promise(ok=>cdp.on("ServiceWorker.workerRegistrationUpdated",e=>{const r=e.registrations.find(r=>r.scopeURL.startsWith(origin)&&!r.isDeleted);if(r)ok(r)}));
+  await cdp.send("ServiceWorker.enable");
+  const reg=await found;
+  await cdp.send("ServiceWorker.deliverPushMessage",{origin:origin+"/",registrationId:reg.registrationId,
+    data:JSON.stringify({data:{title:"Today: ৳850 spent",body:"Left this month: ৳29,150",tag:"mota-daily-test",url:"./"},from:"1",fcmMessageId:"m1"})});
+  assert.deepEqual(await shown("mota-daily-test"),[{title:"Today: ৳850 spent",body:"Left this month: ৳29,150",tag:"mota-daily-test"}]);
+  // Count loans in Left (a setting on this phone) reaches the job too
+  await p.click("nav button[data-tab=loan]");await p.check("input[data-loansin]");
+  await until(d=>d[0]&&d[0].loansInLeft===true,"loans in Left");
+  // off: gone
+  await tapMe(p,"#notifyBtn");await p.waitForSelector("#nt-on");
+  await p.uncheck("#nt-on");await p.waitForSelector(".toast:has-text('Nightly summary off')");
+  await until(d=>d.length===0,"removed");
+  assert.equal(await p.textContent("#notifyName"),"Off");
+  // on again, then sign out: this phone stops getting that account's summary
+  await p.check("#nt-on");await until(d=>d.length===1,"on again");
+  await p.click("[data-close]");await closed();
+  await tapMe(p,"#acct");
+  await until(d=>d.length===0,"removed on sign out");
+  await p.waitForSelector("#landing:not([hidden])");
+  // without an account, the sheet asks to sign in first (Preview still works)
+  await p.click("[data-lp=local]");await p.waitForSelector("#landing",{state:"hidden"});
+  await tapMe(p,"#notifyBtn");await p.waitForSelector("#ntSign");
+  assert.match(await p.textContent(".sheet"),/Sign in with Google first/);
+  assert.equal(await p.locator("#nt-on").count(),0);
+});
 test("back: goes to the page you came from at the same spot; closes a sheet first; the page's own ‹ button doesn't grow the history; on Home it asks once",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:700}}),p=await ctx.newPage();
   p.on("pageerror",e=>{throw e});

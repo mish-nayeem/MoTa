@@ -88,6 +88,26 @@ service cloud.firestore {
         && validAudit(d, uid);
     }
 
+    // a phone that gets the nightly summary: its Cloud Messaging token, the hour, its time zone and what to show.
+    // lastSent is written by the job that sends it (with a service account, which these rules don't apply to).
+    function validDevice(d) {
+      return d.keys().hasOnly(['token', 'on', 'hour', 'tz', 'amounts', 'apart', 'loansInLeft', 'createdAt', 'updatedAt', 'lastSent'])
+        && d.token is string && d.token.size() > 0 && d.token.size() <= 4096
+        && d.on is bool
+        && d.hour is int && d.hour >= 0 && d.hour <= 23
+        && d.tz is string && d.tz.size() > 0 && d.tz.size() <= 64
+        && (!('amounts' in d) || d.amounts is bool)
+        && (!('apart' in d) || (d.apart is list && d.apart.size() <= 100))
+        && (!('loansInLeft' in d) || d.loansInLeft is bool)
+        && (!('createdAt' in d) || d.createdAt is int)
+        && (!('updatedAt' in d) || d.updatedAt is int)
+        && (!('lastSent' in d) || isDate(d.lastSent));
+    }
+    match /users/{uid}/devices/{deviceId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && deviceId.size() <= 64 && validDevice(request.resource.data);
+    }
+
     match /users/{uid}/entries/{entryId} {
       allow read, delete: if isOwner(uid);
       allow create: if isOwner(uid) && validEntry(request.resource.data, uid)

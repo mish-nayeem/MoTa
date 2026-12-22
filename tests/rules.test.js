@@ -216,3 +216,18 @@ test("a savings goal with its deposits passes the rules; malformed ones don't",a
   await assertFails(c.doc("x3").set({type:"micro",date:"2027-01-01",amount:10,desc:"",deposits:[]}),"deposits are only for goals");
   await assertFails(c.doc("g1").update({type:"budget"}),"a goal can't turn into something else");
 });
+test("a phone's nightly summary setting: only its owner can save, read or remove it, and it must look right",async()=>{
+  const db=dbFor("alice"),dev=db.collection("users/alice/devices");
+  const ok={token:"fcm-token-1",on:true,hour:22,tz:"Asia/Dhaka",amounts:true,apart:["bk"],loansInLeft:false,createdAt:1,updatedAt:1};
+  await assertSucceeds(dev.doc("p1").set(ok));
+  await assertSucceeds(dev.doc("p1").set({hour:21,updatedAt:2},{merge:true}));
+  await assertSucceeds(dev.doc("p1").get());
+  await assertFails(dbFor("bob").collection("users/alice/devices").doc("p1").get(),"someone else's phone");
+  await assertFails(dbFor("bob").collection("users/alice/devices").doc("p2").set(ok));
+  await assertFails(dev.doc("p3").set(Object.assign({},ok,{hour:24})));
+  await assertFails(dev.doc("p3").set(Object.assign({},ok,{token:""})));
+  await assertFails(dev.doc("p3").set(Object.assign({},ok,{tz:""})));
+  await assertFails(dev.doc("p3").set(Object.assign({},ok,{lastSent:"tonight"})));
+  await assertFails(dev.doc("p3").set(Object.assign({},ok,{secret:"x"})),"nothing else");
+  await assertSucceeds(dev.doc("p1").delete());
+});

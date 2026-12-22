@@ -61,7 +61,7 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
   - Accounts and Move money (Transfer, Cash out, Pay card bill, EMI);
   - Split with others (Split bill, Mess & meals, Projects);
   - Plan (Budgets, Savings goals): with some saved, the tile goes to them on Home; with none, it starts one;
-  - History & PDF, Backup & export, the agent, Theme, **App lock** and **Choose features**.
+  - History & PDF, Backup & export, the agent, Theme, **App lock**, **Nightly summary** and **Choose features**.
 
   Add-ons that are off are listed under **Add to MoTa**. *Paste SMS* and *Tasks* are marked *Soon*
 - **Accounts** (add-ons, one per kind) – Cash, Mobile banking (bKash, Nagad, Rocket, Upay), Bank, Credit card and Savings/FDR/DPS, with **Net worth** (accounts + savings − card dues − EMI still to pay + money owed to you − money you owe)
@@ -78,6 +78,13 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
   - **Forgot PIN?** Signed in: sign out to remove the lock; your entries stay in your Google account. Without an account: the only way in is to erase what MoTa keeps on that phone (two taps).
   - **What it is**: a lock for this device only, set on each phone separately. The PIN is never saved, only a salted PBKDF2 hash of it in the browser's storage. It keeps a borrowed or unlocked phone out of MoTa; it doesn't encrypt the data, and someone with the phone's browser developer tools could still remove it.
   - Changing the PIN, turning on the fingerprint or turning the lock off asks for the PIN first.
+- **Nightly summary** (the round **You** button → *Nightly summary*, or More) – a notification on your phone every night at 10 PM (or 8, 9 or 11 PM). It comes even when MoTa is closed.
+  - **What it says**: what you spent and earned today, what's left this month and about how much a day that leaves, budgets at 80% or over, and what's due tomorrow or overdue (monthly repeats, EMIs, loans, card bills). On a day with nothing added, it reminds you to add what you spent.
+  - It counts the way Home does on that phone: accounts kept apart stay out, and loans count in Left if *Count loans in Left* is on.
+  - **Show amounts** off: the note only says how many entries, budgets and due things there are, so no amounts show on the lock screen.
+  - **Preview** shows tonight's note on the phone right away.
+  - It needs a Google sign-in (the note is made from the entries in your account) and a browser that can show notifications: Chrome, Edge or Samsung Internet on Android or a computer. On an iPhone, add MoTa to the Home Screen first (iOS 16.4 or later). Signing out stops it on that phone.
+  - The owner of the app sets it up once: see [Nightly summary setup](#nightly-summary-setup).
 - **Tasks** – placeholder, coming soon (in More)
 - **Edit & delete** – every entry has a pencil: tap the row to change it and *Save changes*, or *Delete* (tap twice to confirm). After a delete, **Undo** in the message at the bottom brings it back for a few seconds. Project costs work the same; a whole project is deleted from its *Edit* button
 - **Agent** (on unless you turn it off in Choose features; then Projects takes its tab) – add, change or delete anything (earnings, expenses, loans, accounts and balances, transfers and cash out, EMIs, projects, mess meals, deposits and the next month) and ask about any of it, in Bangla, Banglish or English. Paste a bKash, Nagad, Rocket, bank or card SMS and it adds that too (the SMS is read on your phone, not sent to the AI). Several entries in one message ("aj nasta 80, bus 30, bhat 150"), monthly budgets ("Food e mash e 5000 budget"), monthly repeats like rent or salary ("proti mash er 1 tarikh e basa bhara 8000"), changing or deleting many at once ("ajker sob micro ke macro koro"), and deleting all of one kind ("sob loan delete koro", "Cox trip er sob cost delete koro") or everything ("যত ডাটা আছে সবগুলো ডিলিট করে দাও": it offers a backup first, Delete needs a second tap, and Undo brings it all back). It also answers where the money went, compares months, plans savings ("6 mash e 50000 takar bike kinte chai"), says where the month is heading ("mash sheshe koto thakbe?"), sums up everything with one person ("Rahim er sathe sob hisab"), explains what changes your total ("bKash e taka ashle total bodlabe?"), keeps an account apart from it ("bKash alada rakho"), opens a page ("bKash er page khulo"), shows a month-by-month trend ("Food e protimash koto jay?") and where income comes from, finds entries written twice or bills that come back every month, splits a bill with friends ("Rahim ar ami lunch 600, ami dilam"), takes back its last save ("last ta delete koro"), shows money by account, writes a message to ask for a loan back, with a Copy button, gives a month report ("ei mash er report dao"), tells you if you can afford something ("5000 takar jacket kinle ki hobe?"), when you last did something ("last kobe bazar korsilam?"), adds an earlier entry again ("gotokal er lunch ta aj abar"), shows which days you spend most ("kon din beshi khoroch hoy?") and where you could spend less ("kivabe khoroch komabo?"), cuts loans with one person against each other ("Rahim ar amar dhar kata-kati koro"), and downloads a statement as a CSV or PDF ("ei mash er hisab CSV file e dao"). Names can be written in Bangla or English letters ("শ্রীমঙ্গলের প্রজেক্টটা ডিলিট করে দাও" finds *Srimangal trip*). Tap **What I can do** on the Agent page to see all of it, with examples to try. It remembers what you chose before for the same place (micro or macro, the account, the kind of spending), and a loan paid back goes back into its account. It uses free AI (Gemini via Firebase, or a local Ollama model). Always shows a preview first; a delete can be undone. Setup: [AGENT.md](AGENT.md)
@@ -88,7 +95,7 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
 ## Look & install as an app
 Totals pop in when they change, cards lean toward your finger, saves end with a check that draws itself, and a loan paid back in full gets confetti. With **Reduce motion** on in the phone's settings, MoTa keeps still.
 
-The round button at the top right is you: your Google photo (or first letter) once signed in. It opens a small menu with your name and email, **Theme**, **App lock** and **Sign in with Google** / **Sign out**.
+The round button at the top right is you: your Google photo (or first letter) once signed in. It opens a small menu with your name and email, **Theme**, **App lock**, **Nightly summary** and **Sign in with Google** / **Sign out**.
 
 Two themes; switch in that menu (remembered on that device):
 - **Olive** (default): dark olive & sage with raised icon buttons, a floating bottom bar and 6-month trend lines on Home
@@ -142,8 +149,31 @@ Google sign-in needs the page served over http(s), so opening `index.html` as a 
 - Authentication → Settings → Authorized domains → add `mish-nayeem.github.io` (`localhost` is allowed by default)
 - Firestore Database → create it, then open **Rules**, paste the contents of [`firestore.rules`](firestore.rules) and **Publish**.
   The rules let each person read and write only their own entries and check every entry's shape on the server.
-  **When the app is updated, publish the rules again.** For example, accounts, transfers and EMIs, a mess project or a *Mark paid* payment, and the agent's budgets, monthly repeats and kinds of spending, and **savings goals** only save once the rules that know them are published; until then saving one shows "The database refused this".
+  **When the app is updated, publish the rules again.** For example, accounts, transfers and EMIs, a mess project or a *Mark paid* payment, and the agent's budgets, monthly repeats and kinds of spending, **savings goals** and a phone's **nightly summary** setting only save once the rules that know them are published; until then saving one shows "The database refused this".
+- **Nightly summary** needs the one-time setup in [Nightly summary setup](#nightly-summary-setup).
 - **Save to Google Drive** needs the Google Drive API turned on once for this Firebase project: open https://console.cloud.google.com/apis/library/drive.googleapis.com?project=money-ledger-fdda7 and click **Enable**. MoTa asks only for the `drive.file` permission, so it can see just the files it made itself (the *MoTa backups* folder), not the rest of your Drive. Until the API is on, the Drive row says so; downloading or sharing the backup file works without it
+
+### Nightly summary setup
+The nightly summary comes from a small job, [`notify/daily-summary.js`](notify/daily-summary.js). GitHub Actions runs it every hour ([`.github/workflows/daily-summary.yml`](.github/workflows/daily-summary.yml)), free for a public repository.
+- **What the job does**
+  - It looks at every phone that turned the summary on.
+  - When it's past that phone's hour on the phone's own clock, and the phone hasn't had today's summary yet, it builds the summary from that account's entries ([`lib/summary.js`](lib/summary.js), the same code as *Preview*) and sends it through Firebase Cloud Messaging (free on the Spark plan).
+  - It removes phones whose notifications were turned off.
+  - Amounts never go into the job's log.
+- **Set it up once**
+  1. Publish [`firestore.rules`](firestore.rules) again. They now know a phone's summary setting (`users/<uid>/devices`).
+  2. In the Firebase console, go to ⚙ **Project settings** → **Cloud Messaging** and check that **Firebase Cloud Messaging API (V1)** says *Enabled*.
+  3. Still in **Project settings**, go to **Service accounts** → **Generate new private key**. This downloads a `.json` file. It's a password for your whole Firebase project, so never commit or share it.
+  4. On GitHub, go to this repository → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**. Set **Name** to `FIREBASE_SERVICE_ACCOUNT`, paste the whole `.json` file as the **Secret**, and save. Then delete the downloaded file.
+  5. In MoTa: **You** → **Nightly summary** → turn on **Every night**, then tap **Allow** when the browser asks.
+- **Until the secret is set**, the hourly job just says so and stops.
+- **To test it**:
+  - **Actions** → **Nightly summary** → **Run workflow**. It sends to any phone that is past its hour today and hasn't had today's summary yet.
+  - Or tap **Preview** in the app.
+- **When it arrives**: GitHub can start scheduled jobs a few minutes late, so the 10 PM summary usually comes between 10:00 and 10:20.
+- **If it stops**: GitHub pauses scheduled jobs in a repository with no activity for 60 days. Turn it back on under **Actions** → **Nightly summary**.
+- **If turning it on says "Couldn't turn it on"**: check that the project's browser API key (Google Cloud console → **APIs & Services** → **Credentials**) isn't limited to APIs that leave out *Firebase Installations API* and *FCM Registration API*.
+- **The service worker** ([`sw.js`](sw.js)) only shows the notification and opens MoTa when it's tapped. It has no fetch handler, so the app always loads fresh from the network.
 
 ### Run locally
 `python3 -m http.server 8000`, then open http://localhost:8000
