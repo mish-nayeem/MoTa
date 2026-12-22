@@ -69,26 +69,40 @@ test("when a phone is due: from its hour on its own clock, once a day, never aft
   assert.equal(S.dueDate(Object.assign({},dev,{hour:undefined}),at("2026-12-22T16:02:00Z")),"2026-12-22","10 PM unless it chose another");
 });
 
-// a stand-in for the Firestore admin API, just what the job uses
-function fakeDb(users){
-  return{
+// a stand-in for the Firestore admin API, just what the job uses; reads.n counts documents read (at least 1 a query)
+function fakeDb(users,reads){
+  reads=reads||{n:0};
+  const docOf=e=>({id:e.id,data:()=>{const c=Object.assign({},e);delete c.id;return c}});
+  const query=(list,filters,order,lim)=>({
+    where:(f,op,v)=>query(list,filters.concat([[f,op,v]]),order,lim),
+    orderBy:(f,dir)=>query(list,filters,[f,dir||"asc"],lim),
+    limit:n=>query(list,filters,order,n),
+    get:async()=>{
+      let docs=list().filter(e=>filters.every(([f,op,v])=>{const x=e[f];return x!==undefined&&(op===">"?x>v:op===">="?x>=v:op==="=="?x===v:op==="in"?v.includes(x):false)}));
+      if(order)docs.sort((a,b)=>(a[order[0]]<b[order[0]]?-1:a[order[0]]>b[order[0]]?1:0)*(order[1]==="desc"?-1:1));
+      if(lim!=null)docs=docs.slice(0,lim);
+      reads.n+=Math.max(1,docs.length);return{docs:docs.map(docOf)}}});
+  return{reads,
     collectionGroup:name=>({get:async()=>{const docs=[];
       for(const[uid,u]of Object.entries(users))for(const[id,dev]of Object.entries(u.devices||{}))
         docs.push({data:()=>dev,ref:{id,parent:{parent:{id:uid}},update:async x=>{Object.assign(dev,x)},delete:async()=>{delete u.devices[id]}}});
       return{size:docs.length,docs}}}),
-    collection:c=>({doc:uid=>({collection:n=>({get:async()=>({docs:(users[uid].entries||[]).map(e=>({id:e.id,data:()=>{const x=Object.assign({},e);delete x.id;return x}}))})})})})};
+    collection:c=>({doc:uid=>({collection:n=>n==="notify"?{doc:id=>({
+        get:async()=>{reads.n++;const v=(users[uid].notify||{})[id];return{exists:!!v,data:()=>JSON.parse(JSON.stringify(v))}},
+        set:async d=>{users[uid].notify=Object.assign(users[uid].notify||{},{[id]:JSON.parse(JSON.stringify(d))})}})}
+      :query(()=>users[uid].entries||[],[],null,null)})})};
 }
 test("the job: sends each due phone its account's summary once, removes phones that are gone, logs no amounts",async()=>{
   const users={
-    ana:{entries:base,devices:{p1:{on:true,token:"tok-a1",hour:22,tz:"Asia/Dhaka",amounts:true},p2:{on:true,token:"tok-a2",hour:22,tz:"Asia/Dhaka",amounts:false},
+    ana:{entries:base,notify:{state:{seen:9e15,warned:"2026-12"}},devices:{p1:{on:true,token:"tok-a1",hour:22,tz:"Asia/Dhaka",amounts:true},p2:{on:true,token:"tok-a2",hour:22,tz:"Asia/Dhaka",amounts:false},
       p3:{on:true,token:"tok-a3",hour:23,tz:"Asia/Dhaka"},p4:{on:false,token:"tok-a4",hour:22,tz:"Asia/Dhaka"}}},
-    ben:{entries:[],devices:{q1:{on:true,token:"tok-gone",hour:22,tz:"Asia/Dhaka"},q2:{on:true,token:"tok-busy",hour:20,tz:"Asia/Dhaka"}}}};
+    ben:{entries:[],notify:{state:{seen:9e15,warned:"2026-12"}},devices:{q1:{on:true,token:"tok-gone",hour:22,tz:"Asia/Dhaka"},q2:{on:true,token:"tok-busy",hour:20,tz:"Asia/Dhaka"}}}};
   const sent=[],logs=[];
   const send=async(token,m)=>{if(token==="tok-gone"){const e=new Error("gone");e.code="messaging/registration-token-not-registered";throw e}
     if(token==="tok-busy"){const e=new Error("unavailable");e.code="messaging/server-unavailable";throw e}sent.push([token,m])};
   const now=new Date("2026-12-22T16:02:00Z");
   const r=await run({db:fakeDb(users),send,now,log:x=>logs.push(x)});
-  assert.deepEqual(r,{phones:6,sent:2,dropped:1,failed:1});
+  assert.deepEqual(r,{phones:6,sent:2,alerts:0,dropped:1,failed:1});
   assert.deepEqual(sent.map(x=>x[0]),["tok-a1","tok-a2"],"10 PM phones that are on; not the 11 PM one or the one turned off");
   assert.equal(sent[0][1].title,"Today: ৳1,250.5 spent");
   assert.equal(sent[1][1].title,"Your MoTa summary for today","that phone hides amounts");
@@ -99,4 +113,56 @@ test("the job: sends each due phone its account's summary once, removes phones t
   // the next run that night: nothing new for ana
   sent.length=0;await run({db:fakeDb(users),send,now:new Date("2026-12-22T17:02:00Z"),log:()=>{}});
   assert.deepEqual(sent.map(x=>x[0]),["tok-a3"],"only the 11 PM phone");
+});
+
+// budgets and the month's end between summaries: Dhaka is 6 hours ahead of these UTC times
+const at=(d,h)=>new Date(Date.parse(d+"T00:05:00Z")+(h-6)*3600e3);
+function life(){
+  let n=0;const E=[];const add=o=>{E.push(Object.assign({id:"x"+(++n),createdAt:1000+n},o));return E.at(-1)};
+  add({type:"budget",name:"Food",amount:5000});add({type:"budget",name:"Transport",amount:3000});
+  add({type:"earning",date:"2026-11-01",amount:50000,desc:"Salary"});add({type:"micro",date:"2026-11-20",amount:9000,expr:"9000",desc:"Lunch"});
+  add({type:"earning",date:"2026-12-01",amount:30000,desc:"Salary"});add({type:"macro",date:"2026-12-02",amount:12000,desc:"Rent"});
+  for(let d=3;d<=9;d++)add({type:"micro",date:"2026-12-0"+d,amount:600,expr:"600",desc:"Lunch"});
+  return{E,add};
+}
+test("alerts: a budget at 80%, then over, once each, to every phone (without amounts where hidden); quiet hours and quiet hours cost nothing",async()=>{
+  const{E,add}=life(),reads={n:0};
+  const users={ana:{entries:E,devices:{p1:{on:true,token:"t1",hour:22,tz:"Asia/Dhaka"},p2:{on:true,token:"t2",hour:22,tz:"Asia/Dhaka",amounts:false},p3:{on:false,token:"t3",hour:22,tz:"Asia/Dhaka"}}}};
+  const sent=[],send=async(t,m)=>{sent.push([t,m])},db=fakeDb(users,reads);
+  let r=await run({db,send,now:at("2026-12-10",12),log:()=>{}});
+  assert.equal(r.alerts,1);assert.equal(r.sent,0,"no summary at noon");
+  assert.deepEqual(sent.map(([t,m])=>[t,m.title,m.body]),[["t1","Food budget: 84% used","৳4,200 of ৳5,000 · ৳800 left for 22 days, about ৳36 a day."],["t2","Food budget: 84% used","Tap to see it in MoTa."]]);
+  assert.equal(sent[0][1].tag,"mota-budget-2026-12-Food");
+  assert.ok(!E.some(e=>e.date==="2026-11-20")||reads.n<E.length+4,"only this month's entries and the budgets are read");
+  assert.deepEqual(users.ana.notify.state.sent,{"2026-12":["Food@80"]});
+  // the next hour, nothing new: two reads and no alert
+  sent.length=0;reads.n=0;await run({db,send,now:at("2026-12-10",13),log:()=>{}});
+  assert.equal(sent.length,0);assert.equal(reads.n,2);
+  // a new lunch takes Food over: said once, 80% isn't said again
+  add({type:"micro",date:"2026-12-10",amount:1000,expr:"1000",desc:"Lunch"});
+  await run({db,send,now:at("2026-12-10",14),log:()=>{}});
+  assert.deepEqual(sent.map(([t,m])=>t+" "+m.title+" · "+m.body),["t1 Food budget is used up · Over by ৳200: ৳5,200 of ৳5,000 this month.","t2 Food budget is used up · Tap to see it in MoTa."]);
+  sent.length=0;add({type:"micro",date:"2026-12-10",amount:100,expr:"100",desc:"Tea"});
+  await run({db,send,now:at("2026-12-10",15),log:()=>{}});assert.equal(sent.length,0,"over is said once a month");
+  // at night: nothing read and nothing sent until 8 AM
+  reads.n=0;add({type:"micro",date:"2026-12-10",amount:2500,expr:"2500",desc:"Uber"});
+  await run({db,send,now:at("2026-12-11",2),log:()=>{}});assert.equal(reads.n,0);assert.equal(sent.length,0);
+  await run({db,send,now:at("2026-12-11",8),log:()=>{}});assert.deepEqual(sent.map(x=>x[1].title),["Transport budget: 83% used","Transport budget: 83% used"]);
+});
+test("alerts: once mid-month, the day money runs out at this pace; not again that month, and only from the 12th",async()=>{
+  const{E}=life(),users={ana:{entries:E,devices:{p1:{on:true,token:"t1",hour:22,tz:"Asia/Dhaka"}}}};
+  for(let d=10;d<=15;d++)E.push({id:"m"+d,type:"micro",date:"2026-12-"+d,amount:1500,expr:"1500",desc:"Shopping",createdAt:2000+d});
+  users.ana.notify={state:{seen:9e15,sent:{"2026-12":["Food@80","Food@100"]}}};   // the budgets are told already
+  const sent=[],send=async(t,m)=>{sent.push(m)},db=fakeDb(users);
+  await run({db,send,now:at("2026-12-11",12),log:()=>{}});assert.equal(sent.length,0,"before the 12th: no check");
+  await run({db,send,now:at("2026-12-15",12),log:()=>{}});
+  assert.equal(sent.length,1);assert.equal(sent[0].title,"Money may run out around 21 Dec");
+  assert.match(sent[0].body,/^At this pace \(about ৳880 a day\), what's left this month runs out around 21 December\. Keep daily spending under ৳300 to make it to the end of December\.$/);
+  assert.equal(users.ana.notify.state.warned,"2026-12");
+  await run({db,send,now:at("2026-12-15",13),log:()=>{}});await run({db,send,now:at("2026-12-18",12),log:()=>{}});
+  assert.equal(sent.length,1,"once a month");
+  // a month that's fine is looked at once a day, and nothing is sent
+  const ok={ben:{entries:life().E,notify:{state:{seen:9e15,sent:{"2026-12":["Food@80"]}}},devices:{q1:{on:true,token:"q",hour:22,tz:"Asia/Dhaka"}}}},reads={n:0},db2=fakeDb(ok,reads);
+  await run({db:db2,send,now:at("2026-12-15",12),log:()=>{}});assert.equal(sent.length,1);assert.equal(ok.ben.notify.state.warnDay,"2026-12-15");
+  reads.n=0;await run({db:db2,send,now:at("2026-12-15",13),log:()=>{}});assert.equal(reads.n,2,"checked already today");
 });

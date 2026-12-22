@@ -30,6 +30,18 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
   - **Put aside** money one amount at a time, with its date, like loan repayments. The form shows a bar, what's saved and left and, with a date, how much a month it takes to reach it (rounded up to whole taka).
   - **On Home**, *Savings goals* shows a ring with the share saved, what's left and the monthly amount. Reaching one shows *Reached* (with confetti).
   - A goal only keeps count. It doesn't move money between your accounts or change Left this month.
+- **Heads-ups right after a save** (worked out on the phone, from your own entries):
+  - **Written twice?** An expense or earning with the same day, amount and words as one already saved says *Entered twice? “Cha” ৳20 was already added today.*, with **Delete this one** for 9 seconds.
+  - **A day far above usual**: when a kind of spending (Food, Shopping…) passes 3 times a usual day of it and at least ৳300 more, you get *Food today: ৳950, about 3 times a usual Food day (৳300).* “Usual” is the middle of the days you spent on it in the 90 days before, and needs at least 8 of them. Rent, bills, health, education and fees are left out: they're big by nature.
+  - A budget heads-up, if there is one, comes first. The agent says the same after it saves (*Heads-up: …*), except for a copy you asked for (“singara ta abar dao”), whose preview already says it's on the same day.
+- **Before the month runs out** – from the 5th, Home shows *Money may run out on the 26th* when this month's pace (daily spending, monthly repeats still to come) uses up what's left before the month ends. It says how much a day keeps you to the end, with a bar from the 1st to the month's end: today, the days money lasts and the days after. With the agent on, *Where the month is heading ›* asks it for the full forecast. With the nightly summary on, the phone also gets this once, between the 12th and the 25th (see below).
+- **Spending calendar** (Money → Expense, at the top) – the month as a calendar, Saturday first. Each day is shaded by what was spent (micro and macro in the main total): four steps from light to dark, by the month's own quarters, with *Most: 2 Dec · ৳12,300* and a legend. Tap a day for its entries (tap one to edit it), what was spent and earned, and *+ Add an expense on this day*.
+- **MoTa Wrapped** (More → *Plan* → Wrapped; on Home from a month's 25th to the 7th after, and for the year from 15 December to 15 January) – a month or a year as a story, like Spotify Wrapped:
+  - **Pages**: what came in and went out and the share you kept, against the same days of the month (or year) before; the kind of spending you chose most (rent and bills left out); the little thing you bought most often (*297 cups of tea 🍵*, rickshaw rides, biriyani, deliveries, bazar trips…); the biggest single spend and what added up most; the day of the week that costs most; days with nothing spent; for a year, the best saving month (only whole months) and what you put aside for goals.
+  - **Moving through it**: each page fills its bar at the top in about 5 seconds and goes on; tap the right side for the next, the left for the last, hold to pause; the arrow keys and Escape work too, and Back closes it. Numbers count up and pages rise in; with *Reduce motion* on, nothing moves and pages wait for a tap.
+  - **Amounts** at the top hides every amount (only percentages and counts stay), on screen and in the picture, and is remembered.
+  - **Share** on the last page makes a 1080 × 1350 picture of it and opens the phone's share sheet; where the browser can't share files, it saves the picture. *Save picture* always saves it.
+  - It's worked out on the phone; nothing is sent anywhere. Once opened (or hidden with ✕), Home stops offering it; More always has it.
 - **Loan** – received and given, with approx. return date, overdue tags, mark as returned. Open a loan to see what has been paid back: remove a wrong repayment or add one (*Returned in full* ticks itself when repayments reach the amount)
   - **Paid back in parts**: the loan's row shows *৳60,000 left of ৳1,00,000 · 40% back* with a progress bar, and the loan form shows the same bar above its repayments.
   - **Count loans in Left** (a switch at the bottom of the Loan page, off by default, saved on this device): when it's on, *Left this month* on Home adds a loan you take and money paid back to you, and takes away a loan you give and money you pay back, each in the month of its date. A line under the balance shows what came in and went out through loans. Earned and Spent stay the same, and the agent's answers about what's left (month report, where the month is heading, "what counts") follow the switch. A loan ticked *Returned in full* with no repayment written down has no date for the money coming back, so add the repayment if you want it counted.
@@ -60,7 +72,7 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
 - **More** (bottom bar) – a grid of everything else, by section, with search and ✕ to close. It shows only what's on:
   - Accounts and Move money (Transfer, Cash out, Pay card bill, EMI);
   - Split with others (Split bill, Mess & meals, Projects);
-  - Plan (Budgets, Savings goals): with some saved, the tile goes to them on Home; with none, it starts one;
+  - Plan (Budgets, Savings goals, Wrapped): with some saved, Budgets and Savings goals go to them on Home; with none, they start one. Wrapped lists this and last month and this and last year;
   - History & PDF, Backup & export, the agent, Theme, **App lock**, **Nightly summary** and **Choose features**.
 
   Add-ons that are off are listed under **Add to MoTa**. *Paste SMS* and *Tasks* are marked *Soon*
@@ -82,6 +94,9 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
   - **What it says**: what you spent and earned today, what's left this month and about how much a day that leaves, budgets at 80% or over, and what's due tomorrow or overdue (monthly repeats, EMIs, loans, card bills). On a day with nothing added, it reminds you to add what you spent.
   - It counts the way Home does on that phone: accounts kept apart stay out, and loans count in Left if *Count loans in Left* is on.
   - **Show amounts** off: the note only says how many entries, budgets and due things there are, so no amounts show on the lock screen.
+  - **Budget alerts**: when a budget reaches 80% (*Food budget: 84% used*, with what's left and about how much a day) and again when it goes over (*Food budget is used up*), the phone gets a notification within the hour, once each per budget per month. Only between 8 AM and 11 PM on the phone's clock; one that happens at night comes in the morning.
+  - **A mid-month heads-up**: once a month, between the 12th and the 25th, if this month's pace runs out of money before the month ends: *Money may run out around 21 Dec*, with how much a day keeps you to the end.
+  - Both follow the summary's settings: on with it, off with it, and without amounts when *Show amounts* is off (*Tap to see it in MoTa*).
   - **Preview** shows tonight's note on the phone right away.
   - It needs a Google sign-in (the note is made from the entries in your account) and a browser that can show notifications: Chrome, Edge or Samsung Internet on Android or a computer. On an iPhone, add MoTa to the Home Screen first (iOS 16.4 or later). Signing out stops it on that phone.
   - The owner of the app sets it up once: see [Nightly summary setup](#nightly-summary-setup).
@@ -159,6 +174,8 @@ The nightly summary comes from a small job, [`notify/daily-summary.js`](notify/d
   - It looks at every phone that turned the summary on.
   - When it's past that phone's hour on the phone's own clock, and the phone hasn't had today's summary yet, it builds the summary from that account's entries ([`lib/summary.js`](lib/summary.js), the same code as *Preview*) and sends it through Firebase Cloud Messaging (free on the Spark plan).
   - It removes phones whose notifications were turned off.
+  - **Alerts** (budgets at 80% and over, the mid-month heads-up), between 8 AM and 11 PM: it first reads one small note per account (`users/<uid>/notify/state`) and the newest entry, so an hour with nothing new costs 2 reads. With something new, it reads this month's entries and the budgets, monthly repeats, accounts and loans, and sends what hasn't been sent this month.
+  - That note is written only by the job (with the service account); the rules have no rule for it, so no phone can read or change it, and **the rules don't need publishing again for alerts**.
   - Amounts never go into the job's log.
 - **Set it up once**
   1. Publish [`firestore.rules`](firestore.rules) again. They now know a phone's summary setting (`users/<uid>/devices`).

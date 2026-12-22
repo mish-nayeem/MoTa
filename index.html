@@ -170,6 +170,103 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--mute
 .item.rem .acts{grid-column:2/-1;display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
 .panel .item.bud{grid-template-columns:1fr auto}
 .panel .weekline{margin:0;padding:0 16px 12px;font-size:14px;line-height:1.45;color:var(--muted)}
+/* spending by day: one hue, light to dark (the steps are the month's own days in quarters) */
+.panel.heat{padding-bottom:12px}
+.heat .hmax{font-size:12.5px;text-align:right}
+.hgrid7{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:2px 12px 0}
+.hw{font-size:11px;text-align:center;color:var(--muted);padding-bottom:2px}
+.hc{--hc:transparent;aspect-ratio:1;min-width:0;display:grid;place-items:center;border:0;border-radius:9px;padding:0;font:inherit;font-size:12.5px;color:var(--ink);
+  background:color-mix(in srgb,var(--blue) var(--hm,0%),var(--hbase));cursor:pointer;transition:transform .18s var(--ease-out,ease-out),box-shadow .18s}
+.heat{--hbase:color-mix(in srgb,var(--ink) 6%,transparent)}
+.hc.pad{visibility:hidden}
+.hc.l1{--hm:24%}.hc.l2{--hm:44%}.hc.l3{--hm:68%;color:var(--on-accent)}.hc.l4{--hm:92%;color:var(--on-accent);font-weight:600}
+.hc.today{box-shadow:inset 0 0 0 2px var(--ink)}
+.hc.fut{opacity:.45;cursor:default}
+.hc:not(.fut):not(.pad):hover{transform:scale(1.06)}
+.hc:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.hleg{display:flex;align-items:center;gap:4px;padding:10px 12px 0;font-size:11.5px;color:var(--muted)}
+.hleg .hc{width:14px;height:14px;aspect-ratio:auto;border-radius:4px;cursor:default}
+.hleg span:first-child{margin-right:2px}.hleg span:nth-last-child(2){margin-left:2px}
+@media (prefers-reduced-motion:reduce){.hc{transition:none}.hc:hover{transform:none}}
+/* MoTa Wrapped: a full-screen story on its own colours (white text on deep gradients), one page at a time */
+.wr{position:fixed;inset:0;z-index:25;isolation:isolate;display:flex;flex-direction:column;color:#fff;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;
+  padding:calc(env(safe-area-inset-top,0px) + 12px) 20px calc(env(safe-area-inset-bottom,0px) + 14px);animation:wopen .36s var(--ease-out,ease-out);transition:background .5s}
+.wr.wbg1{background:linear-gradient(160deg,#241733,#5A2D5E 55%,#A35A49)}
+.wr.wbg2{background:linear-gradient(160deg,#10261F,#1F5A47 55%,#7D6B26)}
+.wr.wbg3{background:linear-gradient(160deg,#141E3A,#2E4C8F 55%,#2F7A74)}
+.wr.wbg4{background:linear-gradient(160deg,#3A1420,#8F2E4C 55%,#A5552F)}
+.wr.wbg5{background:linear-gradient(160deg,#1B1B2F,#45307A 55%,#93406F)}
+.wr::before{content:"";position:absolute;inset:-30%;z-index:-1;pointer-events:none;
+  background:radial-gradient(circle at 28% 30%,rgba(255,255,255,.15),transparent 38%),radial-gradient(circle at 72% 78%,rgba(255,255,255,.1),transparent 34%);animation:wdrift 14s ease-in-out infinite alternate}
+@keyframes wdrift{to{transform:translate3d(6%,-4%,0) rotate(8deg)}}
+@keyframes wopen{from{opacity:0;transform:scale(1.03)}}
+.wr.wclose{animation:wout .26s var(--ease-in,ease-in) forwards}
+@keyframes wout{to{opacity:0;transform:scale(.98)}}
+body.wrapping{overflow:hidden}
+.wbars{display:flex;gap:4px}
+.wseg{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.28);overflow:hidden}
+.wseg i{display:block;height:100%;width:0;background:#fff;border-radius:3px}
+.wseg.done i{width:100%}
+.wseg.on i{animation:wfill 5.5s linear forwards}
+.wr.held .wseg.on i{animation-play-state:paused}
+@keyframes wfill{to{width:100%}}
+.wtop{display:flex;align-items:center;gap:8px;margin-top:12px}
+.wbrand{flex:1;min-width:0;font-weight:600;font-size:14px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wtog,.wx{border:0;color:#fff;background:rgba(255,255,255,.16);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.wtog{height:34px;padding:0 14px;border-radius:99px}.wtog[aria-pressed=true]{background:#fff;color:#241733}
+.wx{width:36px;height:36px;border-radius:50%;font-size:15px}
+.wstage{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;width:100%;max-width:520px;margin:0 auto;min-height:0}
+.wk{margin:0;font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;opacity:.8}
+.wr h2{color:#fff;text-transform:none}
+.wbig{margin:0;font-size:clamp(34px,10vw,52px);line-height:1.06;font-weight:700;letter-spacing:-.02em;overflow-wrap:anywhere}
+.wmid{margin:0;font-size:28px;font-weight:700;line-height:1.2;letter-spacing:-.01em}
+.wsub{margin:0;font-size:17px;line-height:1.45;opacity:.9}
+.whint{margin:0;font-size:13px;opacity:.72}
+.wrow{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.18);font-size:17px}
+.wrow .wnum{font-size:30px}
+.wmeter,.wcbar{display:block;border-radius:99px;background:rgba(255,255,255,.2);overflow:hidden}
+.wmeter{height:12px}.wcbar{height:10px}
+.wmeter i,.wcbar i{display:block;height:100%;width:var(--w);border-radius:99px;background:#fff;animation:wgrow 1.1s cubic-bezier(.2,.8,.2,1) .45s backwards}
+@keyframes wgrow{from{width:0}}
+.wcats{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+.wcat{display:grid;grid-template-columns:minmax(70px,96px) 1fr 44px;gap:10px;align-items:center;font-size:14px}
+.wcat b{text-align:right}
+.wemoji{font-size:84px;line-height:1}
+.wsum{display:flex;flex-direction:column;padding:6px 18px;border-radius:22px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18)}
+.wsum div{display:flex;flex-direction:column;gap:2px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.14)}
+.wsum div:last-child{border:0}.wsum span{font-size:12.5px;opacity:.75}.wsum b{font-size:18px;overflow-wrap:anywhere}
+.wacts{display:flex;gap:10px}.wacts .btn{flex:1}
+.wr .btn{background:#fff;color:#241733;border-color:#fff}
+.wr .btn.ghost{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.45)}
+.wnav{display:flex;justify-content:space-between;align-items:center;font-size:13px;opacity:.9}
+.wnav button{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:22px;line-height:1;cursor:pointer}
+.wnav button:disabled{opacity:.3;cursor:default}
+.wr :focus-visible{outline:2px solid #fff;outline-offset:2px}
+.wi{animation:wrise .6s cubic-bezier(.2,.8,.2,1) calc(var(--i,0) * 90ms + 80ms) backwards}
+@keyframes wrise{from{opacity:0;transform:translate3d(0,18px,0)}}
+.wstage.still .wi,.wstage.still .wmeter i,.wstage.still .wcbar i{animation:none}
+/* its card on Home near a month's (or the year's) end */
+.wcard{position:relative;border-radius:var(--r);background:linear-gradient(120deg,#3B2148,#7A3A62 60%,#B4614E);box-shadow:0 20px 40px -22px rgba(0,0,0,.8);overflow:hidden}
+.wcard-go{display:flex;align-items:center;gap:14px;width:100%;padding:16px 48px 16px 16px;border:0;background:none;color:#fff;font:inherit;text-align:left;cursor:pointer}
+.wspark{display:grid;place-items:center;width:44px;height:44px;border-radius:15px;background:rgba(255,255,255,.16);font-size:22px;flex:none}
+.wct{flex:1;min-width:0}.wct b{display:block;font-size:16.5px}.wct small{display:block;opacity:.8;font-size:13px;margin-top:2px}
+.wcard .go{color:#fff;opacity:.8}
+.wcard-x{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:12px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.wr,.wr::before,.wi,.wmeter i,.wcbar i{animation:none!important}}
+/* the month's runway: today to the day money runs out, then the days after it */
+.panel.runout{border-color:color-mix(in srgb,var(--warn) 45%,var(--line))}
+.runout .runway{padding:2px 16px 14px}
+.rw-track{position:relative;display:block;height:8px;border-radius:99px;background:color-mix(in srgb,var(--ink) 12%,transparent)}
+.rw-left,.rw-gap{position:absolute;top:0;bottom:0;border-radius:99px}
+.rw-left{background:var(--blue)}
+.rw-gap{background:var(--bad)}
+.rw-now{position:absolute;top:-3px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 3px var(--sheet)}
+.rw-lab{display:flex;justify-content:space-between;margin-top:8px;font-size:12px;color:var(--muted)}
+.rw-keys{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:12px;color:var(--muted)}
+.rw-keys span{display:inline-flex;align-items:center;gap:6px}
+.rw-keys i{width:10px;height:10px;border-radius:3px}
+.rw-keys .k-now{border-radius:50%;background:var(--ink)}.rw-keys .k-ok{background:var(--blue)}.rw-keys .k-bad{background:var(--bad)}
+.runout .rw-more{margin:-4px 16px 14px}
 .item.bud .bar{margin-top:8px;height:6px}
 .item.bud .lim{display:block;margin-top:5px;font-size:12px;font-weight:600;color:var(--warn)}
 .item.bud .lim.neg{color:var(--bad)}
@@ -1252,6 +1349,7 @@ html[data-theme="plum"]::before{background:var(--grain),
 <script src="lib/sms.js"></script>
 <script src="lib/backup.js"></script>
 <script src="lib/summary.js"></script>
+<script src="lib/wrapped.js"></script>
 <script src="agent/prompt.js"></script>
 <script src="agent/gemini.js"></script>
 <script>
@@ -2195,6 +2293,7 @@ function openNotify(){
   showSheet(`<div style="display:flex;flex-direction:column;gap:12px">
     ${formHead("Nightly summary")}
     <p class="muted" style="margin:0;font-size:13.5px">A short note on this phone every night: what you spent and earned today, what's left this month, budgets near their limit and what's due tomorrow.</p>
+    <p class="muted" style="margin:0;font-size:13.5px">With it, between 8 AM and 11 PM: a heads-up when a budget reaches 80% or goes over, and once mid-month if money may run out before the month ends.</p>
     ${!sup?`<p class="hint" style="margin:0">This browser can't show notifications from MoTa. Try Chrome, Edge or Samsung Internet, or MoTa added to the Home Screen on an iPhone.</p>`
       :ios?`<p class="hint" style="margin:0">On an iPhone, add MoTa to your Home Screen first (Share, then <b>Add to Home Screen</b>), open it from there and turn this on.</p>`
       :!store.user?`<p class="hint" style="margin:0">${st.cloud?"Sign in with Google first. The summary is made from the entries in your account, so it can come even when MoTa is closed.":"The summary needs MoTa online with a Google account."}</p>${st.cloud?`<button type="button" class="btn" id="ntSign">Sign in with Google</button>`:""}`
@@ -2352,7 +2451,7 @@ function homePlans(){
   const t=today(),due=A.recurringDue(entries,t),soon=A.upcomingList(entries,t,3).filter(x=>x.kind==="recurring"||x.kind==="emi");
   const budgets=ofType("budget").map(b=>A.budgetStatus(b,mainEntries(),t)).sort((a,b)=>b.pct-a.pct);
   const nm=id=>{const a=entries.find(x=>x.id===id&&x.type==="account");return a?a.name:""};
-  let h=homeWeek();
+  let h=homeWrapped()+homeRunOut()+homeWeek();
   if(due.length||soon.length){
     const dueRow=x=>{const r=x.rec,d=daysUntil(x.date),acc=nm(r.accountId),inc=r.entryType==="earning";
       return `<div class="item rem">${dateCell(x.date)}<div class="main"><div class="t">${esc(r.name)}</div><div class="s">${esc(A.TYPE_LABEL[r.entryType])}${acc?" · "+(inc?"into ":"from ")+esc(acc):""} · <span class="pill warn">${d===0?"due today":"due "+(-d)+(d===-1?" day":" days")+" ago"}</span></div></div><div class="amt num ${inc?"pos":""}">${tk(x.amountP/100)}</div>${st.readOnly?"":`<div class="acts"><button class="btn ghost sm" data-recskip="${esc(r.id)}|${x.month}">Skip</button><button class="btn sm" data-recadd="${esc(r.id)}|${x.month}">Add</button></div>`}</div>`};
@@ -2378,6 +2477,7 @@ function homePlans(){
   return h;
 }
 const shortMonth=d=>MONTHS[+d.slice(5,7)-1]+" "+d.slice(0,4);
+const shortDay=d=>+d.slice(8,10)+" "+MONTHS[+d.slice(5,7)-1];
 /* a budget for a kind of spending (or all of it), each month. The same entry the agent makes ("Food e mash e 5000 budget") */
 function openBudget(existing){
   const A=window.MoTaAgent;if(!A)return;
@@ -2409,14 +2509,23 @@ function openBudget(existing){
   });
 }
 // after an expense is saved: a heads-up when it takes a budget past 80% or past its limit this month
+// after a save from a form: written twice? a budget reached? a day far above a usual one? One heads-up, the most useful
+function spendNudge(data,id,isNew){
+  const A=window.MoTaAgent;if(!A)return;
+  const e=Object.assign({},data,{id}),odd=A.oddSpend(mainEntries().filter(x=>x.id!==id).concat([e]),e,today());
+  if(odd&&odd.kind==="twice"&&isNew)return setTimeout(()=>toast(odd.text,{label:"Delete this one",ms:9000,run:async()=>{if(await safe(()=>store.del(id)))toast("Deleted")}}),900);
+  if(data.type!=="earning"&&budgetNudge(data,id))return;
+  if(odd&&odd.kind==="big")setTimeout(()=>{toast(odd.text,{ms:6000});try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}},900);
+}
 function budgetNudge(data,id){
-  const A=window.MoTaAgent,t=today();if(!A||(data.date||"").slice(0,7)!==t.slice(0,7)||(data.accountId&&apartNow.has(data.accountId)))return;
+  const A=window.MoTaAgent,t=today();if(!A||(data.date||"").slice(0,7)!==t.slice(0,7)||(data.accountId&&apartNow.has(data.accountId)))return false;
   const base=mainEntries().filter(e=>e.id!==id),now=[...base,Object.assign({},data,{id})];
   for(const b of ofType("budget")){
     const was=A.budgetStatus(b,base,t),is=A.budgetStatus(b,now,t);if(is.spentP<=was.spentP)continue;
     const msg=is.leftP<0&&was.leftP>=0?`${b.name} budget is used up: over by ${tk(-is.leftP/100)}`:is.pct>=80&&was.pct<80?`${b.name} budget: ${is.pct}% used, ${tk(is.leftP/100)} left`:"";
-    if(msg){setTimeout(()=>{toast(msg,{ms:5200});try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}},900);return}
+    if(msg){setTimeout(()=>{toast(msg,{ms:5200});try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}},900);return true}
   }
+  return false;
 }
 /* a savings goal: what it's for, how much, by when (optional), and what's been put aside for it, one amount at a time */
 const GOAL_NAMES=["Emergency fund","New phone","Laptop","Eid","Trip","Wedding","Bike"];
@@ -2466,6 +2575,154 @@ function openGoal(existing){
         if(done&&!wasDone){toast("You reached "+name,{ok:true});confetti()}else toast(existing?"Saved":"Goal added",{ok:true});
         markNew(existing?existing.id:id)}};
   });
+}
+/* ---------- MoTa Wrapped: a month or a year as a story of a few fun numbers (lib/wrapped.js works them out on the phone).
+   Tap the right side for the next one and the left for the last, hold to pause; the last one makes a picture to share.
+   "Amounts" hides every amount (only percentages and counts stay), on screen and in the picture ---------- */
+let wrapSt=null;
+const wrapHid=()=>lsGet("mota-wrap-hide")==="1";
+function wrapStats(period){const W=window.MoTaWrapped;return W?W.wrapped(entries,period,today(),{apart:apartIds}):null}
+function wrapSlides(w,H){
+  const a=p=>H?"৳•••":tk(p/100),num=p=>H?`<b class="wnum">৳•••</b>`:`<b class="wnum num"><span class="vh">${tk(p/100)}</span><span aria-hidden="true" data-to="${p}">${tk(p/100)}</span></b>`;
+  const S=[],per=w.year?"year":"month",name=w.year?w.label:w.short;
+  S.push({bg:1,html:`<p class="wk wi">MoTa Wrapped</p><h2 class="wbig wi" style="--i:1">Your ${esc(name)}</h2>
+    <p class="wsub wi" style="--i:2">${w.count} ${w.count===1?"entry":"entries"} over ${w.days} ${w.days===1?"day":"days"}${w.year?"":" of "+esc(w.label)}.</p><p class="whint wi" style="--i:3">Tap to go on →</p>`});
+  if(w.earnedP||w.spentP){
+    const pct=w.earnedP?Math.min(100,Math.round(w.spentP*100/w.earnedP)):100;
+    S.push({bg:2,html:`<p class="wk wi">The ${per} in and out</p>
+      <div class="wrow wi" style="--i:1"><span>Came in</span>${num(w.earnedP)}</div>
+      <div class="wrow wi" style="--i:2"><span>Went out</span>${num(w.spentP)}</div>
+      <div class="wmeter wi" style="--i:3" role="img" aria-label="${pct}% of what came in went out"><i style="--w:${pct}%"></i></div>
+      <h2 class="wmid wi" style="--i:4">${w.keptP>=0?(w.earnedP?`You kept ${w.keptPct}%${H?"":" · "+a(w.keptP)}`:"Nothing came in yet"):`Over by ${H?w.earnedP?Math.abs(w.keptPct)+"%":"৳•••":a(-w.keptP)}`}</h2>
+      ${w.prev.pct!=null?`<p class="wsub wi" style="--i:5">Spending ${w.prev.pct===0?"the same as":w.prev.pct>0?`up ${w.prev.pct}% from`:`down ${-w.prev.pct}% from`} ${esc(w.prev.label)}${w.year?"":", the same days"}.</p>`:""}`});
+  }
+  if(w.topCat){
+    S.push({bg:3,html:`<p class="wk wi">Where it went</p><h2 class="wbig wi" style="--i:1">${esc(w.topCat.name)}</h2>
+      <p class="wsub wi" style="--i:2">${w.topCat.pct}% of everything you spent${H?"":", "+a(w.topCat.p)}.</p>
+      <div class="wcats">${w.cats.slice(0,5).map((c,i)=>`<div class="wcat wi" style="--i:${3+i}"><span>${esc(c.name)}</span><span class="wcbar"><i style="--w:${Math.max(3,Math.round(c.p*100/w.cats[0].p))}%"></i></span><b class="num">${c.pct}%</b></div>`).join("")}</div>`});
+  }
+  if(w.fun)S.push({bg:4,html:`<div class="wemoji wi" aria-hidden="true">${w.fun.emoji}</div><h2 class="wbig wi" style="--i:1"><span class="num" data-n="${w.fun.n}">${w.fun.n}</span> ${esc(w.fun.label)}</h2>
+    <p class="wsub wi" style="--i:2">${H?"":a(w.fun.p)+" in all, "}about ${(w.fun.n/Math.max(1,w.days/(w.year?30.4:7))).toFixed(1).replace(/\.0$/,"")} a ${w.year?"month":"week"}.</p>`});
+  if(w.biggest)S.push({bg:5,html:`<p class="wk wi">The biggest single spend</p><h2 class="wbig wi" style="--i:1">${esc(w.biggest.desc)}</h2>
+    <p class="wmid wi" style="--i:2">${num(w.biggest.p)}</p><p class="wsub wi" style="--i:3">on ${esc(shortDay(w.biggest.date))}${w.top&&w.top.name.toLowerCase()!==String(w.biggest.desc).toLowerCase()?`. What added up most: ${esc(w.top.name)}, ${w.top.n} times${H?"":" for "+a(w.top.p)}.`:"."}</p>`});
+  if(w.dow)S.push({bg:2,html:`<p class="wk wi">Your week</p><h2 class="wbig wi" style="--i:1">${esc(w.dow.day)}s cost the most</h2>
+    <p class="wsub wi" style="--i:2">${H?"Small daily spending is highest then":"About "+a(Math.round(w.dow.avgP/100)*100)+" of small daily spending on a "+esc(w.dow.day)}. ${esc(w.dow.lowDay)}s are the easiest on your pocket.</p>`});
+  if(w.tracked)S.push({bg:3,html:`<p class="wk wi">Days off from spending</p><h2 class="wbig wi" style="--i:1"><span class="num" data-n="${w.noSpend}">${w.noSpend}</span> ${w.noSpend===1?"day":"days"}</h2>
+    <p class="wsub wi" style="--i:2">${w.noSpend?`with nothing spent, ${Math.round(w.noSpend*100/w.tracked)}% of the days.`:"Every single day had some spending. A no-spend day now and then adds up."}</p>`});
+  if(w.year&&w.bestMonth)S.push({bg:4,html:`<p class="wk wi">The best saving month</p><h2 class="wbig wi" style="--i:1">${esc(w.bestMonth.name)}</h2>
+    <p class="wsub wi" style="--i:2">You kept ${H?Math.round(w.bestMonth.keptP*100/w.bestMonth.earnedP)+"% of what came in":a(w.bestMonth.keptP)}.${w.costMonth&&w.costMonth.m!==w.bestMonth.m?` ${esc(w.costMonth.name)} cost the most${H?"":": "+a(w.costMonth.spentP)}.`:""}</p>`});
+  if(w.goalsP>0)S.push({bg:5,html:`<div class="wemoji wi" aria-hidden="true">🎯</div><h2 class="wbig wi" style="--i:1">${H?"Saving for your goals":"Put aside "+a(w.goalsP)}</h2><p class="wsub wi" style="--i:2">${H?"You put money aside for your goals this "+per+".":"for your goals this "+per+"."}</p>`});
+  S.push({bg:1,last:true,html:`<p class="wk wi">${esc(w.label)} in MoTa</p><div class="wsum wi" style="--i:1">${wrapLines(w,H).map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>
+    <div class="wacts wi" style="--i:2"><button type="button" class="btn" data-wshare>Share</button><button type="button" class="btn ghost" data-wsave>Save picture</button></div>
+    <p class="whint wi" style="--i:3">${H?"Amounts are hidden in the picture too.":"Tap Amounts at the top to hide them before you share."}</p>`});
+  return S;
+}
+// the few lines on the last page and in the picture
+function wrapLines(w,H){
+  const a=p=>H?"৳•••":tk(p/100),L=[];
+  if(w.earnedP)L.push(["Kept",w.keptP>=0?w.keptPct+"% of what came in"+(H?"":" · "+a(w.keptP)):"Over by "+(H?Math.abs(w.keptPct)+"%":a(-w.keptP))]);
+  else if(w.spentP)L.push(["Spent",a(w.spentP)]);
+  if(w.topCat)L.push(["Most went to",w.topCat.name+" · "+w.topCat.pct+"%"]);
+  if(w.fun)L.push(["The little things",w.fun.n+" "+w.fun.label+" "+w.fun.emoji]);
+  if(w.biggest)L.push(["Biggest spend",w.biggest.desc+(H?"":" · "+a(w.biggest.p))]);
+  if(w.year&&w.bestMonth)L.push(["Best saving month",w.bestMonth.name]);
+  else if(w.tracked)L.push(["No-spend days",String(w.noSpend)]);
+  return L.slice(0,5);
+}
+function openWrap(period){
+  const w=wrapStats(period);if(!w)return;
+  lsSet("mota-wrap-seen-"+period,"1");closeWrap(true);
+  const el=document.createElement("div");el.id="wrap";el.className="wr";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label","MoTa Wrapped: "+w.label);
+  document.body.appendChild(el);document.body.classList.add("wrapping");
+  wrapSt={w,i:0,el,back:document.activeElement,hide:wrapHid()};
+  document.addEventListener("keydown",wrapKey);
+  wrapPaint();
+  el.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+    if(b.matches("[data-wx]"))closeWrap();else if(b.matches("[data-wtog]")){wrapSt.hide=!wrapSt.hide;lsSet("mota-wrap-hide",wrapSt.hide?"1":null);wrapPaint(true)}
+    else if(b.matches("[data-wshare]"))wrapShare(false);else if(b.matches("[data-wsave]"))wrapShare(true);
+    else if(b.matches("[data-wprev]"))wrapGo(-1);else if(b.matches("[data-wnext]"))wrapGo(1)});
+  // the page itself: a tap on the left goes back, on the right goes on; holding pauses
+  let down=0;
+  el.addEventListener("pointerdown",e=>{if(e.target.closest("button,a"))return;down=performance.now();el.classList.add("held")});
+  el.addEventListener("pointerup",e=>{el.classList.remove("held");if(!down||e.target.closest("button,a"))return;const long=performance.now()-down>350;down=0;
+    if(!long)wrapGo(e.clientX<el.clientWidth*.3?-1:1)});
+  el.addEventListener("pointercancel",()=>{el.classList.remove("held");down=0});
+}
+function wrapPaint(keep){
+  const{w,el}=wrapSt,S=wrapSlides(w,wrapSt.hide);wrapSt.n=S.length;if(wrapSt.i>=S.length)wrapSt.i=S.length-1;
+  const s=S[wrapSt.i],auto=!s.last&&!motionOff();
+  el.className="wr wbg"+s.bg+(s.last?" wlast":"");
+  el.innerHTML=`<div class="wbars" aria-hidden="true">${S.map((_,k)=>`<span class="wseg${k<wrapSt.i?" done":k===wrapSt.i?(auto?" on":" done"):""}"><i></i></span>`).join("")}</div>
+    <div class="wtop"><span class="wbrand">${esc(w.label)}</span><button type="button" class="wtog" data-wtog aria-pressed="${wrapSt.hide}">${wrapSt.hide?"Amounts hidden":"Amounts"}</button><button type="button" class="wx" data-wx aria-label="Close">✕</button></div>
+    <div class="wstage${keep?" still":""}" aria-live="polite">${s.html}</div>
+    <div class="wnav"><button type="button" data-wprev aria-label="Back"${wrapSt.i?"":" disabled"}>‹</button><span>${wrapSt.i+1} / ${S.length}</span><button type="button" data-wnext aria-label="Next"${s.last?" disabled":""}>›</button></div>`;
+  const on=el.querySelector(".wseg.on i");if(on)on.addEventListener("animationend",()=>wrapGo(1),{once:true});
+  // numbers count up, from nothing
+  if(!keep&&!motionOff())el.querySelectorAll("[data-to]").forEach(n=>{const to=+n.dataset.to,t0=performance.now()+260,D=1100;
+    const step=t=>{if(!n.isConnected)return;const p=Math.max(0,Math.min(1,(t-t0)/D)),e=1-Math.pow(1-p,3);n.textContent=tk(Math.round(to*e)/100);if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)});
+  if(s.last&&!keep)setTimeout(()=>confetti(el.querySelector(".wsum")),350);
+  (el.querySelector(s.last?"[data-wshare]":"[data-wnext]")||el.querySelector("[data-wx]")).focus({preventScroll:true});
+}
+function wrapGo(d){if(!wrapSt)return;const i=wrapSt.i+d;if(i<0||i>=wrapSt.n)return;wrapSt.i=i;wrapPaint()}
+function wrapKey(e){if(!wrapSt)return;if(e.key==="Escape")closeWrap();else if(e.key==="ArrowRight")wrapGo(1);else if(e.key==="ArrowLeft")wrapGo(-1)}
+function closeWrap(quiet){
+  if(!wrapSt)return false;const{el,back}=wrapSt;wrapSt=null;document.removeEventListener("keydown",wrapKey);document.body.classList.remove("wrapping");
+  if(quiet||motionOff())el.remove();else{el.classList.add("wclose");setTimeout(()=>el.remove(),260)}
+  if(back&&back.focus)try{back.focus({preventScroll:true})}catch(e){}
+  return true;
+}
+// the picture: 1080 × 1350, the last page's lines on the story's colours
+async function wrapImage(w,H){
+  const c=document.createElement("canvas");c.width=1080;c.height=1350;const x=c.getContext("2d"),F=getComputedStyle(document.body).fontFamily;
+  const g=x.createLinearGradient(0,0,1080,1350);g.addColorStop(0,"#241733");g.addColorStop(.55,"#5A2D5E");g.addColorStop(1,"#C86A57");x.fillStyle=g;x.fillRect(0,0,1080,1350);
+  x.fillStyle="rgba(255,255,255,.07)";x.beginPath();x.arc(930,180,260,0,7);x.fill();x.beginPath();x.arc(120,1240,200,0,7);x.fill();
+  const fit=(t,max)=>{t=String(t);while(t.length>1&&x.measureText(t).width>max)t=t.slice(0,-2)+"…";return t};
+  x.fillStyle="rgba(255,255,255,.72)";x.font=`600 32px ${F}`;x.fillText("MOTA WRAPPED",84,150);
+  x.fillStyle="#fff";x.font=`700 96px ${F}`;x.fillText(fit(w.label,912),84,258);
+  wrapLines(w,H).forEach(([k,v],i)=>{const y=420+i*168;
+    x.fillStyle="rgba(255,255,255,.18)";x.fillRect(84,y-62,912,2);
+    x.fillStyle="rgba(255,255,255,.7)";x.font=`500 32px ${F}`;x.fillText(k,84,y);
+    x.fillStyle="#fff";x.font=`700 52px ${F}`;x.fillText(fit(v,912),84,y+70)});
+  x.fillStyle="rgba(255,255,255,.65)";x.font=`500 30px ${F}`;x.fillText("Made with MoTa"+(H?" · amounts hidden":""),84,1270);
+  return new Promise(r=>c.toBlob(r,"image/png"));
+}
+async function wrapShare(save){
+  if(!wrapSt)return;const{w}=wrapSt,H=wrapSt.hide,blob=await wrapImage(w,H);if(!blob)return toast("Couldn't make the picture");
+  const name="mota-wrapped-"+w.period+(H?"-no-amounts":"")+".png",file=new File([blob],name,{type:"image/png"});
+  if(!save&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:"My "+w.label+" in MoTa"});return}catch(e){if(e&&e.name==="AbortError")return}}
+  const u=URL.createObjectURL(blob),l=document.createElement("a");l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);
+  toast(save?"Picture saved":"Sharing isn't available here, so the picture was saved",{ok:true});
+}
+// which Wrapped: this month, last month, this year, last year (the ones with entries)
+function openWrapPick(){
+  const W=window.MoTaWrapped;if(!W)return;const t=today(),m=t.slice(0,7),y=t.slice(0,4);
+  const pm=(()=>{let[a,b]=m.split("-").map(Number);b--;if(!b){b=12;a--}return a+"-"+String(b).padStart(2,"0")})();
+  const opts=[[m,"This month"],[pm,"Last month"],[y,"This year"],[String(+y-1),"Last year"]].map(([p,l])=>({p,l,w:wrapStats(p)})).filter(o=>o.w&&o.w.count);
+  showSheet(`${formHead("MoTa Wrapped")}<p class="muted" style="margin:0">A month or a year in a few fun numbers, worked out on your phone. Share it as a picture, with or without amounts.</p>
+    ${opts.length?`<div class="list">${opts.map(o=>`<button type="button" class="item" data-wp="${o.p}"><div class="main"><div class="t">${esc(o.w.label)}</div><div class="s">${esc(o.l)} · ${o.w.count} ${o.w.count===1?"entry":"entries"}</div></div><span class="go" aria-hidden="true">›</span></button>`).join("")}</div>`
+      :`<p class="muted">Add some earnings and expenses first, then come back for your Wrapped.</p>`}`,
+    sh=>sh.addEventListener("click",e=>{const b=e.target.closest("[data-wp]");if(b){closeSheet();setTimeout(()=>openWrap(b.dataset.wp),120)}}),{noFocus:true});
+}
+// on Home near a month's end (and the year's): its Wrapped, until it's opened or hidden
+function homeWrapped(){
+  const W=window.MoTaWrapped,t=today();if(!W||st.month!==t.slice(0,7))return"";
+  const p=W.offer(t);if(!p||lsGet("mota-wrap-seen-"+p)==="1")return"";
+  const w=wrapStats(p);if(!w||!w.enough)return"";
+  return `<div class="wcard"><button type="button" class="wcard-go" data-wrap="${p}"><span class="wspark" aria-hidden="true">✨</span><span class="wct"><b>Your ${esc(w.year?w.label:w.short)}, wrapped</b><small>${w.year?"The year":"The month"} in a few fun numbers · tap to play</small></span><span class="go" aria-hidden="true">›</span></button><button type="button" class="wcard-x" data-wrapx="${p}" aria-label="Hide this">✕</button></div>`;
+}
+// before the month ends: the day money runs out at this pace, with a runway from today to the month's last day
+function homeRunOut(){
+  const A=window.MoTaAgent,t=today();if(!A||st.month!==t.slice(0,7)||+t.slice(8,10)<5)return"";
+  const r=A.runOut({entries,today:t,apart:apartIds,loansInTotal:loansIn});if(!r||r.now&&r.leftP<0)return"";
+  const D=new Date(Date.UTC(+t.slice(0,4),+t.slice(5,7),0)).getUTCDate(),d=+t.slice(8,10),at=+r.date.slice(8,10);
+  const pos=x=>Math.round((x-1)/(D-1)*1000)/10;
+  const keep=r.dayP?`Keep daily spending under <span class="num">${tk(r.dayP/100)}</span> to make it to the ${D}${D===31?"st":"th"}.`:"Even with no more daily spending, this month spends more than it earns.";
+  return `<section class="panel runout" role="status"><div class="row spread"><h2>${r.now?"More going out than coming in":"Money may run out on the "+at+(at%10===1&&at!==11?"st":at%10===2&&at!==12?"nd":at%10===3&&at!==13?"rd":"th")}</h2></div>
+    <p class="weekline">${r.now?"With what's due now, this month spends more than it earns.":`At this pace, about <span class="num">${tk(r.paceP/100)}</span> a day, what's left this month runs out around ${esc(shortDay(r.date))}.`} ${keep}</p>
+    <div class="runway" aria-hidden="true"><span class="rw-track"><i class="rw-left" style="left:${pos(d)}%;width:${Math.max(0,pos(at)-pos(d))}%"></i><i class="rw-gap" style="left:${pos(at)}%;width:${100-pos(at)}%"></i><i class="rw-now" style="left:${pos(d)}%"></i></span>
+      <span class="rw-lab"><span>1 ${MONTHS[+t.slice(5,7)-1]}</span><span>${D} ${MONTHS[+t.slice(5,7)-1]}</span></span>
+      <span class="rw-keys"><span><i class="k-now"></i>Today</span>${r.now?"":`<span><i class="k-ok"></i>Money lasts</span>`}<span><i class="k-bad"></i>${r.now?"Short":"From "+esc(shortDay(r.date))}</span></span></div>
+    ${agentReady()&&featOn("agent")?`<button class="link rw-more" data-forecast>Where the month is heading ›</button>`:""}</section>`;
 }
 // this week so far against the same days last week, and the kinds of spending that went up the most
 function homeWeek(){
@@ -2549,7 +2806,48 @@ function vExpense(){
     body=`<div class="list">${Object.keys(days).sort().reverse().map(d=>days[d].map(e=>`<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||"Expense")}</div><div class="s"><span class="num">${esc(e.expr||"")}</span>${apartTag(e)}</div></div><div class="amt num">${tk(+e.amount)}</div></button>`).join("")+(days[d].length>1?`<div class="daytotal"><span>Day total · ${fmtD(d)}</span><span class="num">${tk(sum(days[d].filter(inMain)))}</span></div>`:"")).join("")}</div>`;
   }else body=`<div class="list">${list.map(e=>`<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||"Expense")}</div>${isApart(e)?`<div class="s">${apartTag(e)}</div>`:""}</div><div class="amt num">${tk(+e.amount)}</div></button>`).join("")}</div>`;
   return `${banner()}<div class="row spread">${moneySw("expense")}<div class="num" style="font-size:20px;font-weight:600">${tk(tot)}</div></div>${apartLine(list)}
+  ${vHeat()}
   <div class="seg" role="group" aria-label="Expense type"><button data-seg="micro" aria-pressed="${seg==="micro"}">Micro</button><button data-seg="macro" aria-pressed="${seg==="macro"}">Macro</button></div>${list.length?EDIT_HINT:""}${body}`;
+}
+/* spending by day: the month as a calendar, each day shaded by what was spent (micro and macro, the main total's).
+   One hue from light to dark; the steps are the month's own days in quarters, so one big rent day doesn't wash out the rest.
+   Weeks start on Saturday, like the rest of MoTa. Tapping a day shows its entries */
+const WK=["Sat","Sun","Mon","Tue","Wed","Thu","Fri"];
+function heatDays(month){
+  const days={};for(const e of entries)if((e.type==="micro"||e.type==="macro")&&(e.date||"").slice(0,7)===month&&inMain(e)){const d=days[e.date]||(days[e.date]={p:0,n:0});d.p+=Math.round((+e.amount||0)*100);d.n++}
+  return days;
+}
+function heatLevels(vals){
+  const s=vals.filter(v=>v>0).sort((a,b)=>a-b);if(!s.length)return()=>0;
+  // four steps for days with spending: the month's own days in quarters (with few days, by amount)
+  if(s.length<6){const mx=s[s.length-1];return v=>v<=0?0:Math.min(4,Math.max(1,Math.ceil(v/mx*4)))}
+  const cut=[.25,.5,.75].map(q=>s[Math.min(s.length-1,Math.floor(q*s.length))]);
+  return v=>v<=0?0:1+cut.filter(c=>v>c).length;
+}
+function vHeat(){
+  const m=st.month,days=heatDays(m),t=today(),[y,mo]=m.split("-").map(Number),D=new Date(Date.UTC(y,mo,0)).getUTCDate();
+  const vals=Object.values(days).map(d=>d.p);if(!vals.length)return"";
+  const lv=heatLevels(vals),lead=(new Date(Date.UTC(y,mo-1,1)).getUTCDay()+1)%7;   // Saturday first
+  const top=Object.entries(days).sort((a,b)=>b[1].p-a[1].p)[0];
+  const cells=[];for(let i=0;i<lead;i++)cells.push(`<span class="hc pad" aria-hidden="true"></span>`);
+  for(let d=1;d<=D;d++){const iso=m+"-"+String(d).padStart(2,"0"),x=days[iso],p=x?x.p:0,fut=iso>t;
+    const lab=d+" "+MONTHS_L[mo-1]+": "+(p?tk(p/100)+" spent, "+x.n+(x.n===1?" entry":" entries"):fut?"still to come":"nothing spent");
+    cells.push(`<button type="button" class="hc l${lv(p)}${iso===t?" today":""}${fut?" fut":""}" data-hday="${iso}" aria-label="${esc(lab)}" title="${esc(lab)}"${fut&&!p?" disabled":""}><span>${d}</span></button>`)}
+  return `<section class="panel heat"><div class="row spread"><h2>Spending by day</h2><span class="muted hmax">Most: ${esc(shortDay(top[0]))} · <span class="num">${tk(top[1].p/100)}</span></span></div>
+    <div class="hgrid7" role="group" aria-label="${esc(MONTHS_L[mo-1])} spending by day: tap a day for its entries">${WK.map(w=>`<span class="hw" aria-hidden="true">${w[0]}${w[1]}</span>`).join("")}${cells.join("")}</div>
+    <div class="hleg" aria-hidden="true"><span>Less</span>${[0,1,2,3,4].map(i=>`<i class="hc l${i}"></i>`).join("")}<span>More</span><span class="muted">· tap a day</span></div></section>`;
+}
+function openDay(iso){
+  const list=entries.filter(e=>e.date===iso&&(e.type==="micro"||e.type==="macro"||e.type==="earning")).sort((a,b)=>(a.type==="earning")-(b.type==="earning")||(+b.amount||0)-(+a.amount||0));
+  const spent=sum(list.filter(e=>e.type!=="earning"&&inMain(e))),earned=sum(list.filter(e=>e.type==="earning"&&inMain(e)));
+  const dt=new Date(iso+"T00:00:00Z"),title=dt.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"});
+  showSheet(`${formHead(esc(title))}
+    <p class="muted" style="margin:0">Spent <b class="num">${tk(spent)}</b>${earned?` · earned <b class="num pos">+${tk(earned)}</b>`:""}${list.length?` · ${list.length} ${list.length===1?"entry":"entries"}`:""}</p>
+    ${list.length?`<div class="list">${list.map(simpleRow).join("")}</div><p class="listhint" style="margin:0">Tap one to edit or delete it</p>`:`<p class="muted">Nothing written for this day.</p>`}
+    ${st.readOnly?"":`<button type="button" class="btn ghost" data-dayadd>+ Add an expense on this day</button>`}`,
+  sh=>sh.addEventListener("click",e=>{const b=e.target.closest("[data-edit],[data-dayadd]");if(!b)return;
+    if(b.dataset.edit){const en=entries.find(x=>x.id===b.dataset.edit);closeSheet();setTimeout(()=>openEntry(en),40)}
+    else{closeSheet();setTimeout(()=>openForm("micro",null,{date:iso}),40)}}));
 }
 function loanRow(l){
   const d=daysUntil(l.returnDate);
@@ -2744,6 +3042,7 @@ function vTasks(){
 /* ---------- accounts: cash, mobile banking, bank, credit cards, savings; transfers and EMIs (maths in lib/accounts.js) ---------- */
 const AC=window.MoTaAccounts;
 const AC_ICON={
+  wrapped:'<path class="dt" d="M11 3.5l2.1 5.4 5.4 2.1-5.4 2.1L11 18.5l-2.1-5.4L3.5 11l5.4-2.1z"/><path d="M18.5 3v4M16.5 5h4M18 15.5v3M16.5 17h3"/>',
   budget:'<circle class="dt" cx="12" cy="12" r="8.5"/><path d="M12 3.5V12l6 6"/><path d="M12 12h8.5"/>',
   goal:'<circle class="dt" cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6.5-6.5M16 5.5h2.5V8"/>',
   lock:'<rect class="dt" x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2"/>',
@@ -2781,7 +3080,8 @@ const MORE=[
     ["paybill","Pay card bill","tr:card","credit card bill payment","card"],["emi","EMI","emi:",FEAT_KW.emi,"emi"]]],
   ["Split with others",[["split","Split bill","split:","splitwise split bill trip tour friends group share settle"],["mess","Mess & meals","tab:mess",FEAT_KW.mess,"mess"],
     ["project","Projects","tab:project","shoot trip event split"]]],
-  ["Plan",[["budget","Budgets","bud:","budget limit monthly cap food khoroch alert"],["goal","Savings goals","goal:","save saving goal target laptop phone eid emergency fund"]]],
+  ["Plan",[["budget","Budgets","bud:","budget limit monthly cap food khoroch alert"],["goal","Savings goals","goal:","save saving goal target laptop phone eid emergency fund"],
+    ["wrapped","Wrapped","wrap:","wrapped story recap review year month spotify share fun cha tea"]]],
   ["More in MoTa",[["history","History & PDF","hist:","statement pdf download"],["backup","Backup & export","bk:","backup export excel csv sheet drive google cloud restore download json"],
     ["agent","Ask the agent","tab:agent",FEAT_KW.agent,"agent"],["theme","Theme","theme:","olive plum purple dark light colour color"],["lock","App lock","lock:","pin fingerprint face lock password security privacy"],["bell","Nightly summary","notify:","notification notify summary reminder night daily 10 pm alert push"],
     ["sms","Paste SMS","soon:sms","sms message bkash bank paste"],["tasks","Tasks","tab:tasks","todo team"],
@@ -2821,6 +3121,7 @@ function moreGo(act){
   else if(k==="bud"){if(ofType("budget").length)goPage("home","budgets");else if(!st.readOnly)openBudget(null)}
   else if(k==="goal"){if(ofType("goal").length)goPage("home","goals");else if(!st.readOnly)openGoal(null)}
   else if(k==="lock")openLock();
+  else if(k==="wrap")openWrapPick();
   else if(k==="notify")openNotify();
   else if(k==="split"){goPage("project");if(!st.readOnly)openForm("project",null,v?{split:v}:null)}
   else if(k==="add"){setFeat(v,true);render();toast(FEATS.find(f=>f[0]===v)[1]+" added. Change it in More → Choose features");moreGo(FEAT_GO[v])}
@@ -3354,6 +3655,7 @@ function navSync(via){
 }
 function closeOverlays(){
   let any=false;
+  if(closeWrap())any=true;
   if($("#modal .overlay:not(.closing)")){closeSheet();any=true}
   if(dial){closeDial();any=true}
   if(mmenu){closeMonthMenu();any=true}
@@ -3455,6 +3757,10 @@ $("#view").addEventListener("click",e=>{
   else if(t.dataset.themeTo)themePill(t);
   else if(t.dataset.bud)openBudget(entries.find(x=>x.id===t.dataset.bud));
   else if(t.hasAttribute("data-addbud"))openBudget(null);
+  else if(t.dataset.hday)openDay(t.dataset.hday);
+  else if(t.dataset.wrap)openWrap(t.dataset.wrap);
+  else if(t.dataset.wrapx){lsSet("mota-wrap-seen-"+t.dataset.wrapx,"1");render();toast("Find it any time in More → Wrapped")}
+  else if(t.hasAttribute("data-forecast"))agLocal("Where is the month heading?",{action:"query",query_kind:"forecast"});
   else if(t.dataset.goal)openGoal(entries.find(x=>x.id===t.dataset.goal));
   else if(t.hasAttribute("data-addgoal"))openGoal(null);
   else if(t.dataset.open){zoomFrom(t);st.project=t.dataset.open;window.scrollTo(0,0);render()}
@@ -3662,7 +3968,7 @@ function openForm(type,existing,preset){
       }
       let newId;const ok=await safe(async()=>{newId=await store.put(existing?.id,data)});
       const salP=!existing&&type==="earning"&&agentReady()&&window.MoTaAgent.isSalary({type:"earning",desc:data.desc,amount:Math.round(data.amount*100),projectId:data.projectId})?Math.round(data.amount*100):0;
-      if(ok){closeSheet();toast(existing?"Saved":"Added",salP?{ok:true,label:"Plan it",ms:8000,run:()=>agSalaryPlan(salP)}:{ok:true});markNew(existing?existing.id:newId);if(type==="micro"||type==="macro")budgetNudge(data,existing?existing.id:newId);if(isLoan&&data.settled&&!(existing&&existing.settled))confetti();if(type==="project"&&!existing){go("next");if(st.tab!=="mess")st.tab="project";st.project=newId;window.scrollTo(0,0);render()}}
+      if(ok){closeSheet();toast(existing?"Saved":"Added",salP?{ok:true,label:"Plan it",ms:8000,run:()=>agSalaryPlan(salP)}:{ok:true});markNew(existing?existing.id:newId);if(["micro","macro","earning"].includes(type))spendNudge(data,existing?existing.id:newId,!existing);if(isLoan&&data.settled&&!(existing&&existing.settled))confetti();if(type==="project"&&!existing){go("next");if(st.tab!=="mess")st.tab="project";st.project=newId;window.scrollTo(0,0);render()}}
     };
   });
 }
@@ -4094,6 +4400,7 @@ async function agConfirm(){
     if(r.status==="saved"&&del)agUndoToast(p.draft);
     if(r.status==="saved"&&(p.draft.type==="repayment"&&Math.abs(p.draft.outstandingBefore-p.draft.amount)<.005||p.draft.type==="deposit"&&p.draft.reaches))setTimeout(()=>confetti($("#agMsgs .msg:last-child")),120);
     if(!del)ag.saved=op.docId;
+    if(r.status==="saved"&&!del)agOddNote(op,p.intent&&p.intent.action==="repeat_entry");
     // after an SMS: offer to match its balance or add its account
     const f=p.draft.sms&&r.status==="saved"?A.smsFollowUp(p.draft):null;
     const sal=!f&&!del&&!p.draft.sms&&r.status==="saved"?A.salaryOffer(p.draft):null;
@@ -4106,6 +4413,17 @@ async function agConfirm(){
     p.stage="preview";
     agSay("Couldn't save: "+(e.code==="unavailable"?"you seem to be offline.":e.message||"something went wrong.")+" Nothing was changed. Your draft is still here — try Confirm again.",{err:true});
   }finally{ag.busy=false;agSave();renderAgent()}
+}
+// what was just saved, looked at the way a form save is: written twice, or a day far above a usual one
+function agOddNote(op,again){   // again: "the same again" was asked for, and its preview already said if it's twice
+  const made=A.opSteps(op).filter(x=>x.do==="create"&&x.data&&["micro","macro","earning"].includes(x.data.type)&&!(x.data.accountId&&apartNow.has(x.data.accountId)))
+    .map(x=>Object.assign({},x.data,{id:x.id}));
+  if(!made.length)return;
+  const ids=new Set(made.map(x=>x.id)),base=mainEntries().filter(x=>!ids.has(x.id)),notes=[];
+  // two alike in one message ("cha 20, cha 20") were meant; only one already saved before counts as twice
+  made.forEach((e,i)=>{const o=A.oddSpend(base.concat(made.slice(0,i+1)),e,today());if(o&&!(o.kind==="twice"&&(again||ids.has(o.otherId)))&&!notes.some(n=>n.text===o.text))notes.push(o)});
+  if(!notes.length)return;
+  agSay("Heads-up: "+notes.slice(0,2).map(n=>n.text).join("\n")+(notes.some(n=>n.kind==="twice")?"\nIf it was a mistake, say “last ta undo koro”.":""));
 }
 // a delete from the chat can be undone like one from a list: the entries come back as they were
 function agUndoToast(d){
@@ -4126,6 +4444,14 @@ function agSalaryPlan(amountP){
   if(st.tab!=="agent"){go("next");st.tab="agent";window.scrollTo(0,0);render()}
   ag.msgs.push({role:"user",text:"Plan my "+A.fmtTk(amountP)});ag.talk=true;
   agPlan({intent:A.blankIntent({action:"plan_salary"}),texts:[],extras:{confirmedDates:[],salaryP:amountP},from:ag.msgs.length-1,opId:null});
+  agSave();renderAgent();
+}
+// a question the app asks for you, worked out on the phone with no model call ("Where the month is heading" on Home)
+function agLocal(text,intent){
+  if(!agentReady())return;
+  if(st.tab!=="agent"){go("next");st.tab="agent";window.scrollTo(0,0);render()}
+  ag.msgs.push({role:"user",text});ag.talk=true;
+  agPlan({intent:A.blankIntent(intent),texts:[text],extras:{confirmedDates:[]},from:ag.msgs.length-1,opId:null},ag.pending);
   agSave();renderAgent();
 }
 function agCancel(){if(!ag.pending||ag.busy)return;ag.pending=null;agSay("Cancelled. Nothing was saved.");agSmsNext();renderAgent()}

@@ -2344,6 +2344,42 @@ function weekInsight(entries,today){
     else if(y<20000&&x>=100000)up.push({cat:c,nowP:x,beforeP:y,pct:null})}
   return{from,days:Math.round((Date.parse(today)-Date.parse(from))/864e5)+1,nowP:sumPoisha(now),beforeP:sumPoisha(before),up:up.sort((p,q)=>(q.nowP-q.beforeP)-(p.nowP-p.beforeP)).slice(0,2)};
 }
+/* ---------- odd spending, said right after a save: the same entry twice, or a day far above a usual one ----------
+   entries: the ledger with the saved entry in it (the app leaves out accounts kept apart); e: the entry just saved */
+const median=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?(n%2?s[(n-1)/2]:Math.round((s[n/2-1]+s[n/2])/2)):0};
+const sameWords=(a,b)=>{a=low(a);b=low(b);return a===b||a.length>=3&&b.length>=3&&(a.includes(b)||b.includes(a))};
+function oddSpend(entries,e,today){
+  if(!e||!["micro","macro","earning"].includes(e.type)||!e.date)return null;
+  const p=entryPoisha(e),others=entries.filter(x=>x&&x.id!==e.id),when=e.date===today?"today":"on "+shortDay(e.date);
+  // the same kind, day and amount, and the same words (or none): written twice?
+  const twin=others.find(x=>x.type===e.type&&x.date===e.date&&entryPoisha(x)===p&&sameWords(x.desc||"",e.desc||""));
+  if(twin)return{kind:"twice",otherId:twin.id,text:"Entered twice? "+(e.desc?"“"+e.desc+"” ":"")+fmtTk(p)+" was already added "+when+"."};
+  if(e.type==="earning")return null;
+  const cat=spendCat(e);if(cat==="Other"||FIXED_CATS.includes(cat))return null;
+  // a usual day of this kind: the middle day of the last 90 days that had any of it
+  const from=addDays(e.date,-90),days={};
+  for(const x of others)if((x.type==="micro"||x.type==="macro")&&x.date>=from&&x.date<e.date&&spendCat(x)===cat)days[x.date]=(days[x.date]||0)+entryPoisha(x);
+  const list=Object.values(days);if(list.length<8)return null;
+  const usual=median(list),dayP=others.filter(x=>(x.type==="micro"||x.type==="macro")&&x.date===e.date&&spendCat(x)===cat).reduce((t,x)=>t+entryPoisha(x),0)+p;
+  // said once: when this entry takes the day past 3 times a usual one (and ৳300 or more above it)
+  const odd=t=>usual>0&&t>=usual*3&&t-usual>=30000;
+  if(!odd(dayP)||odd(dayP-p))return null;
+  return{kind:"big",cat,dayP,usualP:usual,times:Math.round(dayP/usual),text:cat+" "+when+": "+fmtTk(dayP)+", about "+Math.round(dayP/usual)+" times a usual "+cat+" day ("+fmtTk(usual)+")."};
+}
+/* ---------- the day money runs out at this pace: what's left this month, less the daily pace and the repeats to come ---------- */
+function runOut(ctx){
+  const a=monthAhead(ctx),{today}=ctx;
+  if(a.empty||!a.rest||a.earnEnd<=0||a.leftEnd>=0)return null;
+  const signed=x=>x.r.entryType==="earning"?x.p:-x.p;
+  let left=a.t.leftP+a.reps.filter(x=>x.date<=today).reduce((t,x)=>t+signed(x),0),date=null;
+  if(left<0)date=today;
+  else for(let i=1;i<=a.rest&&!date;i++){const day=addDays(today,i);left-=a.pace;for(const x of a.reps)if(x.date===day)left+=signed(x);if(left<0)date=day}
+  if(!date)return null;
+  const room=a.earnEnd-a.t.spentP-a.repOut+a.t.loanP,dayP=room>0?Math.floor(room/a.rest/100)*100:0;
+  return{date,now:date===today,leftP:a.t.leftP,leftEndP:a.leftEnd,paceP:a.pace,rest:a.rest,dayP,
+    text:(date===today?"This month you've already spent more than you earned.":"At this pace, money runs out around "+shortDay(date)+".")
+      +(dayP?" Keep daily spending under "+fmtTk(dayP)+" to make it to the end of the month.":" Even with no more daily spending, this month spends more than it earns.")};
+}
 /* ---------- accounts kept apart from the main total ("bKash alada rakho") ----------
    A setting on the user's device; the app sends the ids in ctx.apart. Their earnings and expenses don't count in
    Earned, Spent or Left, budgets or the month's answers. Their balances, their pages and History still show everything. */
@@ -3120,7 +3156,7 @@ function runQuery(q,ctx){
     :"Earnings minus micro and macro expenses. Loans and project costs aren't included.")};
 }
 
-return{MAX_POISHA,toPoisha,entryPoisha,sumPoisha,parseExprPoisha,fmtTk,normDigits,normNumbers,dateIn,localAnswer,intoList,amountMentioned,validISO,addDays,localToday,resolveDate,
+return{oddSpend,runOut,opSteps,MAX_POISHA,toPoisha,entryPoisha,sumPoisha,parseExprPoisha,fmtTk,normDigits,normNumbers,dateIn,localAnswer,intoList,amountMentioned,validISO,addDays,localToday,resolveDate,
   ACTIONS,FIELDS,INTENT_JSON_SCHEMA,validateIntent,mergeIntent,matchByName,outstandingPoisha,repaidPoisha,projectCats,
   plan,pairsIn,phonKey,soundsLike,validateDraft,describeDraft,doneText,newOperationId,draftToOp,commitOp,OpError,periodRange,runQuery,TYPE_LABEL,KIND_NAME,guessKind,resolveAccount,
   blankIntent,smsOpId,fromSms,smsFollowUp,ITEM_FIELDS,ITEM_ACTIONS,hashId,spendCat,budgetName,budgetHits,budgetStatus,budgetWhat,goalStatus,
