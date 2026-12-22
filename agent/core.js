@@ -3031,7 +3031,11 @@ function runQuery(q,ctx){
       return"• "+l.party+": "+fmtTk(outstandingPoisha(l))+(repaidPoisha(l)?" left of "+fmtTk(entryPoisha(l)):"")+(l.returnDate?" · due "+l.returnDate+(d<0?" ("+(-d)+" days overdue)":""):"")};
     const ins=open("loanIn"),outs=open("loanOut");
     const tin=ins.reduce((s,l)=>s+outstandingPoisha(l),0),tout=outs.reduce((s,l)=>s+outstandingPoisha(l),0);
-    const text=["Owed to you: "+fmtTk(tout),...outs.map(line),"You owe: "+fmtTk(tin),...ins.map(line)].join("\n");
+    const L=["Owed to you: "+fmtTk(tout),...outs.map(line),"You owe: "+fmtTk(tin),...ins.map(line)];
+    // both ways: one number for all of it
+    if(tin&&tout)L.push(tin===tout?"In all: even. You owe as much as you're owed.":"In all: "+(tin>tout?"you owe "+fmtTk(tin-tout)+" more than you're owed.":"you're owed "+fmtTk(tout-tin)+" more than you owe."));
+    else if(!tin&&!tout)L.push("No open loans.");
+    const text=L.join("\n");
     return{text,basis:"Open loans only, as of "+today+". Amounts are principal minus repayments; interest isn't tracked."};
   }
   if(q.query_kind==="project_profit"){

@@ -56,7 +56,9 @@ Actions:
 - edit_entry and delete_entry also work for a savings goal: target_type "goal" ("Laptop goal 90000 koro", "Eid goal delete koro").
 - cancel: stop the current draft (cancel, thak, bad dao, na thak, বাদ দাও).
 - help: greetings or asking what you can do.
-- unsupported: anything else. unsupported_kind: task, bulk, other.`;
+- unsupported: anything else. unsupported_kind: task, bulk, other.
+
+Earlier turns: the last user message is the one to answer. The user's earlier messages in this chat may come before it, each with the JSON you returned for it. If the last message only makes sense as a follow-up ("Total?", "mot koto?", "ar last month e?", "Rahim er ta?", "সব মিলিয়ে?", "আর বিকাশে?"), return the earlier action and its fields again, changing only what the new message says. If it makes sense on its own (a new entry, a new question), ignore the earlier turns.`;
 }
 
 // compact examples: fields left out are null
@@ -118,6 +120,9 @@ const EXAMPLES=[
   ["ei mash er sob Uber Cox trip e dao, Nayeem dise",{action:"bulk_edit",target_type:"expense",target_text:"Uber",period:"this_month",project:"Cox trip",category:"Transportation",paid_by:"Nayeem"}],
   ["gotokal er sob khoroch delete koro",{action:"bulk_delete",target_type:"expense",target_date:"yesterday"}],
   ["ei mashe koto khoroch holo?",{action:"query",query_kind:"summary",period:"this_month"}],
+  ["ar last month e?",{action:"query",query_kind:"summary",period:"last_month"}],
+  ["amar total koto taka loan baki?",{action:"query",query_kind:"loans"}],
+  ["Total?",{action:"query",query_kind:"loans"}],
   ["bKash e koto taka ache?",{action:"query",query_kind:"balances",account:"bKash"}],
   ["mess er hisab dao",{action:"query",query_kind:"project_status",project:"mess"}],
   ["ei mashe kothay beshi khoroch holo?",{action:"query",query_kind:"top_spending",period:"this_month"}],

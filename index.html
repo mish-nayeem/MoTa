@@ -3878,10 +3878,31 @@ const AG_STATUS={unknown:["","Checking the agent…"],ready:["ok","Ready"],not_p
   timeout:["warn","Gemini didn't answer in time"],offline:["bad","Offline"]};
 
 function agContext(){
-  // only the messages of the draft being worked on go to the model, never older conversations
+  // the messages of the draft being worked on go to the model
   let lastUser=ag.msgs.length-1;while(lastUser>0&&ag.msgs[lastUser].role!=="user")lastUser--;
   const from=ag.pending?ag.pending.from:lastUser;
-  return ag.msgs.slice(Math.max(from,ag.msgs.length-6)).filter(m=>m.role==="user"||!m.err).map(m=>({role:m.role==="user"?"user":"assistant",content:m.sms?"(an SMS the app read itself)":A.normNumbers(m.text).slice(0,1000)}));
+  const cur=ag.msgs.slice(Math.max(from,ag.msgs.length-6)).filter(m=>m.role==="user"||!m.err).map(m=>({role:m.role==="user"?"user":"assistant",content:m.sms?"(an SMS the app read itself)":A.normNumbers(m.text).slice(0,1000)}));
+  return ag.pending?cur:agEarlier(from).concat(cur);
+}
+/* so "Total?" or "ar last month e?" follows the question before it: the user's last 2 questions (from the past 30 minutes),
+   each with the JSON the model returned for it. Never the replies: those are worked out from the ledger, which the model doesn't see */
+function agEarlier(before){
+  const out=[],now=Date.now();
+  for(let i=before-1;i>=0&&out.length<4;i--){
+    const m=ag.msgs[i];if(m.role!=="user"||m.sms)continue;
+    // only questions: a follow-up never turns into a second save of something already saved
+    if(!m.intent||!m.at||now-m.at>30*60e3||!["query","open_page","download"].includes(m.intent.action))break;
+    const t=A.normNumbers(m.text).slice(0,1000),j=JSON.stringify(m.intent);
+    if(!t.trim()||j.length>1000)break;
+    out.unshift({role:"user",content:t},{role:"assistant",content:j});
+  }
+  return out;
+}
+// what the model made of a message, without the empty fields, kept with the message for the next one
+function agKeepIntent(text,intent){
+  for(let i=ag.msgs.length-1;i>=0;i--){const m=ag.msgs[i];if(m.role!=="user")continue;
+    if(m.text===text){const o={};for(const[k,v]of Object.entries(intent||{}))if(v!==null&&v!==undefined&&!(Array.isArray(v)&&!v.length))o[k]=v;m.intent=o;m.at=Date.now()}
+    return}
 }
 async function agSend(text,isRetry,spoken){
   if(ag.busy)return;
@@ -3900,6 +3921,7 @@ async function agSend(text,isRetry,spoken){
     const body={today:today(),messages:agContext(),pending:prev?prev.intent:null},c=agConn();
     const intent=c.engine==="ollama"?(await agFetch("/parse",{body})).intent:await MoTaGemini.parseIntent(await agGemini(),body,c.model);
     ag.status="ready";
+    agKeepIntent(text,intent);
     agApply(intent,text,prev);
   }catch(e){
     if(e.code==="not_paired"){const c=agConn();c.token=null;try{localStorage.setItem(agKey("conn"),JSON.stringify(c))}catch(_){}ag.status="not_paired"}
