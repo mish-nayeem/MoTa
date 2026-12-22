@@ -623,6 +623,12 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
 .msg.err{border-color:rgba(242,165,148,.5);color:var(--bad)}
 .msg .basis{display:block;margin-top:6px;font-size:12px;color:var(--muted)}
 .msg .msgacts{display:flex;gap:8px;margin-top:8px}
+.msgspk{display:inline-grid;place-items:center;width:28px;height:28px;margin:-4px -6px -6px 6px;vertical-align:middle;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;transition:color .2s,background .2s}
+.msgspk svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.msgspk:hover,.msgspk.on{color:var(--blue);background:color-mix(in srgb,var(--blue) 14%,transparent)}
+.msgspk.on svg path:last-child{animation:spk-wave 1s ease-in-out infinite}
+@keyframes spk-wave{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.msgspk.on svg path:last-child{animation:none}}
 .msg.typing{color:var(--muted)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);color:var(--ink);background:#2F342F;border-radius:999px;padding:7px 13px;font-weight:500;cursor:pointer;font-size:13px}
@@ -2124,7 +2130,8 @@ const pushOn=()=>!!(push&&push.on&&store.user&&push.uid===store.user.uid);
 const PUSH_EMU=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&new URLSearchParams(location.search).has("emulators");
 const pushSupported=()=>"serviceWorker" in navigator&&"Notification" in window&&"PushManager" in window&&isSecureContext;
 const iosNeedsInstall=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)&&!(navigator.standalone||matchMedia("(display-mode: standalone)").matches);
-const NT_HOURS=[[20,"8 PM"],[21,"9 PM"],[22,"10 PM"],[23,"11 PM"]];
+const NT_HOURS=[[18,"6 PM"],[19,"7 PM"],[20,"8 PM"],[21,"9 PM"],[22,"10 PM"],[23,"11 PM"]];
+const newPushId=()=>(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)).replace(/-/g,"").slice(0,32);
 const hourName=h=>(NT_HOURS.find(x=>x[0]===h)||[0,(h%12||12)+(h<12?" AM":" PM")])[1];
 function paintNotifyRow(){const n=$("#notifyName");if(n)n.textContent=pushOn()?hourName(push.hour):"Off"}
 iconSwap($("#notifyIc"),"bell",'<path class="dt" d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/><path d="M12 3v2"/>');
@@ -2144,7 +2151,7 @@ async function permState(){try{const q=await navigator.permissions.query({name:"
 async function askPermission(){const p=await permState()==="granted"?"granted":await Notification.requestPermission();
   if(p!=="granted"){const e=new Error(p);e.code=p==="denied"?"blocked":"dismissed";throw e}}
 async function pushEnable(){
-  if(!push||push.uid!==store.user.uid)push={id:(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)).replace(/-/g,"").slice(0,32),uid:store.user.uid,hour:22,amounts:true};
+  if(!push||push.uid!==store.user.uid)push={id:newPushId(),uid:store.user.uid,hour:22,amounts:true};
   await askPermission();
   const token=await pushToken(await swReg()),data=Object.assign(devData(token),{createdAt:push.createdAt||Date.now()});
   await devRef().set(data,{merge:true});
@@ -2209,13 +2216,29 @@ function openNotify(){
       catch(e){err.textContent=pushErr(e)}
       on.disabled=false;paint()};
     const keep=async(k,v)=>{if(!push||push.uid!==store.user.uid)push={id:"",uid:store.user.uid,hour:22,amounts:true};
-      push[k]=v;if(!push.id){push.id=(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)).replace(/-/g,"").slice(0,32);push.on=false}
+      push[k]=v;if(!push.id){push.id=newPushId();push.on=false}
       pushSave(push);if(pushOn())try{await pushSync()}catch(e){err.textContent=pushErr(e)}paint()};
     sh.querySelector("#nt-hour").onchange=e=>keep("hour",+e.target.value);
     sh.querySelector("#nt-amt").onchange=e=>keep("amounts",e.target.checked);
   });
 }
 $("#notifyBtn").onclick=()=>openNotify();
+async function agNotify(n){
+  if(!pushSupported())return"This browser can't show notifications from MoTa, so the nightly summary can't come here. Try Chrome, Edge or Samsung Internet.";
+  if(iosNeedsInstall())return"On an iPhone, add MoTa to your Home Screen first (Share, then Add to Home Screen), open it from there, and ask me again.";
+  if(!push||push.uid!==store.user.uid)push={id:newPushId(),uid:store.user.uid,hour:22,amounts:true,on:false};
+  if(n.on===false){
+    if(n.amounts!=null)pushSave(Object.assign(push,{amounts:n.amounts}));
+    if(!pushOn())return"The nightly summary is already off on this phone.";
+    try{await pushDisable()}catch(e){return pushErr(e)}
+    return"Done ✓ The nightly summary is off on this phone. Say \u201crat 10 tay summary dio\u201d to turn it back on.";
+  }
+  if(n.hour!=null)push.hour=n.hour;if(n.amounts!=null)push.amounts=n.amounts;pushSave(push);
+  const what=(n.hour!=null?" It comes at about "+hourName(push.hour)+".":"")+(n.amounts!=null?(push.amounts?" It shows amounts.":" It won't show amounts on the lock screen."):"");
+  if(pushOn()){try{await pushSync()}catch(e){return pushErr(e)}return"Done ✓ Nightly summary updated."+what}
+  setTimeout(()=>{if(st.tab==="agent")openNotify()},motionOff()?0:500);
+  return n.on?"Turn on Every night below, then tap Allow when your browser asks."+what:"Saved for this phone, but the nightly summary is off. Turn on Every night below to get it."+what;
+}
 if(lockCfg)showLock();else document.documentElement.classList.remove("locked");
 
 /* ---------- views ---------- */
@@ -3383,7 +3406,7 @@ function render(){
   navSync(slide);apartLive();
   $("#hdAg").hidden=!(st.tab==="agent"&&agentReady());
   if(st.tab==="agent"){$("#fab").hidden=true;renderAgent();if(first)revealView(v);if(slide||first)kinetic(v.querySelector("h1"));return slideIn(v,slide)}
-  voiceStop(true);
+  voiceStop(true);hush();
   v.innerHTML={home:vHome,earning:vEarning,expense:vExpense,loan:vLoan,project:vProjects,mess:vMess,tasks:vTasks,history:vHistory,accounts:vAccounts}[st.tab]();
   dressNums(v);syncSegs(v);slideIn(v,slide);if(first)revealView(v);if(flip)flipIn(v,flip);
   popNumbers(v,st.tab+"|"+(st.project||"")+"|"+(st.account||""));ringMove(v,slide||first);swapTexts(v);bindTilt(v);
@@ -3638,7 +3661,8 @@ function openForm(type,existing,preset){
             if(reps.length||existing.repayments)data.repayments=reps}}
       }
       let newId;const ok=await safe(async()=>{newId=await store.put(existing?.id,data)});
-      if(ok){closeSheet();toast(existing?"Saved":"Added",{ok:true});markNew(existing?existing.id:newId);if(type==="micro"||type==="macro")budgetNudge(data,existing?existing.id:newId);if(isLoan&&data.settled&&!(existing&&existing.settled))confetti();if(type==="project"&&!existing){go("next");if(st.tab!=="mess")st.tab="project";st.project=newId;window.scrollTo(0,0);render()}}
+      const salP=!existing&&type==="earning"&&agentReady()&&window.MoTaAgent.isSalary({type:"earning",desc:data.desc,amount:Math.round(data.amount*100),projectId:data.projectId})?Math.round(data.amount*100):0;
+      if(ok){closeSheet();toast(existing?"Saved":"Added",salP?{ok:true,label:"Plan it",ms:8000,run:()=>agSalaryPlan(salP)}:{ok:true});markNew(existing?existing.id:newId);if(type==="micro"||type==="macro")budgetNudge(data,existing?existing.id:newId);if(isLoan&&data.settled&&!(existing&&existing.settled))confetti();if(type==="project"&&!existing){go("next");if(st.tab!=="mess")st.tab="project";st.project=newId;window.scrollTo(0,0);render()}}
     };
   });
 }
@@ -3859,8 +3883,9 @@ function agContext(){
   const from=ag.pending?ag.pending.from:lastUser;
   return ag.msgs.slice(Math.max(from,ag.msgs.length-6)).filter(m=>m.role==="user"||!m.err).map(m=>({role:m.role==="user"?"user":"assistant",content:m.sms?"(an SMS the app read itself)":A.normNumbers(m.text).slice(0,1000)}));
 }
-async function agSend(text,isRetry){
+async function agSend(text,isRetry,spoken){
   if(ag.busy)return;
+  if(!isRetry)ag.byVoice=!!spoken;ag.talk=true;
   if(!agentReady())return toast("Sign in with Google to use the agent.");
   // a pasted bank or wallet SMS is read right here, without the AI
   const sms=!isRetry&&window.MoTaSms?MoTaSms.split(text):[];
@@ -3889,7 +3914,7 @@ function agApply(intent,text,prev){
     if(prev){ag.pending=null;agSay("Cancelled. Nothing was saved."+(left?" The other "+left+" SMS "+(left===1?"is":"are")+" skipped too.":""))}else agSay("There's nothing to cancel.");return;
   }
   // a question, opening a page or keeping an account apart leaves the draft being worked on as it was
-  const isQuery=["query","help","open_page","download"].includes(intent.action);
+  const isQuery=["query","help","open_page","download","set_summary"].includes(intent.action);
   // "1500 ammu" while a list waits: it fills that person's line, and the other lines stay
   const into=prev&&A.intoList(prev.intent,intent,prev.extras&&prev.extras.askItem);
   if(into){const X=prev.extras;delete X.askItem;agMoveLine(X,prev.intent.items[into.at],into.intent.items[into.at]);
@@ -3933,6 +3958,8 @@ function agPlan(p,keep){
   const r=A.plan(p.intent,Object.assign({entries,today:today(),texts:p.texts,apart:apartIds,loansInTotal:loansIn},p.extras));
   if(r.kind==="cancel"){ag.pending=null;agSay("Cancelled. Nothing was saved.");return}
   if(r.kind==="answer"){ag.pending=keep||null;
+    // "rat 9 tay summary dio": a setting on this phone
+    if(r.apply&&r.apply.notify){agNotify(r.apply.notify).then(t=>{agSay(t);agSave();renderAgent()});return}
     const off=r.nav&&agNavOff(r.nav);if(off){agSay(off);return}
     if(r.apply&&r.apply.apart)setApart(r.apply.apart.id,r.apply.apart.on);   // a setting on this device, not an entry
     agSay(r.text,Object.assign({basis:r.basis},r.copy?{copy:r.copy}:{}));
@@ -3977,6 +4004,7 @@ function agOpen(n){
 }
 function agChoose(value,label){
   const p=ag.pending;if(!p||p.stage!=="ask"||ag.busy)return;
+  hush();ag.talk=true;
   ag.msgs.push({role:"user",text:label});
   agAnswer(p,value);
 }
@@ -3992,6 +4020,11 @@ function agAnswer(p,value,typed){
   // a chip answers the question with a value the app made, and a typed answer is read on this device, so nothing here comes from the model
   const X=p.extras,num=+value;
   if(f==="sms_balance"||f==="sms_account"){agSmsFollow(p,value);agSave();return renderAgent()}
+  if(f==="salary_plan"){
+    if(value==="skip"){ag.pending=null;agSay("Okay. Ask me any time, like \u201csalary 45000 pelam, kivabe vag korbo?\u201d")}
+    else agPlan({intent:p.intent,texts:p.texts,extras:p.extras,from:ag.msgs.length-1,opId:null});
+    agSave();return renderAgent();
+  }
   if(typed)p.texts=p.texts.concat([typed]);
   // a question about one line of several: the answer belongs to that line only (a date goes to every line without its own)
   const i=X.askItem;delete X.askItem;
@@ -4006,6 +4039,7 @@ function agAnswer(p,value,typed){
   else if(f==="amount"&&typed)set({amount:num,amount_expr:null,repay_full:null});
   else if(f==="project")T.projectId=value;
   else if(f==="loan")T.loanId=value;
+  else if(f==="goal")T.goalId=value;
   else if(f==="account")T.accountId=value;
   else if(f==="to_account")T.toAccountId=value;
   else if(f==="target")T.targetKey=value;
@@ -4017,11 +4051,12 @@ function agAnswer(p,value,typed){
   else if(f==="amount"&&value==="full")set({repay_full:true});
   else if(f==="in_main")set({in_main:value==="true"});
   else if(f==="amount"&&value==="due")T.payDue=true;
-  else if(["expense_kind","category","person","to_person","account_kind","target_type","recurring_type","paid_by","format"].includes(f))set({[f]:value});
+  else if(["expense_kind","category","person","to_person","account_kind","target_type","recurring_type","paid_by","format","description"].includes(f))set({[f]:value});
   agPlan(p);agSave();renderAgent();
 }
 async function agConfirm(){
   const p=ag.pending;if(!p||p.stage!=="preview"||ag.busy)return;
+  hush();ag.talk=true;
   const errs=A.validateDraft(p.draft,{entries});
   if(errs.length){agSay(errs.join(" "),{err:true});return renderAgent()}
   // all of a kind, or everything: the first tap asks to tap again
@@ -4035,11 +4070,15 @@ async function agConfirm(){
     const del=agIsDelete(p.draft);
     agSay(r.status==="duplicate"?(del?"That was already deleted.":"This was already saved earlier, so I didn't save it again."):A.doneText(p.draft));
     if(r.status==="saved"&&del)agUndoToast(p.draft);
-    if(r.status==="saved"&&p.draft.type==="repayment"&&Math.abs(p.draft.outstandingBefore-p.draft.amount)<.005)setTimeout(()=>confetti($("#agMsgs .msg:last-child")),120);
+    if(r.status==="saved"&&(p.draft.type==="repayment"&&Math.abs(p.draft.outstandingBefore-p.draft.amount)<.005||p.draft.type==="deposit"&&p.draft.reaches))setTimeout(()=>confetti($("#agMsgs .msg:last-child")),120);
     if(!del)ag.saved=op.docId;
     // after an SMS: offer to match its balance or add its account
     const f=p.draft.sms&&r.status==="saved"?A.smsFollowUp(p.draft):null;
+    const sal=!f&&!del&&!p.draft.sms&&r.status==="saved"?A.salaryOffer(p.draft):null;
     if(f){ag.pending={intent:A.blankIntent({action:"help"}),texts:p.texts,extras:{confirmedDates:[],follow:f},from:ag.msgs.length,opId:null,stage:"ask",field:f.field,choices:f.choices,draft:null};agSay(f.question)}
+    else if(sal){ag.pending={intent:A.blankIntent({action:"plan_salary"}),texts:[],extras:{confirmedDates:[],salaryP:sal},from:ag.msgs.length,opId:null,stage:"ask",field:"salary_plan",
+      choices:[{label:"Plan it",value:"yes"},{label:"Not now",value:"skip"}],draft:null};
+      agSay("Want a plan for this "+A.fmtTk(sal)+"? What's due before the next one, your goals' share, and what's left a day.")}
     else agSmsNext();
   }catch(e){
     p.stage="preview";
@@ -4058,6 +4097,14 @@ function agUndoToast(d){
     }
     if(await safe(async()=>{for(const x of[Object.assign({},d.entry,{id:d.targetId}),...(d.also||[])])await store.put(x.id,strip(x))}))toast("Restored");
   }});
+}
+// "Plan it" after adding a salary with the form: the plan, in the agent
+function agSalaryPlan(amountP){
+  if(!agentReady())return;
+  if(st.tab!=="agent"){go("next");st.tab="agent";window.scrollTo(0,0);render()}
+  ag.msgs.push({role:"user",text:"Plan my "+A.fmtTk(amountP)});ag.talk=true;
+  agPlan({intent:A.blankIntent({action:"plan_salary"}),texts:[],extras:{confirmedDates:[],salaryP:amountP},from:ag.msgs.length-1,opId:null});
+  agSave();renderAgent();
 }
 function agCancel(){if(!ag.pending||ag.busy)return;ag.pending=null;agSay("Cancelled. Nothing was saved.");agSmsNext();renderAgent()}
 function agEdit(){
@@ -4142,11 +4189,14 @@ function agConnect(){
       ${fieldHtml(["url","Agent service address","text"],c.url)}
       ${fieldHtml(["code","Pairing code","text","e.g. K7Q2MX9A"],"")}
     </div>
+    ${canSpeak()?`<div class="field"><label for="f-speak">Read replies aloud</label><select id="f-speak">${[["voice","When I use the mic"],["always","Always"],["off","Never"]].map(([v,l])=>`<option value="${v}" ${speakMode()===v?"selected":""}>${l}</option>`).join("")}</select>
+      <div class="hint">In English, the language of the replies. Tap the speaker on a reply to hear it again.</div></div>`:""}
     <div class="muted" style="font-size:13px">Status: ${esc(AG_STATUS[ag.status]?AG_STATUS[ag.status][1]:ag.status)}${ag.model?" · "+esc(ag.model):""}</div>
     <div class="err" id="ferr"></div>
     <div class="row spread"><button type="button" class="btn danger" id="clrBtn">Clear chat history</button><button class="btn" type="submit">Save</button></div></form>`,sh=>{
     const eng=sh.querySelector("#f-engine"),show=()=>{sh.querySelector("#gemBox").hidden=eng.value!=="gemini";sh.querySelector("#olBox").hidden=eng.value!=="ollama"};
     eng.onchange=show;show();
+    const spk=sh.querySelector("#f-speak");if(spk)spk.onchange=()=>{try{localStorage.setItem(SPEAK_KEY,spk.value)}catch(e){}if(spk.value==="off")hush()};
     sh.querySelector("[data-close]").onclick=closeSheet;
     sh.querySelector("#clrBtn").onclick=()=>{ag.msgs=[];ag.pending=null;ag.retry=null;agSave();closeSheet();renderAgent();toast("Chat history cleared")};
     sh.querySelector("#frm").onsubmit=async e=>{
@@ -4178,7 +4228,7 @@ const VOICE_LANG={"bn-BD":["বাং","বাংলা","বলুন, তা�
 const VOICE_QUIET=60000;   // stop listening after a minute with nothing new heard (the words stay in the box)
 // rec: the browser's listener; want: keep listening (it restarts when the browser stops after a pause);
 // kept: the box's words before this listening session; heard: this session's words
-const voice={rec:null,on:false,want:false,kept:"",heard:"",quiet:null,quick:0};
+const voice={rec:null,on:false,want:false,kept:"",heard:"",said:"",quiet:null,quick:0};
 const voiceLang=()=>{try{return localStorage.getItem("mota-voice-lang")==="en-US"?"en-US":"bn-BD"}catch(e){return "bn-BD"}};
 function paintMic(){
   const b=$("#agMic"),l=$("#agLang"),inp=$("#agInput"),L=VOICE_LANG[voiceLang()];if(!b)return;
@@ -4198,7 +4248,7 @@ function joinHeard(parts){
 }
 const voiceText=()=>[voice.kept,voice.heard].filter(Boolean).join(" ");
 function voiceShow(){
-  const el=$("#agInput");if(!el)return;el.value=voiceText();ag.input=el.value;
+  const el=$("#agInput");if(!el)return;el.value=voiceText();ag.input=el.value;voice.said=el.value;
   el.style.height="auto";el.style.height=Math.min(el.scrollHeight,120)+"px";
 }
 function voiceQuiet(){
@@ -4235,9 +4285,49 @@ function voiceListen(){
 function voiceToggle(){
   if(!getSR()||(ag.busy&&!voice.on))return;
   if(voice.on)return voiceStop();
+  hush();   // the mic shouldn't hear the reply being read
   const inp=$("#agInput");voice.kept=inp?inp.value.trim():"";voice.heard="";voice.quick=0;voice.want=true;
   if(!voiceListen()){voice.want=false;return toast("Couldn't start the microphone. Try again.")}
   voice.on=true;paintMic();voiceQuiet();
+}
+/* voice replies: the agent's answer read aloud. Its replies are written in English, so an English voice reads them
+   (an Indian English one when the phone has it). By default only after a message you spoke; Settings can make it always or never */
+const SPEAK_KEY="mota-speak";
+const canSpeak=()=>"speechSynthesis" in window&&typeof SpeechSynthesisUtterance==="function";
+const speakMode=()=>{try{const v=localStorage.getItem(SPEAK_KEY);return v==="always"||v==="off"?v:"voice"}catch(e){return "voice"}};
+const MONTH_LONG=["January","February","March","April","May","June","July","August","September","October","November","December"];
+function speechText(t){
+  let s=String(t||"").replace(/\s*\([^)]*[\u0980-\u09FF][^)]*\)/g,"");   // the Bangla in brackets repeats the question
+  s=s.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g,(m,y,mo,d)=>+d+" "+MONTH_LONG[+mo-1]+(y===today().slice(0,4)?"":" "+y));
+  s=s.replace(/[−-]\s?৳\s?([\d,]+(?:\.\d+)?)/g,"minus $1 taka").replace(/৳\s?([\d,]+(?:\.\d+)?)/g,"$1 taka").replace(/৳/g," taka ");
+  s=s.replace(/[✓✕•]/g," ").replace(/\s*→\s*/g," to ").replace(/▲\s?/g,"up ").replace(/▼\s?/g,"down ").replace(/\s+·\s+/g,", ").replace(/\bvs\b/g,"versus");
+  let out="";
+  for(const l of s.split("\n").map(x=>x.replace(/\s+/g," ").trim()).filter(Boolean)){
+    const x=/[.!?:,]$/.test(l)?l:l+".";
+    if(out&&(out+" "+x).length>600){out+=" There's more on the screen.";break}
+    out+=(out?" ":"")+x;
+  }
+  return out;
+}
+const pickVoice=()=>{const vs=speechSynthesis.getVoices()||[],en=vs.filter(v=>/^en[-_]/i.test(v.lang));
+  return en.find(v=>/^en[-_]IN/i.test(v.lang))||en.find(v=>/^en[-_]GB/i.test(v.lang))||en.find(v=>v.default)||en[0]||null};
+function speak(text,i){
+  if(!canSpeak())return;
+  const say=speechText(text);speechSynthesis.cancel();if(!say)return;
+  const u=new SpeechSynthesisUtterance(say),v=pickVoice();
+  if(v){u.voice=v;u.lang=v.lang}else u.lang="en-IN";
+  ag.speaking=i;ag.utt=u;u.onend=u.onerror=()=>{if(ag.utt===u){ag.speaking=null;ag.utt=null;paintSpk()}};
+  speechSynthesis.speak(u);paintSpk();
+}
+function hush(){if(canSpeak()&&ag.speaking!=null){ag.utt=null;speechSynthesis.cancel();ag.speaking=null;paintSpk()}}
+function paintSpk(){document.querySelectorAll("#agMsgs [data-speak]").forEach(b=>{const on=+b.dataset.speak===ag.speaking;b.classList.toggle("on",on);
+  b.setAttribute("aria-pressed",String(on));b.setAttribute("aria-label",on?"Stop reading":"Read aloud")})}
+// what just came in, read aloud: the replies, a preview's main lines, the choices offered
+function agSpeakNew(ix){
+  const p=ag.pending,L=ix.map(i=>ag.msgs[i].text);
+  if(p&&p.stage==="preview"&&p.draft){L.push(...A.describeDraft(p.draft).filter(([k])=>k&&!["Type","How"].includes(k)).slice(0,4).map(([k,v])=>k+": "+v));L.push(agIsDelete(p.draft)?"Tap Delete to delete it.":"Tap Confirm to save it.")}
+  if(p&&p.stage==="ask"&&p.choices&&p.choices.length)L.push("You can tap: "+p.choices.slice(0,4).map(c=>c.label).join(", ")+".");
+  speak(L.join("\n"),ix[ix.length-1]);
 }
 // "Paste SMS": reads the clipboard (the browser asks first); otherwise paste into the message box
 async function agPasteSms(){
@@ -4277,7 +4367,9 @@ function renderAgent(){
     inp.oninput=()=>{if(voice.on)voiceStop(true);ag.input=inp.value;inp.style.height="auto";inp.style.height=Math.min(inp.scrollHeight,120)+"px"};
     // Enter starts a new line; Send sends (Ctrl or ⌘ + Enter too, on a keyboard)
     inp.onkeydown=e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();$("#agForm").requestSubmit()}};
-    $("#agForm").onsubmit=e=>{e.preventDefault();if(voice.on)voiceStop(true);const t=inp.value.trim();if(!t||ag.busy)return;dissolve(inp,inp.value);inp.value="";ag.input="";inp.style.height="auto";agSend(t)};
+    $("#agForm").onsubmit=e=>{e.preventDefault();if(voice.on)voiceStop(true);const t=inp.value.trim();if(!t||ag.busy)return;
+      const spoken=!!voice.said&&t===voice.said.trim();voice.said="";hush();
+      dissolve(inp,inp.value);inp.value="";ag.input="";inp.style.height="auto";agSend(t,false,spoken)};
     if($("#agMic")){$("#agMic").onclick=voiceToggle;$("#agLang").onclick=()=>{voiceStop(true);
       try{localStorage.setItem("mota-voice-lang",voiceLang()==="bn-BD"?"en-US":"bn-BD")}catch(e){}paintMic();toast("Voice: "+VOICE_LANG[voiceLang()][1])};paintMic()}
     $("#agMsgs").addEventListener("click",e=>{
@@ -4286,6 +4378,7 @@ function renderAgent(){
       else if(b.id==="agOk")agConfirm();else if(b.id==="agBackup"){const name=backupName();downloadFile(name,backupJson(),"application/json");toast("Downloaded "+name,{ok:true})}else if(b.id==="agEditBtn")agEdit();else if(b.id==="agNo")agCancel();
       else if(b.id==="agRetry")agSend(ag.retry,true);else if(b.dataset.example)agSend(b.dataset.example);
       else if(b.dataset.copy!=null)agCopy(ag.msgs[+b.dataset.copy]);
+      else if(b.dataset.speak!=null){const i=+b.dataset.speak;if(ag.speaking===i)hush();else if(ag.msgs[i])speak(ag.msgs[i].text,i)}
       else if(b.dataset.share!=null){const m=ag.msgs[+b.dataset.share];if(m&&m.copy)navigator.share({text:m.copy}).catch(e=>{if(!(e&&e.name==="AbortError"))agCopy(m)})}
       else if(b.hasAttribute("data-paste"))agPasteSms();
       else if(b.hasAttribute("data-abilities"))agAbilities();
@@ -4299,7 +4392,8 @@ function renderAgent(){
   // "Saved ✓": the tick is drawn (the ✓ stays in the text for screen readers)
   const isOk=m=>m.role!=="user"&&!m.err&&/^(Saved|Deleted|Added|Done)\b[^✓]{0,3}✓/.test(m.text);
   const okText=m=>isOk(m)?esc(m.text).replace("✓",OKC.replace("</svg></span>",'</svg><span class="vh">✓</span></span>')):esc(m.text);
-  let html=ag.msgs.map((m,i)=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}${isOk(m)?" ok":""}">${okText(m)}${m.copy?`<span class="msgacts"><button class="chip" data-copy="${i}">Copy</button>${navigator.share?`<button class="chip" data-share="${i}">Share</button>`:""}</span>`:""}${m.basis?`<span class="basis">${esc(m.basis)}</span>`:""}</div>`).join("");
+  const lastAg=canSpeak()?ag.msgs.reduce((k,m,i)=>m.role!=="user"?i:k,-1):-1;
+  let html=ag.msgs.map((m,i)=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}${isOk(m)?" ok":""}">${okText(m)}${i===lastAg?`<button type="button" class="msgspk" data-speak="${i}" aria-pressed="false" aria-label="Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dt" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>`:""}${m.copy?`<span class="msgacts"><button class="chip" data-copy="${i}">Copy</button>${navigator.share?`<button class="chip" data-share="${i}">Share</button>`:""}</span>`:""}${m.basis?`<span class="basis">${esc(m.basis)}</span>`:""}</div>`).join("");
   if(!ag.msgs.length)html=`<div class="card empty ag-hello"><span class="ag-orb big" aria-hidden="true">${AG_SPARK}</span><div class="h">Tell me what happened</div><div>Add, change or delete anything, one at a time or many at once: money, accounts, transfers, EMIs, projects and your mess. Set budgets and monthly bills, and ask about any of it. Write in Bangla, Banglish or English${getSR()?", or tap the mic and say it":""}, or paste an SMS from bKash, Nagad, Rocket or your bank. I'll show a preview before anything is saved.</div>
     <div>${moreLink(DOCS+"AGENT.md","How the agent works")}</div>
     <div class="examples">${["আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো","aj bhat 120, rickshaw 40, cha 20","Food e mash e 5000 budget","proti mash er 1 tarikh e basa bhara 8000","kothay beshi khoroch holo?","mash sheshe koto thakbe?","ei mash er report dao","6 mash e 50000 takar phone kinte chai, kivabe save korbo?","help"].map(x=>`<button class="chip" data-example="${esc(x)}">${esc(x)}</button>`).join("")}<button class="chip" data-paste>Paste a bKash, Nagad or bank SMS</button><button class="chip" data-abilities>See everything I can do</button></div></div>`;
@@ -4317,7 +4411,13 @@ function renderAgent(){
   // only messages that just arrived move: words fade in, an error shakes, your own message pops up
   const nodes=$("#agMsgs").querySelectorAll(".msg:not(.typing)");
   if(fresh||ag.shown==null||ag.msgs.length<ag.shown)ag.shown=ag.msgs.length;
-  else if(ag.msgs.length>ag.shown){for(let i=ag.shown;i<ag.msgs.length;i++)if(nodes[i])freshMsg(nodes[i]);ag.shown=ag.msgs.length}
+  else if(ag.msgs.length>ag.shown){
+    const said=[];for(let i=ag.shown;i<ag.msgs.length;i++){if(nodes[i])freshMsg(nodes[i]);if(ag.msgs[i].role!=="user")said.push(i)}
+    ag.shown=ag.msgs.length;
+    // read aloud after something you did: always, or when you spoke the message (the default), never when it's off
+    const m=speakMode();if(said.length&&ag.talk&&canSpeak()&&(m==="always"||m==="voice"&&ag.byVoice)){ag.talk=false;agSpeakNew(said)}
+  }
+  paintSpk();
   if(!$("#agOk"))delete swapMem.agOk;   // a new preview's button starts fresh
   else if(!("agOk" in swapMem)&&!motionOff())$("#agOk").classList.add("sweep");
   swapTexts($("#agentRoot"));
