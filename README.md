@@ -68,7 +68,7 @@ Totals pop in when they change, cards lean toward your finger, saves end with a 
 
 Two themes; switch with the round half-filled button at the top right (remembered on that device):
 - **Olive** (default): dark olive & sage with raised icon buttons, a floating bottom bar and 6-month trend lines on Home
-- **Plum**: obsidian plum (#2D1E2F) and plum (#4E2A4F) with white. Cards and pills are plum with a thin light rim and a soft shadow on a fine grain; buttons, the open tab's text and your chat bubbles are white. (It replaces the old white & sky-blue Glass theme: a phone that had Glass opens in Plum.)
+- **Plum**: obsidian plum (#2D1E2F) and plum (#4E2A4F) with white. Cards and pills are plum with a thin light rim and a soft shadow on a fine grain; buttons, the open tab's text and your chat bubbles are white. Money coming in (earnings, what you're owed, a profit) is champagne gold and money you owe is lilac, so there's no green or red; warnings are apricot and errors a soft rose. (It replaces the old white & sky-blue Glass theme: a phone that had Glass opens in Plum.)
 
 Home starts with a greeting (the day, *Good morning / afternoon / evening* and your first name), then the balance card with how much of your earning is spent. Earning, Expense and Loan are in the bottom bar and in **+ Add**, so Home has no separate row of buttons for them; History is the *Full history* card. The Agent page has the agent's orb at the top (it breathes while the agent thinks), your messages in the accent colour on the right, the agent's on the left with a small orb, a green *Saved* bubble, a marked preview and a round **↑** Send button.
 
