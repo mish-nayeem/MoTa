@@ -205,3 +205,14 @@ test("a kind of spending, a repeat that adds itself and a repayment into a walle
   const l=(await c.doc("l1").get()).data();
   assert.equal(l.settled,true);assert.equal(l.repayments[0].accountId,"bk");
 });
+test("a savings goal with its deposits passes the rules; malformed ones don't",async()=>{
+  const c=col(dbFor("alice"),"alice");
+  await assertSucceeds(c.doc("g1").set({type:"goal",name:"New laptop",amount:80000,date:"2027-06-30",deposits:[],createdAt:1}));
+  await assertSucceeds(c.doc("g1").update({deposits:[{date:"2026-12-01",amount:36000}]}));
+  await assertSucceeds(c.doc("g2").set({type:"goal",name:"Eid",amount:15000,date:"",createdAt:1}));
+  await assertFails(c.doc("g3").set({type:"goal",name:"",amount:1000}),"a goal needs a name");
+  await assertFails(c.doc("g4").set({type:"goal",name:"Trip",amount:0}),"and an amount to reach");
+  await assertFails(c.doc("g5").set({type:"goal",name:"Trip",amount:1000,date:"next year"}));
+  await assertFails(c.doc("x3").set({type:"micro",date:"2027-01-01",amount:10,desc:"",deposits:[]}),"deposits are only for goals");
+  await assertFails(c.doc("g1").update({type:"budget"}),"a goal can't turn into something else");
+});

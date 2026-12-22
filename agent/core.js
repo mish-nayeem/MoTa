@@ -1179,6 +1179,19 @@ function budgetStatus(b,entries,today){
   const daysLeft=monthDays(m)-+today.slice(8,10)+1;
   return{id:b.id,name:b.name,limitP,spentP,leftP:limitP-spentP,pct:limitP?Math.round(spentP*100/limitP):0,daysLeft};
 }
+/* a savings goal: what's put aside (its deposits), what's left, and, with a date to reach it by, how much a month that takes
+   (the months from this one to the goal's month, both counted, rounded up to whole taka; none left once the date has passed) */
+function goalStatus(g,today){
+  const targetP=entryPoisha(g),savedP=sumPoisha(((g&&g.deposits)||[]).filter(Boolean)),leftP=Math.max(0,targetP-savedP);
+  const pct=targetP?Math.min(100,Math.floor(savedP*100/targetP)):0,done=targetP>0&&savedP>=targetP;
+  let monthsLeft=null,perMonthP=null,late=false;
+  if(g&&/^\d{4}-\d{2}-\d{2}$/.test(g.date||"")&&!done){
+    const[ty,tm]=today.split("-").map(Number),[gy,gm]=g.date.split("-").map(Number);
+    if(g.date<today){late=true;monthsLeft=0}
+    else{monthsLeft=(gy-ty)*12+(gm-tm)+1;perMonthP=Math.ceil(leftP/monthsLeft/100)*100}
+  }
+  return{id:g&&g.id,name:(g&&g.name)||"",targetP,savedP,leftP,pct,done,monthsLeft,perMonthP,late};
+}
 // this month's budgets that the new expenses count against, before and after them
 function budgetRows(list,ctx){
   const m=ctx.today.slice(0,7),out=[],ap=apartOf(ctx),main=mainOnly(ctx.entries,ctx);
@@ -1460,7 +1473,7 @@ const allMentioned=texts=>(texts||[]).some(t=>ALL_EN.test(String(t))||ALL_BN.tes
 const MONEY_KINDS=["expense","earning","loan","transfer","project","project_cost"];
 // what "everything" is made of, for the preview
 const KIND_GROUPS=[["Earnings",["earning"],1],["Expenses",["micro","macro"],1],["Loans",["loanIn","loanOut"],1],["Transfers",["transfer"],1],["Projects and mess months",["project"],0],
-  ["Accounts",["account"],0],["EMIs",["emi"],0],["Budgets",["budget"],0],["Monthly repeats",["recurring"],0]];
+  ["Accounts",["account"],0],["EMIs",["emi"],0],["Budgets",["budget"],0],["Monthly repeats",["recurring"],0],["Savings goals",["goal"],0]];
 function selectMany(intent,ctx,opt){
   const{entries,today}=ctx,texts=ctx.texts||[],f=[],all=!!(opt&&opt.all);
   let list=intent.target_type==="all"?entries.map(e=>({key:e.id,e,date:e.date||""})):targetsOf(intent.target_type,entries,intent);
@@ -1694,7 +1707,7 @@ function validateDraft(d,ctx){
 }
 const TYPE_LABEL={earning:"Earning",micro:"Micro expense",macro:"Macro expense",loanIn:"Loan received",loanOut:"Loan given",repayment:"Loan repayment",projectItem:"Project cost",
   transfer:"Transfer",account:"New account",balance:"Balance update",emi:"EMI",project:"New project",meals:"Meals",payment:"Payment",nextMonth:"Next mess month",edit:"Change",delete:"Delete",
-  batch:"Several entries",bulk:"Many entries",budget:"Budget",recurring:"Every month"};
+  batch:"Several entries",bulk:"Many entries",budget:"Budget",recurring:"Every month",goal:"Savings goal"};
 const sign=p=>(p<0?"−":"")+fmtTk(Math.abs(p));
 const moveText=(name,b,a)=>name+(b?" · "+balText(b)+" → "+balText(a):"");
 function editValue(k,v,d){
@@ -2848,7 +2861,7 @@ function runQuery(q,ctx){
 return{MAX_POISHA,toPoisha,entryPoisha,sumPoisha,parseExprPoisha,fmtTk,normDigits,normNumbers,dateIn,localAnswer,intoList,amountMentioned,validISO,addDays,localToday,resolveDate,
   ACTIONS,FIELDS,INTENT_JSON_SCHEMA,validateIntent,mergeIntent,matchByName,outstandingPoisha,repaidPoisha,projectCats,
   plan,pairsIn,phonKey,soundsLike,validateDraft,describeDraft,doneText,newOperationId,draftToOp,commitOp,OpError,periodRange,runQuery,TYPE_LABEL,KIND_NAME,guessKind,resolveAccount,
-  blankIntent,smsOpId,fromSms,smsFollowUp,ITEM_FIELDS,ITEM_ACTIONS,hashId,spendCat,budgetName,budgetHits,budgetStatus,budgetWhat,
+  blankIntent,smsOpId,fromSms,smsFollowUp,ITEM_FIELDS,ITEM_ACTIONS,hashId,spendCat,budgetName,budgetHits,budgetStatus,budgetWhat,goalStatus,
   recurringDue,recurringNext,recurringDraft,upcomingList,occId,skipOp,ordinal,monthName,itemSig,knownCat,recall,consensus,weekInsight,SPEND_CATS,
   PAGES,QUERY_KINDS,mainOnly,apartOf,monthTotals,loanFlow,ABILITIES};
 });

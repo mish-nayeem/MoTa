@@ -11,7 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="MoTa">
 <script>/* pick the saved theme before the first paint: olive (default) or plum. Glass was retired: it opens as plum */
 (function(){var t;try{t=localStorage.getItem("mota-theme")}catch(e){}if(t!=="plum"&&t!=="glass")return;
-document.documentElement.setAttribute("data-theme","plum");document.querySelector('meta[name="theme-color"]').content="#2D1E2F"})();</script>
+document.documentElement.setAttribute("data-theme","plum");document.querySelector('meta[name="theme-color"]').content="#2D1E2F"})();
+(function(){try{if(localStorage.getItem("mota-lock"))document.documentElement.classList.add("locked")}catch(e){}})();</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=2">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
@@ -150,6 +151,46 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--mute
 .panel .item.bud{grid-template-columns:1fr auto}
 .panel .weekline{margin:0;padding:0 16px 12px;font-size:14px;line-height:1.45;color:var(--muted)}
 .item.bud .bar{margin-top:8px;height:6px}
+.item.bud .lim{display:block;margin-top:5px;font-size:12px;font-weight:600;color:var(--warn)}
+.item.bud .lim.neg{color:var(--bad)}
+button.item.bud,button.item.goal{width:100%;font:inherit;color:inherit;text-align:left;cursor:pointer}
+/* a loan paid back in parts: how much of it is back */
+.item .lbar{margin-top:8px;height:6px}
+.lbar.big{height:8px;margin:2px 0 6px}
+/* savings goals: a small ring with the share saved */
+.item.goal{grid-template-columns:auto 1fr auto}
+.gring{position:relative;width:48px;height:48px;display:grid;place-items:center;flex:none;font-size:11.5px;font-weight:600}
+.gring::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--blue) calc(var(--p)*1%),var(--blue-soft) 0);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4.5px))}
+.gring.done::before{background:var(--pos)}
+.item.goal .pill{margin-left:6px}
+.planrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.planrow .planbtn{margin:0}
+.planrow .planbtn small{display:none}
+/* the app lock: covers everything until the PIN (or a fingerprint) opens it */
+#lock{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:24px 16px calc(24px + env(safe-area-inset-bottom,0px));
+  background:radial-gradient(120% 70% at 50% 0%,#46524A 0%,#2B312D 55%,#202522 100%);color:var(--ink);overflow:auto}
+html.locked #lock,#lock.out{display:flex}
+html.locked body>*:not(#lock):not(script){visibility:hidden}
+html.locked,html.locked body{overflow:hidden}
+.lk-in{width:min(320px,100%);display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.lk-logo{width:64px;height:64px;border-radius:18px;box-shadow:0 14px 30px -14px rgba(0,0,0,.8)}
+#lock h1{font-size:20px}
+.lk-dots{display:flex;gap:14px;min-height:14px}
+.lk-dots i{width:13px;height:13px;border-radius:50%;border:1.5px solid var(--blue);transition:background .15s,transform .2s var(--ease-spring)}
+.lk-dots i.on{background:var(--blue);transform:scale(1.08)}
+.lk-msg{margin:0;min-height:18px;font-size:13px;color:var(--bad)}
+.lk-pad{display:grid;grid-template-columns:repeat(3,72px);gap:14px 22px;margin-top:6px}
+.lk-pad button{width:72px;height:72px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;font-size:26px;font-weight:500;cursor:pointer;display:grid;place-items:center;transition:transform .2s var(--ease-spring),background .15s}
+.lk-pad button:active{transform:scale(.92);background:rgba(255,255,255,.14)}
+.lk-pad button.off{visibility:hidden}
+.lk-pad .lk-del,.lk-pad .lk-bio{background:none;border-color:transparent}
+.lk-pad svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.lk-pad:disabled,.lk-pad.wait button{opacity:.4;pointer-events:none}
+.lk-forgot{border:0;background:none;color:var(--blue);font:inherit;font-size:13.5px;font-weight:600;padding:10px;cursor:pointer}
+.lk-in.shake .lk-dots{animation:soft-shake .42s var(--ease-out)}
+:where([data-theme="plum"]) #lock{background:radial-gradient(120% 70% at 50% 0%,#5A3460 0%,#3A2340 50%,#2D1E2F 100%)}
+.lockset .pinrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .panel .item.bud .bar.warn i{background:var(--warn)}
 .panel .item.bud .bar.neg i{background:var(--bad)}
 .item .amt.warn{color:var(--warn)}
@@ -470,13 +511,13 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
 .dlbtns .btn{padding:9px 16px;font-size:14px;white-space:nowrap}
 
 /* history: lifetime statement; the same page prints as the PDF */
-.histlink{display:flex;align-items:center;gap:14px;width:100%;text-align:left;cursor:pointer;border:1px solid rgba(255,255,255,.08);border-radius:var(--r);padding:14px 16px;color:var(--ink);
+.histlink,.planbtn{display:flex;align-items:center;gap:14px;width:100%;text-align:left;cursor:pointer;border:1px solid rgba(255,255,255,.08);border-radius:var(--r);padding:14px 16px;color:var(--ink);
   background:linear-gradient(120deg,#5B705D 0%,#445447 52%,#313B33 100%);box-shadow:0 16px 32px -16px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.1)}
-.histlink svg{width:44px;height:44px;padding:10px;border-radius:15px;background:var(--blue);color:var(--on-accent);stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;box-shadow:var(--raise)}
-.histlink b{display:block;font-size:16.5px;font-weight:600}
-.histlink small{display:block;opacity:.8;font-size:12.5px}
-.histlink .go{margin-left:auto;font-size:24px;line-height:1;opacity:.8}
-.histlink:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.histlink svg,.planbtn svg{width:44px;height:44px;padding:10px;border-radius:15px;background:var(--blue);color:var(--on-accent);stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;box-shadow:var(--raise)}
+.histlink b,.planbtn b{display:block;font-size:16.5px;font-weight:600}
+.histlink small,.planbtn small{display:block;opacity:.8;font-size:12.5px}
+.histlink .go,.planbtn .go{margin-left:auto;font-size:24px;line-height:1;opacity:.8}
+.histlink:focus-visible,.planbtn:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
 .stmt-head{display:flex;flex-direction:column;gap:14px;border-top:3px solid var(--blue)}
 .stmt-head .period{font-size:23px;font-weight:600;line-height:1.2;letter-spacing:-.01em;text-wrap:balance}
 .stmt-head .meta{font-size:12.5px;color:var(--muted)}
@@ -640,9 +681,9 @@ button{touch-action:manipulation}
   @keyframes seg-slide{from{transform:translateX(calc(var(--from)*(100% + 2px)))}}
   .seg button{transition:color .25s}
   /* presses: down at once (0.1s), back up with a little spring */
-  .btn,.chip,.icon-btn,.histlink,.item{transition:transform .38s var(--ease-spring),background-color .2s,border-color .2s,box-shadow .2s,color .2s,filter .2s}
+  .btn,.chip,.icon-btn,.histlink,.planbtn,.item{transition:transform .38s var(--ease-spring),background-color .2s,border-color .2s,box-shadow .2s,color .2s,filter .2s}
   .btn:active,.chip:active,.icon-btn:active{transform:scale(.95);transition-duration:.1s}
-  .histlink:active{transform:scale(.985);transition-duration:.1s}
+  .histlink:active,.planbtn:active{transform:scale(.985);transition-duration:.1s}
   .overlay{animation:fade-in .3s ease-out}
   .sheet{animation:sheet-up .52s var(--ease-sheet)}
   .overlay.closing{animation:fade-out .26s ease-in forwards;pointer-events:none}
@@ -1094,7 +1135,7 @@ html[data-theme="plum"]::before{background:var(--grain),
 :where([data-theme="plum"]) .banner{border-color:rgba(246,182,140,.3)}
 :where([data-theme="plum"]) .pill.v{border-color:rgba(236,213,178,.45)}
 :where([data-theme="plum"]) .sw::after{background:#EADDEB}
-:where([data-theme="plum"]) .histlink{background:linear-gradient(120deg,#5E3561 0%,#4E2A4F 50%,#34203A 100%);border-color:rgba(255,255,255,.16);
+:where([data-theme="plum"]) :is(.histlink,.planbtn){background:linear-gradient(120deg,#5E3561 0%,#4E2A4F 50%,#34203A 100%);border-color:rgba(255,255,255,.16);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.14),var(--drop)}
 :where([data-theme="plum"]) .msearch:focus-within,:where([data-theme="plum"]) .field input:focus,:where([data-theme="plum"]) .field select:focus{border-color:rgba(255,255,255,.6);box-shadow:0 0 0 3px rgba(255,255,255,.1)}
 :where([data-theme="plum"]) .field input::placeholder,:where([data-theme="plum"]) textarea::placeholder{color:#9F8BA1}
@@ -1148,6 +1189,7 @@ html[data-theme="plum"]::before{background:var(--grain),
 <div class="memenu" id="meMenu" role="dialog" aria-label="You" hidden>
   <div class="mehead"><span class="mface" id="meFace"></span><div class="mewho"><b id="meName">On this phone</b><small id="meMail">Entries stay on this phone.</small></div></div>
   <button type="button" class="merow" id="themeBtn" aria-label="Theme"><span class="isw" id="themeIc"></span><span class="ml">Theme</span><b id="themeName">Olive</b></button>
+  <button type="button" class="merow" id="lockBtn"><span class="isw" id="lockIc"></span><span class="ml">App lock</span><b id="lockName">Off</b></button>
   <button type="button" class="btn" id="acct" hidden>Sign in</button>
 </div>
 
@@ -1156,6 +1198,22 @@ html[data-theme="plum"]::before{background:var(--grain),
 
 <nav><div class="wrap" id="tabs"></div></nav>
 <div id="modal"></div>
+<div id="lock" role="dialog" aria-modal="true" aria-labelledby="lkTitle">
+  <div class="lk-in">
+    <img src="icons/icon-192.png?v=2" alt="" class="lk-logo" width="64" height="64">
+    <h1 id="lkTitle">Enter your PIN</h1>
+    <div class="lk-dots" aria-hidden="true"></div>
+    <p class="lk-msg" id="lkMsg" role="status" aria-live="polite"></p>
+    <div class="lk-pad" role="group" aria-label="PIN keypad">
+      <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+      <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+      <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+      <button type="button" data-k="bio" class="lk-bio off" aria-label="Unlock with fingerprint or face" tabindex="-1"></button><button type="button" data-k="0">0</button>
+      <button type="button" data-k="del" class="lk-del" aria-label="Delete the last digit"></button>
+    </div>
+    <button type="button" class="lk-forgot" id="lkForgot">Forgot PIN?</button>
+  </div>
+</div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -1897,6 +1955,125 @@ function closeMe(now){
 $("#me").onclick=openMe;
 paintMe(null);
 
+/* ---------- app lock, on this device: a 4 to 6 digit PIN (kept only as a salted PBKDF2 hash) and, where the phone has one,
+   its fingerprint or face through WebAuthn. It keeps a borrowed phone out of MoTa; it isn't encryption of the data. ---------- */
+const LOCK_KEY="mota-lock";
+let lockCfg=null;try{lockCfg=JSON.parse(localStorage.getItem(LOCK_KEY)||"null")}catch(e){}
+const lockSave=c=>{lockCfg=c;try{if(c)localStorage.setItem(LOCK_KEY,JSON.stringify(c));else{localStorage.removeItem(LOCK_KEY);localStorage.removeItem("mota-lock-wait")}}catch(e){}paintLockRow()};
+const b64=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))),unb64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+async function pinHash(pin,salt){
+  const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(pin),"PBKDF2",false,["deriveBits"]);
+  return b64(await crypto.subtle.deriveBits({name:"PBKDF2",salt:unb64(salt),iterations:150000,hash:"SHA-256"},k,256));
+}
+async function pinOK(pin){return !!lockCfg&&await pinHash(pin,lockCfg.salt)===lockCfg.hash}
+async function bioAvailable(){try{return !!(window.PublicKeyCredential&&isSecureContext&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(e){return false}}
+async function bioRegister(){
+  const c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:"MoTa"},
+    user:{id:crypto.getRandomValues(new Uint8Array(16)),name:"MoTa app lock",displayName:"MoTa"},pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],
+    authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"discouraged"},timeout:60000,attestation:"none"}});
+  return b64(c.rawId);
+}
+async function bioCheck(){
+  if(!lockCfg||!lockCfg.bio)return false;
+  try{return !!await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:"public-key",id:unb64(lockCfg.bio),transports:["internal"]}],userVerification:"required",timeout:60000}})}
+  catch(e){return false}
+}
+const LOCK_AFTER=[[0,"Right away"],[60,"After 1 minute"],[300,"After 5 minutes"]];
+const FINGER='<path d="M7.5 18.5c1.2-2 1.8-4.2 1.8-6.5a2.7 2.7 0 0 1 5.4 0c0 1.2-.1 2.4-.4 3.5"/><path d="M5 15.5c.6-1.2.9-2.3.9-3.5a6.1 6.1 0 0 1 12.2 0c0 2.4-.4 4.6-1.3 6.6"/><path d="M12 12c0 3-.8 5.8-2.4 8.2"/><path d="M4.2 9.3A8.5 8.5 0 0 1 19.8 9.3"/>';
+function paintLockRow(){
+  const n=$("#lockName");if(n)n.textContent=lockCfg?(lockCfg.bio?"PIN + fingerprint":"PIN"):"Off";
+  iconSwap($("#lockIc"),"lock",'<rect class="dt" x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2"/>');
+}
+paintLockRow();
+// five wrong PINs: wait 30 seconds, even across a reload
+let lockPin="",lockTries=0,lockWaitT=+(lsGet("mota-lock-wait")||0),lockAway=0,locked=false;
+function lockDots(){const d=document.querySelector(".lk-dots");d.innerHTML=Array.from({length:lockCfg?lockCfg.len:4},(_,i)=>`<i class="${i<lockPin.length?"on":""}"></i>`).join("")}
+function showLock(){
+  if(!lockCfg)return unlockNow(true);
+  locked=true;lockPin="";document.documentElement.classList.add("locked");$("#lock").classList.remove("out");closeMe(true);
+  const help=document.querySelector(".lk-help");if(help)help.remove();
+  $("#lkMsg").textContent="";lockDots();
+  const bio=document.querySelector(".lk-bio");bio.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${FINGER}</svg>`;bio.classList.toggle("off",!lockCfg.bio);bio.tabIndex=lockCfg.bio?0:-1;
+  document.querySelector(".lk-del").innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h10a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 18H9l-5.5-6z"/><path d="M12.5 9.5l5 5M17.5 9.5l-5 5"/></svg>';
+  if(Date.now()<lockWaitT)lockWaitStart();else if(lockCfg.bio)setTimeout(tryBio,350);
+}
+function unlockNow(quiet){
+  locked=false;lockPin="";lockTries=0;
+  const html=document.documentElement,L=$("#lock"),was=html.classList.contains("locked");
+  html.classList.remove("locked");if(quiet||motionOff()||!was)return;
+  // the app shows again under the lock as it fades
+  L.classList.add("out");L.animate([{opacity:1,transform:"none"},{opacity:0,transform:"scale(1.04)"}],{duration:320,easing:EASE.in}).onfinish=()=>L.classList.remove("out");
+}
+async function tryBio(){if(locked&&await bioCheck())unlockNow()}
+async function lockKey(k){
+  if(!locked||Date.now()<lockWaitT)return;
+  if(k==="bio")return tryBio();
+  if(k==="del"){lockPin=lockPin.slice(0,-1);return lockDots()}
+  if(lockPin.length>=lockCfg.len)return;
+  lockPin+=k;lockDots();
+  if(lockPin.length<lockCfg.len)return;
+  if(await pinOK(lockPin))return unlockNow();
+  lockTries++;lockPin="";
+  const box=document.querySelector(".lk-in");box.classList.remove("shake");void box.offsetWidth;if(!motionOff())box.classList.add("shake");
+  try{navigator.vibrate&&navigator.vibrate([30,40,30])}catch(e){}
+  if(lockTries>=5){lockTries=0;lockWaitT=Date.now()+30000;lsSet("mota-lock-wait",String(lockWaitT));lockWaitStart()}
+  else $("#lkMsg").textContent="Wrong PIN. Try again.";
+  setTimeout(lockDots,250);
+}
+function lockWaitStart(){const pad=document.querySelector(".lk-pad");pad.classList.add("wait");
+    const tick=()=>{const s=Math.ceil((lockWaitT-Date.now())/1000);if(s>0&&locked){$("#lkMsg").textContent="Too many tries. Wait "+s+" s.";setTimeout(tick,500)}else{pad.classList.remove("wait");$("#lkMsg").textContent="";lsSet("mota-lock-wait",null)}};tick()}
+document.querySelector(".lk-pad").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(b)lockKey(b.dataset.k)});
+document.addEventListener("keydown",e=>{if(!locked)return;if(/^[0-9]$/.test(e.key)){e.preventDefault();lockKey(e.key)}else if(e.key==="Backspace"){e.preventDefault();lockKey("del")}});
+// away long enough (Right away, 1 or 5 minutes): locked again when MoTa comes back
+document.addEventListener("visibilitychange",()=>{if(!lockCfg)return;
+  if(document.hidden){if(!locked)lockAway=Date.now();if(!lockCfg.after)showLock()}
+  else if(!locked&&lockAway&&Date.now()-lockAway>=lockCfg.after*1000)showLock()});
+$("#lkForgot").onclick=()=>{
+  const cloud=!!(store.user);
+  $("#lkMsg").textContent="";
+  const box=document.querySelector(".lk-in");
+  const old=box.querySelector(".lk-help");if(old)return old.remove();
+  box.insertAdjacentHTML("beforeend",`<div class="lk-help card" style="padding:14px;text-align:left;font-size:13.5px;display:flex;flex-direction:column;gap:10px">${cloud
+    ?`<span>Sign out to remove the lock. Your entries are safe in your Google account: sign in again to see them.</span><button type="button" class="btn" id="lkOut">Sign out and remove the lock</button>`
+    :`<span>Without the PIN, the only way back in is to erase what MoTa keeps on this phone (entries saved without signing in).</span><button type="button" class="btn danger" id="lkErase"><span>Erase and remove the lock</span></button>`}</div>`);
+  const o=box.querySelector("#lkOut");if(o)o.onclick=async()=>{lockSave(null);unlockNow(true);await store.signOut()};
+  const er=box.querySelector("#lkErase");if(er)er.onclick=()=>{if(!er.classList.contains("armed")){er.classList.add("armed");er.lastChild.textContent="Tap again: this erases them";return}
+    try{localStorage.removeItem(LKEY)}catch(e){}lockSave(null);location.reload()};
+};
+// settings: turn it on with a PIN typed twice, choose fingerprint and when it locks; turning it off or a new PIN asks for the PIN
+async function openLock(){
+  closeMe(true);
+  const on=!!lockCfg,bio=await bioAvailable(),after=lockCfg?lockCfg.after:60;
+  const pinIn=(id,l)=>`<div class="field"><label for="${id}">${l}</label><input id="${id}" type="password" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]*" placeholder="4 to 6 digits"></div>`;
+  showSheet(`<form id="frm" class="lockset" novalidate style="display:flex;flex-direction:column;gap:12px">
+    ${formHead("App lock")}
+    <p class="muted" style="margin:0;font-size:13.5px">${on?"MoTa asks for your PIN"+(lockCfg.bio?" or fingerprint":"")+" when it opens on this phone.":"Ask for a PIN"+(bio?" or your fingerprint":"")+" whenever MoTa opens on this phone. Only this phone: set it on each device."}</p>
+    ${on?pinIn("l-cur","Your PIN"):""}
+    <div class="pinrow">${pinIn("l-new",on?"New PIN (optional)":"Choose a PIN")}${pinIn("l-again","Type it again")}</div>
+    ${bio?`<div class="list"><label class="item feat apartsw"><span class="main"><span class="t">Fingerprint or face</span><span class="s">Unlock with the phone's own fingerprint or face, or the PIN.</span></span><input type="checkbox" class="sw" role="switch" id="l-bio" ${lockCfg&&lockCfg.bio?"checked":""} aria-label="Unlock with fingerprint or face"></label></div>`:""}
+    <div class="field"><label for="l-after">Lock again</label><select id="l-after">${LOCK_AFTER.map(([v,l])=>`<option value="${v}" ${v===after?"selected":""}>${l}</option>`).join("")}</select><div class="hint">When you've been away from MoTa this long.</div></div>
+    <div class="err" id="ferr"></div>
+    <div class="row spread">${on?`<button type="button" class="btn danger" id="lockOff"><span>Turn off</span></button>`:"<span></span>"}<button class="btn" type="submit">${on?"Save":"Turn on"}</button></div>
+  </form>`,sh=>{
+    sh.querySelector("[data-close]").onclick=closeSheet;
+    const v=id=>(sh.querySelector(id)||{}).value||"",err=sh.querySelector("#ferr"),good=p=>/^\d{4,6}$/.test(p);
+    const off=sh.querySelector("#lockOff");
+    if(off)off.onclick=async()=>{if(!await pinOK(v("#l-cur")))return err.textContent="Type your PIN first to turn the lock off.";lockSave(null);closeSheet();toast("App lock off",{ok:true})};
+    sh.querySelector("#frm").onsubmit=async e=>{e.preventDefault();err.textContent="";
+      if(on&&!await pinOK(v("#l-cur")))return err.textContent="That isn't your PIN.";
+      const np=v("#l-new"),ag=v("#l-again");
+      if(!on||np){if(!good(np))return err.textContent="The PIN is 4 to 6 digits.";if(np!==ag)return err.textContent="The two PINs don't match. Type it again.";}
+      const cfg=Object.assign({},lockCfg||{},{after:+v("#l-after")||0,v:1});
+      if(!on||np){cfg.salt=b64(crypto.getRandomValues(new Uint8Array(16)));cfg.hash=await pinHash(np,cfg.salt);cfg.len=np.length}
+      const want=!!(sh.querySelector("#l-bio")||{}).checked;
+      if(want&&!cfg.bio){try{cfg.bio=await bioRegister()}catch(x){return err.textContent="The fingerprint wasn't set up. Try again, or leave it off and use the PIN."}}
+      if(!want)delete cfg.bio;
+      lockSave(cfg);closeSheet();toast(on?"Saved":"App lock on",{ok:true})};
+  });
+}
+$("#lockBtn").onclick=()=>openLock();
+if(lockCfg)showLock();else document.documentElement.classList.remove("locked");
+
 /* ---------- views ---------- */
 function banner(){
   if(st.local&&store.auth)return `<div class="banner">Saved only on this device. Sign in to keep it safe and see it on all your devices.</div>`;
@@ -2015,12 +2192,112 @@ function homePlans(){
       return `<div class="item soon">${dateCell(x.date)}<div class="main"><div class="t">${esc(x.label)}</div><div class="s">${x.card?"On "+esc(x.card)+" · ":""}${x.rec&&x.rec.auto?"Adds itself · ":""}<span class="pill line">${d===0?"today":d===1?"tomorrow":"in "+d+" days"}</span></div></div><div class="amt num">${tk(x.amountP/100)}</div></div>`};
     h+=`<section class="panel"><div class="row spread"><h2>${due.length&&soon.length?"Due and coming up":due.length?"Due now":"Coming up"}</h2></div><div class="list">${due.map(dueRow).join("")}${soon.map(soonRow).join("")}</div></section>`;
   }
+  const ro=st.readOnly;
   if(budgets.length){
-    const row=b=>{const over=b.leftP<0,cls=over?"neg":b.pct>=80?"warn":"";
-      return `<div class="item bud"><div class="main"><div class="t">${esc(b.name)}</div><div class="s"><span class="num">${tk(b.spentP/100)}</span> of <span class="num">${tk(b.limitP/100)}</span> · ${over?`over by <span class="num">${tk(-b.leftP/100)}</span>`:`<span class="num">${tk(b.leftP/100)}</span> left`}</div><div class="bar ${cls}" role="img" aria-label="${b.pct}% of the ${esc(b.name)} budget used"><i style="width:${Math.min(100,b.pct)}%"></i></div></div><div class="amt num ${cls}">${b.pct}%</div></div>`};
-    h+=`<section class="panel"><div class="row spread"><h2>Budgets this month</h2></div><div class="list">${budgets.map(row).join("")}</div><p class="listhint">To change one, tell the agent, like "Food budget 6000 koro"</p></section>`;
+    const row=b=>{const over=b.leftP<0,cls=over?"neg":b.pct>=80?"warn":"",tag=ro?"div":"button";
+      return `<${tag} class="item bud"${ro?"":` type="button" data-bud="${esc(b.id)}"`}><div class="main"><div class="t">${esc(b.name)}</div><div class="s"><span class="num">${tk(b.spentP/100)}</span> of <span class="num">${tk(b.limitP/100)}</span> · ${over?`over by <span class="num">${tk(-b.leftP/100)}</span>`:`<span class="num">${tk(b.leftP/100)}</span> left`}</div><div class="bar ${cls}" role="img" aria-label="${b.pct}% of the ${esc(b.name)} budget used"><i style="width:${Math.min(100,b.pct)}%"></i></div>${over?`<span class="lim neg">Over the limit</span>`:b.pct>=80?`<span class="lim">Almost at your limit</span>`:""}</div><div class="amt num ${cls}">${b.pct}%</div></${tag}>`};
+    h+=`<section class="panel" id="budgets"><div class="row spread"><h2>Budgets this month</h2>${ro?"":`<button class="link" data-addbud>+ Add</button>`}</div><div class="list">${budgets.map(row).join("")}</div>${ro?"":`<p class="listhint">Tap one to change it. You get a heads-up at 80% and when it's used up.</p>`}</section>`;
   }
+  const goals=ofType("goal").map(g=>Object.assign(A.goalStatus(g,t),{date:g.date||""})).sort((a,b)=>a.done-b.done||b.pct-a.pct);
+  if(goals.length){
+    const row=g=>{const tag=ro?"div":"button";
+      const sub=g.done?`<span class="num">${tk(g.savedP/100)}</span> saved`:`<span class="num">${tk(g.savedP/100)}</span> of <span class="num">${tk(g.targetP/100)}</span>`
+        +(g.perMonthP?` · <span class="num">${tk(g.perMonthP/100)}</span> a month to reach it by ${shortMonth(g.date)}`:g.late?` · its date has passed`:"");
+      return `<${tag} class="item goal"${ro?"":` type="button" data-goal="${esc(g.id)}"`}><span class="gring${g.done?" done":""}" style="--p:${g.pct}" role="img" aria-label="${g.pct}% saved"><span class="num">${g.pct}%</span></span><div class="main"><div class="t">${esc(g.name)}${g.done?`<span class="pill ok">Reached</span>`:""}</div><div class="s">${sub}</div></div>${g.done?"":`<div class="amt num">${tk(g.leftP/100)}<small class="muted">to go</small></div>`}</${tag}>`};
+    h+=`<section class="panel" id="goals"><div class="row spread"><h2>Savings goals</h2>${ro?"":`<button class="link" data-addgoal>+ Add</button>`}</div><div class="list">${goals.map(row).join("")}</div></section>`;
+  }
+  if(!ro&&(!budgets.length||!goals.length))h+=`<div class="planrow">${budgets.length?"":`<button class="planbtn" data-addbud><svg viewBox="0 0 24 24">${AC_ICON.budget}</svg><span><b>Set a budget</b><small>A monthly limit, like Food ৳5,000</small></span></button>`}${goals.length?"":`<button class="planbtn" data-addgoal><svg viewBox="0 0 24 24">${AC_ICON.goal}</svg><span><b>Save for something</b><small>A savings goal with progress</small></span></button>`}</div>`;
   return h;
+}
+const shortMonth=d=>MONTHS[+d.slice(5,7)-1]+" "+d.slice(0,4);
+/* a budget for a kind of spending (or all of it), each month. The same entry the agent makes ("Food e mash e 5000 budget") */
+function openBudget(existing){
+  const A=window.MoTaAgent;if(!A)return;
+  const cats=["All spending",...A.SPEND_CATS.map(([k])=>k)],taken=new Set(ofType("budget").filter(b=>!existing||b.id!==existing.id).map(b=>String(b.name).toLowerCase()));
+  const opts=existing&&!cats.includes(existing.name)?[existing.name,...cats]:cats;
+  let name=existing?existing.name:cats.find(c=>c!=="All spending"&&!taken.has(c.toLowerCase()))||"";
+  showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
+    ${formHead(existing?"Edit budget":"New budget")}
+    <div class="field"><label id="budL">For</label><div class="qchips" role="group" aria-labelledby="budL">${opts.map(c=>`<button type="button" class="chip" data-bcat="${esc(c)}" aria-pressed="${c===name}"${taken.has(c.toLowerCase())?` disabled title="Already has a budget"`:""}>${esc(c)}</button>`).join("")}</div></div>
+    <div class="field"><label for="f-amount">Up to, each month</label><input id="f-amount" name="amount" inputmode="decimal" autocomplete="off" value="${existing?esc(String(existing.amount)):""}" placeholder="e.g. 5000"><div class="hint" id="budHint"></div></div>
+    <div class="err" id="ferr"></div>
+    <div class="row spread">${existing?delBtnHtml("budget"):"<span></span>"}<button class="btn" type="submit">${existing?"Save changes":"Save"}</button></div>
+  </form>`,sh=>{
+    sh.querySelector("[data-close]").onclick=closeSheet;
+    const amt=sh.querySelector("#f-amount");
+    const paint=()=>{sh.querySelectorAll("[data-bcat]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.bcat===name)));
+      const sp=name?A.budgetStatus({name,amount:1},mainEntries(),today()).spentP:0,a=parseAmt(amt.value);
+      sh.querySelector("#budHint").textContent=!name?"Pick what it's for.":"Spent on "+(name==="All spending"?"everything":name)+" this month: "+tk(sp/100)
+        +(a>0?" · "+Math.round(sp/a)+"%":"")+". You get a heads-up at 80% and when it's used up."};
+    sh.addEventListener("click",e=>{const b=e.target.closest("[data-bcat]");if(b&&!b.disabled){name=b.dataset.bcat;paint()}});
+    amt.addEventListener("input",paint);paint();
+    const del=sh.querySelector("#delBtn");
+    if(del)del.onclick=async()=>{if(armed(del))await deleteWithUndo([existing],"Budget deleted")};
+    sh.querySelector("#frm").onsubmit=async e=>{e.preventDefault();const err=sh.querySelector("#ferr"),a=parseAmt(amt.value);
+      if(!name)return err.textContent="Pick what the budget is for, like Food.";
+      if(isNaN(a)||a<=0)return err.textContent="Enter the monthly limit, like 5000.";
+      const data=Object.assign({},existing||{},{type:"budget",name,amount:a,createdAt:existing?.createdAt||Date.now()});delete data.id;
+      if(await safe(async()=>{await store.put(existing?.id,data)})){closeSheet();toast(existing?"Saved":name+" budget set",{ok:true})}};
+  });
+}
+// after an expense is saved: a heads-up when it takes a budget past 80% or past its limit this month
+function budgetNudge(data,id){
+  const A=window.MoTaAgent,t=today();if(!A||(data.date||"").slice(0,7)!==t.slice(0,7)||(data.accountId&&apartNow.has(data.accountId)))return;
+  const base=mainEntries().filter(e=>e.id!==id),now=[...base,Object.assign({},data,{id})];
+  for(const b of ofType("budget")){
+    const was=A.budgetStatus(b,base,t),is=A.budgetStatus(b,now,t);if(is.spentP<=was.spentP)continue;
+    const msg=is.leftP<0&&was.leftP>=0?`${b.name} budget is used up: over by ${tk(-is.leftP/100)}`:is.pct>=80&&was.pct<80?`${b.name} budget: ${is.pct}% used, ${tk(is.leftP/100)} left`:"";
+    if(msg){setTimeout(()=>{toast(msg,{ms:5200});try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}},900);return}
+  }
+}
+/* a savings goal: what it's for, how much, by when (optional), and what's been put aside for it, one amount at a time */
+const GOAL_NAMES=["Emergency fund","New phone","Laptop","Eid","Trip","Wedding","Bike"];
+function openGoal(existing){
+  const A=window.MoTaAgent;if(!A)return;
+  const deps=(existing&&existing.deposits||[]).filter(Boolean).map(d=>Object.assign({},d)),wasDone=existing?A.goalStatus(existing,today()).done:false;
+  showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
+    ${formHead(existing?"Savings goal":"New savings goal")}
+    <div class="field"><label for="f-name">Saving for</label><input id="f-name" name="name" value="${esc(existing?.name||"")}" autocomplete="off" placeholder="e.g. New laptop"><div class="qchips" role="group" aria-label="Ideas">${GOAL_NAMES.map(n=>`<button type="button" class="chip" data-fill="f-name" aria-pressed="${n===existing?.name}">${n}</button>`).join("")}</div></div>
+    <div class="grid2"><div class="field"><label for="f-amount">Amount</label><input id="f-amount" name="amount" inputmode="decimal" autocomplete="off" value="${existing?esc(String(existing.amount)):""}" placeholder="e.g. 80000"></div>
+      <div class="field"><label for="f-date">By (optional)</label><input type="date" id="f-date" name="date" value="${esc(existing?.date||"")}"></div></div>
+    <div class="field"><label for="d-amt">Put aside</label><div class="reps" id="deps"></div>
+      <div class="repadd"><input type="date" id="d-date" aria-label="Date" value="${today()}"><input id="d-amt" inputmode="decimal" autocomplete="off" placeholder="Amount"><button type="button" class="btn ghost sm" id="d-add">Add</button></div>
+      <div class="bar lbar big" id="d-bar" role="img"><i></i></div><div class="hint" id="d-sum"></div></div>
+    <p class="hint muted" style="margin:0;font-size:12.5px">This keeps count of what you've put aside. It doesn't move money between your accounts.</p>
+    <div class="err" id="ferr"></div>
+    <div class="row spread">${existing?delBtnHtml("goal"):"<span></span>"}<button class="btn" type="submit">${existing?"Save changes":"Save"}</button></div>
+  </form>`,sh=>{
+    sh.querySelector("[data-close]").onclick=closeSheet;chipsFill(sh);
+    const box=sh.querySelector("#deps"),amt=sh.querySelector("#f-amount"),dAmt=sh.querySelector("#d-amt"),err=sh.querySelector("#ferr");
+    const goal=()=>({amount:parseAmt(amt.value)||0,date:sh.querySelector("#f-date").value,deposits:deps});
+    const paint=()=>{
+      box.innerHTML=deps.length?deps.map((d,i)=>`<div class="rep"><span>${fmtD(d.date)}</span><span class="num">${tk(+d.amount)}</span><button type="button" class="icon-btn" data-rmdep="${i}" aria-label="Remove ${tk(+d.amount)} on ${fmtD(d.date)}">✕</button></div>`).join("")
+        :`<div class="none">Nothing put aside yet.</div>`;
+      const g=A.goalStatus(goal(),today()),bar=sh.querySelector("#d-bar");
+      bar.querySelector("i").style.width=g.pct+"%";bar.setAttribute("aria-label",g.pct+"% saved");
+      sh.querySelector("#d-sum").textContent=!g.targetP?"Saved "+tk(g.savedP/100)+". Enter the amount to see how close you are."
+        :g.done?"Saved "+tk(g.savedP/100)+" · you reached it."
+        :"Saved "+tk(g.savedP/100)+" ("+g.pct+"%) · "+tk(g.leftP/100)+" to go"+(g.perMonthP?" · "+tk(g.perMonthP/100)+" a month to reach it by "+shortMonth(goal().date):g.late?" · the date has passed":"")};
+    box.addEventListener("click",e=>{const b=e.target.closest("[data-rmdep]");if(b){deps.splice(+b.dataset.rmdep,1);paint()}});
+    const add=()=>{const d=sh.querySelector("#d-date").value,a=parseAmt(dAmt.value);
+      if(!d)return err.textContent="Pick the date you put it aside.";
+      if(isNaN(a)||a<=0)return err.textContent="Enter how much you put aside, like 2000.";
+      err.textContent="";deps.push({date:d,amount:a});deps.sort((x,y)=>x.date.localeCompare(y.date));dAmt.value="";paint()};
+    sh.querySelector("#d-add").onclick=add;dAmt.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();add()}});
+    amt.addEventListener("input",paint);sh.querySelector("#f-date").addEventListener("input",paint);paint();
+    const del=sh.querySelector("#delBtn");
+    if(del)del.onclick=async()=>{if(armed(del))await deleteWithUndo([existing],"Goal deleted")};
+    sh.querySelector("#frm").onsubmit=async e=>{e.preventDefault();
+      const name=sh.querySelector("#f-name").value.trim(),a=parseAmt(amt.value);
+      if(dAmt.value.trim())add();if(err.textContent)return;
+      if(!name)return err.textContent="Say what you're saving for, like New laptop.";
+      if(isNaN(a)||a<=0)return err.textContent="Enter the amount you want to save, like 80000.";
+      const data=Object.assign({},existing||{},{type:"goal",name:name.slice(0,60),amount:a,date:sh.querySelector("#f-date").value||"",deposits:deps,createdAt:existing?.createdAt||Date.now()});delete data.id;
+      let id;if(await safe(async()=>{id=await store.put(existing?.id,data)})){
+        const done=A.goalStatus(data,today()).done;closeSheet();
+        if(done&&!wasDone){toast("You reached "+name,{ok:true});confetti()}else toast(existing?"Saved":"Goal added",{ok:true});
+        markNew(existing?existing.id:id)}};
+  });
 }
 // this week so far against the same days last week, and the kinds of spending that went up the most
 function homeWeek(){
@@ -2113,8 +2390,8 @@ function loanRow(l){
   else if(d!==null&&d<0)tag=`<span class="pill warn">${-d}d overdue</span>`;
   else if(d!==null&&d<=30)tag=`<span class="pill warn">due in ${d}d</span>`;
   const who=(l.type==="loanIn"?"From ":"To ")+(l.party||"—");
-  const repaid=(l.repayments||[]).length&&!l.settled;
-  return `<button class="item" data-edit="${l.id}">${dateCell(l.date)}<div class="main"><div class="t">${esc(who)}</div><div class="s">${esc(l.desc||"")}${l.desc?" · ":""}Return ${fmtD(l.returnDate)} ${tag}${repaid?` · <span class="num">${tk(openAmt(l))}</span> left of <span class="num">${tk(+l.amount)}</span>`:""}</div></div><div class="amt num ${l.settled?"muted":l.type==="loanIn"?"neg":"pos"}">${tk(repaid?openAmt(l):+l.amount)}</div></button>`;
+  const repaid=(l.repayments||[]).length&&!l.settled,pct=repaid&&+l.amount>0?Math.max(0,Math.min(100,Math.floor((1-openAmt(l)/+l.amount)*100))):0;
+  return `<button class="item" data-edit="${l.id}">${dateCell(l.date)}<div class="main"><div class="t">${esc(who)}</div><div class="s">${esc(l.desc||"")}${l.desc?" · ":""}Return ${fmtD(l.returnDate)} ${tag}${repaid?` · <span class="num">${tk(openAmt(l))}</span> left of <span class="num">${tk(+l.amount)}</span> · ${pct}% back`:""}</div>${repaid?`<div class="bar lbar" role="img" aria-label="${pct}% paid back, ${tk(openAmt(l))} left"><i style="width:${pct}%"></i></div>`:""}</div><div class="amt num ${l.settled?"muted":l.type==="loanIn"?"neg":"pos"}">${tk(repaid?openAmt(l):+l.amount)}</div></button>`;
 }
 function vLoan(){
   const seg=st.loanSeg,all=ofType(seg);
@@ -2299,6 +2576,9 @@ function vTasks(){
 /* ---------- accounts: cash, mobile banking, bank, credit cards, savings; transfers and EMIs (maths in lib/accounts.js) ---------- */
 const AC=window.MoTaAccounts;
 const AC_ICON={
+  budget:'<circle class="dt" cx="12" cy="12" r="8.5"/><path d="M12 3.5V12l6 6"/><path d="M12 12h8.5"/>',
+  goal:'<circle class="dt" cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6.5-6.5M16 5.5h2.5V8"/>',
+  lock:'<rect class="dt" x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2"/>',
   all:'<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H17v2.5"/><rect class="dt" x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M15.5 13.5h2"/>',
   cash:'<rect class="dt" x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>',
   mfs:'<rect class="dt" x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.5 18.5h3"/><path d="M9.5 9l2.5 2.5L14.5 9"/>',
@@ -2332,8 +2612,9 @@ const MORE=[
     ["paybill","Pay card bill","tr:card","credit card bill payment","card"],["emi","EMI","emi:",FEAT_KW.emi,"emi"]]],
   ["Split with others",[["split","Split bill","split:","splitwise split bill trip tour friends group share settle"],["mess","Mess & meals","tab:mess",FEAT_KW.mess,"mess"],
     ["project","Projects","tab:project","shoot trip event split"]]],
+  ["Plan",[["budget","Budgets","bud:","budget limit monthly cap food khoroch alert"],["goal","Savings goals","goal:","save saving goal target laptop phone eid emergency fund"]]],
   ["More in MoTa",[["history","History & PDF","hist:","statement pdf download"],["backup","Backup & export","bk:","backup export excel csv sheet drive google cloud restore download json"],
-    ["agent","Ask the agent","tab:agent",FEAT_KW.agent,"agent"],["theme","Theme","theme:","olive plum purple dark light colour color"],
+    ["agent","Ask the agent","tab:agent",FEAT_KW.agent,"agent"],["theme","Theme","theme:","olive plum purple dark light colour color"],["lock","App lock","lock:","pin fingerprint face lock password security privacy"],
     ["sms","Paste SMS","soon:sms","sms message bkash bank paste"],["tasks","Tasks","tab:tasks","todo team"],
     ["features","Choose features","feat:","add remove turn on off features settings customize simple basic accounts bkash bank card emi mess agent"]]]];
 function moreSections(){
@@ -2368,6 +2649,9 @@ function moreGo(act){
   else if(k==="tab")goPage(v);
   else if(k==="theme")$("#themeBtn").click();
   else if(k==="bk")openBackup();
+  else if(k==="bud"){if(ofType("budget").length)goPage("home","budgets");else if(!st.readOnly)openBudget(null)}
+  else if(k==="goal"){if(ofType("goal").length)goPage("home","goals");else if(!st.readOnly)openGoal(null)}
+  else if(k==="lock")openLock();
   else if(k==="split"){goPage("project");if(!st.readOnly)openForm("project",null,v?{split:v}:null)}
   else if(k==="add"){setFeat(v,true);render();toast(FEATS.find(f=>f[0]===v)[1]+" added. Change it in More → Choose features");moreGo(FEAT_GO[v])}
   else if(k==="feat")openFeatures();
@@ -2998,6 +3282,10 @@ $("#view").addEventListener("click",e=>{
   else if(t.dataset.addemi!=null)openEmi(null,t.dataset.addemi);
   else if(t.dataset.page)goPage(t.dataset.page);
   else if(t.dataset.mt)goPage(t.dataset.mt);
+  else if(t.dataset.bud)openBudget(entries.find(x=>x.id===t.dataset.bud));
+  else if(t.hasAttribute("data-addbud"))openBudget(null);
+  else if(t.dataset.goal)openGoal(entries.find(x=>x.id===t.dataset.goal));
+  else if(t.hasAttribute("data-addgoal"))openGoal(null);
   else if(t.dataset.open){zoomFrom(t);st.project=t.dataset.open;window.scrollTo(0,0);render()}
   else if(t.hasAttribute("data-back"))navUp({project:null});
   else if(t.dataset.editproj){openForm("project",entries.find(x=>x.id===t.dataset.editproj))}
@@ -3112,11 +3400,12 @@ function openForm(type,existing,preset){
     ${F.fields.map(f=>(type==="project"&&f[0]==="members"&&(split==="meals"||featOn("mess"))?`<div class="field"><label id="splitL">How to split</label><div class="chips" role="group" aria-labelledby="splitL">${SPLITS.map(([k,l])=>`<button type="button" class="chip" data-split="${k}" aria-pressed="${k===split}">${l}</button>`).join("")}</div></div>`:"")+fieldHtml(f,vals[f[0]]??"")).join("")}
     ${type==="project"?`<div class="splitprev" id="splitPrev" aria-live="polite"></div>
       <div class="hint muted" style="font-size:12.5px" id="splitHint"></div>`:""}
+    ${(type==="micro"||type==="macro")&&window.MoTaAgent?`<div class="field"><label id="catL">Kind of spending</label><div class="qchips" role="group" aria-labelledby="catL">${MoTaAgent.SPEND_CATS.map(([k])=>`<button type="button" class="chip" data-ecat="${k}" aria-pressed="${k===vals.cat}">${k}</button>`).join("")}</div><div class="hint" id="catHint"></div></div>`:""}
     ${accts.length?`<div class="field"><label for="f-accountId">${ACC_LBL[type]}</label><select id="f-accountId" name="accountId"><option value="">Not set</option>${accts.map(a=>`<option value="${esc(a.id)}" ${a.id===accSel?"selected":""}>${esc(a.name)}</option>`).join("")}</select></div>`:""}
     ${projs.length?`<div class="field"><label for="f-projectId">Project (optional)</label><select id="f-projectId" name="projectId"><option value="">None</option>${projs.map(pr=>`<option value="${esc(pr.id)}" ${vals.projectId===pr.id?"selected":""}>${esc(pr.name)}</option>`).join("")}</select><div class="hint">Link income to a project to see its profit.</div></div>`:""}
     ${reps?`<div class="field"><label for="r-amt">${type==="loanOut"?"Paid back to you":"You paid back"}</label><div class="reps" id="reps"></div>
       <div class="repadd"><input type="date" id="r-date" aria-label="Repayment date" value="${today()}"><input id="r-amt" inputmode="decimal" autocomplete="off" placeholder="Amount"><button type="button" class="btn ghost sm" id="r-add">Add</button></div>
-      <div class="hint" id="r-sum"></div></div>`:""}
+      <div class="bar lbar big" id="r-bar" role="img"><i></i></div><div class="hint" id="r-sum"></div></div>`:""}
     ${isLoan&&existing?`<label class="row" style="gap:8px"><input type="checkbox" id="f-settled" ${existing.settled?"checked":""}> Returned in full</label>`:""}
     <div class="err" id="ferr"></div>
     <div class="row spread">${existing?delBtnHtml(type==="project"?"project":""):"<span></span>"}<button class="btn" type="submit">${existing?"Save changes":"Save"}</button></div>
@@ -3132,6 +3421,14 @@ function openForm(type,existing,preset){
       sh.querySelector("#ferr").textContent="";
       favSave([cur,...list.filter(f=>favId(f)!==id)]);fb.dataset.id=id;fb.setAttribute("aria-pressed","true");heartPop(fb);toast("Saved to favourites on Home");
     }}
+    // the kind of spending: picked, or else read from the description (that is what budgets count by)
+    let ecat=(type==="micro"||type==="macro")&&vals.cat&&window.MoTaAgent&&MoTaAgent.SPEND_CATS.some(([k])=>k===vals.cat)?vals.cat:"";
+    const catPaint=()=>{const h=sh.querySelector("#catHint");if(!h)return;
+      sh.querySelectorAll("[data-ecat]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.ecat===ecat)));
+      const guess=MoTaAgent.spendCat({type,desc:(sh.querySelector("#f-desc")||{}).value||""});
+      h.textContent=ecat?"Counts in your "+ecat+" budget.":guess!=="Other"?"Looks like "+guess+". Tap one to choose.":"Tap one so it counts in that budget."};
+    if(sh.querySelector("#catHint")){sh.addEventListener("click",e=>{const b=e.target.closest("[data-ecat]");if(b){ecat=ecat===b.dataset.ecat?"":b.dataset.ecat;catPaint()}});
+      const d=sh.querySelector("#f-desc");if(d)d.addEventListener("input",catPaint);catPaint()}
     const ex=sh.querySelector("#f-expr"),mb=sh.querySelector("#f-members");
     if(mb){const upd=()=>{const d=PJ.describeSplit(PJ.parseMembers(mb.value,split),split),el=sh.querySelector("#splitPrev");el.textContent=d.text;el.classList.toggle("bad",!d.ok);
         const S=SPLIT_TEXT[split||"pct"];sh.querySelector("label[for=f-members]").textContent=S[0];mb.placeholder=S[1];sh.querySelector("#splitHint").textContent=S[2];
@@ -3147,9 +3444,10 @@ function openForm(type,existing,preset){
       const paint=()=>{
         box.innerHTML=reps.length?reps.map((r,i)=>`<div class="rep"><span>${fmtD(r.date)}</span><span class="num">${tk(+r.amount)}</span><button type="button" class="icon-btn" data-rmrep="${i}" aria-label="Remove repayment of ${tk(+r.amount)} on ${fmtD(r.date)}">✕</button></div>`).join("")
           :`<div class="none">No repayments yet.</div>`;
-        const left=loanP()-paidP();
+        const left=loanP()-paidP(),pct=loanP()>0?Math.max(0,Math.min(100,Math.floor(paidP()*100/loanP()))):0,bar=sh.querySelector("#r-bar");
+        bar.querySelector("i").style.width=pct+"%";bar.setAttribute("aria-label",pct+"% paid back");
         const an=repAcct()?acctName(repAcct()):"";
-        sh.querySelector("#r-sum").textContent=(!reps.length?"Add one each time part of the loan is paid back.":"Paid back "+tk(paidP()/100)+(isNaN(left)?"":left>=0?" · "+tk(left/100)+" left":" · more than the loan"))
+        sh.querySelector("#r-sum").textContent=(!reps.length?"Add one each time part of the loan is paid back.":"Paid back "+tk(paidP()/100)+(loanP()>0?" ("+pct+"%)":"")+(isNaN(left)?"":left>=0?" · "+tk(left/100)+" left":" · more than the loan"))
           +(an?(type==="loanOut"?" New ones go into ":" New ones come out of ")+an+".":"");
       };
       // keep "Returned in full" in step when repayments reach the full amount, or stop reaching it
@@ -3182,6 +3480,7 @@ function openForm(type,existing,preset){
         if(isNaN(amt)||amt<=0)return err.textContent="Enter an amount above zero, like 500 or 20+300+40.";
         Object.assign(data,{date:fd.date,amount:amt,desc:(fd.desc||"").trim()});
         if(type==="micro")data.expr=raw.replace(/\s+/g,"");
+        if(type==="micro"||type==="macro"){if(ecat)data.cat=ecat;else if(existing&&existing.cat&&MoTaAgent.SPEND_CATS.some(([k])=>k===existing.cat))delete data.cat}
         if("party" in fd)data.party=fd.party.trim();
         if(type==="earning"){if(fd.projectId)data.projectId=fd.projectId;else delete data.projectId}
         if("accountId" in fd){if(fd.accountId)data.accountId=fd.accountId;else delete data.accountId;try{localStorage.setItem("mota-acct-"+accDir,fd.accountId)}catch(e){}}
@@ -3191,7 +3490,7 @@ function openForm(type,existing,preset){
             if(reps.length||existing.repayments)data.repayments=reps}}
       }
       let newId;const ok=await safe(async()=>{newId=await store.put(existing?.id,data)});
-      if(ok){closeSheet();toast(existing?"Saved":"Added",{ok:true});markNew(existing?existing.id:newId);if(isLoan&&data.settled&&!(existing&&existing.settled))confetti();if(type==="project"&&!existing){go("next");if(st.tab!=="mess")st.tab="project";st.project=newId;window.scrollTo(0,0);render()}}
+      if(ok){closeSheet();toast(existing?"Saved":"Added",{ok:true});markNew(existing?existing.id:newId);if(type==="micro"||type==="macro")budgetNudge(data,existing?existing.id:newId);if(isLoan&&data.settled&&!(existing&&existing.settled))confetti();if(type==="project"&&!existing){go("next");if(st.tab!=="mess")st.tab="project";st.project=newId;window.scrollTo(0,0);render()}}
     };
   });
 }
