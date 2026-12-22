@@ -78,8 +78,26 @@ async function routeGoogle(p){
 async function signIn(p,sub){
   await p.waitForFunction(()=>window.firebase&&firebase.apps.length);
   await p.evaluate(sub=>firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({sub,email:sub+"@example.com",email_verified:true}))),sub);
-  await p.waitForSelector("#acct:has-text('Sign out')");
+  await p.waitForSelector("#acct:has-text('Sign out')",{state:"attached"});   // in the You menu, behind the round button
 }
+// Earning and Expense are one tab (Money) with a switch at the top; Project is in More while the agent has its tab
+async function goTab(p,k){
+  // the title's letters spring in as separate spans, so read its text rather than match it
+  const title=t=>p.waitForFunction(t=>(document.querySelector("#view h1")||{}).textContent===t,t);
+  if(k==="earning"||k==="expense"){
+    const want=k==="earning"?"Earning":"Expense";
+    await p.click("nav button[data-tab=money]");
+    if(await p.evaluate(()=>(document.querySelector("#view h1")||{}).textContent)!==want)await p.click(`#view [data-mt=${k}]`);
+    return title(want);
+  }
+  if(k==="project"&&!await p.locator("nav button[data-tab=project]").count()){
+    await p.click("nav button[data-tab=more]");await p.click("[data-more='tab:project']");
+    await p.waitForSelector("#modal .overlay",{state:"detached"});return title("Projects");
+  }
+  await p.click(`nav button[data-tab=${k}]`);
+}
+// the theme switch and signing in or out are in the You menu
+async function tapMe(p,sel){await p.click("#me");await p.waitForSelector("#meMenu:not([hidden])");await p.click(sel)}
 // every page: a list call can stop early and hand back a nextPageToken
 async function firestoreDocs(uid){
   const out=[];let tok="";
@@ -329,7 +347,7 @@ test("gemini + App Check: a reCAPTCHA token is exchanged and sent with the reque
 });
 test("existing forms still work alongside the agent",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
-  await page.click("nav button[data-tab=earning]");
+  await goTab(page,"earning");
   await page.click("#fab");
   await page.fill("#f-amount","1000+500");await page.fill("#f-desc","Freelance");
   await page.click("#frm button[type=submit]");
@@ -405,7 +423,7 @@ test("home: a greeting, no quick-action row (the bottom bar has them), + Add ope
   await page.click("nav button[data-tab=home]");await page.waitForSelector("#view .hero");
   assert.equal(await page.locator("#view .quick").count(),0,"Earning / Expense / Loan / History buttons are gone from Home");
   assert.match(await page.locator("#view .greet .gh").innerText(),/^Good (morning|afternoon|evening)/);
-  assert.match(await page.locator(".hero .hpill").innerText(),/% spent$|^Nothing earned yet$|^A fresh month$/);
+  assert.match(await page.getAttribute(".hero .ring","aria-label"),/^Spent \d+% of earning$|^Spent with nothing earned yet$|^Nothing spent yet$/);
   const font=await page.evaluate(()=>[getComputedStyle(document.querySelector(".logo")).fontFamily,getComputedStyle(document.querySelector(".greet .gh")).fontFamily]);
   assert.ok(font.every(f=>/^"?Fraunces/.test(f)),"the display font is Fraunces, not the old handwriting: "+font);
   await page.click("#fab");await page.click(".dial [data-pick=earning]");await page.waitForSelector("#frm");
@@ -426,8 +444,9 @@ test("theme: switches between Olive and Plum and is remembered after reload; a s
     label:document.querySelector("#themeBtn").getAttribute("aria-label")}));
   const olive=await look();
   assert.equal(olive.theme,null);assert.equal(olive.scheme,"dark");assert.equal(olive.label,"Theme: Olive. Switch to Plum");
-  await page.click("#themeBtn");
+  await tapMe(page,"#themeBtn");
   await page.waitForSelector(".toast:has-text('Plum theme')");
+  assert.equal(await page.locator("#meMenu").isHidden(),true,"the menu closes once the theme is picked");
   const plum=await look();
   assert.deepEqual([plum.theme,plum.meta,plum.scheme,plum.label],["plum","#2D1E2F","dark","Theme: Plum. Switch to Olive"]);
   assert.match(plum.bg,/linear-gradient/);
@@ -438,7 +457,7 @@ test("theme: switches between Olive and Plum and is remembered after reload; a s
   await page.evaluate(()=>localStorage.setItem("mota-theme","glass"));
   await page.reload();await page.waitForSelector(".hero");
   assert.equal((await look()).theme,"plum","the old Glass theme opens as Plum");
-  await page.click("#themeBtn");
+  await tapMe(page,"#themeBtn");
   await page.waitForFunction(()=>!document.documentElement.hasAttribute("data-theme"));
   assert.deepEqual(await look(),olive);
   await page.reload();await page.waitForSelector(".hero");
@@ -449,8 +468,8 @@ test("motion: pages slide by direction, tab and segment pills slide, sheets sink
   await page.click("nav button[data-tab=home]");
   await page.click("nav button[data-tab=loan]");
   assert.equal(await page.getAttribute("#view","class"),"wrap in-next");
-  assert.equal(await pill(),"3");
-  await page.click("nav button[data-tab=earning]");
+  assert.equal(await pill(),"2");
+  await goTab(page,"earning");
   assert.equal(await page.getAttribute("#view","class"),"wrap in-prev");
   await page.click("nav button[data-tab=loan]");
   const seg=await page.locator(".seg").evaluate(s=>[s.className,s.style.getPropertyValue("--i"),s.style.getPropertyValue("--n")]);
@@ -467,7 +486,7 @@ test("motion: pages slide by direction, tab and segment pills slide, sheets sink
   await page.waitForFunction(()=>window.scrollY===0);
 });
 test("smooth sheets and the chat box: the tapped row stays lit, no blur behind the sheet, frosted once it stops; the chat box sits on the bottom bar",async()=>{
-  await page.click("nav button[data-tab=expense]");
+  await goTab(page,"expense");
   const row=page.locator(".item[data-edit]").first();await row.click();await page.waitForSelector("#frm");
   assert.equal(await row.evaluate(r=>r.classList.contains("lit")),true,"the row you tapped stays lit while its sheet is open");
   assert.equal(await page.locator(".overlay").evaluate(o=>getComputedStyle(o).backdropFilter),"none","nothing blurs the whole page every frame");
@@ -486,7 +505,7 @@ test("more motion: typed hints, kinetic titles, a tab trail, a liquid pill, Add 
   const ph=await page.getAttribute("#agInput","placeholder");await page.waitForTimeout(800);
   assert.notEqual(await page.getAttribute("#agInput","placeholder"),ph,"the hint types itself");
   // a new page: its title's letters spring in (the text stays the same) and the tab pill leaves a trail
-  await page.click("nav button[data-tab=expense]");
+  await goTab(page,"expense");
   const k=await page.evaluate(()=>({kt:document.querySelectorAll("#view h1 .kt").length,text:document.querySelector("#view h1").textContent,trail:document.querySelectorAll("nav .trail").length}));
   assert.ok(k.kt>0);assert.equal(k.text,"Expense");assert.equal(k.trail,3);
   await page.waitForFunction(()=>!document.querySelector("nav .trail")&&!document.querySelector("#view h1 .kt"));
@@ -510,7 +529,7 @@ test("more motion: typed hints, kinetic titles, a tab trail, a liquid pill, Add 
   const was=await page.locator(".hero .big").textContent();
   await page.click("#prevM");
   const c=await page.evaluate(()=>{const b=document.querySelector(".hero .big");return {counting:b.classList.contains("counting"),cu:b.dataset.cu||"",text:b.textContent}});
-  if(c.text!==was){assert.equal(c.counting,true);assert.match(c.cu,/^৳/)}
+  if(c.text!==was){assert.equal(c.counting,true);assert.match(c.cu,/^-?[\d,]+$/,"only the digits count; the smaller ৳ sign stays put in front")}
   await page.waitForFunction(()=>!document.querySelector(".hero .big.counting"));
   assert.equal(await page.locator(".hero .big").textContent(),c.text);
   await page.click("#nextM");await page.waitForFunction(()=>!document.querySelector(".hero .big.counting"));
@@ -542,7 +561,7 @@ test("craft motion: gooey Add menu, month menu, favourites, error shake, success
   assert.deepEqual([await page.inputValue("#f-desc"),await page.inputValue("#f-amount"),await page.getAttribute("#favBtn","aria-pressed")],["Tuition","1200","true"]);
   await page.click("#favBtn");assert.equal(await page.getAttribute("#favBtn","aria-pressed"),"false");
   await page.click("[data-close]");await page.waitForFunction(()=>document.querySelector("#modal").children.length===0);
-  await page.click("nav button[data-tab=earning]");await page.click("nav button[data-tab=home]");
+  await goTab(page,"earning");await page.click("nav button[data-tab=home]");
   assert.equal(await page.locator(".favs [data-fav]:has-text('Tuition')").count(),0);
   // the month menu grows out of the month pill; picking a month changes it and the totals pop in again
   const label=await page.textContent("#monthLbl");
@@ -561,7 +580,7 @@ test("craft motion: gooey Add menu, month menu, favourites, error shake, success
 test("projects: guide, split preview, tap-to-fill costs, settle up, linked income and profit",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
   const flat=s=>s.replace(/\s+/g," ").trim();
-  await page.click("nav button[data-tab=project]");
+  await goTab(page,"project");
   const g=page.locator("#projGuide"),wasOpen=await g.evaluate(d=>d.open);
   await page.click("#projGuide summary");
   assert.equal(await g.evaluate(d=>d.open),!wasOpen);
@@ -694,7 +713,7 @@ test("mess: its own page, meals by day, bazar by the meal rate, bills shared equ
   await page.waitForSelector(".evenbox:has-text('All settled')");
   assert.match(flat(await page.locator(".item[data-pay]:has-text('Rafi → Nayeem')").innerText()),/Moved to Basa next/);
   // back to the shoot, where the next test carries on
-  await page.click("nav button[data-tab=project]");await page.click(".item[data-open]:has-text('Rooftop shoot')");await page.waitForSelector(".item.cost:has-text('Light')");
+  await goTab(page,"project");await page.click(".item[data-open]:has-text('Rooftop shoot')");await page.waitForSelector(".item.cost:has-text('Light')");
 });
 test("edit and delete: rows show a pencil, delete can be undone, loan repayments can be removed and added",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
@@ -708,7 +727,7 @@ test("edit and delete: rows show a pencil, delete can be undone, loan repayments
   await page.waitForSelector(".item.cost:has-text('Light')");
   assert.deepEqual((await page.locator(".item.cost .t").allInnerTexts()),["Bus","Lunch","Light"]);
   // an earning: the list says how to edit, each row has a pencil; edit saves in place
-  await page.click("nav button[data-tab=earning]");
+  await goTab(page,"earning");
   await page.waitForSelector(".listhint:has-text('Tap an entry to edit or delete it')");
   assert.equal(await page.locator(".item:has-text('Freelance')").evaluate(el=>getComputedStyle(el,"::after").content),'""');
   await page.click(".item:has-text('Freelance')");
@@ -774,7 +793,7 @@ test("more: menu sheet; accounts, card spending, cash out with a fee, EMI, card 
   await page.click(".sheet.more [data-close]");await page.waitForSelector(".sheet.more",{state:"detached"});
   assert.equal(amt(card.f.limit),50000);assert.equal(amt(card.f.dueDay),due.getDate());
   // spending paid with the card adds to its due
-  await page.click("nav button[data-tab=expense]");await page.click("#fab");await page.waitForSelector("#f-accountId");
+  await goTab(page,"expense");await page.click("#fab");await page.waitForSelector("#f-accountId");
   await page.fill("#f-desc","Card lunch");await page.fill("#f-expr","300");await page.selectOption("#f-accountId",{label:"City Visa"});
   await page.click("#frm button[type=submit]");await page.waitForSelector(".item:has-text('Card lunch')");
   // cash out bKash → Cash with the 1.85% fee
@@ -961,7 +980,7 @@ test("features: a new user starts with the basics; Choose features adds or remov
   const close=async()=>{await p.click(".sheet [data-close]");await p.waitForSelector(".overlay",{state:"detached"})};
   // the basics only: no accounts on Home, a pointer to Choose features, and the agent tab
   await p.waitForSelector("[data-feats]");
-  assert.deepEqual(await tabs(),["home","earning","expense","loan","project","more","agent"]);
+  assert.deepEqual(await tabs(),["home","money","loan","more","agent"]);
   assert.equal(await p.locator("[data-page=accounts]").count(),0);
   assert.deepEqual(await more(),["Split with others","More in MoTa","Add to MoTa"]);
   assert.deepEqual(await tiles("Split with others"),["Split bill","Projects"]);
@@ -969,15 +988,15 @@ test("features: a new user starts with the basics; Choose features adds or remov
   assert.equal(await p.getAttribute("[data-more='add:mfs']","aria-label"),"Add Mobile banking");
   await close();
   // a project can't be split by meals until Mess & meals is on
-  await p.click("nav button[data-tab=project]");await p.click("#fab");await p.waitForSelector("#f-members");
+  await goTab(p,"project");await p.click("#fab");await p.waitForSelector("#f-members");
   assert.equal(await p.locator("[data-split]").count(),0);
   await close();
   // Choose features: mobile banking and mess on, the agent off
   await p.click("nav button[data-tab=home]");await p.click("[data-feats]");await p.waitForSelector(".sheet.feats");
   assert.equal(await p.isChecked("[data-feat=agent]"),true);assert.equal(await p.isChecked("[data-feat=mfs]"),false);
   for(const k of["mfs","mess","agent"])await p.click(`label:has([data-feat=${k}])`);
-  assert.deepEqual(await tabs(),["home","earning","expense","loan","project","more"]);
-  assert.equal(await p.$eval("#tabs",el=>el.style.getPropertyValue("--n")),"6");
+  assert.deepEqual(await tabs(),["home","money","loan","project","more"],"without the agent, Project takes its place");
+  assert.equal(await p.$eval("#tabs",el=>el.style.getPropertyValue("--n")),"5");
   await close();
   assert.equal(await p.locator("[data-feats]").count(),0);   // the pointer goes once the sheet has been seen
   await p.waitForSelector("[data-page=accounts]");
@@ -986,11 +1005,11 @@ test("features: a new user starts with the basics; Choose features adds or remov
   assert.deepEqual(await tiles("Move money"),["Transfer","Cash out"]);
   assert.deepEqual(await tiles("Split with others"),["Split bill","Mess & meals","Projects"]);
   await close();
-  await p.click("nav button[data-tab=project]");await p.click("#fab");await p.waitForSelector("[data-split=meals]");await close();
+  await goTab(p,"project");await p.click("#fab");await p.waitForSelector("[data-split=meals]");await close();
   // remembered after a reload (which stays on the page you were on)
   await p.reload();await p.waitForSelector("nav button[data-tab=project][aria-current=page]");
   await p.click("nav button[data-tab=home]");await p.waitForSelector("[data-page=accounts]");
-  assert.deepEqual(await tabs(),["home","earning","expense","loan","project","more"]);
+  assert.deepEqual(await tabs(),["home","money","loan","project","more"]);
   // the account form offers only the kinds that are on
   await more();await p.click("[data-more='acct:mfs']");await p.waitForSelector("#f-now");
   assert.deepEqual(await p.locator("[data-kind]").allInnerTexts(),["Mobile banking"]);
@@ -1192,7 +1211,7 @@ test("agent extras: bKash kept apart from the main total and back, what counts, 
   const p=x=>Math.round(x*100);
   assert.equal(p(taka(await page.locator(".fcard.in b").innerText())),p(earned0-bkIn));
   assert.equal(p(taka(await page.locator(".fcard.out b").innerText())),p(spent0-bkOut));
-  await page.click("nav button[data-tab=earning]");
+  await goTab(page,"earning");
   await page.waitForSelector(".item:has-text('Received') .pill.apart");
   // what counts, a preview that says it won't, a forecast and a person, all from the ledger on the device
   await page.click("nav button[data-tab=agent]");
@@ -1508,7 +1527,7 @@ test("agent: What I can do lists every ability by group, finds one by a word, an
   // in the top bar: there at the end of a long chat, in one line with the theme button, at 390 and 360 wide; only on the Agent page
   await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await page.waitForTimeout(300);
   assert.ok(await page.evaluate(()=>scrollY>200),await page.evaluate(()=>JSON.stringify({y:scrollY,h:document.body.scrollHeight,ih:innerHeight,n:document.querySelectorAll(".msg").length})));
-  const inBar=async()=>{const hb=await page.locator("header").boundingBox(),tb=await page.locator("#themeBtn").boundingBox(),lb=await page.locator("header .logo").boundingBox();
+  const inBar=async()=>{const hb=await page.locator("header").boundingBox(),tb=await page.locator("#me").boundingBox(),lb=await page.locator("header .logo").boundingBox();
     const cb=await page.locator("#agCan").boundingBox(),sb=await page.locator("#agConnect").boundingBox();
     assert.ok(hb.height<70,"the top bar stays one line: "+hb.height+" "+await page.evaluate(()=>JSON.stringify([...document.querySelectorAll("header .wrap>*")].filter(e=>!e.hidden).map(e=>[e.className||e.id,Math.round(e.getBoundingClientRect().width)]).concat([["wrap",document.querySelector("header .wrap").clientWidth,getComputedStyle(document.querySelector("header .wrap")).paddingLeft],["font",getComputedStyle(document.querySelector("#agCan")).fontFamily]]))));
     for(const b of[cb,sb])assert.ok(b.y>=hb.y&&b.y+b.height<=hb.y+hb.height&&Math.abs((b.y+b.height/2)-(tb.y+tb.height/2))<2,JSON.stringify([hb,tb,b]));
@@ -1548,9 +1567,9 @@ test("agent: What I can do lists every ability by group, finds one by a word, an
   assert.ok(await page.evaluate(()=>document.activeElement&&document.activeElement.id==="agInput"));
   await page.fill("#agInput","");
   if(shots){   // the other theme too
-    await page.click("#themeBtn");await page.waitForTimeout(500);await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await page.waitForTimeout(300);await shot("agent-scrolled-theme2");
+    await tapMe(page,"#themeBtn");await page.waitForTimeout(500);await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await page.waitForTimeout(300);await shot("agent-scrolled-theme2");
     await page.click("#agCan");await page.waitForSelector("#modal .overlay.still");await page.waitForTimeout(700);await shot("abilities-theme2");
-    await page.click("#modal [data-close]");await page.waitForFunction(()=>!document.querySelector("#modal .overlay"));await page.click("#themeBtn");await page.waitForTimeout(300)}
+    await page.click("#modal [data-close]");await page.waitForFunction(()=>!document.querySelector("#modal .overlay"));await tapMe(page,"#themeBtn");await page.waitForTimeout(300)}
 });
 test("projects: one cost paid by several people; tap the names, write each part, the hint adds them up, and who pays whom follows",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
@@ -1573,7 +1592,7 @@ test("projects: one cost paid by several people; tap the names, write each part,
   await page.click("#agOk");
   await until(d=>paid(d).length===1,"the dinner");
   // by the form: tap two names, the hint shows equal parts; write one part and the other takes the rest
-  await page.click("nav button[data-tab=project]");await page.click(".item[data-open]:has-text('Lunch club')");
+  await goTab(page,"project");await page.click(".item[data-open]:has-text('Lunch club')");
   await page.click(".psec [data-addcost]");await page.waitForSelector("#f-cat");
   await page.click(`.qchips .chip[data-fill=f-cat]:text-is("Food")`);await page.fill("#f-label","Lunch");await page.fill("#f-amount","800");
   assert.match(await page.textContent("#paidHint"),/^Tap who paid\. Paid in parts\?/);
@@ -1690,7 +1709,7 @@ test("back: goes to the page you came from at the same spot; closes a sheet firs
   await p.goto(origin+"/?emulators");await p.waitForSelector("#view .hero");
   const at=()=>p.evaluate(()=>({h1:document.querySelector("#view h1")?.textContent||"Home",y:Math.round(scrollY),n:history.state.n,base:!!history.state.base}));
   const back=async()=>{await p.goBack();await p.waitForTimeout(150)};
-  await p.click("nav button[data-tab=expense]");await p.waitForSelector("#view h1:text-is('Expense')");
+  await goTab(p,"expense");await p.waitForSelector("#view h1:text-is('Expense')");
   await p.evaluate(()=>scrollTo(0,400));await p.waitForTimeout(100);
   await p.click("nav button[data-tab=loan]");await p.waitForSelector("#view h1:text-is('Loan')");
   await back();
@@ -1740,16 +1759,16 @@ test("landing: signed out shows it first; without an account goes on to Home and
   await signIn(p,"erin");
   await p.reload({waitUntil:"domcontentloaded"});
   assert.equal(await p.evaluate(()=>document.getElementById("landing").hidden),true);
-  await p.waitForSelector("#acct:has-text('Sign out')");
-  await p.click("#acct");
+  await p.waitForSelector("#acct:has-text('Sign out')",{state:"attached"});
+  await tapMe(p,"#acct");
   await p.waitForSelector("#landing h1");
   await ctx.close();
 });
 test("signed out: agent is disabled",async()=>{
-  await page.click("#acct");
+  await tapMe(page,"#acct");
   await page.waitForSelector("[data-lp=local]");   // signing out shows the landing first
   await page.click("[data-lp=local]");
-  await page.waitForSelector("#acct:has-text('Sign in')");
+  await page.waitForSelector("#acct:has-text('Sign in')",{state:"attached"});
   await page.click("nav button[data-tab=agent]");
   assert.match(await page.locator("#view").innerText(),/Sign in to use the agent/);
 });
