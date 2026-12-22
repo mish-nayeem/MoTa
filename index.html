@@ -101,9 +101,19 @@ header .wrap{display:flex;align-items:center;gap:8px;padding-block:10px;flex-wra
 main .wrap{padding-block:18px;display:flex;flex-direction:column;gap:16px}
 h1{font-size:25px;font-weight:600;margin:0;letter-spacing:-.01em;text-wrap:balance}
 /* Earning | Expense at the top of both pages: the open one is the title, the other a quieter word to tap */
-.ptabs{display:flex;align-items:baseline;gap:16px;min-width:0}
-.ptabs button{border:0;background:none;padding:6px 0;margin:-6px 0;font:inherit;font-size:19px;font-weight:600;letter-spacing:-.01em;color:var(--muted);cursor:pointer;transition:color .2s}
-.ptabs button:hover,.ptabs button:focus-visible{color:var(--ink)}
+/* Money: Earning and Expense as two big buttons; the open one is filled and is the page's title */
+.mtabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;border-radius:20px;background:var(--paper);border:1px solid var(--line)}
+.mtab{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;margin:0;padding:0 12px;border:0;border-radius:15px;background:none;font:inherit;font-size:17px;font-weight:600;letter-spacing:-.01em;color:var(--muted);cursor:pointer;transition:color .2s,background-color .2s}
+.mtab h1{font:inherit;letter-spacing:inherit;color:inherit}
+.mtab svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+button.mtab[data-mt=earning] svg{color:var(--pos)}button.mtab[data-mt=expense] svg{color:var(--bad)}
+button.mtab:hover,button.mtab:focus-visible{color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)}
+button.mtab:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.mtab.on{background:var(--blue);color:var(--on-accent);cursor:default;box-shadow:0 6px 16px -8px rgba(0,0,0,.6)}
+.mtot{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:0 4px}
+.mtot span{color:var(--muted);font-size:14px}
+.mtot b{font-size:22px;font-weight:600}
+.seg .segamt{font-size:12.5px;font-weight:500;opacity:.75;margin-left:6px}
 h2{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--muted);margin:0;font-weight:500}
 .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .spread{justify-content:space-between}
@@ -171,21 +181,21 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--mute
 .panel .item.bud{grid-template-columns:1fr auto}
 .panel .weekline{margin:0;padding:0 16px 12px;font-size:14px;line-height:1.45;color:var(--muted)}
 /* spending by day: one hue, light to dark (the steps are the month's own days in quarters) */
-.panel.heat{padding-bottom:12px}
-.heat .hmax{font-size:12.5px;text-align:right}
-.hgrid7{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:2px 12px 0}
-.hw{font-size:11px;text-align:center;color:var(--muted);padding-bottom:2px}
-.hc{--hc:transparent;aspect-ratio:1;min-width:0;display:grid;place-items:center;border:0;border-radius:9px;padding:0;font:inherit;font-size:12.5px;color:var(--ink);
+.panel.heat{padding:12px 0 10px}
+.heat .hmax{font-size:12px;text-align:right}
+.hgrid7{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;padding:0 14px}
+.hw{font-size:10.5px;line-height:1;text-align:center;color:var(--muted);padding:2px 0 3px}
+.hc{--hc:transparent;height:28px;min-width:0;display:grid;place-items:center;border:0;border-radius:7px;padding:0;font:inherit;font-size:12px;color:var(--ink);
   background:color-mix(in srgb,var(--blue) var(--hm,0%),var(--hbase));cursor:pointer;transition:transform .18s var(--ease-out,ease-out),box-shadow .18s}
 .heat{--hbase:color-mix(in srgb,var(--ink) 6%,transparent)}
 .hc.pad{visibility:hidden}
 .hc.l1{--hm:24%}.hc.l2{--hm:44%}.hc.l3{--hm:68%;color:var(--on-accent)}.hc.l4{--hm:92%;color:var(--on-accent);font-weight:600}
-.hc.today{box-shadow:inset 0 0 0 2px var(--ink)}
+.hc.today{box-shadow:inset 0 0 0 1.5px var(--ink)}
 .hc.fut{opacity:.45;cursor:default}
-.hc:not(.fut):not(.pad):hover{transform:scale(1.06)}
+.hc:not(.fut):not(.pad):hover{transform:scale(1.08)}
 .hc:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.hleg{display:flex;align-items:center;gap:4px;padding:10px 12px 0;font-size:11.5px;color:var(--muted)}
-.hleg .hc{width:14px;height:14px;aspect-ratio:auto;border-radius:4px;cursor:default}
+.hleg{display:flex;align-items:center;gap:4px;padding:8px 14px 0;font-size:11px;color:var(--muted)}
+.hleg .hc{width:12px;height:12px;border-radius:3px;cursor:default}
 .hleg span:first-child{margin-right:2px}.hleg span:nth-last-child(2){margin-left:2px}
 @media (prefers-reduced-motion:reduce){.hc{transition:none}.hc:hover{transform:none}}
 /* MoTa Wrapped: a full-screen story on its own colours (white text on deep gradients), one page at a time */
@@ -564,6 +574,20 @@ input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px}
 .abg{display:flex;flex-direction:column;flex:none;--c:var(--blue);background:var(--sheet-2);border:1px solid var(--line);border-radius:20px;padding:12px 14px 2px;
   background-image:linear-gradient(180deg,color-mix(in srgb,var(--c) 9%,transparent),transparent 72px)}
 .abg[hidden],.abi[hidden]{display:none}
+/* the groups as buttons along the top, like a shop's All / New / T-shirts: tap one to see only it; they stay up top while the list scrolls */
+.abtabs{position:sticky;top:-14px;z-index:2;flex:none;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:-8px calc(-1 * max(18px,env(safe-area-inset-left,0px)));
+  padding:10px max(18px,env(safe-area-inset-left,0px));scroll-padding-inline:18px;transition:background-color .2s,box-shadow .2s}
+.abtabs::-webkit-scrollbar{display:none}
+.abtabs.stuck{background:#242926;box-shadow:0 10px 18px -14px rgba(0,0,0,.8),0 1px 0 var(--line)}
+:where([data-theme="plum"]) .abtabs.stuck{background:#2D1E2F}
+.abt{--c:var(--ink);flex:none;display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 15px 0 12px;border-radius:999px;border:1px solid color-mix(in srgb,var(--c) 45%,var(--line));
+  background:color-mix(in srgb,var(--c) 7%,transparent);color:var(--ink);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer;transition:background-color .2s,color .2s,border-color .2s}
+.abt svg{width:18px;height:18px;flex:none;stroke:var(--c);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.abt .n{font-size:12px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.abt[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#17140F}
+.abt[aria-pressed=true] svg{stroke:#17140F}
+.abt[aria-pressed=true] .n{color:rgba(23,20,15,.66)}
+.abt:focus-visible{outline:2px solid var(--c);outline-offset:2px}
 .abg h2{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--c);margin:0 0 2px}
 .abg h2 .ic{width:32px;height:32px;flex:none;border-radius:11px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 17%,transparent)}
 .abg h2 svg{width:19px;height:19px;stroke:var(--c);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -2787,16 +2811,19 @@ function simpleRow(e){
   const sub=e.type==="earning"?(e.party?"From "+e.party:""):e.type==="micro"?(e.expr||""):"";
   return `<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||label)}</div><div class="s">${esc(sub)} ${sub?"· ":""}<span class="pill">${label}</span>${apartTag(e)}</div></div><div class="amt num ${sign}">${e.type==="earning"?"+":""}${tk(+e.amount||0)}</div></button>`;
 }
-const moneySw=k=>`<div class="ptabs" role="group" aria-label="Earning or expense">${[["earning","Earning"],["expense","Expense"]].map(([t,l])=>t===k?`<h1>${l}</h1>`:`<button type="button" data-mt="${t}">${l}</button>`).join("")}</div>`;
+// Earning | Expense: two buttons side by side; the open one is filled and holds the page title, the other switches
+const moneySw=k=>`<div class="mtabs" role="group" aria-label="Earning or expense">${[["earning","Earning"],["expense","Expense"]].map(([t,l])=>{const ic=`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[t]}</svg>`;
+  return t===k?`<div class="mtab on">${ic}<h1>${l}</h1></div>`:`<button type="button" class="mtab" data-mt="${t}">${ic}<span>${l}</span></button>`}).join("")}</div>`;
+const monthWord=()=>MONTHS_L[+st.month.slice(5,7)-1];
 function vEarning(){
   const list=ofType("earning").filter(inMonth).sort(byDateDesc);
-  return `${banner()}<div class="row spread">${moneySw("earning")}<div class="num pos" style="font-size:20px;font-weight:600">${tk(sum(list.filter(inMain)))}</div></div>${apartLine(list)}
+  return `${banner()}${moneySw("earning")}<div class="mtot"><span>Earned in ${monthWord()}</span><b class="num pos">${tk(sum(list.filter(inMain)))}</b></div>${apartLine(list)}
   ${list.length?`${EDIT_HINT}<div class="list">${list.map(e=>`<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||"Earning")}</div><div class="s">${esc(e.party||"")}${apartTag(e)}</div></div><div class="amt num pos">${tk(+e.amount)}</div></button>`).join("")}</div>`
   :emptyBox("No earning this month","Salary, freelance payments, anything coming in. Note who it came from.",`<button class="btn" data-add="earning">Add earning</button>`)}`;
 }
 function vExpense(){
   const seg=st.expSeg,list=ofType(seg).filter(inMonth).sort(byDateDesc);
-  const tot=sum(list.filter(inMain));
+  const segTot=k=>sum(ofType(k).filter(inMonth).filter(inMain)),mic=segTot("micro"),mac=segTot("macro");
   let body="";
   if(!list.length)body=emptyBox(seg==="micro"?"No daily spending yet":"No big expenses yet",
     seg==="micro"?"Small everyday costs. Write them like 20+300+40 and the total adds itself.":"Rent, bills, fees — the large fixed costs of the month.",
@@ -2805,9 +2832,9 @@ function vExpense(){
     const days={};list.forEach(e=>{(days[e.date]=days[e.date]||[]).push(e)});
     body=`<div class="list">${Object.keys(days).sort().reverse().map(d=>days[d].map(e=>`<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||"Expense")}</div><div class="s"><span class="num">${esc(e.expr||"")}</span>${apartTag(e)}</div></div><div class="amt num">${tk(+e.amount)}</div></button>`).join("")+(days[d].length>1?`<div class="daytotal"><span>Day total · ${fmtD(d)}</span><span class="num">${tk(sum(days[d].filter(inMain)))}</span></div>`:"")).join("")}</div>`;
   }else body=`<div class="list">${list.map(e=>`<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||"Expense")}</div>${isApart(e)?`<div class="s">${apartTag(e)}</div>`:""}</div><div class="amt num">${tk(+e.amount)}</div></button>`).join("")}</div>`;
-  return `${banner()}<div class="row spread">${moneySw("expense")}<div class="num" style="font-size:20px;font-weight:600">${tk(tot)}</div></div>${apartLine(list)}
+  return `${banner()}${moneySw("expense")}<div class="mtot"><span>Spent in ${monthWord()}</span><b class="num">${tk(mic+mac)}</b></div>${apartLine(list)}
   ${vHeat()}
-  <div class="seg" role="group" aria-label="Expense type"><button data-seg="micro" aria-pressed="${seg==="micro"}">Micro</button><button data-seg="macro" aria-pressed="${seg==="macro"}">Macro</button></div>${list.length?EDIT_HINT:""}${body}`;
+  <div class="seg" role="group" aria-label="Expense type"><button data-seg="micro" aria-pressed="${seg==="micro"}">Micro<span class="segamt num">${tk(mic)}</span></button><button data-seg="macro" aria-pressed="${seg==="macro"}">Macro<span class="segamt num">${tk(mac)}</span></button></div>${list.length?EDIT_HINT:""}${body}`;
 }
 /* spending by day: the month as a calendar, each day shaded by what was spent (micro and macro, the main total's).
    One hue from light to dark; the steps are the month's own days in quarters, so one big rent day doesn't wash out the rest.
@@ -4504,17 +4531,30 @@ function agAbilities(){
       ${off?`<div class="off">Turn on ${esc(NEEDS[f][0])} in More → Choose features first.</div>`:""}
       ${it.ex.length||it.paste?`<div class="qchips">${it.ex.map(x=>`<button type="button" class="chip" data-try="${esc(x)}">${esc(x)}</button>`).join("")}${it.paste?`<button type="button" class="chip" data-paste>Paste an SMS</button>`:""}</div>`:""}</div>`};
   showSheet(`<div class="more-h"><h1>What I can do</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
-    <p class="phelp">Write in Bangla, Banglish or English${getSR()?", or tap the mic and say it":""}. Nothing is saved until you confirm the preview. Tap an example to put it in the message box, change it if you like, then Send.</p>
+    <p class="phelp">${getSR()?"Write or say it":"Write it"} in Bangla, Banglish or English; nothing is saved until you confirm. Tap an example to try it.</p>
     <label class="msearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="dt" cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input type="search" id="abq" placeholder="Search, like loan, budget or PDF" aria-label="Search what the agent can do" autocomplete="off"></label>
-    ${AB.map(g=>`<section class="abg" style="--c:var(--ab-${g.key})"><h2><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[g.key]}</svg></span>${esc(g.group)}</h2>${g.items.map((it,i)=>item(it,g,i)).join("")}</section>`).join("")}
+    <div class="abtabs" role="group" aria-label="Show"><button type="button" class="abt" data-abg="all" aria-pressed="true">All<span class="n">${AB.reduce((n,g)=>n+g.items.length,0)}</span></button>${AB.map(g=>
+      `<button type="button" class="abt" data-abg="${g.key}" aria-pressed="false" style="--c:var(--ab-${g.key})"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[g.key]}</svg>${esc(g.group)}<span class="n">${g.items.length}</span></button>`).join("")}</div>
+    ${AB.map(g=>`<section class="abg" data-key="${g.key}" style="--c:var(--ab-${g.key})"><h2><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[g.key]}</svg></span>${esc(g.group)}</h2>${g.items.map((it,i)=>item(it,g,i)).join("")}</section>`).join("")}
     <p class="muted mnone" hidden>Nothing matches. Just ask in your own words, I'll say if I can't do it.</p>`,sh=>{
     sh.classList.add("more","abil");
     sh.querySelector("[data-close]").onclick=closeSheet;
-    const q=sh.querySelector("#abq");
-    q.oninput=()=>{const w=q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);let any=false;
-      sh.querySelectorAll(".abg").forEach(g=>{let n=0;g.querySelectorAll(".abi").forEach(x=>{const on=w.every(k=>x.dataset.kw.includes(k));x.hidden=!on;x.classList.toggle("first",on&&!n);if(on)n++});g.hidden=!n;any=any||!!n});
-      sh.querySelector(".mnone").hidden=any};
+    const q=sh.querySelector("#abq"),row=sh.querySelector(".abtabs");let pick="all";
+    // a group button shows only that group; the search looks in it (in All, everywhere)
+    const show=()=>{const w=q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);let any=false;
+      sh.querySelectorAll(".abg").forEach(g=>{let n=0;const mine=pick==="all"||g.dataset.key===pick;
+        g.querySelectorAll(".abi").forEach(x=>{const on=mine&&w.every(k=>x.dataset.kw.includes(k));x.hidden=!on;x.classList.toggle("first",on&&!n);if(on)n++});g.hidden=!n;any=any||!!n});
+      const none=sh.querySelector(".mnone");none.hidden=any;
+      none.textContent=pick!=="all"&&w.length?"Nothing in this group matches. Tap All to look everywhere.":"Nothing matches. Just ask in your own words, I'll say if I can't do it."};
+    q.oninput=show;
+    // once they're stuck at the top, they get the sheet's colour behind them so the list slides under
+    const box=sh.querySelector(".msearch"),past=()=>box.getBoundingClientRect().bottom-sh.getBoundingClientRect().top;   // < 0: the search has scrolled away
+    const stuck=()=>row.classList.toggle("stuck",past()<0);sh.addEventListener("scroll",stuck,{passive:true});
+    const choose=b=>{pick=b.dataset.abg;row.querySelectorAll(".abt").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));show();
+      row.scrollTo({left:b.offsetLeft-(row.clientWidth-b.offsetWidth)/2,behavior:motionOff()?"auto":"smooth"});
+      if(past()<0)sh.scrollTop+=past();stuck()};   // scrolled down: back to where the group starts right under the buttons
     sh.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+      if(b.dataset.abg){choose(b);return}
       if(b.dataset.try!=null){closeSheet();const inp=$("#agInput");if(!inp)return;if(voice.on)voiceStop(true);
         inp.value=b.dataset.try;ag.input=inp.value;inp.dispatchEvent(new Event("input"));inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length)}
       else if(b.hasAttribute("data-paste")){closeSheet();agPasteSms()}});

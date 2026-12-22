@@ -1586,6 +1586,37 @@ test("agent: What I can do lists every ability by group, finds one by a word, an
   await sh.locator("#abq").fill("xyzq");
   assert.equal(await sh.locator(".abi:visible").count(),0);assert.ok(await sh.locator(".mnone").isVisible());
   await sh.locator("#abq").fill("");
+  // the groups as buttons along the top: All first and pressed; one group shows only its abilities, and the search looks in it
+  assert.deepEqual((await sh.locator(".abt").allInnerTexts()).map(t=>t.replace(/\s*\d+$/,"")),["All",...ABILITIES.map(g=>g.group)]);
+  assert.equal(await sh.locator(".abt[data-abg=all]").getAttribute("aria-pressed"),"true");
+  const loans=ABILITIES.find(g=>g.key==="loans");
+  await sh.locator(".abt[data-abg=loans]").click();
+  assert.equal(await sh.locator(".abt[data-abg=loans]").getAttribute("aria-pressed"),"true");
+  assert.equal(await sh.locator(".abt[data-abg=all]").getAttribute("aria-pressed"),"false");
+  assert.deepEqual(await sh.locator(".abg:visible h2").allInnerTexts(),[loans.group]);
+  assert.deepEqual(await sh.locator(".abi:visible .t").allInnerTexts(),loans.items.map(x=>x.t));
+  if(shots){await page.waitForTimeout(400);await shot("abilities-group")}
+  await sh.locator("#abq").fill("pdf");
+  assert.equal(await sh.locator(".abi:visible").count(),0);
+  assert.equal(await sh.locator(".mnone").innerText(),"Nothing in this group matches. Tap All to look everywhere.");
+  await sh.locator(".abt[data-abg=all]").click();
+  assert.deepEqual(await sh.locator(".abi:visible .t").allInnerTexts(),["Download a statement"]);
+  // far down the list, a group button goes back up to where that group starts
+  await sh.locator("#abq").fill("");await sh.evaluate(el=>el.scrollTop=2500);await page.waitForTimeout(100);
+  await sh.locator(".abt[data-abg=add]").click();
+  const top=await sh.evaluate(el=>({h:el.querySelector(".abg:not([hidden]) h2").getBoundingClientRect().top-el.querySelector(".abtabs").getBoundingClientRect().bottom,s:el.scrollTop}));
+  assert.ok(top.h>=0&&top.h<40,JSON.stringify(top));
+  await sh.locator(".abt[data-abg=all]").click();
+  await sh.locator("#abq").fill("");
+  assert.equal(await sh.locator(".abi:visible").count(),ABILITIES.reduce((n,g)=>n+g.items.length,0));
+  // they stay at the top while the list scrolls
+  await sh.evaluate(el=>el.scrollTop=1500);await page.waitForTimeout(100);
+  const tb=await sh.locator(".abtabs").boundingBox(),sb=await sh.boundingBox();
+  assert.ok(Math.abs(tb.y-sb.y)<2,JSON.stringify([tb,sb]));
+  assert.match(await sh.locator(".abtabs").getAttribute("class"),/\bstuck\b/);
+  if(shots)await shot("abilities-stuck");
+  await sh.evaluate(el=>el.scrollTop=0);await page.waitForTimeout(100);
+  assert.doesNotMatch(await sh.locator(".abtabs").getAttribute("class"),/\bstuck\b/);
   // an example goes into the box, to change and send; nothing is sent yet
   await sh.locator(".chip[data-try='kivabe khoroch komabo?']").click();
   await page.waitForFunction(()=>!document.querySelector("#modal .overlay"));
