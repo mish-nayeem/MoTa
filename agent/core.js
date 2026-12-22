@@ -2087,11 +2087,30 @@ function mainOnly(entries,ctx){const s=apartOf(ctx);return s.size?entries.filter
 const andList=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a[a.length-1];
 const apartNames=ctx=>[...apartOf(ctx)].map(id=>nameOf(ctx.entries,id)).filter(Boolean);
 const apartNote=ctx=>{const n=apartNames(ctx);return n.length?" Not counting "+andList(n)+" (kept apart from your main total).":""};
-function monthTotals(entries,m){
-  const of=t=>sumPoisha(entries.filter(e=>e.type===t&&(e.date||"").slice(0,7)===m));
-  const earnP=of("earning"),microP=of("micro"),macroP=of("macro");
-  return{earnP,microP,macroP,spentP:microP+macroP,leftP:earnP-microP-macroP};
+/* Loans in Left (a setting on the Loan page, off by default): the money that moved through loans in month m.
+   A loan you take and money paid back to you came in; a loan you give and money you paid back went out.
+   Repayments count on their own dates. A loan ticked "Returned in full" without its repayments written down has
+   no date for the money coming back, so only the repayments that were written down count (as in History). */
+// when: a month ("YYYY-MM") or a test on the date ("YYYY-MM-DD")
+function loanFlow(entries,when){
+  const f={takenP:0,givenP:0,backInP:0,backOutP:0},ok=typeof when==="function"?d=>!!d&&when(d):d=>d.slice(0,7)===when;
+  for(const e of entries||[]){
+    if(!e||(e.type!=="loanIn"&&e.type!=="loanOut"))continue;
+    const given=e.type==="loanOut";
+    if(ok(e.date||"")){if(given)f.givenP+=entryPoisha(e);else f.takenP+=entryPoisha(e)}
+    for(const r of e.repayments||[])if(r&&ok(r.date||"")){if(given)f.backInP+=entryPoisha(r);else f.backOutP+=entryPoisha(r)}
+  }
+  f.inP=f.takenP+f.backInP;f.outP=f.givenP+f.backOutP;f.netP=f.inP-f.outP;
+  return f;
 }
+// loans: true counts loanFlow in Left, as Home does when the setting is on
+function monthTotals(entries,m,loans){
+  const of=t=>sumPoisha(entries.filter(e=>e.type===t&&(e.date||"").slice(0,7)===m));
+  const earnP=of("earning"),microP=of("micro"),macroP=of("macro"),loanP=loans?loanFlow(entries,m).netP:0;
+  return{earnP,microP,macroP,spentP:microP+macroP,loanP,leftP:earnP-microP-macroP+loanP};
+}
+const loansOn=ctx=>!!(ctx&&ctx.loansInTotal);
+const pmTk=p=>(p<0?"−":"+")+fmtTk(Math.abs(p));
 function planApart(intent,ctx){
   const{entries,today}=ctx,accts=entries.filter(e=>e.type==="account");
   if(!accts.length)return{kind:"answer",text:"You have no accounts yet. Add one first, like \"bKash account khulo, 5000 ache\". Then I can keep it apart from your main total."};
@@ -2107,7 +2126,7 @@ function planApart(intent,ctx){
   const undo="\""+acc.name+(now?" alada rakho":" main total e rakho")+"\"";
   if(want===now)return{kind:"answer",text:acc.name+(now?" already counts in your main total.":" is already kept apart from your main total.")+" To change it, say "+undo+" or use the switch on its page."};
   const next=[...ap].filter(id=>id!==acc.id).concat(want?[]:[acc.id]),m=today.slice(0,7);
-  const b=monthTotals(mainOnly(entries,ctx),m),a=monthTotals(mainOnly(entries,Object.assign({},ctx,{apart:next})),m);
+  const b=monthTotals(mainOnly(entries,ctx),m,loansOn(ctx)),a=monthTotals(mainOnly(entries,Object.assign({},ctx,{apart:next})),m,loansOn(ctx));
   const L=[want?acc.name+" counts in your main total again.":acc.name+" is now kept apart from your main total.",
     want?"Its earnings and expenses count in Earned, Spent and Left on Home, in budgets and in my answers about your month."
       :"Its earnings and expenses no longer count in Earned, Spent and Left on Home, in budgets or in my answers about your month. Its balance is still kept, and its entries still show on its page and in History."];
@@ -2127,6 +2146,10 @@ const COUNT_RULES={
   budget:"• Budgets count this month's expenses, the same ones as Spent.",
   recurring:"• A monthly repeat counts once it's added for that month, as an earning or an expense."
 };
+// loans count in Left only when the Loan page's switch is on
+const loanRule=ctx=>loansOn(ctx)
+  ?"• Loans count in Left (your setting on the Loan page): a loan you take, and money paid back to you, adds to Left; a loan you give, and money you pay back, takes away from it. Earned and Spent stay the same. To leave loans out, turn off “Count loans in Left” on the Loan page."
+  :COUNT_RULES.loan+" To count them in Left, turn on “Count loans in Left” on the Loan page.";
 function howCounted(q,ctx){
   const{entries,today}=ctx,ap=apartOf(ctx),m=today.slice(0,7),L=[];
   let acc=null;
@@ -2142,16 +2165,16 @@ function howCounted(q,ctx){
   }else if(ap.size)L.push("Kept apart from your main total: "+andList(apartNames(ctx))+".");
   const key=q.target_type&&COUNT_RULES[q.target_type]?q.target_type:null;
   const keys=key?[key]:acc?["earning","expense","loan","transfer"]:["earning","expense","loan","transfer","project_cost","emi"];
-  L.push(acc||key?"How it counts:":"What changes your main total (Earned, Spent, Left on Home):",...keys.map(k=>COUNT_RULES[k]));
-  const t=monthTotals(mainOnly(entries,ctx),m);
-  L.push(monthName(m)+" so far: earned "+fmtTk(t.earnP)+", spent "+fmtTk(t.spentP)+", left "+sign(t.leftP)+".");
+  L.push(acc||key?"How it counts:":"What changes your main total (Earned, Spent, Left on Home):",...keys.map(k=>k==="loan"?loanRule(ctx):COUNT_RULES[k]));
+  const t=monthTotals(mainOnly(entries,ctx),m,loansOn(ctx));
+  L.push(monthName(m)+" so far: earned "+fmtTk(t.earnP)+", spent "+fmtTk(t.spentP)+(t.loanP?", loans "+pmTk(t.loanP):"")+", left "+sign(t.leftP)+".");
   return{text:L.join("\n"),basis:"The rules MoTa uses for the totals on Home, with this month's entries by date."+apartNote(ctx)};
 }
 /* ---------- where this month is heading: today's pace plus the repeats still to come ---------- */
 // this month's numbers so far and at its end, from today's pace and the repeats still to come (Home's accounts kept apart are left out)
 function monthAhead(ctx){
   const{today}=ctx,entries=mainOnly(ctx.entries,ctx),ap=apartOf(ctx),m=today.slice(0,7),D=monthDays(m),d=+today.slice(8,10),rest=D-d;
-  const t=monthTotals(entries,m),micro=entries.filter(e=>e.type==="micro"&&(e.date||"").slice(0,7)===m&&e.date<=today);
+  const t=monthTotals(entries,m,loansOn(ctx)),micro=entries.filter(e=>e.type==="micro"&&(e.date||"").slice(0,7)===m&&e.date<=today);
   // small daily costs set the pace; in the first week last month's pace is steadier
   const taka=p=>Math.round(p/100)*100;
   let pace=taka(sumPoisha(micro)/d),from="";
@@ -2160,19 +2183,19 @@ function monthAhead(ctx){
   const reps=ctx.entries.filter(r=>r.type==="recurring"&&!(r.accountId&&ap.has(r.accountId))).map(r=>({r,date:dueIn(m,+r.day),p:entryPoisha(r)}))
     .filter(x=>x.date>=(x.r.date||"")&&!(x.r.done||[]).includes(m)&&!ctx.entries.some(e=>e.id===occId(x.r,m))).sort((a,b)=>a.date.localeCompare(b.date));
   const repOut=reps.filter(x=>x.r.entryType!=="earning").reduce((s,x)=>s+x.p,0),repIn=reps.filter(x=>x.r.entryType==="earning").reduce((s,x)=>s+x.p,0);
-  const more=pace*rest,spendEnd=t.spentP+more+repOut,earnEnd=t.earnP+repIn,leftEnd=earnEnd-spendEnd;
+  const more=pace*rest,spendEnd=t.spentP+more+repOut,earnEnd=t.earnP+repIn,leftEnd=earnEnd-spendEnd+t.loanP;
   return{m,D,d,rest,t,pace,from,reps,repOut,repIn,more,spendEnd,earnEnd,leftEnd,empty:!t.earnP&&!t.spentP&&!reps.length&&!pace};
 }
 function forecast(q,ctx){
   const{today}=ctx,{m,D,d,rest,t,pace,from,reps,repOut,more,spendEnd,earnEnd,leftEnd,empty}=monthAhead(ctx);
   if(empty)return{text:"I need some of "+monthName(m)+"'s earnings and expenses to see where the month is heading. Add them and ask again."};
   const L=[monthName(m)+(rest?", "+rest+" day"+(rest===1?"":"s")+" to go:":", last day:"),
-    "So far: earned "+fmtTk(t.earnP)+", spent "+fmtTk(t.spentP)+" (micro "+fmtTk(t.microP)+", macro "+fmtTk(t.macroP)+"), left "+sign(t.leftP)+"."];
+    "So far: earned "+fmtTk(t.earnP)+", spent "+fmtTk(t.spentP)+" (micro "+fmtTk(t.microP)+", macro "+fmtTk(t.macroP)+")"+(t.loanP?", loans "+pmTk(t.loanP):"")+", left "+sign(t.leftP)+"."];
   if(rest&&pace)L.push("Daily spending: about "+fmtTk(pace)+" a day"+(from?" (from "+from+")":"")+", so about "+fmtTk(more)+" more by the "+ordinal(D)+".");
   if(reps.length)L.push("Still to come this month:",...reps.map(x=>"• "+shortDay(x.date)+" · "+(x.r.name||"Repeat")+" "+(x.r.entryType==="earning"?"+":"−")+fmtTk(x.p)+(x.date<=today?" (due now)":"")));
   if(rest||reps.length){
-    L.push("By the end of "+MONTH_NAMES[+m.slice(5)-1]+": earned about "+fmtTk(earnEnd)+", spent about "+fmtTk(spendEnd)+", so "+(leftEnd>=0?"about "+fmtTk(leftEnd)+" left.":"about "+fmtTk(-leftEnd)+" more spent than earned."));
-    if(rest){const room=earnEnd-t.spentP-repOut,day=Math.floor(Math.max(0,room)/rest/100)*100;
+    L.push("By the end of "+MONTH_NAMES[+m.slice(5)-1]+": earned about "+fmtTk(earnEnd)+", spent about "+fmtTk(spendEnd)+(t.loanP?", loans "+pmTk(t.loanP):"")+", so "+(leftEnd>=0?"about "+fmtTk(leftEnd)+" left.":"about "+fmtTk(-leftEnd)+(t.loanP?" below zero.":" more spent than earned.")));
+    if(rest){const room=earnEnd-t.spentP-repOut+t.loanP,day=Math.floor(Math.max(0,room)/rest/100)*100;
       L.push(room<=0?"Even with no more daily spending, this month spends more than it earns.":leftEnd<0?"To not go below zero, keep daily spending under "+fmtTk(day)+" for the rest of the month."
         :"You can spend up to about "+fmtTk(day)+" a day and still not go below zero.")}
   }
@@ -2423,12 +2446,12 @@ function monthReport(q,ctx){
   const m=q.period==="last_month"?shiftMonth(cur,-1):q.period==="custom"&&q.period_from&&ISO_RE.test(q.period_from)?q.period_from.slice(0,7):cur;
   if(m>cur)return{text:monthName(m)+" hasn't started yet."};
   const partial=m===cur,D=monthDays(m),d=partial?+today.slice(8,10):D,from=m+"-01",to=partial?today:m+"-"+pad2(D);
-  const t=monthTotals(entries,m),spend=spendIn(entries,from,to);
+  const t=monthTotals(entries,m,loansOn(ctx)),spend=spendIn(entries,from,to),kept=t.earnP-t.spentP;
   if(!t.earnP&&!t.spentP&&!entries.some(e=>(e.type==="loanIn"||e.type==="loanOut")&&(e.date||"").slice(0,7)===m))
     return{text:"There's nothing in "+monthName(m)+" yet: no earnings or expenses."};
   const L=[monthName(m)+(partial?", so far ("+d+" of "+D+" days):":":")];
-  L.push("Earned "+fmtTk(t.earnP)+" · Spent "+fmtTk(t.spentP)+" (micro "+fmtTk(t.microP)+", macro "+fmtTk(t.macroP)+") · Left "+sign(t.leftP));
-  if(t.earnP)L.push(t.leftP>=0?"You kept "+pctOf(t.leftP,t.earnP)+"% of what you earned.":"You spent "+fmtTk(-t.leftP)+" more than you earned.");
+  L.push("Earned "+fmtTk(t.earnP)+" · Spent "+fmtTk(t.spentP)+" (micro "+fmtTk(t.microP)+", macro "+fmtTk(t.macroP)+")"+(t.loanP?" · Loans "+pmTk(t.loanP):"")+" · Left "+sign(t.leftP));
+  if(t.earnP)L.push(kept>=0?"You kept "+pctOf(kept,t.earnP)+"% of what you earned.":"You spent "+fmtTk(-kept)+" more than you earned.");
   // last month, the same number of days when this month isn't over
   const pm=shiftMonth(m,-1),pTo=pm+"-"+pad2(Math.min(d,monthDays(pm))),pSpent=sumPoisha(spendIn(entries,pm+"-01",partial?pTo:pm+"-"+pad2(monthDays(pm))));
   if(pSpent)L.push("Spending vs "+MONTH_NAMES[+pm.slice(5)-1]+(partial?" (first "+d+" days)":"")+": "+change(t.spentP,pSpent)+" ("+fmtTk(pSpent)+").");
@@ -2461,7 +2484,7 @@ function monthReport(q,ctx){
   const lent=sumPoisha(lo.filter(e=>e.type==="loanOut")),borrowed=sumPoisha(lo.filter(e=>e.type==="loanIn"));
   const back=rep.filter(x=>x.l.type==="loanOut").reduce((s,x)=>s+x.p,0),paid=rep.filter(x=>x.l.type==="loanIn").reduce((s,x)=>s+x.p,0);
   const ln=[lent&&"lent "+fmtTk(lent),borrowed&&"borrowed "+fmtTk(borrowed),back&&"got back "+fmtTk(back),paid&&"paid back "+fmtTk(paid)].filter(Boolean);
-  if(ln.length)L.push("Loans: "+ln.join(", ")+" (not counted in Spent or Earned).");
+  if(ln.length)L.push("Loans: "+ln.join(", ")+(loansOn(ctx)?" (counted in Left, not in Spent or Earned).":" (not counted in Spent or Earned)."));
   if(partial)L.push("For where the month is heading, ask \"mash sheshe koto thakbe?\".");
   return{text:L.join("\n"),basis:"Your earnings and micro and macro expenses dated in "+monthName(m)+(partial?" up to today":"")+". \"Usually\" is the average of the months before (up to 3) that have spending"+(partial?", daily spending only, for the same share of the month":"")+". Kinds come from the words in each description."};
 }
@@ -2814,10 +2837,12 @@ function runQuery(q,ctx){
   if(!r)return{text:"I need a valid start and end date for that period."};
   const[from,to,label]=r,inR=e=>e.date>=from&&e.date<=to;
   const ep=sumPoisha(of("earning").filter(inR)),mi=sumPoisha(of("micro").filter(inR)),ma=sumPoisha(of("macro").filter(inR));
-  const left=ep-mi-ma;
+  const lp=loansOn(ctx)?loanFlow(ctx.allEntries||entries,d=>d>=from&&d<=to).netP:0,left=ep-mi-ma+lp;
   const text=(q.query_kind==="money_left"?"Money left "+label+": "+(left<0?"−":"")+fmtTk(Math.abs(left))+"\n":"")+
-    "Earned "+fmtTk(ep)+" · Spent "+fmtTk(mi+ma)+" (micro "+fmtTk(mi)+", macro "+fmtTk(ma)+")"+(q.query_kind==="money_left"?"":"\nLeft: "+(left<0?"−":"")+fmtTk(Math.abs(left)));
-  return{text,basis:"Cash-flow totals by entry date, "+from+" to "+to+" ("+label+"). Earnings minus micro and macro expenses. Loans and project costs aren't included."};
+    "Earned "+fmtTk(ep)+" · Spent "+fmtTk(mi+ma)+" (micro "+fmtTk(mi)+", macro "+fmtTk(ma)+")"+(lp?" · Loans "+pmTk(lp):"")+(q.query_kind==="money_left"?"":"\nLeft: "+(left<0?"−":"")+fmtTk(Math.abs(left)));
+  return{text,basis:"Cash-flow totals by entry date, "+from+" to "+to+" ("+label+"). "+(loansOn(ctx)
+    ?"Earnings minus micro and macro expenses, plus loans you took and money paid back to you, minus loans you gave and money you paid back (Count loans in Left is on). Project costs aren't included."
+    :"Earnings minus micro and macro expenses. Loans and project costs aren't included.")};
 }
 
 return{MAX_POISHA,toPoisha,entryPoisha,sumPoisha,parseExprPoisha,fmtTk,normDigits,normNumbers,dateIn,localAnswer,intoList,amountMentioned,validISO,addDays,localToday,resolveDate,
@@ -2825,5 +2850,5 @@ return{MAX_POISHA,toPoisha,entryPoisha,sumPoisha,parseExprPoisha,fmtTk,normDigit
   plan,pairsIn,phonKey,soundsLike,validateDraft,describeDraft,doneText,newOperationId,draftToOp,commitOp,OpError,periodRange,runQuery,TYPE_LABEL,KIND_NAME,guessKind,resolveAccount,
   blankIntent,smsOpId,fromSms,smsFollowUp,ITEM_FIELDS,ITEM_ACTIONS,hashId,spendCat,budgetName,budgetHits,budgetStatus,budgetWhat,
   recurringDue,recurringNext,recurringDraft,upcomingList,occId,skipOp,ordinal,monthName,itemSig,knownCat,recall,consensus,weekInsight,SPEND_CATS,
-  PAGES,QUERY_KINDS,mainOnly,apartOf,monthTotals,ABILITIES};
+  PAGES,QUERY_KINDS,mainOnly,apartOf,monthTotals,loanFlow,ABILITIES};
 });

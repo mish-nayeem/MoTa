@@ -396,7 +396,8 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
 .sw:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 /* an account kept apart from the main total: a tag on its rows, a line under the totals, a switch on its page */
 .pill.apart{margin-left:6px;background:transparent;border-color:var(--line);color:var(--muted)}
-.apartnote{margin:2px 0 0;font-size:12.5px}
+.apartnote,.loanline{margin:2px 0 0;font-size:12.5px}
+.loansw{margin-top:4px}
 .item.feat.apartsw{grid-template-columns:1fr auto}
 /* accounts */
 .ai{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:var(--tile);box-shadow:var(--raise);color:var(--blue)}
@@ -1680,6 +1681,11 @@ let apartIds=[];try{apartIds=(JSON.parse(localStorage.getItem("mota-apart")||"[]
 let apartNow=new Set();   // the ones that still exist, worked out on each render
 const apartLive=()=>{apartNow=new Set(apartIds.filter(id=>entries.some(e=>e.id===id&&e.type==="account")));return apartNow};
 function setApart(id,on){apartIds=apartIds.filter(x=>x!==id).concat(on?[id]:[]);try{localStorage.setItem("mota-apart",JSON.stringify(apartIds))}catch(e){}apartLive()}
+/* loans in Left ("Count loans in Left" on the Loan page; off by default and kept on this phone, like accounts kept apart):
+   a loan you take and money paid back to you add to Left this month on Home; a loan you give and money you pay back take away */
+let loansIn=false;try{loansIn=localStorage.getItem("mota-loans-in")==="1"}catch(e){}
+function setLoansIn(on){loansIn=!!on;try{localStorage.setItem("mota-loans-in",loansIn?"1":"0")}catch(e){}}
+const loanFlowOf=m=>loansIn&&window.MoTaAgent?MoTaAgent.loanFlow(entries,m):null;
 const isApart=e=>!!e.accountId&&(e.type==="earning"||e.type==="micro"||e.type==="macro")&&apartNow.has(e.accountId);
 const inMain=e=>!isApart(e);
 const mainEntries=()=>apartNow.size?entries.filter(inMain):entries;
@@ -1771,7 +1777,7 @@ const QA_ICONS={doc:'<rect class="dt" x="4" y="3" width="16" height="18" rx="3"/
 function vHome(){
   const earn=sum(ofType("earning").filter(inMonth).filter(inMain));
   const micro=sum(ofType("micro").filter(inMonth).filter(inMain)),macro=sum(ofType("macro").filter(inMonth).filter(inMain));
-  const spent=micro+macro,left=earn-spent;
+  const lf=loanFlowOf(st.month),spent=micro+macro,left=earn-spent+(lf?lf.netP/100:0);
   const owe=sumOpen(ofType("loanIn")),owed=sumOpen(ofType("loanOut"));
   const pct=earn>0?Math.min(100,spent/earn*100):(spent>0?100:0);
   const due=[...ofType("loanIn"),...ofType("loanOut")].filter(l=>!l.settled&&l.returnDate&&daysUntil(l.returnDate)<=30).sort((a,b)=>a.returnDate.localeCompare(b.returnDate));
@@ -1789,6 +1795,7 @@ function vHome(){
     <div class="big num ${left<0?"neg":""}">${tkBig(left)}</div>
     <div class="bar" role="img" aria-label="Spent ${Math.round(pct)}% of earning"><i style="width:${pct}%"></i></div>
     <div class="row spread muted" style="font-size:13px"><span>Spent <span class="num">${tk(spent)}</span></span><span>Earned <span class="num">${tk(earn)}</span></span></div>
+    ${lf?`<p class="loanline muted">Loans counted · <span class="num">+${tk(lf.inP/100)}</span> came in · <span class="num">−${tk(lf.outP/100)}</span> went out</p>`:""}
     ${apartLine()}
   </section>
   ${fv.length?`<div class="favs" role="group" aria-label="Favourites: tap to add again">${fv.map((f,i)=>`<button class="chip" data-fav="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg>${esc(f.desc||FORMS[f.type].title)}${+f.amount>0?` · <span class="num">${tk(+f.amount)}</span>`:""}</button>`).join("")}</div>`:""}
@@ -1936,7 +1943,10 @@ function vLoan(){
   <div class="row" style="gap:6px">${["open","settled","all"].map(f=>`<button class="btn ${st.loanFilter===f?"":"ghost"}" style="padding:6px 14px;font-size:13px" data-lf="${f}">${{open:"Open",settled:"Returned",all:"All"}[f]}</button>`).join("")}</div>
   ${list.length?`${EDIT_HINT}<div class="list">${list.map(loanRow).join("")}</div>`:emptyBox(seg==="loanIn"?"No loans taken":"No loans given",
     seg==="loanIn"?"Money you borrowed — who from, and roughly when you'll return it.":"Money you lent — who to, and when you expect it back.",
-    `<button class="btn" data-add="${seg}">${seg==="loanIn"?"Add loan received":"Add loan given"}</button>`)}`;
+    `<button class="btn" data-add="${seg}">${seg==="loanIn"?"Add loan received":"Add loan given"}</button>`)}
+  <div class="list loansw"><label class="item feat apartsw"><span class="main"><span class="t">Count loans in Left</span>
+    <span class="s">${loansIn?"On: a loan you take, and money paid back to you, adds to Left this month on Home; a loan you give, and money you pay back, takes away from it.":"Off: loans don't change Left this month on Home. Turn it on to add the loans you take and take away the loans you give, with their paybacks."} Saved on this device.</span></span>
+    <input type="checkbox" class="sw" role="switch" data-loansin="1" ${loansIn?"checked":""} aria-label="Count loans in Left this month"></label></div>`;
 }
 
 /* projects: shared costs for a shoot, trip or event (maths in lib/project.js) */
@@ -2822,6 +2832,8 @@ $("#view").addEventListener("click",e=>{
 $("#view").addEventListener("toggle",e=>{if(e.target.id==="projGuide")st.projGuide=e.target.open},true);
 $("#view").addEventListener("change",e=>{
   if(e.target.id==="mealDate"){st.mealDate=e.target.value||today();render();return}
+  if(e.target.dataset.loansin){const on=e.target.checked;setLoansIn(on);render();
+    toast(on?"Loans count in Left on Home":"Loans left out of Left on Home");return}
   if(e.target.dataset.apart){const id=e.target.dataset.apart,on=e.target.checked;setApart(id,!on);render();
     toast(on?acctName(id)+" counts in the main total":acctName(id)+" kept apart from the main total");return}
   if(e.target.id==="h-from"||e.target.id==="h-to"){st.hist[e.target.id==="h-from"?"from":"to"]=e.target.value;render()}
@@ -3287,7 +3299,7 @@ function agSmsFollow(p,value){
   if(!ag.pending)agSmsNext();
 }
 function agPlan(p,keep){
-  const r=A.plan(p.intent,Object.assign({entries,today:today(),texts:p.texts,apart:apartIds},p.extras));
+  const r=A.plan(p.intent,Object.assign({entries,today:today(),texts:p.texts,apart:apartIds,loansInTotal:loansIn},p.extras));
   if(r.kind==="cancel"){ag.pending=null;agSay("Cancelled. Nothing was saved.");return}
   if(r.kind==="answer"){ag.pending=keep||null;
     const off=r.nav&&agNavOff(r.nav);if(off){agSay(off);return}

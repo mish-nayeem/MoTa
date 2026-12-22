@@ -1221,6 +1221,53 @@ test("agent extras: bKash kept apart from the main total and back, what counts, 
   await page.click("nav button[data-tab=home]");
   await page.waitForFunction(e=>!document.querySelector(".hero .apartnote")&&document.querySelector(".fcard.in b").textContent.replace(/[^\d.]/g,"")==String(e),earned0);
 });
+test("loans in Left: off by default; the Loan page switch adds loans taken and takes away loans given, with their paybacks; remembered after reload",async()=>{
+  const money=s=>{const v=+String(s).replace(/[^\d.]/g,"");return /[−-]/.test(s)?-v:v};
+  const T=await page.evaluate(()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")});
+  const left=async()=>money(await page.locator(".hero .big").textContent());
+  const waitLeft=v=>page.waitForFunction(v=>{const t=(document.querySelector(".hero .big")||{}).textContent||"",n=+t.replace(/[^\d.]/g,"");return Math.abs((/[−-]/.test(t)?-n:n)-v)<.005},v);
+  const line=async()=>{const m=(await page.locator(".hero .loanline").innerText()).match(/\+৳([\d,.]+) came in · −৳([\d,.]+) went out/);assert.ok(m,"the loans line");return[money(m[1]),money(m[2])]};
+  await page.click("nav button[data-tab=home]");
+  await page.waitForSelector("#view .hero");
+  assert.equal(await page.locator(".hero .loanline").count(),0);
+  const left0=await left();
+  // turned on from the Loan page
+  await page.click("nav button[data-tab=loan]");
+  const sw=page.locator("input[data-loansin]");
+  assert.equal(await sw.isChecked(),false);
+  assert.match(await page.locator(".loansw").innerText(),/Off: loans don't change Left this month on Home/);
+  await sw.click();
+  await page.waitForSelector(".toast:has-text('Loans count in Left on Home')");
+  assert.equal(await page.evaluate(()=>localStorage.getItem("mota-loans-in")),"1");
+  assert.match(await page.locator(".loansw").innerText(),/On: a loan you take, and money paid back to you, adds to Left/);
+  await page.click("nav button[data-tab=home]");
+  await page.waitForSelector(".hero .loanline");
+  const[in1,out1]=await line();
+  assert.ok(Math.abs(await left()-(left0+in1-out1))<.005,"Left = earned − spent + came in − went out");
+  // a loan given today takes it away from Left
+  await page.evaluate(d=>firebase.firestore().collection("users/"+firebase.auth().currentUser.uid+"/entries").doc("loanLeft").set(
+    {type:"loanOut",createdAt:Date.now(),date:d,amount:1234,desc:"",party:"Tamim",returnDate:"",settled:false}),T);
+  await waitLeft(left0+in1-out1-1234);
+  assert.deepEqual(await line(),[in1,out1+1234]);
+  // money paid back on it today brings that much back
+  await page.evaluate(d=>firebase.firestore().collection("users/"+firebase.auth().currentUser.uid+"/entries").doc("loanLeft").update({repayments:[{date:d,amount:234}]}),T);
+  await waitLeft(left0+in1-out1-1000);
+  assert.deepEqual(await line(),[in1+234,out1+1234]);
+  // remembered after reload
+  await page.reload();
+  await page.waitForSelector(".hero .loanline");
+  await waitLeft(left0+in1-out1-1000);
+  // turned off: Left is earned − spent again, and the loan given today doesn't touch it
+  await page.click("nav button[data-tab=loan]");
+  await page.locator("input[data-loansin]").click();
+  await page.waitForSelector(".toast:has-text('Loans left out of Left on Home')");
+  assert.equal(await page.evaluate(()=>localStorage.getItem("mota-loans-in")),"0");
+  await page.click("nav button[data-tab=home]");
+  await waitLeft(left0);
+  assert.equal(await page.locator(".hero .loanline").count(),0);
+  await page.evaluate(()=>firebase.firestore().collection("users/"+firebase.auth().currentUser.uid+"/entries").doc("loanLeft").delete());
+});
+
 test("agent checks: month by month, where income comes from, entries written twice, spending that comes back every month",async()=>{
   const say=async t=>{const n=await page.locator(".msg.agent:not(.typing)").count();await page.fill("#agInput",t);await page.click("#agSendBtn");
     await page.waitForFunction(n=>document.querySelectorAll(".msg.agent:not(.typing)").length>n&&!document.querySelector(".msg.typing"),n)};
