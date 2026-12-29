@@ -455,11 +455,11 @@ test("theme: Olive, Plum and Orange; the small dials on Home and in the You menu
   assert.deepEqual(await on(".thsw"),["olive:true","plum:false","orange:false"]);
   // every dial really is there
   for(const f of["dial","mini","card"])for(const t of["olive","plum","orange"])assert.equal(await page.evaluate(u=>fetch(u).then(r=>r.status),`metal/${f}-${t}.webp`),200);
-  // on Home: a light page with orange metal
+  // on Home: glossy black with orange metal
   await page.click(".thsw [data-theme-to=orange]");
   await page.waitForSelector(".toast:has-text('Orange theme')");await settled("orange");
   const orange=await look();
-  assert.deepEqual(orange,{theme:"orange",meta:"#F8F7F5",scheme:"light",dial:"orange"});
+  assert.deepEqual(orange,{theme:"orange",meta:"#0E0D0D",scheme:"dark",dial:"orange"});
   assert.deepEqual(await on(".thsw"),["olive:false","plum:false","orange:true"]);
   await page.reload();await page.waitForSelector(".watch");
   assert.deepEqual(await look(),orange,"remembered");
@@ -2378,6 +2378,13 @@ test("landing: signed out shows it first; without an account goes on to Home and
   assert.equal(await p.locator("header").isVisible(),false,"the app is hidden behind it");assert.equal(await p.locator("nav").isVisible(),false);
   assert.equal(await p.locator("#landing [data-lp=google]").count(),3,"Sign in, Get started, and Get started at the end");
   assert.equal(await p.locator(".lp-art .watch").count(),1,"the dial beside the headline");
+  assert.deepEqual(await p.evaluate(()=>{const b=document.querySelector(".lp-art .big"),h=document.querySelector(".lp-art .hsub"),w=document.querySelector(".lp-art .watch");
+    return[parseFloat(getComputedStyle(b).fontSize)>44,getComputedStyle(h).color===getComputedStyle(w).color,b.querySelectorAll(".cur").length]}),[true,true,1],"its amounts look like Home's");
+  // every icon the manifest and the page name is there, at the size they say
+  const icons=await p.evaluate(async()=>{const m=await(await fetch(document.querySelector("link[rel=manifest]").href)).json();
+    const l=m.icons.map(i=>[i.src,+i.sizes.split("x")[0]]).concat([[document.querySelector("link[rel=apple-touch-icon]").href,180],[document.querySelector("link[rel=icon]").href,192],["icons/badge-96.png?v=3",96]]);
+    return Promise.all(l.map(([src,n])=>new Promise(r=>{const i=new Image();i.onload=()=>r([src,i.naturalWidth===n&&i.naturalHeight===n]);i.onerror=()=>r([src,"missing"]);i.src=src})))});
+  assert.equal(icons.length,6);assert.deepEqual(icons.filter(x=>x[1]!==true),[]);
   assert.equal(await p.locator("#say").isVisible(),false,"the app's message bar stays with the app");
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390,"no sideways scroll");
   const b=await p.locator("[data-lp=local]").boundingBox();assert.ok(b.y+b.height<=844,"both buttons are on the first screen");

@@ -7,7 +7,7 @@ self.addEventListener("push",e=>{
   let j={};try{j=e.data?e.data.json():{}}catch(x){j={}}
   const d=Object.assign({},j.notification||{},j.data||{});
   e.waitUntil(self.registration.showNotification(d.title||"MoTa",{body:d.body||"Tap to open MoTa.",tag:d.tag||"mota-daily",
-    icon:"icons/icon-192.png?v=2",badge:"icons/badge-96.png",data:{url:d.url||"./"}}));
+    icon:"icons/icon-192.png?v=3",badge:"icons/badge-96.png?v=3",data:{url:d.url||"./"}}));
 });
 self.addEventListener("notificationclick",e=>{
   e.notification.close();
