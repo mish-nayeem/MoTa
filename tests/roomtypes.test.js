@@ -82,3 +82,12 @@ test("the log says what was approved, refused, asked and answered",()=>{
   assert.equal(t({kind:"cost_no",after:{what:"Fish",amount:850,new:true,why:"No receipt"}}),"refused “Fish” ৳850: “No receipt”");assert.equal(t({kind:"cost_no",after:{what:"Fish",amount:850}}),"refused the change to “Fish” ৳850");
   assert.equal(t({kind:"cost_talk",after:{what:"Fish",text:"Which shop?"}}),"wrote about “Fish”: “Which shop?”");assert.equal(t({kind:"meal_ok",on:n,before:{n:0},after:{n:2,day:TODAY}}),"approved Rafi’s meals on 2026-12-12: 0 → 2");
 });
+test("the job on paper: numbered costs with who paid and approved, photos under the same numbers, only people with money",()=>{
+  const j=T.newJob({name:"Shoot",me:"uB",myName:"Boss",now:NOW,today:TODAY,advance:5000}),room=Object.assign(j.room,{id:"w"});join(room,"uR","Rafi",{out:true});join(room,"uS","Sabbir",{out:true});
+  const c=(id,what,cat,amount,by,x)=>Object.assign({id,cat,what,amount,paidBy:{[by]:amount},date:"2026-12-05",createdBy:"uR",createdAt:NOW+(++k)},x);
+  const p=R.asProject(room,[c("a","Bus","Bus",1200,"team",{state:"ok",okBy:"uB",photo:"f1"}),c("b","Lunch","Food",350,"uR",{state:"ok",okBy:"uB"}),c("d","Taxi","Bus",99,"uR",{state:"wait",photo:"f2"})],j.pays.map(x=>Object.assign({id:"p"},x)));
+  const d=require("../lib/jobpdf.js").rows({p,sum:T.jobSum(p),photos:{a:{w:3,h:4},d:{w:1,h:1}},by:id=>R.nameIn(room,id)});
+  assert.deepEqual(d.costs.map(x=>[x.n,x.title,x.note,x.p]),[[1,"Bus","paid by Team · 5 Dec · approved by Boss",120000],[2,"Lunch","Food · paid by Rafi · 5 Dec · approved by Boss",35000]]);
+  assert.equal(d.totalP,155000);assert.deepEqual(d.shots,[{n:1,title:"Bus",p:120000,w:3,h:4}],"what waits isn't on it");assert.deepEqual(d.people.map(x=>x.name),["Team","Rafi"]);
+  assert.deepEqual(d.pays.map(x=>[x.title,x.p]),[["Boss → Team",500000]]);
+});

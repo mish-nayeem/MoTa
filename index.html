@@ -1876,6 +1876,7 @@ nav.adding{visibility:hidden}
 .mmenu .mg button[aria-current=true]{background:var(--brush),var(--metal);color:var(--metal-ink);font-weight:540;box-shadow:var(--ivory)}
 .toast{background:var(--brush),var(--metal);color:var(--metal-ink);font-weight:500;font-size:15.5px;padding:12px 20px;bottom:calc(98px + env(safe-area-inset-bottom,0px));box-shadow:var(--ivory),0 18px 30px -12px var(--shade)}
 .toast button{background:color-mix(in srgb,var(--metal-ink) 9%,transparent);border-color:transparent;font-weight:560}
+.toast.up{bottom:auto;top:calc(14px + env(safe-area-inset-top,0px))}   /* over an open sheet: at the top, so it covers nothing in it */
 .msearch{border:0;box-shadow:var(--well)}
 /* More: who you are, four shortcuts, then every page with how it stands now */
 .mwho{display:flex;align-items:center;gap:14px}
@@ -2388,7 +2389,7 @@ function toast(msg,act){
   const btn=act&&act.label;
   // one message at a time (a new one replaces the last); an Undo toast only gives way to another Undo
   document.querySelectorAll(btn?".toast":".toast:not(.act)").forEach(x=>x.remove());
-  const t=document.createElement("div");t.className="toast"+(btn?" act":"");t.setAttribute("role","status");
+  const t=document.createElement("div");t.className="toast"+(btn?" act":"")+(act&&act.up?" up":"");t.setAttribute("role","status");
   if(act&&act.ok)t.insertAdjacentHTML("beforeend",OKC);
   // saved without internet: it's on the phone, and goes to the account by itself later
   if(act&&act.ok&&store.fs&&navigator.onLine===false)msg+=". It syncs when you're online";
@@ -2930,7 +2931,7 @@ try{featPref=JSON.parse(localStorage.getItem("mota-features")||"{}")||{}}catch(e
 function featLock(k){
   if(ACCT_KINDS.includes(k)){const n=entries.filter(e=>e.type==="account"&&e.kind===k).length;return n?"In use: "+plural(n,"account","accounts"):""}
   if(k==="emi"){const n=ofType("emi").length;return n?"In use: "+plural(n,"EMI","EMIs"):featOn("card")?"Comes with Credit card":""}
-  if(k==="mess"){const n=entries.filter(e=>e.type==="project"&&e.split==="meals").length;return if(n)return"In use: "+plural(n,"mess month","mess months")}
+  if(k==="mess"){const n=entries.filter(e=>e.type==="project"&&e.split==="meals").length;if(n)return"In use: "+plural(n,"mess month","mess months")}
   if(k==="live"){const n=roomsSeen().n;if(n)return"In use: "+plural(n,"live room","live rooms")}
   if(k==="livemess"){const n=roomsSeen().mess;return n?"In use: "+plural(n,"live mess","live messes"):""}
   if(k==="work"){const n=roomsSeen().work;return n?"In use: "+plural(n,"job","jobs"):""}
@@ -2941,7 +2942,7 @@ function featOn(k){return !!featLock(k)||(k in featPref?!!featPref[k]:k==="agent
 const anyAcct=()=>ACCT_KINDS.some(featOn);
 function setFeat(k,on){featPref[k]=on;try{localStorage.setItem("mota-features",JSON.stringify(featPref))}catch(e){}if(k==="live"||(FEAT_NEEDS[k]||[]).includes("live"))roomsSync()}
 // what came along with a feature that was just turned on, in words
-function featCame(k,was){const l=(FEAT_NEEDS[k]||[]).filter(x=>!was.has(x)).map(x=>FEATS.find(f=>f[0]===x)[1]);return l.length?l.join(" and ")+(l.length>1?" were":" was")+" turned on with it.":""}
+function featCame(k,was){const l=(FEAT_NEEDS[k]||[]).filter(x=>!was.has(x)).map(x=>FEATS.find(f=>f[0]===x)[1]);return l.length?l.join(" and ")+(l.length>1?" are":" is")+" on now too, because it needs "+(l.length>1?"them":"it")+".":""}
 const featsOn=()=>new Set(FEATS.map(f=>f[0]).filter(featOn));
 /* ---------- live rooms: a split bill shared with friends. Off until it's turned on, and while it's off none of its code is
    loaded: the logic is in lib/room.js and the screens in lib/room-ui.js; here are only the places they plug into.
@@ -4129,7 +4130,7 @@ const myName=()=>store.user&&store.user.displayName||"";
 const thisYear=d=>d.slice(0,4)===today().slice(0,4);
 const longD=d=>d?+d.slice(8,10)+" "+MONTHS_L[+d.slice(5,7)-1]+(thisYear(d)?"":" "+d.slice(0,4)):"";
 const whenOf=(p,short)=>!p.date?"":p.split==="meals"?MONTHS_L[+p.date.slice(5,7)-1]+(thisYear(p.date)?"":" "+p.date.slice(0,4)):short?shortD(p.date)+(thisYear(p.date)?"":" "+p.date.slice(0,4)):longD(p.date);
-const peopleOf=p=>{const n=(p.members||[]).length;return n?plural(n,"person","people"):"no people yet"};
+const peopleOf=p=>{const n=(p.members||[]).length+(p.work?(p.others||[]).length-1:0);return n?plural(n,"person","people"):"no people yet"};
 const upFirst=s=>s.charAt(0).toUpperCase()+s.slice(1);
 // "৳407" where a line only gives the size of something; the exact figure is where it counts
 const tkAbout=P=>tk(P>=10000?Math.round(P/100):P/100);
@@ -4149,7 +4150,7 @@ function pjDial(p,I,X){
   let m={on:0,gold:0,hand:0},label="Total",amt=c.total,sub="",word="";
   if(me&&(me.putP||me.needP||me.balP)){
     m=mark(me.putP,me.needP);word=mine.word;
-    if(word){label=esc(mine.text);amt=Math.abs(me.balP)/100;sub=me.needP?`you paid ${numAbout(me.putP)} of ${numAbout(me.needP)}`:`you paid ${numAbout(me.putP)}, not sharing`}
+    if(word){label=esc(mine.text);amt=Math.abs(me.balP)/100;sub=me.needP?`you paid ${numAbout(me.putP)} of ${numAbout(me.needP)}`:me.member&&c.rows[I.mi].carryP?"from last month":`you paid ${numAbout(me.putP)}, ${me.member&&I.meals?"no meals yet":"not sharing"}`}
     else{label="You’re even";amt=me.needP/100;sub=me.needP?"your share, all paid":"nothing to pay"}
   }else if(!mem)sub="nobody in it yet";
   else if(!c.count)sub="no costs yet";
@@ -4192,7 +4193,7 @@ function pjSettle(p,I,ro,R){
   const list=pay.map((t,i)=>({t,i})),now=paidNow&&paidNow.id===p.id&&performance.now()-paidNow.at<STAMP_MS&&(p.payments||[]).some(x=>x.createdAt===paidNow.c)?paidNow:null;
   const L=list.filter(x=>mine(x.t)).concat(list.filter(x=>!mine(x.t))).map(x=>card(x.t,x.i));
   if(now)L.splice(Math.min(now.pos,L.length),0,card(now.t,-1,true));
-  return `<section class="psec stl"><div class="row spread"><h2>${R&&R.stl||"Settle up"}</h2>${pay.length?`<span class="note">${plural(pay.length,"payment","payments")} left</span>`:""}</div>
+  return `<section class="psec stl"><div class="row spread"><h2>${R&&R.stl||"Settle up"}</h2>${pay.length&&!(R&&R.stl)?`<span class="note">${plural(pay.length,"payment","payments")} left</span>`:""}</div>
     ${R?R.sent(mine):""}${L.length?`<div class="settle" role="list">${L.join("")}</div>`:""}
     ${pay.length||R&&p.sent.length?"":`<div class="evenbox${now?" wait":""}">${pjIcon("check")}<span>${(p.payments||[]).length?"All settled. Everyone is even.":"Everyone is even. Nobody needs to pay anyone."}</span></div>`}</section>`;
 }
@@ -4235,7 +4236,7 @@ function vProject(p){
   ${c.count?"":bill}
   ${meals&&mem.length?mealsSection(p,mem,ro,I,R):""}
   ${R&&R.people!=null?R.people:pjPeople(p,I,R)}
-  ${pjSettle(p,I,ro,R)}
+  ${R&&R.early?"":pjSettle(p,I,ro,R)}
   ${c.count?bill:""}
   ${pays.length?sec(`${R&&R.paysTitle||(meals?"Deposits & payments":"Payments")} <span class="cnt">${pays.length}</span>`,meals&&!ro?`<button class="btn ghost sm" data-addpay aria-label="Add deposit">Add</button>`:"",
     `<div class="list">${pays.map((x,i)=>({x,i})).sort((a,b)=>(b.x.date||"").localeCompare(a.x.date||"")).map(payRow).join("")}</div>`):""}
@@ -4502,7 +4503,7 @@ function moreGo(act){
   else if(k==="wrap")openWrapPick();
   else if(k==="notify")openNotify();
   else if(k==="split"){goPage("project");if(!st.readOnly)openForm("project",null,v?{split:v}:null)}
-  else if(k==="add"){const was=featsOn(),sheet=FEAT_GO[v].startsWith("room:");setFeat(v,true);render();const came=featCame(v,was);if(!sheet||came)toast(FEATS.find(f=>f[0]===v)[1]+" added. "+(came||"Change it in More → Choose features"));moreGo(FEAT_GO[v])}   // rooms open a sheet that says what they are
+  else if(k==="add"){const was=featsOn(),sheet=FEAT_GO[v].startsWith("room:");setFeat(v,true);render();const came=featCame(v,was);if(!sheet||came)toast(FEATS.find(f=>f[0]===v)[1]+" added. "+(came||"Change it in More → Choose features"),{up:sheet});moreGo(FEAT_GO[v])}   // rooms open a sheet that says what they are
   else if(k==="room"){if(v==="home"||v==="workhome")goPage("project");if(v==="messhome")goPage("mess");roomAct(v)}
   else if(k==="feat")openFeatures();
   else if(k==="sms"){goPage("agent");if(agentReady())agPasteSms()}
@@ -4522,7 +4523,7 @@ function openFeatures(){
     sh.classList.add("feats");
     const paint=()=>sh.querySelectorAll("[data-feat]").forEach(x=>{const k=x.dataset.feat,lock=featLock(k);
       x.checked=featOn(k);x.disabled=!!lock;x.closest(".feat").querySelector(".use").textContent=lock});
-    sh.addEventListener("change",e=>{const x=e.target.closest("[data-feat]");if(!x)return;const was=featsOn();setFeat(x.dataset.feat,x.checked);paint();render();const came=x.checked&&featCame(x.dataset.feat,was);if(came)toast(FEATS.find(f=>f[0]===x.dataset.feat)[1]+" is on. "+came)});
+    sh.addEventListener("change",e=>{const x=e.target.closest("[data-feat]");if(!x)return;const was=featsOn();setFeat(x.dataset.feat,x.checked);paint();render();const came=x.checked&&featCame(x.dataset.feat,was);if(came)toast(FEATS.find(f=>f[0]===x.dataset.feat)[1]+" is on. "+came,{up:true})});
     paint();
   },{noFocus:true});
 }

@@ -8,7 +8,7 @@ A personal money management app. Single file, no build step.
 MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus History and Backup, are always there. Everything else is an add-on, so someone without a bank account or a credit card never sees them:
 - **Turn on what you use** in More → **Choose features**, or tap a tile under **Add to MoTa** (it turns on and opens). The add-ons are:
   - Cash, Mobile banking, Bank, Credit card, Savings & FDR: each one separately, so you only see the ones you have.
-  - EMI, Mess & meals, Live rooms and the Agent & voice. The agent is on to begin with.
+  - EMI, Mess & meals, Live rooms, Live mess, Work rooms and the Agent & voice. The agent is on to begin with. Live mess and Work rooms turn on what they need, and say so.
 - **When an add-on is on**, it appears everywhere it belongs: More, the Home *Accounts* cards with net worth, *Received in / Paid from* on forms, *Cash out* or *Pay card bill*, and *By meals* on a project.
 - **An add-on with saved entries stays on**, so nothing you saved is ever hidden. For example, a bKash account keeps Mobile banking on; delete the account to turn it off.
 - **A credit card brings EMI with it.**
@@ -73,6 +73,21 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
   6. **Leaving and closing:** a member can leave; their costs stay. The owner can **close** the room (read-only for everyone, for good) or **make it my own bill** again, with every cost in it. When a room closes, MoTa asks once whether to add your share to your own expenses.
 
   Your own earnings, expenses, loans and accounts are never in a room, and the agent can't see or change rooms. There is no phone notification for a request yet: you see it when MoTa is open.
+- **Approval in a room** – in a live mess and a work room a new cost says *Waiting* and isn't in any total until someone approves it. The owner picks who in **Edit**: nobody, any one other member, or the owner. An ordinary live room starts with *nobody*.
+  1. A change keeps the old amount until it's approved, and both are shown (850 → 950). A delete works the same way. Nobody approves their own cost or change; the database's rules check that too.
+  2. The one who approves can also **Refuse** with a reason or **Ask** a question on that cost. The writer sees it, changes the cost and sends it again.
+  3. While the owner is the only one with MoTa, costs count at once. Once a second person joins, new costs need an OK, and the room says so. The number waiting for you is on the room and in the list.
+  4. **Photos:** a receipt can go with a cost. It's made small on the phone first (about 150 KB), without the place and time the camera wrote into it, and opens only when someone taps it.
+- **Live mess** (add-on; needs Mess and Live rooms) – **Invite the mess** on a mess month makes it a room for everyone in it:
+  1. Everyone sees the meal rate, their own meals and their own bill, and adds bazar and bills.
+  2. Each person counts their own meals until the time the owner picked (10 PM to start with). After that a change waits for someone else's OK. Anyone can count for people who are there by name only.
+  3. **Start next month** closes the room and opens a new one with everyone in it. Fixed bills can be copied, and what's still owed goes along.
+  4. A mess that one person keeps on one phone works as before.
+- **Work rooms** (add-on; needs Live rooms) – for a boss and workers on a shoot, a tour or any job:
+  1. **New job**: the boss writes a name and the advance for the team, and invites the workers. **Give advance** adds more, to the team or to one person (it counts after that person's *Got it*).
+  2. Workers write what they spend: bus, food, tickets or anything else, paid from the team's money or their own. The boss can make a photo required for every cost, and approves them.
+  3. Everyone sees the advance, what's approved, what waits, and the cash left or owed. The boss can choose that workers don't see each other's costs; then the database doesn't give them out either.
+  4. **Job PDF** has the totals, each person, every approved cost and its photo.
 - **Mess** (add-on; More → *Mess and meals*) – a meal manager for a mess or shared flat, one entry per month:
   1. **Start a mess**: its name and everyone living there. Meals start at 0.
   2. **Count meals every day**: on the month's page, tap **+ / −** next to each person for today, or pick another day to fill in one you missed. A guest's meal counts for whoever brought them. Each person's month total adds up by itself. **Meal chart** shows every day in a table.
@@ -182,7 +197,7 @@ If you aren't signed in, MoTa opens on a landing page first: a headline with the
 Sign in with Google (Get started or Sign in on the landing page, or the round button at the top right of the app) to save your data in Firebase Firestore under `users/<uid>/entries`. It syncs across all your devices and works offline.
 The first time you sign in, entries already saved in that browser are copied to your account.
 
-A live room is saved apart from your entries, under `rooms/<room>` (its costs in `entries`, then `payments`, `requests` and the `log` of changes), and its code under `invites/<code>`. Only the people let into a room can read it; the rules check that on the server, along with who may change what.
+A live room is saved apart from your entries, under `rooms/<room>` (its costs in `entries`, then `payments`, `requests`, `photos`, a mess's `meals` and `late` changes, and the `log` of what changed), and its code under `invites/<code>`. Only the people let into a room can read it; the rules check that on the server, along with who may change what.
 
 Without signing in, data stays in the browser's localStorage on that device only. Clearing browser data deletes it.
 Google sign-in needs the page served over http(s), so opening `index.html` as a file uses localStorage only.
@@ -192,7 +207,7 @@ Google sign-in needs the page served over http(s), so opening `index.html` as a 
 - Authentication → Settings → Authorized domains → add `mish-nayeem.github.io` (`localhost` is allowed by default)
 - Firestore Database → create it, then open **Rules**, paste the contents of [`firestore.rules`](firestore.rules) and **Publish**.
   The rules let each person read and write only their own entries and check every entry's shape on the server.
-  **When the app is updated, publish the rules again.** For example, accounts, transfers and EMIs, a mess project or a *Mark paid* payment, and the agent's budgets, monthly repeats and kinds of spending, **savings goals**, a phone's **nightly summary** setting and **live rooms** only save once the rules that know them are published; until then saving one shows "The database refused this".
+  **When the app is updated, publish the rules again.** For example, accounts, transfers and EMIs, a mess project or a *Mark paid* payment, and the agent's budgets, monthly repeats and kinds of spending, **savings goals**, a phone's **nightly summary** setting, **live rooms**, **live mess** and **work rooms** only save once the rules that know them are published; until then saving one shows "The database refused this".
   To publish them:
   1. Open https://console.firebase.google.com/project/money-ledger-fdda7/firestore/rules
   2. Open [`firestore.rules`](firestore.rules) on GitHub, tap **Copy raw file**, and paste it over everything in the console's editor.
