@@ -1621,9 +1621,9 @@ test("agent: What I can do lists every ability by group, finds one by a word, an
   assert.ok(await page.evaluate(()=>document.activeElement&&document.activeElement.id==="agInput"));
   await page.fill("#agInput","");
   if(shots){   // the other theme too
-    await tapMe(page,"#meMenu [data-theme-to=orange]");await page.waitForTimeout(1500);await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await page.waitForTimeout(300);await shot("agent-scrolled-theme2");
+    await tapMe(page,"#meMenu [data-theme-to=orange]");await page.waitForTimeout(1500);await page.keyboard.press("Escape");await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await page.waitForTimeout(300);await shot("agent-scrolled-theme2");
     await page.click("#agCan");await page.waitForSelector("#modal .overlay.still");await page.waitForTimeout(700);await shot("abilities-theme2");
-    await page.click("#modal [data-close]");await page.waitForFunction(()=>!document.querySelector("#modal .overlay"));await tapMe(page,"#meMenu [data-theme-to=olive]");await page.waitForTimeout(1500)}
+    await page.click("#modal [data-close]");await page.waitForFunction(()=>!document.querySelector("#modal .overlay"));await tapMe(page,"#meMenu [data-theme-to=olive]");await page.waitForTimeout(1500);await page.keyboard.press("Escape")}
 });
 test("projects: one cost paid by several people; tap the names, write each part, the hint adds them up, and who pays whom follows",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
