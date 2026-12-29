@@ -965,12 +965,11 @@ input[type=checkbox]:not(.sw):focus-visible{outline:2px solid var(--blue);outlin
 .hold .od::before{animation-play-state:paused}
 @keyframes reel{from{transform:translate(-50%,calc(var(--a)*-5%))}}
 @keyframes wheel-in{from{opacity:0}}
-/* the coin: 24 pictures of half a turn side by side, moved past a window, so only the compositor works */
-.cfly{position:fixed;left:0;top:0;z-index:60;pointer-events:none;will-change:transform}
+/* the coin: a line drawing that turns over as it flies */
+.cfly{position:fixed;left:0;top:0;z-index:60;pointer-events:none;will-change:transform;color:var(--ink)}
 .cfly i{display:block;width:100%;height:100%;will-change:transform,opacity}
-.cfly b{display:block;width:100%;height:100%;overflow:hidden}
-.cfly b::before{content:"";display:block;width:2400%;height:100%;background:url(metal/coin.webp) 0 0/100% 100% no-repeat;animation:spin24 .46s steps(24) infinite}
-@keyframes spin24{to{transform:translate3d(-100%,0,0)}}
+.cfly .cl{display:block;width:100%;height:100%;overflow:visible;fill:var(--paper);stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;animation:turnover .27s ease-in infinite alternate}
+@keyframes turnover{to{transform:scaleX(.07)}}
 .ping{position:fixed;width:0;height:0;z-index:59;pointer-events:none}
 .ping::before,.ping::after{content:"";position:absolute;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;animation:ping .6s var(--ease-out) both}
 .ping::before{box-shadow:inset 0 0 0 1.5px rgba(255,240,205,.85)}
@@ -1348,13 +1347,14 @@ button.item:active,.item.lit{opacity:.62}
 .sh b{font-size:17px;font-weight:470;color:var(--ink)}
 .sh b.pos,.ent .num.pos{color:var(--pos)}
 .item.ent{display:block;padding:0;border:0;border-radius:20px}
-/* the metal things: twelve in one picture, one for each kind of spending and one for money that came in */
-.mi{display:inline-block;flex:none;width:var(--ms,34px);height:var(--ms,34px);background:url(metal/kinds.webp) calc(var(--i)*100%/11) 0/1200% 100% no-repeat}
-.eline>.mi{align-self:center;margin:-3px -2px -3px -4px}
-@media (max-width:379px){.sday{grid-template-columns:52px minmax(0,1fr)}.eline{gap:9px}.eline>.mi{--ms:30px}.eline small{margin-left:1px;font-size:13.5px}}
-.catr>.mi{--ms:42px;grid-row:1/3}
-.item.bud>.mi{--ms:40px;grid-row:1/4}
-.qchips .chip .mi{--ms:24px;margin:-5px 5px -5px -7px;vertical-align:middle}
+/* the drawings beside each kind of spending: one line, as thick on screen at every size (--sw is in the drawing's own units, 48 across) */
+.mi{display:block;flex:none;width:var(--ms,29px);height:var(--ms,29px);overflow:visible;fill:none;stroke:currentColor;stroke-width:var(--sw,2.45);stroke-linecap:round;stroke-linejoin:round}
+.eline>.mi{align-self:center;margin:-3px 1px -3px 0}
+@media (max-width:379px){.sday{grid-template-columns:52px minmax(0,1fr)}.eline{gap:8px}.eline>.mi{--ms:25px;--sw:2.7;margin:-3px 0}.eline small{margin-left:1px;font-size:13.5px}}
+.catr>.mi{--ms:36px;--sw:2.1;grid-row:1/3}
+.item.bud>.mi{--ms:36px;--sw:2.1;grid-row:1/4}
+.qchips .chip:has(>.mi){display:inline-flex;align-items:center;gap:7px;padding-left:11px}
+.qchips .chip .mi{--ms:20px;--sw:3.1}
 .eline{display:flex;align-items:baseline;gap:12px;width:100%;min-height:38px;padding:6px 0;border:0;background:none;color:var(--ink);font:inherit;text-align:left}
 button.eline{cursor:pointer}
 .eline .et{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -1650,8 +1650,9 @@ body.night .agdial .star{fill:#E4FFEC;filter:drop-shadow(0 0 7px var(--lumeg))}
 .item.goal .gline{font-size:14.5px}
 .item.goal .t{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:15.5px}
 /* the jar: how full it is says how far along the goal is */
-.jar{position:relative;display:block;width:104px;aspect-ratio:300/360;margin:-4px 0 0 -7px;transform-origin:50% 96%}
-.jar img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.jar{--jar:color-mix(in srgb,var(--ink) 7%,var(--paper));position:relative;display:block;width:92px;aspect-ratio:100/120;margin:0 4px 0 -4px;transform-origin:50% 96%}
+.jar svg{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible;fill:var(--jar);stroke:var(--ink);stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+.jar .jg{stroke-width:1.75}
 .gbig{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:3px}
 .gbig b{font-size:40px;font-weight:340;letter-spacing:-.034em;line-height:1.1}
 .gbig span{font-size:15.5px;color:var(--muted)}
@@ -1858,7 +1859,7 @@ button.stat small,button.stat b{display:block}
 .stats.two{grid-template-columns:1fr 1fr;gap:0}
 .stats.two .stat+.stat{padding-left:20px;border-left:1px solid var(--line)}
 .stats.two .stat b{font-size:24px}
-.catr{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-items:center;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.catr{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;align-items:center;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .catr:active{opacity:.6}
 .catr .ct>span:first-child{white-space:nowrap}
 .catr .bar,.catr .bar i{display:block}
@@ -2346,10 +2347,8 @@ function dialMove(root,fresh,flip,wait=0){
 let coinNext=null,coinHeld=null;const COIN_MS=560;
 // what waits for the coin: kept until the sheet is closed and the coin is on its way; without a coin it starts at once
 const held=f=>coinHeld?coinHeld.push(f):f();
-const COIN="metal/coin.webp";let coinPic=null;
-const coinReady=()=>{if(!coinPic){coinPic=new Image();coinPic.src=COIN}return coinPic.complete&&coinPic.naturalWidth>0};
 function coinFrom(el,inn){
-  if(motionOff()||document.hidden||!coinReady()||!el)return;const r=el.getBoundingClientRect();if(!r.width)return;
+  if(motionOff()||document.hidden||!el)return;const r=el.getBoundingClientRect();if(!r.width)return;
   const c=coinNext={x:r.left+r.width/2,y:r.top+r.height/2,inn};coinHeld=[];
   setTimeout(()=>{if(coinNext===c)coinGo(true)},4000);   // a slow save: the page doesn't wait longer than this
 }
@@ -2368,7 +2367,7 @@ function coinGo(none){
 }
 function coinFly(a,b,done,o={}){
   const D=o.d||680,el=document.createElement("div"),S=o.s||56,peak=Math.max(18,Math.min(a.y,b.y)-(o.up==null?Math.min(150,70+Math.abs(a.y-b.y)*.16):o.up));
-  el.className="cfly";el.setAttribute("aria-hidden","true");el.innerHTML='<i><b></b></i>';document.body.appendChild(el);
+  el.className="cfly";el.setAttribute("aria-hidden","true");el.innerHTML=`<i>${lineIc("Coin","cl")}</i>`;document.body.appendChild(el);
   const[i]=el.children,opt={duration:D,delay:o.wait||0,fill:"both"},f=Math.sqrt(Math.max(1,a.y-peak)),g=Math.sqrt(Math.max(1,b.y-peak)),k=f/(f+g);
   el.style.width=el.style.height=S+"px";
   el.animate([{transform:`translate3d(${a.x-S/2}px,0,0)`},{transform:`translate3d(${b.x-S/2}px,0,0)`}],Object.assign({easing:"linear"},opt));
@@ -2382,19 +2381,29 @@ function coinLand(to){
   const el=to.dial?$("#view .hero .watch"):to.el;if(!el)return;
   el.animate([{scale:"1"},{scale:to.dial?".985":".93",offset:.25},{scale:to.dial?"1.004":"1.05",offset:.6},{scale:"1"}],{duration:380,easing:"ease-out"});
 }
-// putting money aside: coins fall into the goal's jar, and it is fuller. Until they do it's drawn the way it was
+// the line drawings draw themselves the first time they're seen on a page that has just opened: those on the screen one after another, the ones
+// further down when you get to them. They are never hidden while they wait to be seen
+let drawIO=null;
+function drawLine(svg,wait=0,d=900){const p=svg&&svg.querySelector("path");if(!p||motionOff())return;
+  p.animate([{strokeDasharray:"1 1",strokeDashoffset:1,opacity:0},{opacity:1,offset:.02},{strokeDasharray:"1 1",strokeDashoffset:0,opacity:1}],{duration:d,delay:wait,easing:"cubic-bezier(.45,.05,.25,1)",fill:"backwards"})}
+function drawLines(root,wait=0){
+  if(drawIO)drawIO.disconnect();drawIO=null;if(!root||motionOff()||!("IntersectionObserver" in window))return;
+  const all=[...root.querySelectorAll(".mi,.jar>svg")].slice(0,60);if(!all.length)return;let n=0,t=performance.now();
+  const io=drawIO=new IntersectionObserver(es=>{if(performance.now()-t>400){n=0;wait=0}t=performance.now();
+    es.forEach(x=>{if(x.isIntersecting){io.unobserve(x.target);drawLine(x.target,wait+55*n++)}})},{rootMargin:"0px 0px -70px 0px"});
+  all.forEach(x=>io.observe(x));
+}
+// putting money aside: the new coins fall through the neck of the goal's jar, each to its place on the pile. Until they do it's drawn the way it was
 let jarNext=null;
-function jarArm(id,old){jarNext=id&&!motionOff()&&coinReady()?{id,old}:null}
-function jarPlay(id,to){
-  const armed=jarNext;jarNext=null;if(motionOff()||!coinReady())return;
-  setTimeout(()=>{const el=$("#view").querySelector(`.jar[data-jar="${CSS.escape(id)}"]`),img=el&&el.querySelector("img");if(!img)return;
-    const b=el.getBoundingClientRect(),x=b.left+b.width/2,N=4,nu=armed&&img.cloneNode();
-    if(b.bottom<60||b.top>innerHeight-40||document.hidden){img.src=to;return}
-    if(nu){nu.src=to;nu.className="nu";el.appendChild(nu);nu.animate([{opacity:0},{opacity:1}],{duration:320,delay:560,fill:"both"}).onfinish=()=>{img.src=to;(img.decode?img.decode().catch(()=>{}):Promise.resolve()).then(()=>nu.remove())}}
-    for(let n=0;n<N;n++){const d=(n%2?1:-1)*(2+n*1.6);
-      coinFly({x:x+d*3,y:b.top-b.height*.9-n*8},{x:x+d*.6,y:b.top+b.height*.5},n<N-1?null:()=>{
-        el.animate([{rotate:"0deg"},{rotate:"-2.6deg"},{rotate:"1.8deg"},{rotate:"-.8deg"},{rotate:"0deg"}],{duration:620,easing:"ease-out"});try{navigator.vibrate&&navigator.vibrate([8,40,8])}catch(e){}},
-        {s:Math.round(b.width*.36),d:520,wait:n*110,up:14,from:.9,big:1,to:.86})}
+function jarArm(id,n){jarNext=motionOff()?null:{id,n}}
+function jarPlay(id,was,n){
+  jarNext=null;if(motionOff())return;
+  setTimeout(()=>{const el=$("#view").querySelector(`.jar[data-jar="${CSS.escape(id)}"]`);if(!el)return;el.innerHTML=jarSvg(n);
+    const b=el.getBoundingClientRect(),c=[...el.querySelectorAll("g")].slice(Math.min(was,n-1)),gap=Math.min(110,900/c.length);if(b.bottom<60||b.top>innerHeight-40||document.hidden)return;
+    c.forEach((g,i)=>{const[x,y]=JAR_C[n-c.length+i],dx=50-x;
+      g.animate([{transform:`translate(${dx}px,${-y-22}px)`,opacity:0,easing:"cubic-bezier(.45,0,.9,.55)"},{opacity:1,offset:.12},{transform:`translate(${dx}px,${24-y}px)`,offset:.5,easing:"cubic-bezier(.3,.3,.8,.7)"},
+        {transform:"translate(0,0)",offset:.8,easing:"ease-out"},{transform:"translate(0,-2.5px)",offset:.9,easing:"ease-in"},{transform:"translate(0,0)"}],{duration:620,delay:i*gap,fill:"backwards"})});
+    setTimeout(()=>{el.animate([{rotate:"0deg"},{rotate:"-2.6deg"},{rotate:"1.8deg"},{rotate:"-.8deg"},{rotate:"0deg"}],{duration:620,easing:"ease-out"});try{navigator.vibrate&&navigator.vibrate([8,40,8])}catch(e){}},gap*(c.length-1)+500);
   },300);
 }
 function popIn(el){
@@ -2632,7 +2641,7 @@ function lightStart(){
 async function lightAsk(){if(!IOS_ASK)return true;try{return await DeviceOrientationEvent.requestPermission()==="granted"}catch(e){return false}}
 async function lightSet(on){if(on&&!await lightAsk())return toast("Allow motion for MoTa to let the light move");lsSet("mota-light",on===!IOS_ASK?null:on?"on":"off");lightStart();lightOn($("#view"));const v=$("[data-more='light:'] .v");if(v)v.textContent=lightWord()}
 if(IOS_ASK&&lightMode()==="on")document.addEventListener("click",()=>lightAsk(),{once:true});
-RM.addEventListener&&RM.addEventListener("change",lightStart);lightStart();setTimeout(coinReady,2500);
+RM.addEventListener&&RM.addEventListener("change",lightStart);lightStart();
 /* ---------- more motion (the CSS of the same name has the looks) ---------- */
 // a big number that changed rolls to its new amount like a meter in a car: each digit is a wheel with 0 to 9 on it. The real
 // digits stay in the page (unseen while the wheels turn), so the text can always be read and copied. (A tag of their own: a page's
@@ -2688,7 +2697,7 @@ let popRow=null;
 function markNew(id){if(!id||motionOff())return;popRow={id,t:performance.now()};requestAnimationFrame(tryPopRow)}
 function tryPopRow(){
   if(!popRow)return;if(performance.now()-popRow.t>2500){popRow=null;return}
-  const el=$("#view").querySelector(`[data-ent="${CSS.escape(popRow.id)}"],.item[data-edit="${CSS.escape(popRow.id)}"]`);if(!el)return;popRow=null;
+  const el=$("#view").querySelector(`[data-ent="${CSS.escape(popRow.id)}"],.item[data-edit="${CSS.escape(popRow.id)}"]`);if(!el)return;popRow=null;drawLine(el.querySelector(".mi"),200);
   const hi=getComputedStyle(document.documentElement).getPropertyValue("--blue-soft").trim();
   el.animate([{transform:"scale(.93)",backgroundColor:hi},{transform:"scale(1.02)",backgroundColor:hi,offset:.55},{transform:"none",backgroundColor:"transparent"}],{duration:700,easing:"cubic-bezier(.34,1.2,.5,1)"});
 }
@@ -3342,8 +3351,11 @@ function bindScale(root){
 }
 /* monthly repeats that are due (Add saves it, Skip passes that month), what's due in the next 3 days, and this month's budgets.
    The agent sets them up ("proti mash er 1 tarikh e basa bhara 8000", "Food e mash e 5000 budget"). */
-// a goal's jar: eleven pictures, from empty to full. It looks full only when the goal is reached, and is never empty once something is in
-const jarImg=(pct,done)=>`metal/jar-${String(done?10:pct<=0?0:Math.min(9,Math.max(1,Math.round(pct/10)))).padStart(2,"0")}.webp`;
+// a goal's jar, drawn with a line too, and its coins: x, y and tilt for 25 of them, in the order they pile up. It's full only when the goal is
+// reached, and never empty once something is in
+const JAR_C=[[29.8,100.7,9],[71.4,100.5,11],[50.1,102.4,5],[63.0,95.1,15],[38.6,93.8,-10],[50.9,87.7,-10],[70.9,88.1,-9],[28.8,89.3,-8],[61.6,80.9,7],[36.2,80.5,-10],[30.6,73.5,-14],[69.1,74.4,-14],[50.2,74.0,8],[37.0,69.1,4],[63.2,66.8,-5],[28.5,61.3,-11],[70.1,61.0,-8],[51.2,62.4,-3],[37.2,55.5,-6],[61.4,54.5,-4],[69.1,47.2,8],[49.6,48.2,-3],[29.4,48.1,-15],[36.9,40.5,-11],[61.4,41.5,-12]];
+const jarCount=(pct,done)=>done?JAR_C.length:pct<=0?0:Math.min(JAR_C.length-1,Math.max(1,Math.round(pct/100*JAR_C.length)));
+const jarSvg=n=>`<svg viewBox="0 0 100 120"><path class="jg" pathLength="1" d="M27 15.5H73a4 4 0 0 0 4-4V9.5a4 4 0 0 0-4-4H27a4 4 0 0 0-4 4v2a4 4 0 0 0 4 4v3.5C27 24 12.5 25.5 12.5 38v61.5C12.5 109 18.5 115 28 115H72c9.5 0 15.5-6 15.5-15.5V38C87.5 25.5 73 24 73 19V15.5"/>${JAR_C.slice(0,n).map(([x,y,a])=>`<g><path transform="translate(${x} ${y})rotate(${a})" d="M-12.5 0v3.4c0 2.8 5.6 5 12.5 5s12.5-2.2 12.5-5V0c0-2.8-5.6-5-12.5-5S-12.5-2.8-12.5 0s5.6 5 12.5 5S12.5 2.8 12.5 0"/></g>`).join("")}</svg>`;
 function homePlans(){
   const A=window.MoTaAgent;if(!A)return"";
   const t=today(),due=A.recurringDue(entries,t),soon=A.upcomingList(entries,t,3).filter(x=>x.kind==="recurring"||x.kind==="emi");
@@ -3367,7 +3379,7 @@ function homePlans(){
   if(goals.length){
     const row=g=>{const tag=ro?"div":"button";
       const sub=g.done?"All of it is there":g.perMonthP?`<span class="num">${tk(g.perMonthP/100)}</span> a month to reach it by ${shortMonth(g.date)}`:g.late?"Its date has passed":`<span class="num">${tk(g.leftP/100)}</span> to go`;
-      return `<${tag} class="item goal"${ro?"":` type="button" data-goal="${esc(g.id)}"`}><span class="jar" data-jar="${esc(g.id)}" aria-hidden="true"><img src="${jarNext&&jarNext.id===g.id?jarNext.old:jarImg(g.pct,g.done)}" alt="" width="300" height="360" decoding="async"></span><div class="t"><span>${esc(g.name)}</span>${g.done?`<span class="pill ok">Reached</span>`:`<span class="num">${g.pct}%</span>`}</div><div class="gbig"><b class="num">${tk(g.savedP/100)}</b><span>of <span class="num">${tk(g.targetP/100)}</span></span></div><span class="gring${g.done?" done":""}" style="--p:${g.pct}" role="img" aria-label="${g.pct}% saved"></span><div class="gline"><span>${sub}</span></div></${tag}>`};
+      return `<${tag} class="item goal"${ro?"":` type="button" data-goal="${esc(g.id)}"`}><span class="jar" data-jar="${esc(g.id)}" aria-hidden="true">${jarSvg(jarNext&&jarNext.id===g.id?jarNext.n:jarCount(g.pct,g.done))}</span><div class="t"><span>${esc(g.name)}</span>${g.done?`<span class="pill ok">Reached</span>`:`<span class="num">${g.pct}%</span>`}</div><div class="gbig"><b class="num">${tk(g.savedP/100)}</b><span>of <span class="num">${tk(g.targetP/100)}</span></span></div><span class="gring${g.done?" done":""}" style="--p:${g.pct}" role="img" aria-label="${g.pct}% saved"></span><div class="gline"><span>${sub}</span></div></${tag}>`};
     h+=`<section class="panel" id="goals"><div class="row spread"><h2>Savings goals</h2>${ro?"":`<button class="link" data-addgoal>+ Add</button>`}</div><div class="list">${goals.map(row).join("")}</div></section>`;
   }
   if(!ro&&(!budgets.length||!goals.length))h+=`<div class="planrow">${budgets.length?"":`<button class="planbtn" data-addbud><svg viewBox="0 0 24 24">${AC_ICON.budget}</svg><span><b>Set a budget</b><small>A monthly limit, like Food ৳5,000</small></span></button>`}${goals.length?"":`<button class="planbtn" data-addgoal><svg viewBox="0 0 24 24">${AC_ICON.goal}</svg><span><b>Save for something</b><small>A savings goal with progress</small></span></button>`}</div>`;
@@ -3383,7 +3395,7 @@ function openBudget(existing){
   let name=existing?existing.name:cats.find(c=>c!=="All spending"&&!taken.has(c.toLowerCase()))||"";
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
     ${formHead(existing?"Edit budget":"New budget")}
-    <div class="field"><label id="budL">For</label><div class="qchips" role="group" aria-labelledby="budL">${opts.map(c=>`<button type="button" class="chip" data-bcat="${esc(c)}" aria-pressed="${c===name}"${taken.has(c.toLowerCase())?` disabled title="Already has a budget"`:""}>${esc(c)}</button>`).join("")}</div></div>
+    <div class="field"><label id="budL">For</label><div class="qchips" role="group" aria-labelledby="budL">${opts.map(c=>`<button type="button" class="chip" data-bcat="${esc(c)}" aria-pressed="${c===name}"${taken.has(c.toLowerCase())?` disabled title="Already has a budget"`:""}>${kindIc(c==="All spending"?"Earning":c)}${esc(c)}</button>`).join("")}</div></div>
     <div class="field"><label for="f-amount">Up to, each month</label><input id="f-amount" name="amount" inputmode="decimal" autocomplete="off" value="${existing?esc(String(existing.amount)):""}" placeholder="e.g. 5000"><div class="hint" id="budHint"></div></div>
     <div class="err" id="ferr"></div>
     <div class="row spread">${existing?delBtnHtml("budget"):"<span></span>"}<button class="btn" type="submit">${existing?"Save changes":"Save"}</button></div>
@@ -3393,7 +3405,7 @@ function openBudget(existing){
       const sp=name?A.budgetStatus({name,amount:1},mainEntries(),today()).spentP:0,a=parseAmt(amt.value);
       sh.querySelector("#budHint").textContent=!name?"Pick what it's for.":"Spent on "+(name==="All spending"?"everything":name)+" this month: "+tk(sp/100)
         +(a>0?" · "+Math.round(sp/a)+"%":"")+". You get a heads-up at 80% and when it's used up."};
-    sh.addEventListener("click",e=>{const b=e.target.closest("[data-bcat]");if(b&&!b.disabled){name=b.dataset.bcat;paint()}});
+    sh.addEventListener("click",e=>{const b=e.target.closest("[data-bcat]");if(b&&!b.disabled){name=b.dataset.bcat;paint();drawLine(b.querySelector(".mi"),0,650)}});
     amt.addEventListener("input",paint);paint();
     const del=sh.querySelector("#delBtn");
     if(del)del.onclick=async()=>{if(armed(del))await deleteWithUndo([existing],"Budget deleted")};
@@ -3466,9 +3478,9 @@ function openGoal(existing){
       if(!name)return err.textContent="Say what you're saving for, like New laptop.";
       if(isNaN(a)||a<=0)return err.textContent="Enter the amount you want to save, like 80000.";
       const data=Object.assign({},existing||{},{type:"goal",name:name.slice(0,60),amount:a,date:sh.querySelector("#f-date").value||"",deposits:deps,createdAt:existing?.createdAt||Date.now()});delete data.id;
-      const now=A.goalStatus(data,today()),done=now.done,more=now.savedP>wasP;if(more&&existing)jarArm(existing.id,jarImg(wasPct,wasDone));
+      const now=A.goalStatus(data,today()),done=now.done,more=now.savedP>wasP;if(more&&existing)jarArm(existing.id,jarCount(wasPct,wasDone));
       let id;if(!await safe(async()=>{id=await store.put(existing?.id,data)}))jarNext=null;else{
-        closeSheet();if(more)jarPlay(existing?existing.id:id,jarImg(now.pct,done));
+        closeSheet();if(more)jarPlay(existing?existing.id:id,existing?jarCount(wasPct,wasDone):0,jarCount(now.pct,done));
         if(done&&!wasDone){toast("You reached "+name,{ok:true});confetti()}else toast(existing?"Saved":"Goal added",{ok:true});
         markNew(existing?existing.id:id)}};
   });
@@ -3684,9 +3696,24 @@ const EMPTY_ART=`<svg class="eart" viewBox="0 0 64 64" aria-hidden="true"><rect 
 function emptyBox(h,p,btn){return `<div class="card empty">${EMPTY_ART}<div class="h">${esc(h)}</div><div>${esc(p)}</div>${btn}</div>`}
 /* entries as a bank statement: the day once, big, with what it came to; under it what was written. Tapping a line opens it
    where it stands, with Edit, Repeat (the same again, today) and Delete */
-// a small metal thing for each kind of spending: a cup, a basket, a rickshaw, keys (all in one picture, metal/kinds.webp)
-const KIND_IC=["Food","Groceries","Transport","Rent","Bills","Shopping","Health","Education","Fun","Fees","Other","Earning"];
-const kindIc=c=>`<i class="mi" style="--i:${Math.max(0,KIND_IC.indexOf(KIND_IC.includes(c)?c:"Other"))}" aria-hidden="true"></i>`;
+// a small line drawing for each kind of spending, the way the phone's emoji show it: a bowl of rice, a cart, a CNG, a house. Each is one line
+// (going back over itself where it has to), so it can draw itself; it takes the colour of the words beside it
+const LINE={
+  Food:"M19.5 4.5c-2.8 2.5 2.8 4.3 0 6.8 2.8-2.5-2.8-4.3 0-6.8M28.5 4.5c-2.8 2.5 2.8 4.3 0 6.8 2.8-2.5-2.8-4.3 0-6.8M5 25h38M8.6 25c-.6-3.6 2-6 5.2-5.6.9-3.5 5.2-4.7 8-2.3 3-2.6 8.2-1.3 9 2.3 5-.8 9 1.6 8.6 5.6H43c0 8.6-4.7 13.7-11.5 15.7V43.5h-15v-2.8C9.7 38.7 5 33.6 5 25",
+  Groceries:"M4 8.5h4.3c1.2 0 2 .7 2.3 1.8L12 15.5h31L39.2 28.7H15.5L12 15.5l4.6 17.4H20a3.6 3.6 0 1 1-.01 0H34.5a3.6 3.6 0 1 1-.01 0h4.2",
+  Transport:"M6.2 37C3.3 31 4.8 25 11.4 22.6L15.5 10.8c.5-1.5 1.5-2.1 3-2.1H36c5 0 7.5 3 7.5 8V37h-4.7a4.3 4.3 0 1 0-8.6 0 4.3 4.3 0 1 0 8.6 0 4.3 4.3 0 1 0-8.6 0H14.8a4.3 4.3 0 1 0-8.6 0 4.3 4.3 0 1 0 8.6 0H25.5V26c0-1.6.8-2.5 2.5-2.5h15.5V14.6H14.2",
+  Rent:"M3.5 41H10V21.4L5.5 25.4 24 8.2l6.8 6.3V8.6h4.3v9.9l7.4 6.9-4.5-4V41h6.5H29V31.5a5 5 0 0 0-10 0V41H10",
+  Bills:"M21 43.5h6M29.5 39.5h-11v-4.3C18.5 30.7 11 27.5 11 18.5a13 13 0 0 1 26 0c0 9-7.5 12.2-7.5 16.7h-8.2V26l-3.5-5.3 6.2 3.4 6.2-3.4L26.7 26v9.2",
+  Shopping:"M13.5 23v-5.5a5.5 5.5 0 0 1 11 0V23v-5H30l2 24H6L8 18h16.5L24 11.5h5.5v3.7V9.8a3.9 3.9 0 0 1 7.8 0v5.4-3.7H41L43.2 36H31.5",
+  Health:"M30 30l7.1-7.1A8.5 8.5 0 0 0 25.1 10.9L10.9 25.1a8.5 8.5 0 0 0 12 12L30 30C28 24.5 23.5 20 18 18",
+  Education:"M40.5 35.5V20L35.5 22.1 44.5 18.3 24 9.5 3.5 18.3l9 3.8v9.6c0 5.9 23 5.9 23 0v-9.6L24 27l-11.5-4.9",
+  Fun:"M20.5 6.5c-3.3 1-5.7 3.6-6.2 7M24 31C16.5 27.5 11.5 22 11.5 15.5a12.5 12.5 0 0 1 25 0C36.5 22 31.5 27.5 24 31l-2.6 3.3h5.2L24 31v3.3c0 3.7-5 2.7-5 5.7 0 2.8 5.5 1.7 5.5 4.5",
+  Fees:"M17.5 15h13c3 0 3 6.5 0 6.5h-13c-3 0-3 6.5 0 6.5H37V8.5C37 7 36 6 34.5 6h-21C12 6 11 7 11 8.5V41.5l4.3-3.7 4.4 3.7 4.3-3.7 4.3 3.7 4.4-3.7 4.3 3.7V28",
+  Other:"M24 42V23.5L7 15v18.5L24 42l17-8.5V15L24 23.5 7 15l17-8.5L41 15l-8.5 4.2L15.5 10.7l17 8.5v7",
+  Earning:"M29 14C31.8 10.6 32.6 6.3 29.6 6.9 27.5 7.3 26 5.5 24 5.5S20.5 7.3 18.4 6.9C15.4 6.3 16.2 10.6 19 14h10c7.4 5.7 12.5 12.7 12.5 19.2 0 7.2-6 9.3-17.5 9.3S6.5 40.4 6.5 33.2C6.5 26.7 11.6 19.7 19 14M19.3 23.3c.3-2.3 3.7-2 3.7.5v8.7c0 4.2 5.8 4.2 6.3 0 .2-1.8-1.3-2.9-2.8-2.2M18.8 27.6h9.7",
+  Coin:"M43 24a19 19 0 1 1-.01-.5M18.5 16.5c.4-3.2 4.8-2.8 4.8.7v11.6c0 5.6 7.8 5.6 8.4 0 .2-2.4-1.7-3.9-3.7-2.9M17.8 22.3h13"};
+const lineIc=(k,cl)=>`<svg class="${cl||"mi"}" data-k="${k}" viewBox="0 0 48 48" aria-hidden="true"><path pathLength="1" d="${LINE[k]}"/></svg>`;
+const kindIc=c=>lineIc(LINE[c]&&c!=="Coin"?c:"Other");
 const entIc=e=>kindIc(e.type==="earning"?"Earning":A?A.spendCat(e):"Other");
 const entSub=e=>e.type==="earning"?(e.party?"From "+e.party:""):A&&A.spendCat(e)!=="Other"?A.spendCat(e):e.type==="macro"?"Macro":"";
 function entLine(e){
@@ -4778,7 +4805,7 @@ function render(){
   v.innerHTML={home:vHome,earning:vEarning,expense:vExpense,loan:vLoan,project:vProjects,mess:vMess,tasks:vTasks,history:vHistory,accounts:vAccounts,more:vMore}[st.tab]();
   if(keep.length)v.querySelectorAll(".hcol").forEach((c,i)=>c.scrollTop=keep[i]||0);
   headTitle(v);hdrShade();
-  dressNums(v);syncSegs(v);bindScale(v);slideIn(v,slide);if((slide||first||flip)&&!motionOff())growIn(v);if(first)revealView(v);v.classList.toggle("opens",opens);if(flip)flipIn(v,flip);
+  dressNums(v);syncSegs(v);bindScale(v);slideIn(v,slide);if((slide||first||flip)&&!motionOff()){growIn(v);drawLines(v,120)}if(first)revealView(v);v.classList.toggle("opens",opens);if(flip)flipIn(v,flip);
   const cw=coinNext?COIN_MS:flip?160:0;popNumbers(v,st.tab+"|"+(st.project||"")+"|"+(st.account||""),cw);if(st.cardAt){cardIn(v,st.cardAt);st.cardAt=null}
   if(opens)dialOpen(v);else dialMove(v,slide||first,flip,cw);lightOn(v);swapTexts(v);bindTilt(v);bindDial(v);
   if(slide||first)kinetic(v.querySelector("h1"));
@@ -5019,7 +5046,7 @@ function openForm(type,existing,preset,swap){
       sh.querySelectorAll("[data-ecat]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.ecat===ecat)));
       const guess=MoTaAgent.spendCat({type,desc:(sh.querySelector("#f-desc")||{}).value||""});
       h.textContent=ecat?"Counts in your "+ecat+" budget.":guess!=="Other"?"Looks like "+guess+". Tap one to choose.":"Tap one so it counts in that budget."};
-    if(sh.querySelector("#catHint")){sh.addEventListener("click",e=>{const b=e.target.closest("[data-ecat]");if(b){ecat=ecat===b.dataset.ecat?"":b.dataset.ecat;catPaint()}});
+    if(sh.querySelector("#catHint")){sh.addEventListener("click",e=>{const b=e.target.closest("[data-ecat]");if(b){ecat=ecat===b.dataset.ecat?"":b.dataset.ecat;catPaint();if(ecat)drawLine(b.querySelector(".mi"),0,650)}});
       const d=sh.querySelector("#f-desc");if(d)d.addEventListener("input",catPaint);catPaint()}
     const ex=sh.querySelector("#f-expr"),mb=sh.querySelector("#f-members");
     if(mb){const upd=()=>{const d=PJ.describeSplit(PJ.parseMembers(mb.value,split),split),el=sh.querySelector("#splitPrev");el.textContent=d.text;el.classList.toggle("bad",!d.ok);

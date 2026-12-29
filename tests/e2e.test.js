@@ -1852,7 +1852,7 @@ test("plans: a budget set in the app with a heads-up at 80% and over the limit; 
   const goal=page.locator("#goals .item.goal:has-text('Laptop')");await goal.waitFor();
   assert.equal(await goal.locator(".gring").getAttribute("aria-label"),"25% saved");
   assert.match(await goal.innerText(),/25%\s*৳3,000\s*of ৳12,000[\s\S]*৳3,000 a month to reach it by/);
-  assert.match(await goal.locator(".jar img").getAttribute("src"),/jar-03\.webp$/,"a quarter of the way: a jar with some coins");
+  assert.equal(await goal.locator(".jar g").count(),6,"a quarter of the way: a quarter of the 25 coins");
   // the rest put aside: reached, with confetti
   await goal.click();await page.waitForSelector("#frm #d-amt");
   await page.fill("#d-amt","9000");
@@ -1860,7 +1860,7 @@ test("plans: a budget set in the app with a heads-up at 80% and over the limit; 
   await page.waitForSelector(".toast:has-text('You reached Laptop')");
   await page.waitForSelector("#goals .item.goal:has-text('Reached')");
   assert.equal(await goal.locator(".gring").getAttribute("aria-label"),"100% saved");
-  await page.waitForFunction(()=>{const i=[...document.querySelectorAll("#goals .jar img")];return i.some(x=>/jar-10\.webp$/.test(x.getAttribute("src")))});   // full, once the coins are in
+  await page.waitForFunction(()=>[...document.querySelectorAll("#goals .jar")].some(j=>j.querySelectorAll("g").length===25));   // full, once the coins are in
   d=await until(d=>{const x=d.find(x=>str(x.f.type)==="goal");return x&&x.f.deposits.arrayValue.values.length===2},"the second deposit");
   // a deposit can be taken out again, then the goal deleted
   await goal.click();await page.waitForSelector("[data-rmdep='1']");
@@ -1912,7 +1912,7 @@ test("app lock: a PIN typed twice, the lock on reload and when coming back, wron
   assert.equal(await isLocked(),true);
   await p.evaluate(()=>{Object.defineProperty(document,"hidden",{value:false,configurable:true});document.dispatchEvent(new Event("visibilitychange"))});
   // five wrong tries: a 30 second wait that a reload doesn't skip
-  for(let i=0;i<5;i++){await p.keyboard.type("0000");await p.waitForTimeout(80)}
+  for(let i=0;i<5;i++){await p.keyboard.type("0000");await p.waitForFunction(()=>!document.querySelector(".lk-dots i.on"))}   // the PIN is checked and the dots are empty again
   await p.waitForSelector("#lkMsg:has-text('Too many tries')");
   await p.keyboard.type("2468");await p.waitForTimeout(200);
   assert.equal(await isLocked(),true,"no tries while it waits");
@@ -2384,7 +2384,7 @@ test("signature: a statement entry opens in place, repeats and deletes; the dial
   await p.click(".ctile");await p.waitForSelector("#frm #f-settled");
   await ctx.close();
 });
-test("motion and graphics: a metal icon for each kind; a saved entry flies into the dial as a coin and the digits roll; the light follows the tilt; a new month turns the hand; none of it with Reduce motion",async()=>{
+test("motion and graphics: a line drawing for each kind, which draws itself; a saved entry flies into the dial as a coin and the digits roll; the light follows the tilt; a new month turns the hand; none of it with Reduce motion",async()=>{
   const d="2026-12-01",E=[{id:"a1",type:"earning",date:d,amount:20000,desc:"Salary",createdAt:1},{id:"a2",type:"macro",date:d,amount:4000,desc:"House rent",createdAt:2},
     {id:"a3",type:"micro",date:d,amount:300,desc:"Rickshaw",createdAt:3},{id:"cash",type:"account",kind:"cash",name:"Cash",opening:9000,createdAt:4}];
   const ctx=await browser.newContext({viewport:{width:390,height:844},timezoneId:"Asia/Dhaka"}),p=await ctx.newPage(),errs=[];p.on("pageerror",e=>errs.push(e.message));
@@ -2392,15 +2392,16 @@ test("motion and graphics: a metal icon for each kind; a saved entry flies into 
   await p.addInitScript(e=>{if(!localStorage.getItem("hisab-local-v1")){localStorage.setItem("hisab-local-v1",JSON.stringify(e));localStorage.setItem("mota-lp-skip","1")}},E);
   await p.goto(origin+"/");await p.waitForSelector(".hero .watch");
   const total=()=>p.locator(".hero .big").textContent(),closed=()=>p.waitForSelector("#modal .overlay",{state:"detached"});
-  const kind=l=>l.locator(".mi").evaluate(i=>[+i.style.getPropertyValue("--i"),i.getAttribute("aria-hidden"),getComputedStyle(i).backgroundImage.includes("metal/kinds.webp")]);
+  const kind=l=>l.locator("svg.mi").evaluate(i=>[i.dataset.k,i.getAttribute("aria-hidden"),i.querySelectorAll("path").length]),drawn=()=>p.evaluate(()=>[...document.querySelectorAll("#view .mi path")].filter(x=>x.getAnimations().length).length);
   await p.waitForFunction(()=>!document.querySelector(".hero .big.counting"));assert.equal(await total(),"৳15,700");
-  // the pictures: a rickshaw for Transport, keys for Rent
+  // the drawings: one line each, drawn as the page opens
   await tab(p,"money");
   assert.deepEqual(await p.evaluate(()=>{const b=document.querySelector(".mtot b.num");return[...new Set([b,...b.querySelectorAll(".od")].map(x=>getComputedStyle(x).fontSize))].length+":"+b.querySelectorAll(".od").length}),"1:4","Money's total rolls too, at its own size");
-  assert.deepEqual(await kind(p.locator(".catr[data-cat='Rent']")),[3,"true",true]);assert.deepEqual(await kind(p.locator(".catr[data-cat='Transport']")),[2,"true",true]);
-  assert.deepEqual(await kind(entry(p,"Rickshaw").locator(".eline")),[2,"true",true]);
+  await p.waitForFunction(()=>[...document.querySelectorAll("#view .mi path")].some(x=>x.getAnimations().length));
+  assert.deepEqual(await kind(p.locator(".catr[data-cat='Rent']")),["Rent","true",1]);assert.deepEqual(await kind(p.locator(".catr[data-cat='Transport']")),["Transport","true",1]);
+  assert.deepEqual(await kind(entry(p,"Rickshaw").locator(".eline")),["Transport","true",1]);
   // saving: a coin goes to the dial; the text is the new total from the start, the wheels wait for the coin and then stop on it
-  await tab(p,"home");await p.evaluate(()=>new Promise(r=>{const i=new Image();i.onload=i.onerror=()=>setTimeout(r,2600);i.src="metal/coin.webp"}));   // the coin's picture is fetched a little after the page opens
+  await tab(p,"home");
   await p.evaluate(()=>{window.seen={coin:0,ping:0,first:null};new MutationObserver(l=>l.forEach(m=>m.addedNodes.forEach(n=>{if(!n.classList)return;
     if(n.classList.contains("cfly")){const b=document.querySelector(".hero .big");seen.coin++;seen.first={text:b.textContent,wheels:b.querySelectorAll(".od").length}}if(n.classList.contains("ping"))seen.ping++}))).observe(document.body,{childList:true})});
   const save=async a=>{await p.click("#fab");await p.click(".addp [data-pick=expense]");await p.waitForSelector("#frm #f-expr");await p.fill("#f-desc","Bazar");await p.fill("#f-expr",a);await p.click("#frm button[type=submit]");await closed()};
@@ -2421,6 +2422,7 @@ test("motion and graphics: a metal icon for each kind; a saved entry flies into 
   // Reduce motion: the entry is saved and shown, nothing flies, rolls or moves
   await p.emulateMedia({reducedMotion:"reduce"});assert.equal(await tilt(15),null);
   await save("500");assert.equal(await total(),"৳14,000");assert.equal(await p.evaluate(()=>seen.coin+document.querySelectorAll(".od").length),1);
+  await tab(p,"money");assert.equal(await p.locator(".catr .mi").count(),3);assert.equal(await drawn(),0);
   assert.deepEqual(errs,[]);await ctx.close();
 });
 test("back: goes to the page you came from at the same spot; closes a sheet first; the page's own ‹ button doesn't grow the history; on Home it asks once",async()=>{
