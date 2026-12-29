@@ -3175,3 +3175,23 @@ test("agent mode: off changes nothing; it says what goes to Google first; real s
   await openMore(p,"feat:");await p.click("label:has([data-feat=agentmode])");await p.click(".sheet [data-close]");await out();await tab(p,"agent");await p.waitForSelector("#agInput");await send("aj cha 20");await has(p,".preview");assert.doesNotMatch(sent(),/look_up|Xenon|Laptop took/);await p.click("#agNo");
   assert.deepEqual(p.errs.filter(x=>!/429|Quota/.test(x)),[]);await p.context().close();
 });
+test("agent mode: two changes to the same entry in one list both count, a question inside a list is asked, and what can't be saved stays",async()=>{
+  const p=await phone("Twice",{as:"mode2"}),d=new Date(),ago=n=>isoOf(new Date(d.getFullYear(),d.getMonth(),d.getDate()-n)),txt=q=>p.locator(q).last().innerText(),send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},doc=async id=>(await myDocs(p)).find(e=>e.id===id);
+  await myDoc(p,"lun",{type:"micro",desc:"Lunch",amount:220,expr:"220",date:ago(0),createdAt:1});await myDoc(p,"rah",{type:"loanOut",party:"Rahim",amount:3000,expr:"3000",date:ago(20),repayments:[],createdAt:2});
+  const pay=amount=>["propose_action",{action:"loan_repayment",person:"Rahim",amount,date:"today",loan_direction:"given"}],lunch=o=>["propose_action",Object.assign({action:"edit_entry",target_type:"expense",target_text:"Lunch"},o)];
+  Object.assign(LOOP,{"why not: Rahim 500 dise, pore 300 dise aj, lunch 240 hobe, macro":[[pay(500),pay(300),lunch({amount:240}),lunch({expense_kind:"macro"})],"Check the preview."],
+    "keno na: aj cha 30, ar bhara dilam":[[["propose_action",{action:"add_expense",amount:30,description:"Tea",date:"today",expense_kind:"micro"}],["propose_action",{action:"add_expense",description:"Rent",date:"today",expense_kind:"macro"}]],"MoTa will ask for the amount."]});
+  await openMore(p,"add:agentmode");await p.click("#amYes");await p.waitForSelector("#agInput");
+  await send("why not: Rahim 500 dise, pore 300 dise aj, lunch 240 hobe, macro");await has(p,".plist");assert.equal(await p.locator(".plrow").count(),4);await p.click("#agOk");await p.waitForSelector(".plist",{state:"detached"});assert.match(await txt(".msg.agent"),/4 changes/);
+  const l=(await myDocs(p)).filter(e=>e.desc==="Lunch"),r=await doc("rah");assert.equal(l.length,1);   // micro to macro makes a new entry of it
+  assert.deepEqual([l[0].amount,l[0].type],[240,"macro"]);assert.deepEqual(r.repayments.map(x=>x.amount),[500,300]);
+  // one of the two needs its amount: it's asked for by name, then both wait together
+  await send("keno na: aj cha 30, ar bhara dilam");await p.waitForFunction(()=>/Rent.*:.*\?/s.test([...document.querySelectorAll(".msg.agent")].at(-1).textContent));await send("8000");await has(p,".plist");assert.deepEqual((await p.locator(".plrow .num").allInnerTexts()).map(x=>x.replace(/\s/g,"")),["৳30","৳8,000"]);
+  // the X drops all of them
+  const n=(await myDocs(p)).length;await p.click("#agNo");await p.waitForSelector(".plist",{state:"detached"});assert.equal((await myDocs(p)).length,n);
+  // no internet: nothing is lost, and Save works again later
+  await send("keno na: aj cha 30, ar bhara dilam");await p.waitForFunction(()=>/Rent.*:.*\?/s.test([...document.querySelectorAll(".msg.agent")].at(-1).textContent));await send("8000");await has(p,".plist");
+  await p.evaluate(()=>{const f=firebase.firestore();window.__rt=f.runTransaction;f.runTransaction=()=>Promise.reject(Object.assign(new Error("x"),{code:"unavailable"}))});await p.click("#agOk");await has(p,".msg.err:has-text('offline')");await has(p,".plist");assert.equal(await p.locator(".plrow").count(),2);
+  await p.evaluate(()=>{firebase.firestore().runTransaction=window.__rt});await p.click("#agOk");await p.waitForSelector(".plist",{state:"detached"});assert.equal((await myDocs(p)).length,n+2);
+  assert.deepEqual(p.errs,[]);await p.context().close();
+});

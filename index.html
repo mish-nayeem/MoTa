@@ -6067,21 +6067,25 @@ function agDid(d){
 async function agConfirmList(p){
   const on=p.list.items.filter(x=>x.on);if(!on.length)return;
   if(on.some(x=>x.draft.type==="bulk"&&x.draft.all)&&!p.armed){p.armed=true;agSave();renderAgent();return impact($("#agOk"))}
-  ag.busy=true;p.saving=true;renderAgent();const ok=[],bad=[],gone=[];
+  ag.busy=true;p.saving=true;renderAgent();const ok=[],bad=[],gone=[],hit=new Map(),asIs=id=>JSON.stringify(entries.find(e=>e.id===id)||null),ids=x=>{const op=A.draftToOp(x.draft,{uid:store.uid,opId:x.opId,now:Date.now()});return[op.docId].concat((op.steps||[]).map(s=>s.id)).filter(Boolean)};
   try{
     for(const x of on){
       try{
+        // one before it changed the same entry: it's planned again on top of that
+        if(ids(x).some(id=>hit.has(id))){for(let i=0;i<30&&ids(x).some(id=>hit.get(id)===asIs(id));i++)await new Promise(r=>setTimeout(r,100));
+          const r=A.plan(x.intent,agCtx({texts:p.list.texts,extras:Object.assign({many:true},x.extras)}));if(r.kind!=="preview")throw new Error(r.question||r.text);x.draft=r.draft}
+        ids(x).forEach(id=>hit.set(id,asIs(id)));
         const errs=A.validateDraft(x.draft,{entries});if(errs.length)throw new Error(errs.join(" "));
         const op=A.draftToOp(x.draft,{uid:store.uid,opId:x.opId,now:Date.now()}),r=await A.commitOp(op,{runTransaction:f=>store.fs.runTransaction(f),doc:id=>store.col.doc(id)});
         ok.push(agDid(x.draft));p.list.items=p.list.items.filter(y=>y!==x);
         if(r.status==="saved"){if(agIsDelete(x.draft))gone.push(x.draft);else{ag.saved=op.docId;agOddNote(op,x.intent.action==="repeat_entry")}}
-      }catch(e){bad.push(A.lineOf(x.draft)+": "+(e.code==="unavailable"?"you seem to be offline.":e.message||"something went wrong."));if(e.code==="unavailable")break}
+      }catch(e){bad.push(agDid(x.draft).replace(/^Deleted/,"Delete")+": "+(e.code==="unavailable"?"you seem to be offline.":e.message||"something went wrong."));if(e.code==="unavailable")break}
     }
   }finally{ag.busy=false;p.saving=false;p.armed=false}
   if(ok.length)agSay("Saved ✓ "+(ok.length===1?ok[0]+".":ok.length+" changes:\n"+ok.map(t=>"• "+t).join("\n")));
   if(gone.length)agUndoToast(gone.length===1?gone[0]:{type:"many",list:gone});
-  // what couldn't be saved stays on the screen; what was unticked is dropped
-  if(bad.length){agSay("Not saved: "+bad.join("\n"),{err:true});p.list.items=p.list.items.filter(x=>x.on)}else{ag.pending=null;agSmsNext()}
+  // what couldn't be saved is looked at again and stays on the screen; what was unticked is dropped
+  if(bad.length){agSay("Not saved: "+bad.join("\n"),{err:true});p.list.items=p.list.items.filter(x=>x.on);p.list.items.forEach(x=>x.draft=null);agList(p.list)}else{ag.pending=null;agSmsNext()}
   agSave();renderAgent();
 }
 async function agConfirm(){
