@@ -108,6 +108,10 @@ test("download: History for the period, as Excel (CSV) or PDF; asks which when n
   r=P_({action:"download",format:"pdf",period:"last_month",target_type:"expense"},"last month er khoroch er PDF statement dao");
   assert.deepEqual(r.nav,{tab:"history",month:"2026-11",hist:{period:"month",type:"expense"},download:"pdf"});
   assert.match(r.text,/^Making the PDF statement for November 2026 \(expense only\)\./);
+  // one day: its own page rather than the statement
+  r=P_({action:"download",format:"pdf",period:"today"},"ajker hisab er PDF dao");
+  assert.equal(r.nav.hist.from,T);assert.equal(r.nav.hist.to,T);assert.equal(r.nav.download,"pdf");
+  assert.match(r.text,/^Here's the PDF for today: spending, income and loans/);assert.doesNotMatch(r.text,/print window/);
   r=P_({action:"download",format:"csv"},"sob hisab excel e dao");assert.deepEqual(r.nav.hist,{period:"all",type:"all"});assert.match(r.text,/for all time/);
   r=P_({action:"download",period:"all"},"sob hisab dao file e");assert.equal(r.kind,"ask");assert.equal(r.field,"format");
   assert.deepEqual(r.choices.map(c=>c.value),["csv","pdf"]);

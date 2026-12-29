@@ -2990,6 +2990,9 @@ function planDownload(intent,ctx){
   const nav=Object.assign({},r.nav,{download:intent.format}),t=HIST_TYPE[intent.target_type]||"all";
   nav.hist=Object.assign({},nav.hist,{type:t});
   const what=nav.month?monthName(nav.month):nav.hist.period==="all"?"all time":r.text.replace(/^Opening History, /,"").replace(/\.$/,"");
+  // one day only: the day's own PDF page, with a picture of it first
+  if(intent.format==="pdf"&&nav.hist.from&&nav.hist.from===nav.hist.to)return{kind:"answer",nav,text:"Here's the PDF for "+what+": spending, income and loans. Save it or share it.",
+    basis:"Made on your phone; nothing is sent anywhere."};
   return{kind:"answer",nav,text:(intent.format==="pdf"?"Making the PDF statement":"Downloading the Excel (CSV) file")+" for "+what+(t!=="all"?" ("+t+" only)":"")+". "+(intent.format==="pdf"?"Choose Save as PDF in the print window.":"It opens in Excel or Google Sheets."),
     basis:"Made on your phone from the History page; nothing is sent anywhere."};
 }
