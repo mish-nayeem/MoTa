@@ -1709,7 +1709,7 @@ body.night .paper{--paper-c:#DDD8CF}
 .stp b{min-width:0!important;font-size:21px;font-weight:480!important;text-align:center}
 .meals .mr .stp .icon-btn{width:44px;height:44px;border:0;font-size:22px;font-weight:400;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.6);background:url(metal/coin-steel.webp) center/100% no-repeat;box-shadow:0 4px 8px -3px #000}
 .meals .mr .stp .icon-btn:disabled{opacity:.35}
-.ro .stp{grid-template-columns:46px}
+.ro .stp,.stp.one{grid-template-columns:46px}
 .mdate{min-height:44px;padding:8px 14px;border:0;border-radius:22px;font-size:15px;color:var(--ink);background:var(--plate);box-shadow:var(--raise)}
 .card.mchart,.card.guide{padding:0}
 .card.guide{background:none;box-shadow:none;border-top:1px solid var(--line);border-radius:0}
@@ -2915,24 +2915,34 @@ const FEATS=[
   ["emi","EMI","Things bought in installments: what's paid and what's left","emi"],
   ["mess","Mess & meals","Daily meal count, bazar shared by the meal rate, and bills like Bua and Wi-Fi shared equally","mess"],
   ["agent","Agent & voice","Add entries and ask questions by typing or speaking, in Bangla or English","agent"],
-  ["live","Live rooms","For friends sharing a trip, party or bill: invite them and everyone adds costs from their own phone","live"]];
+  ["live","Live rooms","For friends sharing a trip, party or bill: invite them and everyone adds costs from their own phone","live"],
+  ["livemess","Live mess","For a mess of about eight: everyone counts their own meals and sees their own bill, from their own phone","livemess"],
+  ["work","Work rooms","For a boss and workers on a job: the advance, costs with photos to approve, and one PDF at the end","work"]];
+// what a feature can't work without: turned on together with it
+const FEAT_NEEDS={livemess:["mess","live"],work:["live"]};
 const ACCT_KINDS=["cash","mfs","bank","card","savings"];
 const FEAT_KW={cash:"hand wallet",mfs:"bkash nagad rocket upay mfs",bank:"bank account city brac dbbl",card:"credit card limit bill due",savings:"savings fdr dps deposit",
-  emi:"installment kisti emi",mess:"mess meal bazar bachelor basa flat rent bua maid wifi electricity bill মেস মিল বাজার বুয়া বিল",agent:"ai chat gemini voice",live:"room rooms invite join friends code link party trip bbq share group"};
-const FEAT_GO={cash:"acct:cash",mfs:"acct:mfs",bank:"acct:bank",card:"acct:card",savings:"acct:savings",emi:"emi:",mess:"tab:mess",agent:"tab:agent",live:"room:home"};
+  emi:"installment kisti emi",mess:"mess meal bazar bachelor basa flat rent bua maid wifi electricity bill মেস মিল বাজার বুয়া বিল",agent:"ai chat gemini voice",live:"room rooms invite join friends code link party trip bbq share group",livemess:"mess live invite room members own meals bill মেস",work:"work job boss worker office shoot tour advance photo proof approve staff"};
+const FEAT_GO={cash:"acct:cash",mfs:"acct:mfs",bank:"acct:bank",card:"acct:card",savings:"acct:savings",emi:"emi:",mess:"tab:mess",agent:"tab:agent",live:"room:home",livemess:"room:messhome",work:"room:workhome"};
 let featPref={};
 try{featPref=JSON.parse(localStorage.getItem("mota-features")||"{}")||{}}catch(e){}
 // why a feature can't be turned off: saved entries use it (so nothing saved is ever hidden), or it comes with another one
 function featLock(k){
   if(ACCT_KINDS.includes(k)){const n=entries.filter(e=>e.type==="account"&&e.kind===k).length;return n?"In use: "+plural(n,"account","accounts"):""}
   if(k==="emi"){const n=ofType("emi").length;return n?"In use: "+plural(n,"EMI","EMIs"):featOn("card")?"Comes with Credit card":""}
-  if(k==="mess"){const n=entries.filter(e=>e.type==="project"&&e.split==="meals").length;return n?"In use: "+plural(n,"mess month","mess months"):""}
-  if(k==="live"){const n=roomsSeen().n;return n?"In use: "+plural(n,"live room","live rooms"):""}
+  if(k==="mess"){const n=entries.filter(e=>e.type==="project"&&e.split==="meals").length;return if(n)return"In use: "+plural(n,"mess month","mess months")}
+  if(k==="live"){const n=roomsSeen().n;if(n)return"In use: "+plural(n,"live room","live rooms")}
+  if(k==="livemess"){const n=roomsSeen().mess;return n?"In use: "+plural(n,"live mess","live messes"):""}
+  if(k==="work"){const n=roomsSeen().work;return n?"In use: "+plural(n,"job","jobs"):""}
+  const by=Object.keys(FEAT_NEEDS).find(x=>FEAT_NEEDS[x].includes(k)&&featOn(x));if(by)return"Comes with "+FEATS.find(f=>f[0]===by)[1];
   return "";
 }
 function featOn(k){return !!featLock(k)||(k in featPref?!!featPref[k]:k==="agent")}   // the agent starts on; the rest start off
 const anyAcct=()=>ACCT_KINDS.some(featOn);
-function setFeat(k,on){featPref[k]=on;try{localStorage.setItem("mota-features",JSON.stringify(featPref))}catch(e){}if(k==="live")roomsSync()}
+function setFeat(k,on){featPref[k]=on;try{localStorage.setItem("mota-features",JSON.stringify(featPref))}catch(e){}if(k==="live"||(FEAT_NEEDS[k]||[]).includes("live"))roomsSync()}
+// what came along with a feature that was just turned on, in words
+function featCame(k,was){const l=(FEAT_NEEDS[k]||[]).filter(x=>!was.has(x)).map(x=>FEATS.find(f=>f[0]===x)[1]);return l.length?l.join(" and ")+(l.length>1?" were":" was")+" turned on with it.":""}
+const featsOn=()=>new Set(FEATS.map(f=>f[0]).filter(featOn));
 /* ---------- live rooms: a split bill shared with friends. Off until it's turned on, and while it's off none of its code is
    loaded: the logic is in lib/room.js and the screens in lib/room-ui.js; here are only the places they plug into.
    A room is opened like a project, with "room:" before its id. The project it was made from stays as a copy to read ---------- */
@@ -2949,7 +2959,7 @@ function roomsSync(){
   if(!featOn("live")){if(LR)LR.user(null);return Promise.resolve(null)}
   if(!rmLoad)rmLoad=(window.MoTaRoom?Promise.resolve():loadScript("lib/room.js")).then(()=>loadScript("lib/room-ui.js")).then(()=>{
     LR=MoTaRoomUI({esc,tk,shortD,today,st,store,toast,showSheet,closeSheet,formHead,go,goPage,render,plural,openForm,vProject,steelCoin,pjIcon,PJ_BACK,figSize,tk2,confetti,lsGet,lsSet,
-      roomsSeen,setRoomsSeen,roomOf,entries:()=>entries,IOS,G_LOGO,JOIN_KEY})})
+      roomsSeen,setRoomsSeen,roomOf,entries:()=>entries,IOS,G_LOGO,JOIN_KEY,featOn,loadScript,openItem,parseAmt,roomAct,openPdf,pdfFile,stamp})})
     .catch(()=>{rmLoad=null;toast("Couldn't load Live rooms. Check your internet connection.",{err:true})});
   return rmLoad.then(()=>{if(LR)LR.user(featOn("live")?store.user:null,store.fs);return LR});
 }
@@ -4134,7 +4144,7 @@ const nameOr=(I,name,you="you")=>isMe(I,name)?you:esc(name);
 const figSize=(amt,max,room)=>{const digits=(amt.match(/\d/g)||[]).length;return Math.min(max,Math.floor(room/(digits*.6+(amt.length-digits-1)*.26+.46)))};
 /* The dial: sixty marks are my share. Lit ones are the part I've paid, gold ones what I paid on top of it, and the hand stands
    where they end. Without me in the bill it's about everyone: the total, and how much of it has been squared */
-function pjDial(p,I){
+function pjDial(p,I,X){
   const{c,me,mine,all}=I,mem=(p.members||[]).length,mark=SV.marks;
   let m={on:0,gold:0,hand:0},label="Total",amt=c.total,sub="",word="";
   if(me&&(me.putP||me.needP||me.balP)){
@@ -4145,6 +4155,7 @@ function pjDial(p,I){
   else if(!c.count)sub="no costs yet";
   else if(!c.pctOk)sub=I.meals?"meals not written yet":"the split isn’t 100% yet";
   else{m=mark(all.putP,all.needP);sub=all.leftP?`${numAbout(all.leftP)} left to settle`:"everyone is even"}
+  if(X){m=X.m;label=esc(X.label);word=X.word;amt=X.amt;sub=X.sub}   // a job says it in its own words
   let marks="";for(let i=1;i<=60;i++)marks+=`<path class="tk ${i<=m.on?"on":i<=m.on+m.gold?"x":"f"}" d="${i>m.on&&i<=m.on+m.gold?"M0-132V-164":"M0-136V-161"}" transform="rotate(${i*6})"/>`;
   const say=label.replace(/’/g,"'")+" "+tk2(amt)+", "+sub.replace(/<[^>]+>/g,"").replace(/’/g,"'");
   return `<div class="watch pdl"><svg viewBox="-173 -173 346 346" role="img" aria-label="${say}" style="--ha:${m.hand*6}deg">${marks}${m.hand?`<g class="hand"><rect x="-2.6" y="-164" width="5.2" height="47" rx="1.6"/></g>`:""}</svg>
@@ -4181,7 +4192,7 @@ function pjSettle(p,I,ro,R){
   const list=pay.map((t,i)=>({t,i})),now=paidNow&&paidNow.id===p.id&&performance.now()-paidNow.at<STAMP_MS&&(p.payments||[]).some(x=>x.createdAt===paidNow.c)?paidNow:null;
   const L=list.filter(x=>mine(x.t)).concat(list.filter(x=>!mine(x.t))).map(x=>card(x.t,x.i));
   if(now)L.splice(Math.min(now.pos,L.length),0,card(now.t,-1,true));
-  return `<section class="psec stl"><div class="row spread"><h2>Settle up</h2>${pay.length?`<span class="note">${plural(pay.length,"payment","payments")} left</span>`:""}</div>
+  return `<section class="psec stl"><div class="row spread"><h2>${R&&R.stl||"Settle up"}</h2>${pay.length?`<span class="note">${plural(pay.length,"payment","payments")} left</span>`:""}</div>
     ${R?R.sent(mine):""}${L.length?`<div class="settle" role="list">${L.join("")}</div>`:""}
     ${pay.length||R&&p.sent.length?"":`<div class="evenbox${now?" wait":""}">${pjIcon("check")}<span>${(p.payments||[]).length?"All settled. Everyone is even.":"Everyone is even. Nobody needs to pay anyone."}</span></div>`}</section>`;
 }
@@ -4194,14 +4205,14 @@ function pjBill(p,I,ro,R){
   const line=({it,cat})=>`<button type="button" class="rl" data-item="${it.i}"><span class="rt"><span class="t">${esc(it.label||cat)}</span><i></i><b class="num">${tk2(+it.amount)}</b></span>
     <span class="s">${payer(it)}${many&&cat!==it.label?`, ${esc(cat)}`:""}${I.meals&&it.even?", shared equally":""}${PJ.onlyFor(p,it)?`, for ${it.for.map(x=>nameOr(I,x)).join(", ")}`:""}${R?R.note(it):""}</span></button>`;
   const sums=(l,cls)=>l.map(([a,b])=>`<div class="${cls||"rs"}"><span>${a}</span>${b}</div>`).join("");
-  const under=!c.count||!n?"":I.meals?sums([...(c.mealP?[[c.totalMeals?`Meal rate<small>${num(c.mealP/100)} ÷ ${c.totalMeals} meals</small>`:"Meal rate<small>no meals written yet</small>",c.totalMeals?num(Math.round(c.mealRate*100)/100):""]]:[]),...(c.evenP?[[`Fixed costs, each<small>${num(c.evenP/100)} shared equally</small>`,num(Math.round(c.evenEach*100)/100)]]:[])])
+  const under=!c.count||!n||p.work?"":I.meals?sums([...(c.mealP?[[c.totalMeals?`Meal rate<small>${num(c.mealP/100)} ÷ ${c.totalMeals} meals</small>`:"Meal rate<small>no meals written yet</small>",c.totalMeals?num(Math.round(c.mealRate*100)/100):""]]:[]),...(c.evenP?[[`Fixed costs, each<small>${num(c.evenP/100)} shared equally</small>`,num(Math.round(c.evenEach*100)/100)]]:[])])
     :c.mode==="equal"&&!c.some?sums([["Each person",num(c.total/n)]]):"";
   const shares=c.count&&n&&c.pctOk&&(c.mode!=="equal"||c.some)?`<div class="rh">Each person’s share</div>`+sums(c.rows.filter(r=>r.member).map(r=>[`${nameOr(I,r.name,"You")} ${c.some?"":`<em>${I.meals?plural(r.meals,"meal","meals"):Math.round(r.pct*10)/10+"%"}</em>`}`,num(r.share)])):"";
-  return `<section class="psec bill"><div class="row spread"><h2>The bill</h2>${ro?"":`<button type="button" class="btn sm" data-addcost>Add cost</button>`}</div>
+  return `<section class="psec bill"><div class="row spread"><h2>${R&&R.billTitle||"The bill"}</h2>${ro?"":`<button type="button" class="btn sm" data-addcost>Add cost</button>`}</div>
     <div class="slot"><div class="feed"><div class="paper">${lines.length?show.map(line).join("")+(lines.length>BILL_MAX?`<button type="button" class="rmore" data-billall>${all?"Show fewer":`Show all ${lines.length}`}</button>`:"")
       :`<p class="rnone">No costs yet. Write each one with who paid.</p>`}
       ${lines.length&&!ro&&lsGet("mota-tapped-cost")!=="1"?`<p class="listhint rhint">Tap a cost to change it</p>`:""}
-      ${c.count?`<div class="rsum">${many?sums(c.cats.map(k=>[esc(k.name),num(k.total)]),"rs sm"):""}<div class="rtot"><span>Total</span><b class="num">${tk2(c.total)}</b></div>${under}${shares}</div>`:""}</div></div></div></section>`;
+      ${c.count?`<div class="rsum">${many?sums(c.cats.map(k=>[esc(k.name),num(k.total)]),"rs sm"):""}<div class="rtot"><span>${R&&R.hidden?"What you can see":"Total"}</span><b class="num">${tk2(c.total)}</b></div>${under}${shares}</div>`:""}</div></div></div></section>`;
 }
 function vProject(p){
   // R: what a live room shows differently; rid: this project went live, so it's a copy to read
@@ -4214,23 +4225,23 @@ function vProject(p){
   const payRow=({x,i})=>`<button class="item" data-pay="${i}">${dateCell(x.date)}<div class="main"><div class="t">${
       x.carry?`${nameOr(I,x.to,"You")} owed ${nameOr(I,x.from)}`:x.carriedTo?`${nameOr(I,x.from,"You")} → ${nameOr(I,x.to)}`:`${nameOr(I,x.from,"You")} ${meals?"gave":"paid"} ${nameOr(I,x.to)}`}</div>${
       x.carry?`<div class="s">Carried over from ${esc(x.carry)}</div>`:x.carriedTo?`<div class="s">Moved to ${esc(x.carriedTo)}</div>`:""}</div><div class="amt num">${tk2(+x.amount)}</div></button>`;
-  return `<div class="pjtop"><button class="back" data-back aria-label="${from}">${PJ_BACK}</button><span>${R?R.edit:ro?"":`${featOn("live")&&!meals?`<button class="pjed" data-room="invite:${p.id}">Invite friends</button>`:""}<button class="pjed" data-editproj="${p.id}">Edit</button>`}</span></div>
+  return `<div class="pjtop"><button class="back" data-back aria-label="${from}">${PJ_BACK}</button><span>${R?R.edit:ro?"":`${featOn("live")&&!meals?`<button class="pjed" data-room="invite:${p.id}">Invite friends</button>`:meals&&featOn("livemess")?`<button class="pjed" data-room="invitemess:${p.id}">Invite the mess</button>`:""}<button class="pjed" data-editproj="${p.id}">Edit</button>`}</span></div>
   <div class="pjhead"><h1>${esc(p.name)}</h1><div class="pmeta">${R?R.meta:[whenOf(p),peopleOf(p)].filter(Boolean).join(", ")}</div></div>
   ${R?R.asks:rid?`<div class="card nextstep"><span class="ni">${pjIcon("people")}</span><div><b>This bill is live now</b><small>What you see here is the copy from before, to read only.</small></div><button class="btn sm" data-open="room:${esc(rid)}">Open the room</button></div>`:""}
-  ${pjDial(p,I)}
-  ${R?R.acts:""}
+  ${pjDial(p,I,R&&R.dial)}
+  ${R?(R.strip||"")+R.acts+(R.wait||""):""}
   ${mem.length?"":`<div class="card nextstep"><span class="ni">${pjIcon("people")}</span><div><b>Add the people sharing the cost</b><small>Write their names, like “Nayeem, Noman, Jinan”.</small></div>${ro?"":`<button class="btn sm" data-editproj="${p.id}">Add people</button>`}</div>`}
   ${!c.pctOk?`<div class="banner pjwarn">${meals?"Write how many meals each person had, below or in Edit, to share the bazar.":R&&!R.edit?`Percentages add up to ${Math.round(c.fixedPct*10)/10}%. The room’s owner can fix them with Edit.`:`Percentages add up to ${Math.round(c.fixedPct*10)/10}%. Tap Edit and make them 100%, or leave someone without a number to take the rest.`}</div>`:""}
   ${c.count?"":bill}
-  ${meals&&mem.length?mealsSection(p,mem,ro,I):""}
-  ${pjPeople(p,I,R)}
+  ${meals&&mem.length?mealsSection(p,mem,ro,I,R):""}
+  ${R&&R.people!=null?R.people:pjPeople(p,I,R)}
   ${pjSettle(p,I,ro,R)}
   ${c.count?bill:""}
-  ${pays.length?sec(`${meals?"Deposits & payments":"Payments"} <span class="cnt">${pays.length}</span>`,meals&&!ro?`<button class="btn ghost sm" data-addpay aria-label="Add deposit">Add</button>`:"",
+  ${pays.length?sec(`${R&&R.paysTitle||(meals?"Deposits & payments":"Payments")} <span class="cnt">${pays.length}</span>`,meals&&!ro?`<button class="btn ghost sm" data-addpay aria-label="Add deposit">Add</button>`:"",
     `<div class="list">${pays.map((x,i)=>({x,i})).sort((a,b)=>(b.x.date||"").localeCompare(a.x.date||"")).map(payRow).join("")}</div>`):""}
   ${inc.length?sec("Income",`<span class="note">${incT<c.total?"loss":"profit"} <span class="num ${incT<c.total?"owe":"get"}">${tk2(Math.abs(incT-c.total))}</span></span>`,
     `<div class="list">${inc.map(e=>`<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||"Income")}</div>${e.party?`<div class="s">${esc(e.party)}</div>`:""}</div><div class="amt num pos">+${tk2(+e.amount)}</div></button>`).join("")}</div>`):""}
-  <div class="pjend">${mem.length?end("data-messsum",PJ_END.share,"Share summary"):""}${ro?"":`${mem.length>1&&(c.count||meals)?end("data-addpay",PJ_END.part,meals?"Add deposit":"Part payment"):""}${R?"":end("data-addinc",PJ_END.income,"Add income")}${meals&&mem.length?end("data-nextmonth",PJ_END.next,"Start next month"):""}`}</div>${R?R.end:""}`;
+  <div class="pjend">${R&&R.foot?R.foot(end,PJ_END):`${mem.length?end("data-messsum",PJ_END.share,"Share summary"):""}${ro?"":`${mem.length>1&&(c.count||meals)?end("data-addpay",PJ_END.part,meals?"Add deposit":"Part payment"):""}${R?"":end("data-addinc",PJ_END.income,"Add income")}${meals&&mem.length&&(!R||R.next)?end("data-nextmonth",PJ_END.next,"Start next month"):""}`}`}</div>${R?R.end:""}`;
 }
 const PJ_BACK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5l-7 7 7 7"/></svg>';
 const pjEnd=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -4246,25 +4257,27 @@ function pjRing(m){
 function pjCard(p,I,img){
   const{c,me}=I,mine=me?SV.mine(I.pay,me.name,0):I.mine,n=(p.members||[]).length,small=P=>`<span class="num">${tkAbout(P).slice(1)}</span>`,mess=I.meals&&c.totalMeals&&c.mealP;
   const flag=!n?"Add people":!c.pctOk?(I.meals?"Add meals":"Fix the split"):!c.count?"No costs yet":"";
-  const solo=c.rows.length<2,has=!solo&&me&&(me.putP||me.needP),wide=(has?Math.max(me.putP,me.needP):I.all.leftP)>=1e8,label=has?(mine.text||"You’re even"):"Total cost",amt=has&&mine.word?Math.abs(me.balP)/100:c.total;
+  const X=p.room&&p.loaded?LR.card(p):null,solo=c.rows.length<2,has=!solo&&me&&(me.putP||me.needP),wide=(has?Math.max(me.putP,me.needP):I.all.leftP)>=1e8,label=X?X.label:has?(mine.text||"You’re even"):"Total cost",amt=X?X.amt:has&&mine.word?Math.abs(me.balP)/100:c.total;
   const lp=p.room?LR.mark(p)+" ":"";
   if(p.room&&!p.loaded)return `<button class="pjc" data-open="${p.id}" style="--cimg:${img}"><span class="t">${lp}${esc(p.name)}</span><span class="s">${[whenOf(p,true),peopleOf(p)].filter(Boolean).join(", ")}</span></button>`;
-  const side=flag?`<span class="pill">${flag}</span>`:solo?"":has?`${wide?"":`<span class="pf">paid ${small(me.putP)}<br>of ${small(me.needP)}</span>`}${pjRing(SV.marks(me.putP,me.needP,24))}`
+  const side=X?(X.gotP||X.spentP?`<span class="pf">spent ${small(X.spentP)}<br>of ${small(X.gotP)}</span>`:"")+pjRing(X.marks):flag?`<span class="pill">${flag}</span>`:solo?"":has?`${wide?"":`<span class="pf">paid ${small(me.putP)}<br>of ${small(me.needP)}</span>`}${pjRing(SV.marks(me.putP,me.needP,24))}`
     :`${wide?"":`<span class="pf">${I.pay.length?small(I.all.leftP)+"<br>to settle":"all even"}</span>`}${pjRing(SV.marks(I.all.putP,I.all.needP,24))}`;
   return `<button class="pjc" data-open="${p.id}" style="--cimg:${img}"><span class="t">${lp}${esc(p.name)}</span><span class="s">${[whenOf(p,true),peopleOf(p)].filter(Boolean).join(", ")}${mess?`, meal rate <span class="num">${tk2(Math.round(c.mealRate*100)/100)}</span>`:""}</span>
-    <span class="pl"><span class="s">${has&&!mine.word?"You’re even, total":esc(label)}</span><b class="num" style="--fs:${figSize(tk2(amt),33,side.includes("pf")?142:190)}px">${tk2(amt)}</b></span><span class="pr">${side}</span></button>`;
+    <span class="pl"><span class="s">${!X&&has&&!mine.word?"You’re even, total":esc(label)}</span><b class="num" style="--fs:${figSize(tk2(amt),33,side.includes("pf")?142:190)}px">${tk2(amt)}</b></span><span class="pr">${side}</span></button>`;
 }
 function pjList(list,title,add){
   // over: nothing more to do in it. A bill that went live is counted in its room, and its old copy is only there to read
-  const live=featOn("live")&&LR,copy=p=>live&&!p.room&&!!roomOf(p.id),shut=p=>!!p.room&&LR.closed(p),all=list.map(p=>({p,I:pjInfo(p)})),over=x=>x.I.done||copy(x.p)||shut(x.p),open=all.filter(x=>!over(x)),done=all.filter(over);
-  const tag=p=>copy(p)?`<span class="pill line">Copy</span> `:p.room?LR.mark(p)+" ":"",mine=all.filter(x=>x.I.me&&!copy(x.p)&&!shut(x.p)),P=f=>mine.reduce((s,x)=>s+Math.max(0,f*x.I.me.balP),0),get=P(1),owe=P(-1),tot=(w,l,v)=>`<div class="${w}"><small>${l}</small><b class="num">${tk2(v/100)}</b></div>`;
+  const live=featOn("live")&&LR,copy=p=>live&&!p.room&&!!roomOf(p.id),shut=p=>!!p.room&&LR.closed(p),all=list.map(p=>({p,I:pjInfo(p)})),over=x=>x.I.done&&!(x.p.room&&LR.going(x.p))||copy(x.p)||shut(x.p),open=all.filter(x=>!over(x)),done=all.filter(over);
+  const tag=p=>copy(p)?`<span class="pill line">Copy</span> `:p.room?LR.mark(p)+" ":"",mine=all.filter(x=>x.I.me&&!copy(x.p)&&!shut(x.p)&&!x.p.work),P=f=>mine.reduce((s,x)=>s+Math.max(0,f*x.I.me.balP),0),get=P(1),owe=P(-1),tot=(w,l,v)=>`<div class="${w}"><small>${l}</small><b class="num">${tk2(v/100)}</b></div>`;
   return `<div class="row spread pjh"><h1>${title}</h1>${st.readOnly||!list.length?"":add}</div>
   ${get||owe?`<div class="pjsum">${tot("get","You get",get)}${tot("owe","You owe",owe)}</div>`:""}
   ${open.length?`<div class="pjcards">${open.map((x,i)=>pjCard(x.p,x.I,pjMetal(i))).join("")}</div>`:""}
   ${done.length?`<section class="psec pjdone"><h2>${done.some(x=>!x.I.done)?"Settled and closed":"Settled"}</h2><div class="list">${done.map(({p,I})=>`<button class="item" data-open="${p.id}"><div class="main"><div class="t">${esc(p.name)}</div><div class="s">${tag(p)}${[whenOf(p,true),peopleOf(p)].filter(Boolean).join(", ")}</div></div><div class="amt num">${p.room&&!p.loaded?"":tk2(I.c.total)}</div></button>`).join("")}</div></section>`:""}`;
 }
+// a room is open: its page ("" when it isn't there any more, and the list shows again)
+function roomPage(){const h=!featOn("live")?"":LR?LR.page(st.project.slice(5)):roomsSync()&&`<div class="pjtop"><button class="back" data-back aria-label="All projects">${PJ_BACK}</button></div><p class="muted">Opening the room…</p>`;if(!h)st.project=null;return h}
 function vProjects(){
-  if(isRoom(st.project)){const h=!featOn("live")?"":LR?LR.page(st.project.slice(5)):roomsSync()&&`<div class="pjtop"><button class="back" data-back aria-label="All projects">${PJ_BACK}</button></div><p class="muted">Opening the room…</p>`;if(h)return h;st.project=null}
+  if(isRoom(st.project)){const h=roomPage();if(h)return h}
   if(st.project){const p=entries.find(e=>e.id===st.project);if(p)return vProject(p);st.project=null}
   const live=featOn("live")&&LR,list=[...ofType("project"),...(live?LR.list():[])].sort(byDateDesc);
   return `${banner()}${live?LR.asks():""}${pjList(list,"Projects",`<button class="btn" data-add="project">New</button>`)}
@@ -4321,8 +4334,9 @@ function foldPaid(el){
 }
 /* ---------- mess: a project split by meals, one per month ---------- */
 function vMess(){
+  if(isRoom(st.project)){const h=roomPage();if(h)return h}
   if(st.project){const p=entries.find(e=>e.id===st.project);if(p)return vProject(p);st.project=null}
-  const list=ofType("project").filter(p=>p.split==="meals").sort(byDateDesc);
+  const live=featOn("live")&&LR,list=[...ofType("project"),...(live?LR.list():[])].filter(p=>p.split==="meals").sort(byDateDesc);
   const steps=[["Start the month","The mess name and everyone living there. Meals start at 0."],
     ["Count meals every day","Tap + for each meal on the day. A guest's meal counts for whoever brought them. The month total adds up by itself."],
     ["Add bazar and bills","Bazar is shared by meals. Rent, bua, Wi-Fi, electricity, gas and water are shared equally."],
@@ -4334,17 +4348,18 @@ function vMess(){
   <details class="card guide" ${list.length?"":"open"}><summary><span class="gq" aria-hidden="true">?</span><b>How the mess works</b><span class="chev" aria-hidden="true">›</span></summary>
     <ol class="steps">${steps.map(([h,t])=>`<li><b>${h}</b><span>${t}</span></li>`).join("")}</ol></details>`;
 }
-function mealsSection(p,mem,ro,I){
+function mealsSection(p,mem,ro,I,R){
   const day=st.mealDate||today(),isToday=day===today(),md=PJ.mealDays(p),r2=x=>Math.round(x*100)/100;
-  const rows=mem.map((m,i)=>{const n=+((m.days||{})[day])||0,tot=+m.meals>0?+m.meals:0;
+  // in a live mess everyone changes their own; what came too late shows the new count while it waits
+  const X=R&&R.meal?mem.map(R.meal):null,rows=mem.map((m,i)=>i).sort((a,b)=>X?X[b].mine-X[a].mine:0).map(i=>{const m=mem[i],r=X&&X[i],n=r&&r.wait!=null?r.wait:+((m.days||{})[day])||0,tot=+m.meals>0?+m.meals:0;
     const name=isMe(I,m.name)?"You":esc(m.name),step=(d,word,off)=>`<button type="button" class="icon-btn" data-meal="${i}" data-d="${d}" aria-label="One ${word} for ${esc(m.name)}"${off?" disabled":""}>${d<0?"−":"+"}</button>`;
-    return `<div class="mr"><span class="t">${name}<small>${plural(tot,"meal","meals")} this month</small></span><span class="stp">${ro?"":step(-1,"meal less",!(n>0))}<b>${n}</b>${ro?"":step(1,"more meal")}</span></div>`}).join("");
+    return `<div class="mr"><span class="t">${name}<small>${plural(tot,"meal","meals")} this month${r&&r.wait!=null?`<br><span class="late">was ${r.was}, waits for an OK</span>`:""}</small></span><span class="stp${r&&!r.how?" one":""}">${ro||r&&!r.how?"":step(-1,"meal less",!(n>0))}<b>${n}</b>${ro||r&&!r.how?"":step(1,"more meal")}</span></div>`}).join("");
   const chart=md.rows.length?`<details class="card mchart"><summary>Meal chart <span class="muted">· ${md.rows.length} ${md.rows.length===1?"day":"days"}</span></summary><div class="mtab"><table>
     <thead><tr><th>Day</th>${mem.map(m=>`<th>${esc(m.name)}</th>`).join("")}<th>All</th></tr></thead>
     <tbody>${md.rows.map(r=>`<tr><td>${shortD(r.date)}</td>${r.counts.map(n=>`<td>${n||"·"}</td>`).join("")}<td>${r.total}</td></tr>`).join("")}</tbody>
     <tfoot>${md.hasOther?`<tr class="oth"><td>Not by day</td>${md.other.map(n=>`<td>${n||"·"}</td>`).join("")}<td>${r2(md.other.reduce((a,b)=>a+b,0))}</td></tr>`:""}
       <tr><td>Total</td>${md.totals.map(n=>`<td>${n}</td>`).join("")}<td>${r2(md.totals.reduce((a,b)=>a+b,0))}</td></tr></tfoot></table></div></details>`:"";
-  return `<section class="psec meals-s"><div class="row spread"><h2>Meals ${isToday?"today":"on "+shortD(day)}</h2><input type="date" id="mealDate" class="mdate" value="${esc(day)}" max="${today()}" aria-label="Day to count meals for"></div>
+  return `<section class="psec meals-s"><div class="row spread"><h2>Meals ${isToday?"today":"on "+shortD(day)}</h2><input type="date" id="mealDate" class="mdate" value="${esc(day)}" max="${R&&R.maxDay||today()}" aria-label="Day to count meals for"></div>${R&&R.closes?`<p class="phelp">${R.closes}</p>`:""}
     <div class="list meals">${rows}</div>${chart}</section>`;
 }
 function openMessSummary(p){
@@ -4360,7 +4375,7 @@ function openMessSummary(p){
   },{noFocus:true});
 }
 function openNextMonth(p){
-  if(!p)return;const{next,owed,bills}=PJ.startNextMonth(p,{today:today()});
+  if(!p)return;if(p.room)return LR.nextMonth(p);const{next,owed,bills}=PJ.startNextMonth(p,{today:today()});
   const billTxt=bills.map(b=>`${b.cat} ${tk(+b.amount)}`).join(" · "),owedTxt=owed.map(t=>`${t.from} → ${t.to} ${tk(t.amount)}`).join(" · ");
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
     <div class="row spread"><h1 style="font-size:19px">Start next month</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
@@ -4414,6 +4429,8 @@ const AC_ICON={
   history:QA_ICONS.doc,project:ICONS.project,agent:ICONS.agent,tasks:ICONS.tasks,
   live:'<circle class="dt" cx="12" cy="8.6" r="2.7"/><path class="df" d="M6.8 19.5c0-2.9 2.3-5.2 5.2-5.2s5.2 2.3 5.2 5.2z"/><path d="M6.8 19.5c0-2.9 2.3-5.2 5.2-5.2s5.2 2.3 5.2 5.2z"/><path d="M6.3 4.4a6 6 0 0 0 0 8.4M17.7 4.4a6 6 0 0 1 0 8.4M3.6 2.6a9.4 9.4 0 0 0 0 12M20.4 2.6a9.4 9.4 0 0 1 0 12"/>',
   split:'<path class="dt" d="M5 4.5h14v15l-2.3-1.5-2.4 1.5-2.3-1.5-2.3 1.5-2.4-1.5L5 19.5z"/><path d="M9 9h6M9 12.5h6"/>',
+  livemess:'<path class="dt" d="M4 14.5h16a8 7 0 0 1-16 0z"/><path d="M12 11.5v-1M9.2 9.4a4 4 0 0 1 5.6 0M6.6 6.7a7.7 7.7 0 0 1 10.8 0"/>',
+  work:'<rect class="dt" x="3.5" y="8" width="17" height="11.5" rx="2.2"/><path d="M9 8V6.5A1.5 1.5 0 0 1 10.5 5h3A1.5 1.5 0 0 1 15 6.5V8M3.5 13h17M12 11.8v2.4"/>',
   mess:'<path class="dt" d="M4 13h16a8 8 0 0 1-16 0z"/><path d="M8.5 9.5c0-1.2 1-1.4 1-2.6M12 9.5c0-1.2 1-1.4 1-2.6M15.5 9.5c0-1.2 1-1.4 1-2.6"/>',
   backup:'<path class="dt" d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.5 9.6 4.5 4.5 0 0 0 7 18.5z"/><path d="M12 16v-5.5M9.7 12.6 12 10.3l2.3 2.3"/>',
   features:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle class="dt" cx="15" cy="7" r="2.2"/><circle class="dt" cx="9" cy="17" r="2.2"/>',
@@ -4433,7 +4450,7 @@ const MORE=()=>[
     ["card","Credit card","acct:card",FEAT_KW.card,"card",0,1],["savings","Savings & FDR","acct:savings",FEAT_KW.savings,"savings",()=>{const l=acctSum().rows.filter(r=>r.kind==="savings");return l.length?tk(l.reduce((n,r)=>n+r.balP,0)/100):"None yet"}],
     ["budget","Budgets","bud:","budget limit monthly cap food khoroch alert",0,moreBudget],["goal","Goals","goal:","save saving savings goal target laptop phone eid emergency fund",0,moreGoal],
     ["paybill","Pay card bill","tr:card","credit card bill payment","card",()=>{const n=acctSum().rows.reduce((n,r)=>n+(r.kind==="card"?r.dueP:0),0);return n?tk(n/100)+" due":"Nothing due"}],["emi","EMI","emi:",FEAT_KW.emi,"emi",()=>{const n=acctSum().emis.filter(m=>!m.done).length;return n?n+" running":"None yet"}]]],
-  ["With others",[["project","Projects","tab:project","shoot trip event split",0,()=>{const n=ofType("project").length;return n?plural(n,"project","projects"):"None yet"}],["mess","Mess and meals","tab:mess",FEAT_KW.mess,"mess",()=>{const n=ofType("project").filter(p=>p.split==="meals").length;return n?plural(n,"mess","messes"):"None yet"}],["live","Join a room","room:join",FEAT_KW.live,"live",()=>{const n=roomsSeen().n;return n?plural(n,"room","rooms"):""}]]],
+  ["With others",[["project","Projects","tab:project","shoot trip event split",0,()=>{const n=ofType("project").length;return n?plural(n,"project","projects"):"None yet"}],["mess","Mess and meals","tab:mess",FEAT_KW.mess,"mess",()=>{const n=ofType("project").filter(p=>p.split==="meals").length;return n?plural(n,"mess","messes"):"None yet"}],["live","Join a room","room:join",FEAT_KW.live,"live",()=>{const n=roomsSeen().n;return n?plural(n,"room","rooms"):""}],["livemess","Invite the mess","room:messhome",FEAT_KW.livemess,"livemess",()=>{const n=roomsSeen().mess;return n?plural(n,"live mess","live messes"):""}],["work","New job","room:job",FEAT_KW.work,"work",()=>{const n=roomsSeen().work;return n?plural(n,"job","jobs"):""}]]],
   ["Look back",[["wrapped","Wrapped","wrap:","wrapped story recap review year month spotify share fun cha tea",0,()=>{const p=window.MoTaWrapped&&MoTaWrapped.offer(today());return p&&lsGet("mota-wrap-seen-"+p)!=="1"?"New":""}],["history","Full history","hist:","statement pdf download history",0,()=>"PDF"]]],
   ["This app",[["theme","Theme","theme:","olive plum orange purple black white dark light colour color",0,themeSwitch],["moon","Night glow","glow:","night dark lume watch evening sunset dial green",0,glowWord],["light","Moving light","light:","light shine metal tilt phone motion move gyroscope sensor 3d",0,lightWord],["lock","App lock","lock:","pin fingerprint face lock password security privacy",0,lockWord],["bell","Nightly summary","notify:","notification notify summary reminder night daily 10 pm alert push",0,notifyWord],
     ["backup","Backup and export","bk:","backup export excel csv sheet drive google cloud restore download json"],["sms","Paste an SMS","sms:","sms message bkash bank paste","agent"],["agent","Ask the agent","tab:agent",FEAT_KW.agent,"agent",0,1],
@@ -4485,8 +4502,8 @@ function moreGo(act){
   else if(k==="wrap")openWrapPick();
   else if(k==="notify")openNotify();
   else if(k==="split"){goPage("project");if(!st.readOnly)openForm("project",null,v?{split:v}:null)}
-  else if(k==="add"){setFeat(v,true);render();if(v!=="live")toast(FEATS.find(f=>f[0]===v)[1]+" added. Change it in More → Choose features");moreGo(FEAT_GO[v])}   // Live rooms opens a sheet that says what it is
-  else if(k==="room"){if(v==="home")goPage("project");roomAct(v)}
+  else if(k==="add"){const was=featsOn(),sheet=FEAT_GO[v].startsWith("room:");setFeat(v,true);render();const came=featCame(v,was);if(!sheet||came)toast(FEATS.find(f=>f[0]===v)[1]+" added. "+(came||"Change it in More → Choose features"));moreGo(FEAT_GO[v])}   // rooms open a sheet that says what they are
+  else if(k==="room"){if(v==="home"||v==="workhome")goPage("project");if(v==="messhome")goPage("mess");roomAct(v)}
   else if(k==="feat")openFeatures();
   else if(k==="sms"){goPage("agent");if(agentReady())agPasteSms()}
 }
@@ -4505,7 +4522,7 @@ function openFeatures(){
     sh.classList.add("feats");
     const paint=()=>sh.querySelectorAll("[data-feat]").forEach(x=>{const k=x.dataset.feat,lock=featLock(k);
       x.checked=featOn(k);x.disabled=!!lock;x.closest(".feat").querySelector(".use").textContent=lock});
-    sh.addEventListener("change",e=>{const x=e.target.closest("[data-feat]");if(!x)return;setFeat(x.dataset.feat,x.checked);paint();render()});
+    sh.addEventListener("change",e=>{const x=e.target.closest("[data-feat]");if(!x)return;const was=featsOn();setFeat(x.dataset.feat,x.checked);paint();render();const came=x.checked&&featCame(x.dataset.feat,was);if(came)toast(FEATS.find(f=>f[0]===x.dataset.feat)[1]+" is on. "+came)});
     paint();
   },{noFocus:true});
 }
@@ -5008,12 +5025,17 @@ async function dayPdf(iso){
   if(document.fonts)await Promise.all([330,430,520,640].map(w=>document.fonts.load(w+' 24px "MoTa Taka","Mona Sans","Noto Sans Bengali"',words).catch(()=>{})));
   const tint=getComputedStyle(document.documentElement).getPropertyValue("--st-cash").trim();
   const pages=DP.drawDay(d,mo,{dial,tint,bar:barScale,who:store.user?store.user.displayName||"":"",made:stamp()});
-  const jpgs=await Promise.all(pages.map(p=>new Promise((ok,no)=>p.c.toBlob(b=>b?ok(b):no(new Error("no picture")),"image/jpeg",.9))));
-  const bytes=DP.pdfFrom(await Promise.all(jpgs.map(async(b,i)=>({jpeg:new Uint8Array(await b.arrayBuffer()),w:pages[i].c.width,h:pages[i].c.height,words:pages[i].words}))),{title:"MoTa, "+dayName(iso)+" "+iso.slice(0,4),created:nowStamp()});
-  return{jpgs,file:new File([bytes],"MoTa "+iso+".pdf",{type:"application/pdf"})};
+  return pdfFile(pages,"MoTa, "+dayName(iso)+" "+iso.slice(0,4),"MoTa "+iso);
 }
-async function openDayPdf(iso){
-  const title=dayName(iso)+(iso.slice(0,4)===today().slice(0,4)?"":" "+iso.slice(0,4));let made=null,urls=[];
+// the drawn pages as a file, and as the pictures it is shown with first
+async function pdfFile(pages,title,name){
+  const jpgs=await Promise.all(pages.map(p=>new Promise((ok,no)=>p.c.toBlob(b=>b?ok(b):no(new Error("no picture")),"image/jpeg",.9))));
+  const bytes=DP.pdfFrom(await Promise.all(jpgs.map(async(b,i)=>({jpeg:new Uint8Array(await b.arrayBuffer()),w:pages[i].c.width,h:pages[i].c.height,words:pages[i].words}))),{title,created:nowStamp()});
+  return{jpgs,file:new File([bytes],name+".pdf",{type:"application/pdf"})};
+}
+const openDayPdf=iso=>openPdf(dayName(iso)+(iso.slice(0,4)===today().slice(0,4)?"":" "+iso.slice(0,4)),()=>dayPdf(iso));
+async function openPdf(title,make){
+  let made=null,urls=[];
   showSheet(`${formHead(esc(title))}<div class="pdfv" id="pdfPrev" aria-busy="true"><div class="sk"></div></div>
     <div class="row sheet-acts"><button type="button" class="btn" data-pdf="save" disabled>Save PDF</button><button type="button" class="btn ghost" data-pdf="share" disabled>Share</button></div>`,
   sh=>sh.addEventListener("click",e=>{const b=e.target.closest("[data-pdf]");if(!b||!made)return;
@@ -5022,7 +5044,7 @@ async function openDayPdf(iso){
     if(navigator.canShare&&navigator.canShare({files:[made.file]}))navigator.share({files:[made.file],title:"MoTa, "+title}).catch(x=>{if(!(x&&x.name==="AbortError"))save()});
     else save()}),{noFocus:true});
   const box=$("#pdfPrev");
-  try{made=await dayPdf(iso)}catch(e){if(box.isConnected)box.innerHTML='<p class="err">Couldn’t make the PDF. Try once more.</p>';return}
+  try{made=await make()}catch(e){if(box.isConnected)box.innerHTML='<p class="err">Couldn’t make the PDF. Try once more.</p>';return}
   if(!box.isConnected)return;
   urls=made.jpgs.map(b=>URL.createObjectURL(b));setTimeout(()=>urls.forEach(u=>URL.revokeObjectURL(u)),60000);
   box.innerHTML=urls.map((u,i)=>`<img src="${u}" alt="Page ${i+1} of ${urls.length}" width="1240" height="1754">`).join("");box.removeAttribute("aria-busy");
@@ -5134,7 +5156,7 @@ function render(){
   }
   tryPopRow();
   const pick=!st.project&&!st.account&&!["accounts","mess","project"].includes(st.tab);
-  const lock=st.tab==="project"&&(isRoom(st.project)?!LR||!LR.canAdd():!!st.project&&featOn("live")&&!!roomOf(st.project));   // a closed room, or the copy a room left
+  const lock=["project","mess"].includes(st.tab)&&(isRoom(st.project)?!LR||!LR.canAdd():!!st.project&&featOn("live")&&!!roomOf(st.project));   // a closed room, or the copy a room left
   showFab(lock?null:pick?"pick":{project:st.project?"item":"project",mess:st.project?"item":"mess",accounts:st.account?null:anyAcct()?"account":"emi"}[st.tab]);
 }
 // a phone's keyboard covers the bottom of the page: what's fixed there (the + panel, the agent's writing line) moves up with it
@@ -5450,7 +5472,8 @@ function openItem(p,idx){
   // who it is for: everyone, or a few (in a live room, and in a bill that came back from one)
   const forAll=p.room?LR.sharing(p,it):(p.members||[]).map(m=>m.name),forShow=!meals&&forAll.length>1&&(!!p.room||!!PJ.onlyFor(p,it));
   let forSet=new Set(forShow&&(!p.room||it.some)?(it.for||[]).map(n=>n.toLowerCase()):[]);
-  const cats=[...new Set([...(meals?["Bazar",...MESS_EVEN]:["Transportation","Food","Rent","Equipment"]),...(p.items||[]).map(i=>i.cat)])];
+  const ex=p.room&&LR.extra?LR.extra(p,idx>=0?it:null):null;   // a photo, where costs are approved
+  const cats=[...new Set([...(ex&&ex.cats?ex.cats:meals?["Bazar",...MESS_EVEN]:["Transportation","Food","Rent","Equipment"]),...(p.items||[]).map(i=>i.cat)])];
   let even=!!it.even,evenSet=idx>=0;
   // everyone who shares or has paid; a cost can have several payers ("Noman 500, Nayeem 300")
   const names=[...new Map([...(p.members||[]).map(m=>m.name),...(p.others||[]),...(p.items||[]).flatMap(i=>PJ.payersOf(i.paidBy,i.amount).list.map(x=>x.name))].map(n=>[n.toLowerCase(),n])).values()];
@@ -5470,6 +5493,7 @@ function openItem(p,idx){
       <div class="hint">By meals for bazar. Equally for rent, bua, Wi-Fi, electricity, gas and water.</div></div>`:""}
     ${forShow?`<div class="field"><label id="forL">For whom</label><div class="qchips" role="group" aria-labelledby="forL"><button type="button" class="chip" data-for="">Everyone</button>${forAll.map(n=>`<button type="button" class="chip" data-for="${esc(n)}">${esc(n)}</button>`).join("")}</div>
       <div class="hint" id="forHint" aria-live="polite"></div></div>`:""}
+    ${ex?ex.html:""}
     ${p.room&&idx>=0?`<div class="hint muted" style="font-size:14px">${LR.wrote(p,it)}</div>`:""}
     <div class="err" id="ferr"></div>
     <div class="row spread">${idx>=0?delBtnHtml("cost"):"<span></span>"}<button class="btn" type="submit">Save</button></div>
@@ -5485,13 +5509,14 @@ function openItem(p,idx){
       sh.querySelectorAll("[data-payer]").forEach(x=>x.setAttribute("aria-pressed",String(keys.has(x.dataset.payer.toLowerCase()))));
       const amt=parseAmt(amtIn.value),r=PJ.payersOf(paidIn.value,isNaN(amt)?0:amt,{strict:true}),sharing=n=>(p.members||[]).some(m=>m.name.toLowerCase()===n.toLowerCase());
       let t="",bad=false;
-      if(!parts.length)t="Tap who paid. Paid in parts? Tap each one and write their amount, like “Noman 500, Nayeem 300”. Someone who isn't sharing the cost can pay too; they get it back.";
+      if(!parts.length)t=ex&&ex.job?"Tap who paid. Tap Team if it came from the team's money.":"Tap who paid. Paid in parts? Tap each one and write their amount, like “Noman 500, Nayeem 300”. Someone who isn't sharing the cost can pay too; they get it back.";
       else if(isNaN(amt)||amt<=0)t=parts.length>1?"Enter the amount above to see each part.":"";
       else if(!r.ok){t=r.msg;bad=true}
-      else if(r.list.length===1)t=`${r.list[0].name} paid all ${tk(amt)}.${meals||sharing(r.list[0].name)?"":" Not sharing the cost, so they get it all back."}`;
+      else if(r.list.length===1)t=`${r.list[0].name} paid all ${tk(amt)}.${ex&&ex.job?" It comes off the advance.":meals||sharing(r.list[0].name)?"":" Not sharing the cost, so they get it all back."}`;
       else{const rest=r.list.filter(x=>x.rest);t=r.list.map(x=>`${x.name} ${tk(x.P/100)}`).join(" · ")+(rest.length===r.list.length?" (shared equally). Write amounts if it wasn't equal.":rest.length?` (${rest.length>1?"the rest, shared equally":"the rest"})`:"")}
       hint.textContent=t;hint.classList.toggle("bad",bad)};
     let mine0=!!p.room&&idx<0;   // a new cost in a room starts with you as the payer; the first other name you tap takes your place
+    if(ex)ex.bind(sh);
     paintPaid();paidIn.addEventListener("input",()=>{mine0=false;paintPaid()});amtIn.addEventListener("input",paintPaid);
     sh.addEventListener("click",e=>{const pb=e.target.closest("[data-payer]");if(!pb)return;
       const parts=paidIn.value.split(",").map(x=>x.trim()).filter(Boolean),k=pb.dataset.payer.toLowerCase(),i=parts.findIndex(x=>payerKey(x)===k);
@@ -5523,7 +5548,7 @@ function openItem(p,idx){
       const row=Object.assign({},idx>=0?it:{},{cat:fd.cat.trim(),label:fd.label.trim()||fd.cat.trim(),amount:amt,paidBy});
       if(meals&&even)row.even=true;else if(meals)delete row.even;
       if(forShow){if(forSet.size)row.for=forAll.filter(n=>forSet.has(n.toLowerCase()));else delete row.for}
-      if(p.room){const msg=await LR.saveCost(p,idx>=0?it:null,row);if(msg)err.textContent=msg;return}
+      if(p.room){const b=e.target.querySelector("[type=submit]");if(b.disabled)return;b.disabled=true;if(ex)row.photo=await ex.val();const msg=await LR.saveCost(p,idx>=0?it:null,row);b.disabled=false;if(msg)err.textContent=msg;return}
       const items=(p.items||[]).slice();if(idx>=0)items[idx]=row;else items.push(row);
       if(await write(items)){closeSheet();toast(idx>=0?"Saved":"Added",{ok:true})}
     };
@@ -5546,7 +5571,7 @@ async function markPaid(p,i){
 }
 // a meal more or less for one person on the day picked above the list (today unless changed)
 async function stepMeal(p,i,d){
-  if(!p||!(p.members||[])[i])return;
+  if(!p||!(p.members||[])[i])return;if(p.room)return LR.meal(p,i,d);
   await writeProj(p,{members:PJ.stepMeal(p.members,i,st.mealDate||today(),d)});
 }
 function openPayment(p,idx){
