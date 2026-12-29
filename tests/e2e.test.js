@@ -2362,6 +2362,14 @@ test("signature: a statement entry opens in place, repeats and deletes; the dial
   assert.equal(await p.locator(".cfront svg.eng").count(),1);assert.match(await p.locator(".cfront").innerText(),/৳38,000/);
   await p.click(".cstrips [data-acct='cash']");await p.waitForSelector(".cfront h1:has-text('Cash')");
   await p.click("[data-acctback]");await p.waitForSelector(".nwl");
+  // every account has a metal of its own, also three banks; one more account changes none of them, and Home shows the same
+  const cards=sel=>p.evaluate(s=>Object.fromEntries([...document.querySelectorAll(s)].map(b=>[b.dataset.acct,b.style.getPropertyValue("--cimg")])),sel);
+  const more=l=>p.evaluate(l=>{const k="hisab-local-v1",e=JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(e.concat(l)))},l),acc=(id,kind,createdAt)=>({id,type:"account",kind,name:"A "+id,opening:0,createdAt});
+  await more([acc("b1","bank",3),acc("b2","bank",4),acc("b3","bank",5),acc("n1","mfs",6),acc("v1","card",7)]);await p.reload();await p.waitForSelector("#view h1");await tab(p,"home");await p.waitForSelector("#view .hero");
+  const home=await cards("#view .hcol [data-acct]");assert.equal(Object.keys(home).length,7);assert.equal(new Set(Object.values(home)).size,7);assert.equal(home.cash,"var(--card-img)");
+  await openMore(p,"acct:");await p.waitForSelector(".wallet .item");assert.deepEqual(await cards(".wallet .item"),home);
+  await more([acc("a0","bank",8)]);await p.reload();await p.waitForSelector("#view h1");await tab(p,"home");await p.waitForSelector("#view .hero");
+  const after=await cards("#view .hcol [data-acct]");assert.equal(new Set(Object.values(after)).size,8);for(const k in home)assert.equal(after[k],home[k]);
   // the last of a loan: a coin, its picture, and the tray
   await tab(p,"loan");await p.click("#loan-out .item:has-text('Jisan')");await p.waitForSelector("#r-amt");
   await p.fill("#r-amt","4200");await p.click("#r-add");await p.click("#frm button[type=submit]");
