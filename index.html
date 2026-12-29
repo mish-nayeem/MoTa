@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MoTa">
 <script>/* pick the saved theme before the first paint: olive (default), plum or orange. Glass was retired: it opens as plum */
-(function(){var t;try{t=localStorage.getItem("mota-theme")}catch(e){}if(t==="glass")t="plum";var c={plum:"#40353F",orange:"#0E0D0D"}[t];if(!c)return;
+(function(){var t;try{t=localStorage.getItem("mota-theme")}catch(e){}if(t==="glass")t="plum";var c={plum:"#171017",orange:"#0E0D0D"}[t];if(!c)return;
 document.documentElement.setAttribute("data-theme",t);var m=function(n,v){document.querySelector('meta[name="'+n+'"]').content=v};m("theme-color",c)})();
 (function(){try{if(localStorage.getItem("mota-lock"))document.documentElement.classList.add("locked")}catch(e){}})();</script>
 <link rel="manifest" href="manifest.webmanifest">
@@ -21,8 +21,8 @@ document.documentElement.setAttribute("data-theme",t);var m=function(n,v){docume
 <style>
 /* Look: metal. Dark pages, brushed and sunray metal rendered as real pictures (metal/), ivory markers and buttons, and
    hairlines instead of boxes. Three themes share every rule below and only change the metal and the light:
-   Olive (default) is black with polished plates on it, Plum (html[data-theme=plum]) a brushed metal with its parts cut into it,
-   Orange (html[data-theme=orange]) orange metal on black with one white plate.
+   Olive (default) and Plum (html[data-theme=plum]) are dark metal under one soft light, with polished plates on them;
+   Orange (html[data-theme=orange]) is orange metal on glossy black, with one white plate.
    Whichever is on, the History page prints as a light A4 statement. */
 @font-face{font-family:"Mona Sans";src:url(fonts/mona-sans.woff2) format("woff2");font-weight:200 900;font-display:swap}
 @font-face{font-family:"MoTa Taka";src:url(fonts/taka.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+09F3}
@@ -31,7 +31,7 @@ document.documentElement.setAttribute("data-theme",t);var m=function(n,v){docume
   color-scheme:dark;
   --pen:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16.4 3.6a2.2 2.2 0 0 1 3.1 3.1L7.6 18.6 3 20l1.4-4.6Z'/%3E%3C/svg%3E");
   /* the page and its light */
-  --bg0:#12150F; --bg1:#0B0D0A; --bg2:#060705; --paper:#070806; --sheet:#161913; --sheet-2:#22261D;
+  --bg0:#1D2318; --bg1:#0F120D; --bg2:#090B08; --paper:#080A07; --sheet:#161913; --sheet-2:#22261D;
   --ink:#EFEEE4; --muted:#9DA294; --line:rgba(233,234,220,.115);
   /* --blue is the accent (links, icons), --tint the quieter one for bars and lines */
   --blue:#BCCBA6; --blue-soft:rgba(188,203,166,.12); --tint:#93A47D; --sage-2:#2D3626; --on-accent:#14180F; --margin:#DCCDA2;
@@ -66,7 +66,7 @@ document.documentElement.setAttribute("data-theme",t);var m=function(n,v){docume
   --ease-out:cubic-bezier(.16,1,.3,1); --ease-in:cubic-bezier(.4,0,1,1); --ease-spring:cubic-bezier(.34,1.32,.64,1); --ease-sheet:cubic-bezier(.32,.72,0,1);
 }
 html[data-theme="plum"]{
-  --bg0:#40353F; --bg1:#2E262E; --bg2:#1F191F; --paper:#120D12; --sheet:#241C24; --sheet-2:#332934;
+  --bg0:#281A27; --bg1:#130D13; --bg2:#0C080C; --paper:#0A060A; --sheet:#241C24; --sheet-2:#332934;
   --ink:#F7F1F4; --muted:#BDADBB; --line:rgba(240,226,236,.13);
   --blue:#DEC0DA; --blue-soft:rgba(222,192,218,.12); --tint:#A987A5; --sage-2:#3B273A; --on-accent:#1D121C; --margin:#E6CFA6;
   --pos:#EBCF97; --neg:#CDB9F4; --bad:#F3A5AF; --warn:#EDB78E; --warn-soft:rgba(237,183,142,.11);
@@ -76,12 +76,12 @@ html[data-theme="plum"]{
   --st-cash:#8A6385;
   --plate:linear-gradient(180deg,#4A3D49 0%,#382E38 26%,#2C242C 100%);
   --dock:linear-gradient(180deg,#5B4C59 0%,#3A303A 46%,#262026 100%);
-  --grp:linear-gradient(180deg,#0E0A0E,#171217);
-  --grp-sh:inset 0 4px 10px rgba(0,0,0,.85),inset 0 0 0 1px rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.15);
+  --grp:linear-gradient(180deg,#30242F 0%,#211821 24%,#181118 100%);
+  --grp-sh:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.05),0 20px 26px -18px #000;
 }
 html[data-theme="orange"]{
   /* black lacquer: polished plates on black, white buttons, orange metal, and the day on a white plate */
-  --bg0:#0D0C0C; --bg1:#080707; --bg2:#030303; --paper:#030303; --sheet:#121110; --sheet-2:#201E1D;
+  --bg0:#1D1B1A; --bg1:#0C0B0B; --bg2:#050404; --paper:#030303; --sheet:#121110; --sheet-2:#201E1D;
   --ink:#F8F6F3; --muted:#A59F99; --line:rgba(255,248,240,.13);
   --blue:#FF9D5C; --blue-soft:rgba(255,140,70,.13); --tint:#F0752B; --sage-2:#33200F; --on-accent:#180A02; --margin:#EBC79B;
   --pos:#F8F6F3; --neg:#FF9D5C; --bad:#FF9384; --warn:#F3BE6E; --warn-soft:rgba(243,190,110,.11);
@@ -101,8 +101,13 @@ html{background:var(--bg2)}
 /* one soft light from the top left, the same light the metal is rendered in */
 html::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   background:var(--ground)}
-html{--ground:linear-gradient(180deg,var(--bg0) 0%,var(--bg1) 26%,var(--bg2) 70%)}
-html[data-theme="plum"]{--ground:linear-gradient(color-mix(in srgb,var(--bg1) 74%,transparent),color-mix(in srgb,var(--bg2) 82%,transparent)),url(metal/brush.webp) 0 0/900px 150px,radial-gradient(130% 70% at 16% -8%,#5A4B58 0%,var(--bg0) 40%,var(--bg2) 100%)}
+html{--ground:url(metal/grain.webp),radial-gradient(115% 66% at 16% -6%,var(--bg0) 0%,var(--bg1) 60%,transparent 100%),linear-gradient(180deg,var(--bg1) 0%,var(--bg2) 78%)}
+/* orange: the reflection has a clean edge, the way polish shows a window; no grain on a gloss */
+html[data-theme="orange"]{--ground:
+  linear-gradient(127deg,rgba(255,255,255,.125) 0%,rgba(255,255,255,.04) 27.9%,transparent 28.1%),
+  linear-gradient(127deg,transparent 31.4%,rgba(255,255,255,.038) 31.6%,rgba(255,255,255,.018) 35.4%,transparent 35.6%),
+  radial-gradient(80% 26% at 50% 104%,rgba(240,112,36,.13),transparent 100%),
+  linear-gradient(180deg,var(--bg1) 0%,var(--bg2) 60%)}
 body{background:transparent;color:var(--ink);font-family:var(--f-ui);font-size:15px;line-height:1.45;padding-bottom:calc(104px + env(safe-area-inset-bottom,0px));-webkit-tap-highlight-color:transparent}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:rgba(48,56,49,.92)}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -2657,7 +2662,7 @@ $("#prevM").onclick=()=>shiftMonth(-1);$("#nextM").onclick=()=>shiftMonth(1);
 $("#agCan").onclick=()=>agAbilities();$("#agConnect").onclick=()=>agConnect();
 
 /* ---------- theme: olive (default), plum, or orange on glossy black; remembered on this device ---------- */
-const THEMES={olive:{label:"Olive",meta:"#12150F",scheme:"dark",bar:"black-translucent"},plum:{label:"Plum",meta:"#40353F",scheme:"dark",bar:"black-translucent"},orange:{label:"Orange",meta:"#0E0D0D",scheme:"dark",bar:"black-translucent"}};
+const THEMES={olive:{label:"Olive",meta:"#12150F",scheme:"dark",bar:"black-translucent"},plum:{label:"Plum",meta:"#171017",scheme:"dark",bar:"black-translucent"},orange:{label:"Orange",meta:"#0E0D0D",scheme:"dark",bar:"black-translucent"}};
 const curTheme=()=>{const t=document.documentElement.getAttribute("data-theme");return THEMES[t]?t:"olive"};
 const themeImg=kind=>"metal/"+kind+"-"+curTheme()+".webp";
 const paintThemes=()=>document.querySelectorAll("[data-theme-to]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.themeTo===curTheme())));

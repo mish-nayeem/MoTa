@@ -487,7 +487,7 @@ test("theme: Olive, Plum and Orange; the small dials on Home and in More switch,
   await tab(page,"more");await page.click(".mgrp [data-theme-to=plum]");await settled("plum");
   assert.deepEqual(await on(".mgrp"),["olive:false","plum:true","orange:false"]);
   await tab(page,"home");await page.waitForSelector(".watch");
-  assert.deepEqual(await look(),{theme:"plum",meta:"#40353F",scheme:"dark",dial:"plum"});
+  assert.deepEqual(await look(),{theme:"plum",meta:"#171017",scheme:"dark",dial:"plum"});
   await page.evaluate(()=>localStorage.setItem("mota-theme","glass"));
   await page.reload();await page.waitForSelector(".watch");
   assert.equal((await look()).theme,"plum","the old Glass theme opens as Plum");
