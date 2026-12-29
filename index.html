@@ -2179,7 +2179,7 @@ const store={col:null,unsub:null,auth:null,user:null,fs:null,uid:null,
     this.user=u;this.col=null;this.fs=u?fs:null;this.uid=u?u.uid:null;agentReset();
     paintMe(u);
     lsSet(LP_IN,u?"1":"0");landing(!u&&lsGet(LP_SKIP)!=="1");
-    if(!u){this.useLocal();return}
+    if(!u){this.useLocal();if(featOn("live"))roomsSync();return}
     st.local=false;st.ready=false;render();
     const col=fs.collection("users/"+u.uid+"/entries");
     await this.migrate(u.uid,col,fs);
@@ -2187,6 +2187,7 @@ const store={col:null,unsub:null,auth:null,user:null,fs:null,uid:null,
     this.unsub=col.onSnapshot(s=>{entries=s.docs.map(d=>Object.assign({id:d.id},d.data()));st.ready=true;render();autoRepeats(s)},
       e=>{toast("Couldn't load your data. Reload the page.")});
     pushSoon(true);
+    if(featOn("live"))roomsSync();else roomsOnNewPhone(u.uid,fs);
   },
   // copy this browser's local entries into the account once, keeping their ids so a retry can't duplicate them
   async migrate(uid,col,fs){
@@ -2228,7 +2229,7 @@ const store={col:null,unsub:null,auth:null,user:null,fs:null,uid:null,
   newId(){return this.col?this.col.doc().id:"l"+Date.now().toString(36)+Math.random().toString(36).slice(2,7)},
   // many entries at once (restore): Firestore batches of 400; progress(n) after each
   async putMany(list,progress){
-    const strip=x=>{const d=Object.assign({},x);delete d.id;return d};
+    const strip=x=>{const d=Object.assign({},x);delete d.id;delete d.live;return d};
     if(this.col&&this.fs){for(let i=0;i<list.length;i+=400){const b=this.fs.batch();list.slice(i,i+400).forEach(x=>b.set(this.col.doc(x.id),strip(x)));
       await this.sent(b.commit());progress&&progress(Math.min(i+400,list.length))}return}
     if(this.col){for(let i=0;i<list.length;i++){await this.col.doc(list[i].id).set(strip(list[i]));if(progress&&i%25===24)progress(i+1)}return}
@@ -2789,11 +2790,12 @@ const FEATS=[
   ["savings","Savings & FDR","Savings, FDR and DPS, with the maturity date","savings"],
   ["emi","EMI","Things bought in installments: what's paid and what's left","emi"],
   ["mess","Mess & meals","Daily meal count, bazar shared by the meal rate, and bills like Bua and Wi-Fi shared equally","mess"],
-  ["agent","Agent & voice","Add entries and ask questions by typing or speaking, in Bangla or English","agent"]];
+  ["agent","Agent & voice","Add entries and ask questions by typing or speaking, in Bangla or English","agent"],
+  ["live","Live rooms","For friends sharing a trip, party or bill: invite them and everyone adds costs from their own phone","live"]];
 const ACCT_KINDS=["cash","mfs","bank","card","savings"];
 const FEAT_KW={cash:"hand wallet",mfs:"bkash nagad rocket upay mfs",bank:"bank account city brac dbbl",card:"credit card limit bill due",savings:"savings fdr dps deposit",
-  emi:"installment kisti emi",mess:"mess meal bazar bachelor basa flat rent bua maid wifi electricity bill মেস মিল বাজার বুয়া বিল",agent:"ai chat gemini voice"};
-const FEAT_GO={cash:"acct:cash",mfs:"acct:mfs",bank:"acct:bank",card:"acct:card",savings:"acct:savings",emi:"emi:",mess:"tab:mess",agent:"tab:agent"};
+  emi:"installment kisti emi",mess:"mess meal bazar bachelor basa flat rent bua maid wifi electricity bill মেস মিল বাজার বুয়া বিল",agent:"ai chat gemini voice",live:"room rooms invite join friends code link party trip bbq share group"};
+const FEAT_GO={cash:"acct:cash",mfs:"acct:mfs",bank:"acct:bank",card:"acct:card",savings:"acct:savings",emi:"emi:",mess:"tab:mess",agent:"tab:agent",live:"room:home"};
 let featPref={};
 try{featPref=JSON.parse(localStorage.getItem("mota-features")||"{}")||{}}catch(e){}
 // why a feature can't be turned off: saved entries use it (so nothing saved is ever hidden), or it comes with another one
@@ -2801,11 +2803,50 @@ function featLock(k){
   if(ACCT_KINDS.includes(k)){const n=entries.filter(e=>e.type==="account"&&e.kind===k).length;return n?"In use: "+plural(n,"account","accounts"):""}
   if(k==="emi"){const n=ofType("emi").length;return n?"In use: "+plural(n,"EMI","EMIs"):featOn("card")?"Comes with Credit card":""}
   if(k==="mess"){const n=entries.filter(e=>e.type==="project"&&e.split==="meals").length;return n?"In use: "+plural(n,"mess month","mess months"):""}
+  if(k==="live"){const n=roomsSeen().n;return n?"In use: "+plural(n,"live room","live rooms"):""}
   return "";
 }
 function featOn(k){return !!featLock(k)||(k in featPref?!!featPref[k]:k==="agent")}   // the agent starts on; the rest start off
 const anyAcct=()=>ACCT_KINDS.some(featOn);
-function setFeat(k,on){featPref[k]=on;try{localStorage.setItem("mota-features",JSON.stringify(featPref))}catch(e){}}
+function setFeat(k,on){featPref[k]=on;try{localStorage.setItem("mota-features",JSON.stringify(featPref))}catch(e){}if(k==="live")roomsSync()}
+/* ---------- live rooms: a split bill shared with friends. Off until it's turned on, and while it's off none of its code is
+   loaded: the logic is in lib/room.js and the screens in lib/room-ui.js; here are only the places they plug into.
+   A room is opened like a project, with "room:" before its id. The project it was made from stays as a copy to read ---------- */
+let LR=null,rmLoad=null;   // LR: the screens, once loaded
+const isRoom=id=>typeof id==="string"&&id.startsWith("room:");
+// what this phone last knew about your rooms: how many, and which project each was made from
+const roomsKey=()=>"mota-live-"+store.uid;
+let roomsMem={k:"",v:{n:0,from:{}}};
+function roomsSeen(){const k=store.uid?roomsKey():"";if(roomsMem.k!==k){let v=null;try{v=k&&JSON.parse(localStorage.getItem(k)||"null")}catch(e){}roomsMem={k,v:v||{n:0,from:{}}}}return roomsMem.v}
+function setRoomsSeen(v){if(!store.uid)return;roomsMem={k:roomsKey(),v};lsSet(roomsKey(),JSON.stringify(v))}
+const roomOf=pid=>roomsSeen().from[pid]||"";   // the live room a project became ("" when it's an ordinary project)
+const loadScript=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no(new Error("load"))};document.head.appendChild(s)});
+function roomsSync(){
+  if(!featOn("live")){if(LR)LR.user(null);return Promise.resolve(null)}
+  if(!rmLoad)rmLoad=(window.MoTaRoom?Promise.resolve():loadScript("lib/room.js")).then(()=>loadScript("lib/room-ui.js")).then(()=>{
+    LR=MoTaRoomUI({esc,tk,shortD,today,st,store,toast,showSheet,closeSheet,formHead,go,goPage,render,plural,openForm,vProject,avatars,confetti,lsGet,lsSet,
+      roomsSeen,setRoomsSeen,roomOf,entries:()=>entries,IOS,G_LOGO,JOIN_KEY})})
+    .catch(()=>{rmLoad=null;toast("Couldn't load Live rooms. Check your internet connection.",{err:true})});
+  return rmLoad.then(()=>{if(LR)LR.user(featOn("live")?store.user:null,store.fs);return LR});
+}
+const roomAct=(a,el)=>roomsSync().then(m=>{if(m)m.act(a,el)});
+/* An invite link (…/MoTa/?join=K7P4QX) turns Live rooms on by itself. The code is kept on this phone through the Google
+   sign-in, which can reload the page, and taken off the address so a reload doesn't ask again */
+const JOIN_KEY="mota-join";
+function takeInvite(){
+  const u=new URL(location.href),c=u.searchParams.get("join");if(c==null)return;
+  u.searchParams.delete("join");try{history.replaceState(history.state,"",u.pathname+u.search+u.hash)}catch(e){}
+  if(!/^[a-z0-9]{6}$/i.test(c))return;
+  lsSet(JOIN_KEY,c.toUpperCase()+"@"+Date.now());featPref.live=true;lsSet("mota-features",JSON.stringify(featPref));
+}
+/* The add-ons you chose are kept on the phone, not in the account. So on a phone where Live rooms was never chosen, look once
+   whether this account is in a room, and turn it on if it is */
+async function roomsOnNewPhone(uid,fs){
+  const k="mota-live-look-"+uid;if("live" in featPref||lsGet(k))return;
+  try{const s=await fs.collection("rooms").where("uids","array-contains",uid).limit(1).get({source:"server"});
+    if(store.uid!==uid)return;lsSet(k,"1");
+    if(!s.empty){setFeat("live",true);render();toast("Live rooms is on: you're in a room")}}catch(e){}
+}
 /* accounts kept apart from the main total ("bKash alada rakho"): their earnings and expenses don't count in Earned, Spent,
    Left or budgets. Balances, the account's page and History still show everything. On this device only, like features. */
 let apartIds=[];try{apartIds=(JSON.parse(localStorage.getItem("mota-apart")||"[]")||[]).filter(x=>typeof x==="string")}catch(e){}
@@ -3948,34 +3989,39 @@ function projGuide(open){
   </details>`;
 }
 function vProjects(){
+  if(isRoom(st.project)){const h=!featOn("live")?"":LR?LR.page(st.project.slice(5)):roomsSync()&&`<button class="back" data-back>‹ All projects</button><p class="muted">Opening the room…</p>`;if(h)return h;st.project=null}
   if(st.project){const p=entries.find(e=>e.id===st.project);if(p)return vProject(p);st.project=null}
-  const list=ofType("project").sort(byDateDesc);
+  const list=[...ofType("project"),...(featOn("live")&&LR?LR.list():[])].sort(byDateDesc);
   const open=st.projGuide??!list.length;
   return `${banner()}<div class="row spread"><h1>Projects</h1></div>
   <p class="muted" style="margin:0">Shared costs for a shoot, trip or event: who paid for what, each person's share, and who pays whom at the end.</p>
-  ${list.length?`<div class="list">${list.map(p=>{const c=calcProject(p),n=(p.members||[]).length;
+  ${featOn("live")&&LR?LR.asks():""}${list.length?`<div class="list">${list.map(p=>{const c=calcProject(p),n=(p.members||[]).length;
     const flag=!n?`<span class="pill line">Add people</span>`:!c.pctOk?`<span class="pill warn">${c.mode==="meals"?"Add meals":"Fix %"}</span>`:"";
     return `<button class="item" data-open="${p.id}">${dateCell(p.date)}<div class="main"><div class="t">${esc(p.name)}</div>
-      <div class="s">${p.split==="meals"?`<span class="pill">Mess</span> `:""}${n?`${n} ${n===1?"person":"people"}`:"No people yet"} · ${c.count} ${c.count===1?"cost":"costs"} ${flag}</div>${avatars((p.members||[]).map(m=>m.name))}</div>
-      <div class="amt num">${tk(c.total)}<small class="muted">total cost</small></div></button>`}).join("")}</div>`
+      <div class="s">${p.room?LR.mark(p):p.split==="meals"?`<span class="pill">Mess</span> `:roomOf(p.id)?`<span class="pill line">Copy</span> `:""}${n?`${n} ${n===1?"person":"people"}`:"No people yet"}${p.room&&!p.loaded?"":` · ${c.count} ${c.count===1?"cost":"costs"}`} ${flag}</div>${avatars((p.members||[]).map(m=>m.name))}</div>
+      <div class="amt num">${p.room&&!p.loaded?"":`${tk(c.total)}<small class="muted">total cost</small>`}</div></button>`}).join("")}</div>`
   :emptyBox("No projects yet","Start with the people and the costs. The split and who-pays-whom work themselves out.",st.readOnly?"":`<div class="row" style="justify-content:center"><button class="btn" data-add="project">New project</button><button class="btn ghost" id="loadExample">See an example</button></div>`)}
   ${projGuide(open)}`;
 }
 function vProject(p){
-  const c=calcProject(p),inc=ofType("earning").filter(e=>e.projectId===p.id).sort(byDateDesc),incT=sum(inc);
-  const mem=p.members||[],ro=st.readOnly,pay=c.pctOk?PJ.settle(c.rows):[],meals=c.mode==="meals",pays=p.payments||[];
+  // R: what a live room shows differently; rid: this project went live, so it's a copy to read
+  const R=p.room?LR.parts(p):null,rid=!R&&featOn("live")?roomOf(p.id):"";
+  const c=calcProject(p),inc=R?[]:ofType("earning").filter(e=>e.projectId===p.id).sort(byDateDesc),incT=sum(inc);
+  const mem=p.members||[],ro=st.readOnly||!!rid||!!R&&R.ro,pay=R?R.pay:c.pctOk?PJ.settle(c.rows):[],meals=c.mode==="meals",pays=p.payments||[];
   const next=!mem.length?["Add the people sharing the cost","Tap Edit and write their names, like “Nayeem, Noman, Jinan”.",ro?"":`<button class="btn sm" data-editproj="${p.id}">Add people</button>`]
     :!c.count?["Add the first cost","What it was, how much, and who paid. Add each one as it happens.",ro?"":`<button class="btn sm" data-addcost>+ Add cost</button>`]:null;
   const sec=(title,help,right,body)=>`<section class="psec"><div class="row spread"><h2>${title}</h2>${right||""}</div>${help?`<p class="phelp">${help}</p>`:""}${body}</section>`;
   return `<button class="back" data-back>‹ ${st.tab==="mess"?"Mess":"All projects"}</button>
   <div class="row spread" style="align-items:flex-start;flex-wrap:nowrap"><div style="min-width:0"><h1>${esc(p.name)}</h1>
     <div class="muted pmeta">${fmtD(p.date)} · ${mem.length?`${mem.length} ${mem.length===1?"person":"people"}: ${mem.map(m=>esc(m.name)).join(", ")}`:"no people yet"}</div></div>
-    ${ro?"":`<button class="btn ghost sm" data-editproj="${p.id}">Edit</button>`}</div>
+    ${R?R.edit:ro?"":`<button class="btn ghost sm" data-editproj="${p.id}">Edit</button>`}</div>
+  ${R?R.top:rid?`<div class="card nextstep"><span class="ni">${pjIcon("people")}</span><div><b>This bill is live now</b><small>What you see here is the copy from before, to read only.</small></div><button class="btn sm" data-open="room:${esc(rid)}">Open the room</button></div>`
+    :featOn("live")&&!meals&&!ro?`<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-room="invite:${p.id}">Invite friends</button>${c.count&&mem.length?`<button class="btn ghost sm" data-messsum>Share summary</button>`:""}</div>`:""}
   ${next?`<div class="card nextstep"><span class="ni">${pjIcon(mem.length?"add":"people")}</span><div><b>Next: ${next[0]}</b><small>${next[1]}</small></div>${next[2]}</div>`:""}
-  ${!c.pctOk?`<div class="banner" style="margin:0">${meals?"Write how many meals each person had (under Meals below, or in Edit) to share the bazar.":`Percentages add up to ${Math.round(c.fixedPct*10)/10}%. Tap Edit and make them 100%, or leave someone without a number to take the rest.`}</div>`:""}
+  ${!c.pctOk?`<div class="banner" style="margin:0">${meals?"Write how many meals each person had (under Meals below, or in Edit) to share the bazar.":R&&!R.edit?`Percentages add up to ${Math.round(c.fixedPct*10)/10}%. The room's owner can fix them with Edit.`:`Percentages add up to ${Math.round(c.fixedPct*10)/10}%. Tap Edit and make them 100%, or leave someone without a number to take the rest.`}</div>`:""}
   <div class="stats">
     <div class="stat"><small>Total cost</small><b class="num">${tk(c.total)}</b><span class="sub">${c.count} ${c.count===1?"cost":"costs"}</span></div>
-    ${c.mode==="equal"&&mem.length?`<div class="stat"><small>Each person</small><b class="num">${tk(c.total/mem.length)}</b><span class="sub">split equally</span></div>`:""}
+    ${c.mode==="equal"&&!c.some&&mem.length?`<div class="stat"><small>Each person</small><b class="num">${tk(c.total/mem.length)}</b><span class="sub">split equally</span></div>`:""}
     ${meals&&c.mealP?`<div class="stat"><small>Meal rate</small><b class="num">${c.totalMeals?tk(Math.round(c.mealRate*100)/100):"—"}</b><span class="sub">${c.totalMeals?`per meal · ${tk(c.mealP/100)} ÷ ${c.totalMeals} meals`:"no meals written yet"}</span></div>`:""}
     ${meals&&c.evenP?`<div class="stat"><small>Fixed costs</small><b class="num">${tk(c.evenP/100)}</b><span class="sub">${tk(Math.round(c.evenEach*100)/100)} each, shared equally</span></div>`:""}
     ${inc.length?`<div class="stat"><small>Income</small><b class="num pos">${tk(incT)}</b><span class="sub">${inc.length} linked</span></div>
@@ -3983,26 +4029,26 @@ function vProject(p){
   </div>
   ${meals&&mem.length?`<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ghost sm" data-messsum>Share summary</button>${ro?"":`<button class="btn ghost sm" data-nextmonth>Start next month</button>`}</div>`:""}
   ${meals&&mem.length?mealsSection(p,mem,ro):""}
-  ${c.count&&mem.length&&c.pctOk?sec("Settle up",`The fewest payments that make everyone even.${ro||!pay.length?"":" Tap Mark paid once one is done."}`,"",
-    pay.length?`<div class="list settle">${pay.map((t,i)=>`<div class="sr"><span class="who">${esc(t.from)}</span><span class="pays">pays ${pjIcon("arrow")}</span><span class="who">${esc(t.to)}</span><b class="num">${tk(t.amount)}</b>${ro?"":`<button type="button" class="btn ghost sm paidbtn" data-paid="${i}">Mark paid</button>`}</div>`).join("")}</div>`
-    :`<div class="card evenbox">${pjIcon("check")}<span>${pays.length?"All settled. Everyone is even.":"Everyone is even. Nobody needs to pay anyone."}</span></div>`):""}
+  ${c.count&&mem.length&&c.pctOk?sec("Settle up",`The fewest payments that make everyone even.${R?R.help:ro||!pay.length?"":" Tap Mark paid once one is done."}`,"",
+    (R?R.sent:"")+(pay.length?`<div class="list settle">${pay.map((t,i)=>`<div class="sr"><span class="who">${esc(t.from)}</span><span class="pays">pays ${pjIcon("arrow")}</span><span class="who">${esc(t.to)}</span><b class="num">${tk(t.amount)}</b>${R?R.step(t,i):ro?"":`<button type="button" class="btn ghost sm paidbtn" data-paid="${i}">Mark paid</button>`}</div>`).join("")}</div>`
+    :R&&R.sent?"":`<div class="card evenbox">${pjIcon("check")}<span>${pays.length?"All settled. Everyone is even.":"Everyone is even. Nobody needs to pay anyone."}</span></div>`)):""}
   ${pays.length||(mem.length>1&&!ro&&(c.count||meals))?sec(`${meals?"Deposits & payments":"Payments"}${pays.length?` <span class="cnt">${pays.length}</span>`:""}`,
-    pays.length?(meals?"Money people gave the manager or each other. Tap one to change or delete it.":"Money already paid back between people. Tap one to change or delete it."):"",
+    pays.length?(meals?"Money people gave the manager or each other. Tap one to change or delete it.":R?"Money already paid back, and confirmed. Tap one to see it.":"Money already paid back between people. Tap one to change or delete it."):"",
     ro?"":`<button class="btn ghost sm" data-addpay>${meals?"+ Deposit":"+ Record payment"}</button>`,
     pays.length?`<div class="list">${pays.map((x,i)=>({x,i})).sort((a,b)=>(b.x.date||"").localeCompare(a.x.date||"")).map(({x,i})=>`<button class="item" data-pay="${i}">${dateCell(x.date)}<div class="main"><div class="t">${
       x.carry?`${esc(x.to)} owed ${esc(x.from)}`:x.carriedTo?`${esc(x.from)} → ${esc(x.to)}`:`${esc(x.from)} ${meals?"gave":"paid"} ${esc(x.to)}`}</div>${
       x.carry?`<div class="s">Carried over from ${esc(x.carry)}</div>`:x.carriedTo?`<div class="s">Moved to ${esc(x.carriedTo)}</div>`:""}</div><div class="amt num">${tk(+x.amount)}</div></button>`).join("")}</div>`
-    :`<div class="muted" style="font-size:14px">${meals?"None yet. When someone gives the manager money for bazar or bills, add it here.":"None yet. Use Mark paid above, or record part of a payment here."}</div>`):""}
-  ${sec(`Costs${c.count?` <span class="cnt">${c.count}</span>`:""}`,c.count?"Tap a cost to change or delete it.":"",ro?"":`<button class="btn ghost sm" data-addcost>+ Add cost</button>`,
-    c.cats.length?`<div class="list">${c.cats.map(k=>`<div class="cat"><div class="cat-h"><span>${esc(k.name)}</span><span class="num">${tk(k.total)}</span></div>${k.items.map(it=>`<button class="item cost" data-item="${it.i}"><div class="main"><div class="t">${esc(it.label)}</div>${meals&&it.even?`<div class="s">shared equally</div>`:""}</div><span class="pill">${esc(PJ.payersOf(it.paidBy,it.amount).list.map(x=>x.name).join(" + ")||"—")}</span><div class="amt num">${tk(+it.amount)}</div></button>`).join("")}</div>`).join("")}</div>`
+    :`<div class="muted" style="font-size:14px">${meals?"None yet. When someone gives the manager money for bazar or bills, add it here.":R?"None yet. Paid only a part? Record it here.":"None yet. Use Mark paid above, or record part of a payment here."}</div>`):""}
+  ${sec(`Costs${c.count?` <span class="cnt">${c.count}</span>`:""}`,c.count?R?"Tap a cost to see it. Whoever added it, and the owner, can change it.":ro?"":"Tap a cost to change or delete it.":"",ro?"":`<button class="btn ghost sm" data-addcost>+ Add cost</button>`,
+    c.cats.length?`<div class="list">${c.cats.map(k=>`<div class="cat"><div class="cat-h"><span>${esc(k.name)}</span><span class="num">${tk(k.total)}</span></div>${k.items.map(it=>`<button class="item cost" data-item="${it.i}"><div class="main"><div class="t">${esc(it.label)}</div>${R?R.note(it):meals&&it.even?`<div class="s">shared equally</div>`:PJ.onlyFor(p,it)?`<div class="s">for ${esc(it.for.join(", "))}</div>`:""}</div><span class="pill">${esc(PJ.payersOf(it.paidBy,it.amount).list.map(x=>x.name).join(" + ")||"—")}</span><div class="amt num">${tk(+it.amount)}</div></button>`).join("")}</div>`).join("")}</div>`
     :`<div class="card empty" style="padding:18px"><div>No costs yet. Transport, food, rent, equipment: add each with who paid.</div></div>`)}
   ${sec("Who pays what",c.rows.length?"<b>Share</b> is each person's part of the total, <b>paid</b> is what they spent. On the right: who gets money back and who still owes.":"",
-    `<span class="pill">${meals?"Split by meals":c.mode==="equal"?"Split equally":"Split by percentage"}</span>`,
-    c.rows.length?`<div class="list">${c.rows.map(r=>`<div class="prow"><div class="main"><div class="t">${esc(r.name)}${r.member?"":` <span class="pill line">not sharing</span>`}</div>
+    `<span class="pill">${meals?"Split by meals":c.mode==="equal"?c.some?"Split equally, some for a few":"Split equally":"Split by percentage"}</span>`,
+    c.rows.length?`<div class="list">${c.rows.map(r=>`<div class="prow"><div class="main"><div class="t">${esc(r.name)}${r.member?R?R.tag(r.name):"":` <span class="pill line">not sharing</span>`}</div>
       <div class="s">Share <span class="num">${tk(r.share)}</span> (${meals?plural(r.meals,"meal","meals"):Math.round(r.pct*10)/10+"%"}) · paid <span class="num">${tk(r.paid)}</span>${r.sentP?` · ${meals?"gave":"paid back"} <span class="num">${tk(r.sent)}</span>`:""}${r.gotP?` · ${meals?"received":"got back"} <span class="num">${tk(r.got)}</span>`:""}${r.carryP?` · last month ${r.carryP<0?"owed":"was owed"} <span class="num">${tk(Math.abs(r.carry))}</span>`:""}${r.movedP?` · <span class="num">${tk(Math.abs(r.moved))}</span> moved to next month`:""}</div></div>
       <div class="bal num ${r.balP>0?"pos":r.balP<0?"neg":"muted"}">${r.balP===0?"even":r.balP>0?"gets "+tk(r.bal):"owes "+tk(-r.bal)}</div></div>`).join("")}</div>`
     :`<div class="muted" style="font-size:14px">Add people in Edit to see the split.</div>`)}
-  ${sec("Income","Money you were paid for this project. MoTa shows the profit after costs.",ro?"":`<button class="btn ghost sm" data-addinc>+ Add income</button>`,
+  ${R?R.end:sec("Income","Money you were paid for this project. MoTa shows the profit after costs.",ro?"":`<button class="btn ghost sm" data-addinc>+ Add income</button>`,
     inc.length?`<div class="list">${inc.map(e=>`<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||"Income")}</div><div class="s">${esc(e.party||"")}</div></div><div class="amt num pos">+${tk(+e.amount)}</div></button>`).join("")}</div>`
     :`<div class="muted" style="font-size:14px">No income linked yet.</div>`)}`;
 }
@@ -4040,14 +4086,14 @@ function mealsSection(p,mem,ro){
     <div class="list meals">${rows}</div>${chart}</section>`;
 }
 function openMessSummary(p){
-  if(!p)return;const text=PJ.messSummary(p,tk),canShare=!!navigator.share;
-  showSheet(`<div class="more-h"><h1>Mess summary</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
-    <p class="bkinfo">Send this to your mess group so everyone sees the meal rate and what they owe.</p>
+  if(!p)return;const mess=p.split==="meals",grp=mess?"your mess group":"your group",text=mess?PJ.messSummary(p,tk):PJ.splitSummary(p,tk),canShare=!!navigator.share;
+  showSheet(`<div class="more-h"><h1>${mess?"Mess summary":"Summary"}</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <p class="bkinfo">${mess?"Send this to your mess group so everyone sees the meal rate and what they owe.":"Send this to your group so everyone sees their share and who pays whom, with or without MoTa."}</p>
     <textarea id="msum" class="msum" rows="12" readonly aria-label="Summary text">${esc(text)}</textarea>
     <div class="row" style="gap:10px;justify-content:flex-end"><button type="button" class="btn ${canShare?"ghost":""}" id="msCopy">Copy</button>${canShare?`<button type="button" class="btn" id="msShare">Share</button>`:""}</div>`,sh=>{
     sh.querySelector("#msCopy").onclick=async()=>{
       let ok=false;try{await navigator.clipboard.writeText(text);ok=true}catch(e){const ta=sh.querySelector("#msum");ta.select();try{ok=document.execCommand("copy")}catch(_){}}
-      toast(ok?"Copied. Paste it in your mess group.":"Select the text and copy it.")};
+      toast(ok?"Copied. Paste it in "+grp+".":"Select the text and copy it.")};
     const sb=sh.querySelector("#msShare");if(sb)sb.onclick=async()=>{try{await navigator.share({title:p.name,text})}catch(e){if(!(e&&e.name==="AbortError"))toast("Couldn't share. Copy it instead.")}};
   },{noFocus:true});
 }
@@ -4104,6 +4150,7 @@ const AC_ICON={
   emi:'<rect class="dt" x="3.5" y="4.5" width="17" height="16" rx="2.5"/><path d="M3.5 9.5h17M8 2.5v4M16 2.5v4"/><path d="M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 16.8h2M11 16.8h2"/>',
   sms:'<path class="dt" d="M4 5h16v11H9l-5 4z"/><path d="M8 9.3h8M8 12.3h5"/>',
   history:QA_ICONS.doc,project:ICONS.project,agent:ICONS.agent,tasks:ICONS.tasks,
+  live:'<circle class="dt" cx="12" cy="8.6" r="2.7"/><path class="df" d="M6.8 19.5c0-2.9 2.3-5.2 5.2-5.2s5.2 2.3 5.2 5.2z"/><path d="M6.8 19.5c0-2.9 2.3-5.2 5.2-5.2s5.2 2.3 5.2 5.2z"/><path d="M6.3 4.4a6 6 0 0 0 0 8.4M17.7 4.4a6 6 0 0 1 0 8.4M3.6 2.6a9.4 9.4 0 0 0 0 12M20.4 2.6a9.4 9.4 0 0 1 0 12"/>',
   split:'<path class="dt" d="M5 4.5h14v15l-2.3-1.5-2.4 1.5-2.3-1.5-2.3 1.5-2.4-1.5L5 19.5z"/><path d="M9 9h6M9 12.5h6"/>',
   mess:'<path class="dt" d="M4 13h16a8 8 0 0 1-16 0z"/><path d="M8.5 9.5c0-1.2 1-1.4 1-2.6M12 9.5c0-1.2 1-1.4 1-2.6M15.5 9.5c0-1.2 1-1.4 1-2.6"/>',
   backup:'<path class="dt" d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.5 9.6 4.5 4.5 0 0 0 7 18.5z"/><path d="M12 16v-5.5M9.7 12.6 12 10.3l2.3 2.3"/>',
@@ -4124,7 +4171,7 @@ const MORE=()=>[
     ["card","Credit card","acct:card",FEAT_KW.card,"card",0,1],["savings","Savings & FDR","acct:savings",FEAT_KW.savings,"savings",()=>{const l=acctSum().rows.filter(r=>r.kind==="savings");return l.length?tk(l.reduce((n,r)=>n+r.balP,0)/100):"None yet"}],
     ["budget","Budgets","bud:","budget limit monthly cap food khoroch alert",0,moreBudget],["goal","Goals","goal:","save saving savings goal target laptop phone eid emergency fund",0,moreGoal],
     ["paybill","Pay card bill","tr:card","credit card bill payment","card",()=>{const n=acctSum().rows.reduce((n,r)=>n+(r.kind==="card"?r.dueP:0),0);return n?tk(n/100)+" due":"Nothing due"}],["emi","EMI","emi:",FEAT_KW.emi,"emi",()=>{const n=acctSum().emis.filter(m=>!m.done).length;return n?n+" running":"None yet"}]]],
-  ["With others",[["project","Projects","tab:project","shoot trip event split",0,()=>{const n=ofType("project").length;return n?plural(n,"project","projects"):"None yet"}],["mess","Mess and meals","tab:mess",FEAT_KW.mess,"mess",()=>{const n=ofType("project").filter(p=>p.split==="meals").length;return n?plural(n,"mess","messes"):"None yet"}]]],
+  ["With others",[["project","Projects","tab:project","shoot trip event split",0,()=>{const n=ofType("project").length;return n?plural(n,"project","projects"):"None yet"}],["mess","Mess and meals","tab:mess",FEAT_KW.mess,"mess",()=>{const n=ofType("project").filter(p=>p.split==="meals").length;return n?plural(n,"mess","messes"):"None yet"}],["live","Join a room","room:join",FEAT_KW.live,"live",()=>{const n=roomsSeen().n;return n?plural(n,"room","rooms"):""}]]],
   ["Look back",[["wrapped","Wrapped","wrap:","wrapped story recap review year month spotify share fun cha tea",0,()=>{const p=window.MoTaWrapped&&MoTaWrapped.offer(today());return p&&lsGet("mota-wrap-seen-"+p)!=="1"?"New":""}],["history","Full history","hist:","statement pdf download history",0,()=>"PDF"]]],
   ["This app",[["theme","Theme","theme:","olive plum orange purple black white dark light colour color",0,themeSwitch],["moon","Night glow","glow:","night dark lume watch evening sunset dial green",0,glowWord],["light","Moving light","light:","light shine metal tilt phone motion move gyroscope sensor 3d",0,lightWord],["lock","App lock","lock:","pin fingerprint face lock password security privacy",0,lockWord],["bell","Nightly summary","notify:","notification notify summary reminder night daily 10 pm alert push",0,notifyWord],
     ["backup","Backup and export","bk:","backup export excel csv sheet drive google cloud restore download json"],["sms","Paste an SMS","sms:","sms message bkash bank paste","agent"],["agent","Ask the agent","tab:agent",FEAT_KW.agent,"agent",0,1],
@@ -4134,7 +4181,7 @@ function moreBudget(){const l=ofType("budget").map(b=>A.budgetStatus(b,mainEntri
   return !b?"Not set":b.leftP<0?[esc(b.name)+" is over",1]:b.pct>=80?[esc(b.name)+", "+b.pct+"%",1]:l.length+" set"}
 function moreGoal(){const g=ofType("goal").map(g=>A.goalStatus(g,today())).sort((a,b)=>a.done-b.done||b.pct-a.pct)[0];return g?esc(g.name)+", "+g.pct+"%":"None yet"}
 // the four round ones at the top: the first four of these you use
-const MORE_TOP=[["transfer","Transfer","tr:","acct"],["cashout","Cash out","tr:cashout","mfs"],["split","Split bill","split:"],["budget","Budgets","bud:"],["goal","Goals","goal:"],["history","History","hist:"]];
+const MORE_TOP=[["transfer","Transfer","tr:","acct"],["cashout","Cash out","tr:cashout","mfs"],["split","Split bill","split:"],["live","Join a room","room:join","live"],["budget","Budgets","bud:"],["goal","Goals","goal:"],["history","History","hist:"]];
 function moreSections(){
   const on=f=>!f||(f==="acct"?anyAcct():featOn(f));
   const out=MORE().map(([h,items])=>[h,items.filter(t=>on(t[4]))]).filter(([,items])=>items.length);
@@ -4176,7 +4223,8 @@ function moreGo(act){
   else if(k==="wrap")openWrapPick();
   else if(k==="notify")openNotify();
   else if(k==="split"){goPage("project");if(!st.readOnly)openForm("project",null,v?{split:v}:null)}
-  else if(k==="add"){setFeat(v,true);render();toast(FEATS.find(f=>f[0]===v)[1]+" added. Change it in More → Choose features");moreGo(FEAT_GO[v])}
+  else if(k==="add"){setFeat(v,true);render();if(v!=="live")toast(FEATS.find(f=>f[0]===v)[1]+" added. Change it in More → Choose features");moreGo(FEAT_GO[v])}   // Live rooms opens a sheet that says what it is
+  else if(k==="room"){if(v==="home")goPage("project");roomAct(v)}
   else if(k==="feat")openFeatures();
   else if(k==="sms"){goPage("agent");if(agentReady())agPasteSms()}
 }
@@ -4824,7 +4872,8 @@ function render(){
   }
   tryPopRow();
   const pick=!st.project&&!st.account&&!["accounts","mess","project"].includes(st.tab);
-  showFab(pick?"pick":{project:st.project?"item":"project",mess:st.project?"item":"mess",accounts:st.account?null:anyAcct()?"account":"emi"}[st.tab]);
+  const lock=st.tab==="project"&&(isRoom(st.project)?!LR||!LR.canAdd():!!st.project&&featOn("live")&&!!roomOf(st.project));   // a closed room, or the copy a room left
+  showFab(lock?null:pick?"pick":{project:st.project?"item":"project",mess:st.project?"item":"mess",accounts:st.account?null:anyAcct()?"account":"emi"}[st.tab]);
 }
 // a phone's keyboard covers the bottom of the page: what's fixed there (the + panel, the agent's writing line) moves up with it
 {const vv=window.visualViewport,kb=()=>document.documentElement.style.setProperty("--kb",Math.max(0,Math.round(innerHeight-vv.height-vv.offsetTop))+"px");if(vv){vv.addEventListener("resize",kb);vv.addEventListener("scroll",kb)}}
@@ -4863,8 +4912,11 @@ function growIn(v){const w=v.querySelector(".wallet"),sc=v.querySelector(".scale
 function sayIt(text,mic){closeAdd(true);go("next");st.tab="agent";st.project=null;st.account=null;window.scrollTo(0,0);if(text)ag.input=text;render();
   if(text&&agentReady()&&!ag.busy){$("#agForm").requestSubmit();return}
   const m=$("#agMic"),i=$("#agInput");if(mic&&m&&!m.disabled)m.click();else if(i)i.focus({preventScroll:true})}
+// the project, or live room, that's open
+const curProject=()=>isRoom(st.project)?LR&&LR.project():entries.find(x=>x.id===st.project);
 $("#view").addEventListener("click",e=>{
   const t=e.target.closest("button");if(!t)return;
+  if(t.dataset.room)return void roomAct(t.dataset.room,t);
   if(t.dataset.fav!=null){const f=favs()[+t.dataset.fav];if(f)openForm(f.type,null,{desc:f.desc||"",amount:f.amount,expr:f.expr,accountId:f.accountId||""})}
   else if(t.dataset.hist){zoomFrom(t);st.tab="history";st.hist.period=t.dataset.hist;window.scrollTo(0,0);render()}
   else if(t.dataset.recadd)recAdd(t.dataset.recadd,t);
@@ -4916,16 +4968,16 @@ $("#view").addEventListener("click",e=>{
   else if(t.dataset.open){zoomFrom(t);st.project=t.dataset.open;window.scrollTo(0,0);render()}
   else if(t.hasAttribute("data-back"))navUp({project:null});
   else if(t.dataset.editproj){openForm("project",entries.find(x=>x.id===t.dataset.editproj))}
-  else if(t.dataset.item!=null){t.classList.add("lit");const p=entries.find(x=>x.id===st.project);openItem(p,+t.dataset.item)}
-  else if(t.hasAttribute("data-addcost"))openItem(entries.find(x=>x.id===st.project),-1);
+  else if(t.dataset.item!=null){t.classList.add("lit");const p=curProject();openItem(p,+t.dataset.item)}
+  else if(t.hasAttribute("data-addcost"))openItem(curProject(),-1);
   else if(t.hasAttribute("data-addinc"))openForm("earning",null,{projectId:st.project});
-  else if(t.dataset.paid!=null)markPaid(entries.find(x=>x.id===st.project),+t.dataset.paid);
-  else if(t.dataset.meal!=null)stepMeal(entries.find(x=>x.id===st.project),+t.dataset.meal,+t.dataset.d);
-  else if(t.hasAttribute("data-messsum"))openMessSummary(entries.find(x=>x.id===st.project));
-  else if(t.hasAttribute("data-nextmonth"))openNextMonth(entries.find(x=>x.id===st.project));
+  else if(t.dataset.paid!=null)markPaid(curProject(),+t.dataset.paid);
+  else if(t.dataset.meal!=null)stepMeal(curProject(),+t.dataset.meal,+t.dataset.d);
+  else if(t.hasAttribute("data-messsum"))openMessSummary(curProject());
+  else if(t.hasAttribute("data-nextmonth"))openNextMonth(curProject());
   else if(t.hasAttribute("data-newmess"))openForm("project",null,{split:"meals"});
-  else if(t.dataset.pay!=null)openPayment(entries.find(x=>x.id===st.project),+t.dataset.pay);
-  else if(t.hasAttribute("data-addpay"))openPayment(entries.find(x=>x.id===st.project),-1);
+  else if(t.dataset.pay!=null)openPayment(curProject(),+t.dataset.pay);
+  else if(t.hasAttribute("data-addpay"))openPayment(curProject(),-1);
   else if(t.id==="loadExample")loadExample();
 });
 $("#view").addEventListener("toggle",e=>{if(e.target.id==="projGuide")st.projGuide=e.target.open},true);
@@ -4937,7 +4989,7 @@ $("#view").addEventListener("change",e=>{
     toast(on?acctName(id)+" counts in the main total":acctName(id)+" kept apart from the main total");return}
   if(e.target.id==="h-from"||e.target.id==="h-to"){st.hist[e.target.id==="h-from"?"from":"to"]=e.target.value;render()}
 });
-$("#fab").onclick=()=>{const ty=$("#fab").dataset.type;if(ty==="pick")openAdd();else if(ty==="account")openAccount();else if(ty==="emi")openEmi();else if(ty==="mess")openForm("project",null,{split:"meals"});else if(ty==="item")openItem(entries.find(x=>x.id===st.project),-1);else openForm(ty)};
+$("#fab").onclick=()=>{const ty=$("#fab").dataset.type;if(ty==="pick")openAdd();else if(ty==="account")openAccount();else if(ty==="emi")openEmi();else if(ty==="mess")openForm("project",null,{split:"meals"});else if(ty==="item")openItem(curProject(),-1);else openForm(ty)};
 
 /* ---------- forms ---------- */
 const FORMS={
@@ -5129,11 +5181,15 @@ function openForm(type,existing,preset,swap){
 const MESS_EVEN=["Rent","Bua","Wi-Fi","Electricity","Gas","Water"];
 const MESS_EVEN_ALL=[...MESS_EVEN,"Maid","Internet","Utilities","Cook","Service charge"];
 function openItem(p,idx){
-  if(!p)return;const it=idx>=0?p.items[idx]:{cat:"",label:"",amount:"",paidBy:""},meals=p.split==="meals";
+  if(!p||p.room&&!LR.mayEdit(p,idx))return;   // someone else's cost in a room opens to read
+  const it=idx>=0?p.items[idx]:{cat:"",label:"",amount:"",paidBy:p.room?LR.myName(p):""},meals=p.split==="meals";
+  // who it is for: everyone, or a few (in a live room, and in a bill that came back from one)
+  const forAll=p.room?LR.sharing(p,it):(p.members||[]).map(m=>m.name),forShow=!meals&&forAll.length>1&&(!!p.room||!!PJ.onlyFor(p,it));
+  let forSet=new Set(forShow&&(!p.room||it.some)?(it.for||[]).map(n=>n.toLowerCase()):[]);
   const cats=[...new Set([...(meals?["Bazar",...MESS_EVEN]:["Transportation","Food","Rent","Equipment"]),...(p.items||[]).map(i=>i.cat)])];
   let even=!!it.even,evenSet=idx>=0;
   // everyone who shares or has paid; a cost can have several payers ("Noman 500, Nayeem 300")
-  const names=[...new Map([...(p.members||[]).map(m=>m.name),...(p.items||[]).flatMap(i=>PJ.payersOf(i.paidBy,i.amount).list.map(x=>x.name))].map(n=>[n.toLowerCase(),n])).values()];
+  const names=[...new Map([...(p.members||[]).map(m=>m.name),...(p.others||[]),...(p.items||[]).flatMap(i=>PJ.payersOf(i.paidBy,i.amount).list.map(x=>x.name))].map(n=>[n.toLowerCase(),n])).values()];
   const payerKey=s=>s.replace(/\s*৳?\s*[\d০-৯]+(?:\.\d+)?\s*(?:tk|taka|টাকা)?$/i,"").trim().toLowerCase();
   const paidNow=new Set(String(it.paidBy||"").split(",").map(payerKey).filter(Boolean));
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
@@ -5148,9 +5204,16 @@ function openItem(p,idx){
       <div class="hint" id="paidHint" aria-live="polite"></div></div>
     ${meals?`<div class="field"><label id="evenL">Share this cost</label><div class="chips" role="group" aria-labelledby="evenL"><button type="button" class="chip" data-even="0">By meals</button><button type="button" class="chip" data-even="1">Equally</button></div>
       <div class="hint">By meals for bazar. Equally for rent, bua, Wi-Fi, electricity, gas and water.</div></div>`:""}
+    ${forShow?`<div class="field"><label id="forL">For whom</label><div class="qchips" role="group" aria-labelledby="forL"><button type="button" class="chip" data-for="">Everyone</button>${forAll.map(n=>`<button type="button" class="chip" data-for="${esc(n)}">${esc(n)}</button>`).join("")}</div>
+      <div class="hint" id="forHint" aria-live="polite"></div></div>`:""}
+    ${p.room&&idx>=0?`<div class="hint muted" style="font-size:14px">${LR.wrote(p,it)}</div>`:""}
     <div class="err" id="ferr"></div>
     <div class="row spread">${idx>=0?delBtnHtml("cost"):"<span></span>"}<button class="btn" type="submit">Save</button></div>
   </form>`,sh=>{
+    const paintFor=()=>{sh.querySelectorAll("[data-for]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.for?forSet.has(x.dataset.for.toLowerCase()):!forSet.size)));
+      sh.querySelector("#forHint").textContent=forSet.size?"Shared equally by "+(forSet.size===1?"one person":"these "+forSet.size)+".":"Everyone shares it. Only for some? Tap their names."};
+    if(forShow){paintFor();sh.addEventListener("click",e=>{const b=e.target.closest("[data-for]");if(!b)return;const k=b.dataset.for.toLowerCase();
+      if(!k)forSet.clear();else if(!forSet.delete(k))forSet.add(k);if(forSet.size>=forAll.length)forSet.clear();paintFor()})}
     const paintEven=()=>sh.querySelectorAll("[data-even]").forEach(x=>x.setAttribute("aria-pressed",String((x.dataset.even==="1")===even)));paintEven();
     // who paid: tap names to add or take them off; with two or more, write each part ("Noman 500, Nayeem 300")
     const paidIn=sh.querySelector("#f-paid"),amtIn=sh.querySelector("#f-amount"),hint=sh.querySelector("#paidHint");
@@ -5164,10 +5227,11 @@ function openItem(p,idx){
       else if(r.list.length===1)t=`${r.list[0].name} paid all ${tk(amt)}.${meals||sharing(r.list[0].name)?"":" Not sharing the cost, so they get it all back."}`;
       else{const rest=r.list.filter(x=>x.rest);t=r.list.map(x=>`${x.name} ${tk(x.P/100)}`).join(" · ")+(rest.length===r.list.length?" (shared equally). Write amounts if it wasn't equal.":rest.length?` (${rest.length>1?"the rest, shared equally":"the rest"})`:"")}
       hint.textContent=t;hint.classList.toggle("bad",bad)};
-    paintPaid();paidIn.addEventListener("input",paintPaid);amtIn.addEventListener("input",paintPaid);
+    let mine0=!!p.room&&idx<0;   // a new cost in a room starts with you as the payer; the first other name you tap takes your place
+    paintPaid();paidIn.addEventListener("input",()=>{mine0=false;paintPaid()});amtIn.addEventListener("input",paintPaid);
     sh.addEventListener("click",e=>{const pb=e.target.closest("[data-payer]");if(!pb)return;
       const parts=paidIn.value.split(",").map(x=>x.trim()).filter(Boolean),k=pb.dataset.payer.toLowerCase(),i=parts.findIndex(x=>payerKey(x)===k);
-      if(i>=0)parts.splice(i,1);else parts.push(pb.dataset.payer);
+      if(i>=0)parts.splice(i,1);else{if(mine0)parts.length=0;parts.push(pb.dataset.payer)}mine0=false;
       paidIn.value=parts.join(", ");paintPaid()});
     sh.addEventListener("click",e=>{const ev=e.target.closest("[data-even]");if(ev){even=ev.dataset.even==="1";evenSet=true;return paintEven()}
       const b=e.target.closest("[data-fill]");if(!b)return;const inp=sh.querySelector("#"+b.dataset.fill);inp.value=b.textContent;
@@ -5178,6 +5242,7 @@ function openItem(p,idx){
     const write=async items=>{const d=Object.assign({},p,{items});delete d.id;return safe(()=>store.put(p.id,d))};
     const del=sh.querySelector("#delBtn");
     if(del)del.onclick=async()=>{if(!armed(del))return;
+      if(p.room)return LR.dropCost(p,it);
       const items=p.items.slice();items.splice(idx,1);
       if(await write(items)){closeSheet();toast("Cost deleted",{label:"Undo",run:async()=>{
         const cur=entries.find(x=>x.id===p.id);if(!cur)return toast("That project was deleted");
@@ -5193,6 +5258,8 @@ function openItem(p,idx){
       if(paidBy.length>200)return err.textContent="Paid by is too long.";
       const row=Object.assign({},idx>=0?it:{},{cat:fd.cat.trim(),label:fd.label.trim()||fd.cat.trim(),amount:amt,paidBy});
       if(meals&&even)row.even=true;else if(meals)delete row.even;
+      if(forShow){if(forSet.size)row.for=forAll.filter(n=>forSet.has(n.toLowerCase()));else delete row.for}
+      if(p.room){const msg=await LR.saveCost(p,idx>=0?it:null,row);if(msg)err.textContent=msg;return}
       const items=(p.items||[]).slice();if(idx>=0)items[idx]=row;else items.push(row);
       if(await write(items)){closeSheet();toast(idx>=0?"Saved":"Added",{ok:true})}
     };
@@ -5201,7 +5268,7 @@ function openItem(p,idx){
 /* settle-up payments: Mark paid records the whole payment; the form records any amount, or changes one */
 const writeProj=(p,patch)=>{const d=Object.assign({},p,patch);delete d.id;return safe(()=>store.put(p.id,d))};
 async function markPaid(p,i){
-  if(!p)return;const t=PJ.settle(calcProject(p).rows)[i];if(!t)return;
+  if(!p||p.room)return;const t=PJ.settle(calcProject(p).rows)[i];if(!t)return;
   const pm={from:t.from,to:t.to,amount:t.amount,date:today(),createdAt:Date.now()};
   if(!await writeProj(p,{payments:[...(p.payments||[]),pm]}))return;
   if(!PJ.settle(calcProject(Object.assign({},p,{payments:[...(p.payments||[]),pm]})).rows).length)confetti();
@@ -5215,17 +5282,18 @@ async function stepMeal(p,i,d){
   await writeProj(p,{members:PJ.stepMeal(p.members,i,st.mealDate||today(),d)});
 }
 function openPayment(p,idx){
-  if(!p)return;const pays=p.payments||[],x=idx>=0?pays[idx]:null,c=calcProject(p);
+  if(!p)return;if(p.room&&idx>=0)return LR.openPay(p,p.payments[idx]);
+  const pays=p.payments||[],x=idx>=0?pays[idx]:null,c=calcProject(p);
   const names=c.rows.map(r=>r.name),meals=p.split==="meals";
   // in a mess, a deposit usually goes to whoever has paid most (the manager)
   const mgr=meals?c.rows.filter(r=>r.member).slice().sort((a,b)=>b.paidP-a.paidP)[0]:null;
-  const owe=meals?null:PJ.settle(c.rows)[0];
+  const owe=meals?null:p.room?LR.firstPay(p):PJ.settle(c.rows)[0];
   const v=x||(mgr?{from:(c.rows.find(r=>r.member&&r!==mgr)||{}).name||"",to:mgr.name,amount:"",date:today()}
     :{from:owe?owe.from:names[0]||"",to:owe?owe.to:names[1]||"",amount:"",date:today()});
   const opts=sel=>names.map(n=>`<option ${n===sel?"selected":""}>${esc(n)}</option>`).join("");
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
     <div class="row spread"><h1 style="font-size:19px">${x?(meals?"Edit deposit":"Edit payment"):(meals?"Add deposit":"Record payment")}</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
-    <div class="hint muted" style="font-size:12.5px;margin-top:-4px">${meals?"Money someone gave the mess manager (or another member) for bazar or bills.":"Money one person paid another to settle up. Part of what's owed is fine."}</div>
+    <div class="hint muted" style="font-size:12.5px;margin-top:-4px">${meals?"Money someone gave the mess manager (or another member) for bazar or bills.":p.room?"Money you paid someone, or that a person without MoTa paid. Part of what's owed is fine.":"Money one person paid another to settle up. Part of what's owed is fine."}</div>
     <div class="grid2 keep"><div class="field"><label for="f-from">${meals?"Who gave":"Who paid"}</label><select id="f-from" name="from">${opts(v.from)}</select></div>
       <div class="field"><label for="f-to">To</label><select id="f-to" name="to">${opts(v.to)}</select></div></div>
     <div class="grid2"><div class="field"><label for="f-amount">Amount</label><input id="f-amount" name="amount" inputmode="decimal" autocomplete="off" value="${esc(v.amount)}" placeholder="${owe&&!x?"e.g. "+owe.amount:"e.g. 500"}"></div>
@@ -5243,6 +5311,7 @@ function openPayment(p,idx){
       if(!fd.from||!fd.to||fd.from===fd.to)return err.textContent="Pick two different people.";
       if(isNaN(amt)||amt<=0)return err.textContent="Enter an amount above zero.";
       const pm=Object.assign({},x||{createdAt:Date.now()},{from:fd.from,to:fd.to,amount:amt,date:fd.date||today()});
+      if(p.room){const msg=await LR.savePay(p,pm);if(msg)err.textContent=msg;return}
       const list=pays.slice();if(x)list[idx]=pm;else list.push(pm);
       if(await writeProj(p,{payments:list})){closeSheet();toast(x?"Saved":meals?"Deposit added":"Payment recorded",{ok:true})}
     };
@@ -5447,7 +5516,7 @@ function agSmsFollow(p,value){
   if(!ag.pending)agSmsNext();
 }
 function agPlan(p,keep){
-  const r=A.plan(p.intent,Object.assign({entries,today:today(),texts:p.texts,apart:apartIds,loansInTotal:loansIn},p.extras));
+  const r=A.plan(p.intent,Object.assign({entries:featOn("live")?entries.map(e=>e.type==="project"&&roomOf(e.id)?Object.assign({},e,{live:true}):e):entries,today:today(),texts:p.texts,apart:apartIds,loansInTotal:loansIn},p.extras));
   if(r.kind==="cancel"){ag.pending=null;agSay("Cancelled. Nothing was saved.");return}
   if(r.kind==="answer"){ag.pending=keep||null;
     // "rat 9 tay summary dio": a setting on this phone
@@ -5999,7 +6068,7 @@ function renderAgent(){
   if(ag.msgs.length)window.scrollTo({top:document.body.scrollHeight,behavior:fresh||motionOff()?"auto":"smooth"});
 }
 
-navInit();render();store.init();
+takeInvite();navInit();render();store.init();
 })();
 </script>
 

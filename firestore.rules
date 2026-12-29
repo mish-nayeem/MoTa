@@ -185,11 +185,12 @@ service cloud.firestore {
       let more = request.resource.data.uids.removeAll(resource.data.uids);
       return more.size() == 0 || (more.size() == 1 && exists(/databases/$(database)/documents/rooms/$(r)/requests/$(more[0])));
     }
-    // a member leaves: their own name comes off the list and their own person gets the time; nothing else changes
+    // a member leaves: their own name comes off the list and their own person gets the time; nothing else changes.
+    // The owner can't leave an open room, only take a closed one off their list
     function leaves() {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
       let who = request.resource.data.people.diff(resource.data.people).affectedKeys();
-      return me() != resource.data.ownerUid
+      return (me() != resource.data.ownerUid || resource.data.status == 'closed')
         && changed.hasOnly(['uids', 'people', 'log'])
         && request.resource.data.uids == resource.data.uids.removeAll([me()])
         && who.hasOnly([me()])

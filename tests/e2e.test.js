@@ -1042,7 +1042,7 @@ test("features: a new user starts with the basics; Choose features adds or remov
   assert.equal(await p.locator("[data-page=accounts]").count(),0);
   assert.deepEqual(await more(),["Your money","With others","Look back","This app","Add to MoTa"]);
   assert.deepEqual(await tiles("Your money"),["Budgets","Goals"]);assert.deepEqual(await tiles("With others"),["Projects"]);
-  assert.deepEqual(await tiles("Add to MoTa"),["Cash","Mobile banking","Bank","Credit card","Savings & FDR","EMI","Mess & meals"]);
+  assert.deepEqual(await tiles("Add to MoTa"),["Cash","Mobile banking","Bank","Credit card","Savings & FDR","EMI","Mess & meals","Live rooms"]);
   assert.equal(await p.getAttribute("[data-more='add:mfs']","aria-label"),"Add Mobile banking");
   // a project can't be split by meals until Mess & meals is on
   await goTab(p,"project");await add(p,"project");await p.waitForSelector("#f-members");
@@ -2522,6 +2522,7 @@ test("landing: signed out shows it first; without an account goes on to Home and
   const ctx=await browser.newContext({viewport:{width:390,height:844}}),p=await ctx.newPage();
   p.on("pageerror",e=>{throw e});
   await routeGoogle(p);
+  await p.clock.setFixedTime(new Date("2026-12-22T12:00:00"));   // by day: after sunset the dial glows, and its colours differ
   await p.goto(origin+"/?emulators");
   await p.waitForSelector("#landing h1");
   assert.match(await p.locator("#landing").innerText(),/Take control of your finances[\s\S]*Get started[\s\S]*Try without an account[\s\S]*Powerful features[\s\S]*About MoTa[\s\S]*FAQ/i);
@@ -2609,4 +2610,177 @@ test("signed out: agent is disabled",async()=>{
   await page.waitForSelector("#me:not(.in)",{state:"attached"});
   await tab(page,"agent");
   assert.match(await page.locator("#view").innerText(),/Sign in to use the agent/);
+});
+
+/* ---------- live rooms: one bill, several phones ---------- */
+const BBQ={type:"project",name:"BBQ",date:"2026-12-20",createdAt:5,members:["Rafi","Nayeem","Sabbir","Joy"].map(name=>({name,pct:null})),
+  items:[["Chicken",1200,"Rafi"],["Spices",400,"Nayeem"],["Coal",500,"Sabbir"],["Stand",700,"Joy"]].map(([label,amount,paidBy])=>({cat:"Food",label,amount,paidBy}))};
+// a phone of its own, signed in as someone; what goes wrong on it is kept in p.errs
+async function phone(who,o){
+  o=o||{};const ctx=await browser.newContext(Object.assign({viewport:{width:360,height:780}},o.ctx));ctx.setDefaultTimeout(12000);const p=await ctx.newPage();p.errs=[];p.on("pageerror",e=>p.errs.push(String(e)));
+  p.on("console",m=>{if(m.type()==="error"&&!/ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(m.text()))p.errs.push(m.text())});await routeGoogle(p);
+  await p.goto(origin+"/?emulators"+(o.join?"&join="+o.join:""));if(!o.out)await enter(p,who,o.as);return p;
+}
+async function enter(p,who,as){
+  await p.waitForFunction(()=>window.firebase&&firebase.apps.length);
+  await p.evaluate(([n,id])=>firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({sub:"live-"+id,email:id+"@example.com",name:n,email_verified:true}))),[who,as||who.toLowerCase().replace(/\s/g,"")]);
+  await p.waitForSelector("#me.in",{state:"attached"});
+}
+const has=(p,sel,ms)=>p.waitForSelector(sel,{timeout:ms||9000});
+const myDoc=(p,id,d)=>p.evaluate(([id,d])=>firebase.firestore().collection("users/"+firebase.auth().currentUser.uid+"/entries").doc(id).set(d),[id,d]);
+const settleRows=p=>p.locator(".settle .sr").evaluateAll(l=>l.map(r=>r.innerText.replace(/\s+/g," ").trim()));
+const balances=p=>p.locator(".prow").evaluateAll(l=>l.map(r=>r.querySelector(".t").firstChild.textContent.trim()+" "+r.querySelector(".bal").textContent));
+async function cost(p,what,amount){
+  await p.click("[data-addcost] >> nth=0");await p.waitForSelector("#frm #f-label");await p.click("#frm [data-fill='f-cat']:has-text('Food')");await p.fill("#f-label",what);await p.fill("#f-amount",String(amount));
+}
+const save=async p=>{await p.click("#frm button[type=submit]");await p.waitForSelector("#frm",{state:"detached",timeout:7000})};
+const joinBy=async(p,code)=>{await openMore(p,"room:join");await p.fill("#f-code",code);await p.click("#frm button[type=submit]");await has(p,"#frm h1:has-text('Join “')");await save(p);await has(p,".lreq:has-text('Waiting for')")};
+
+test("live rooms: off by default, with nothing of it on any page and none of its code loaded; projects are as they were",async()=>{
+  const p=await phone("Solo");await myDoc(p,"p1",BBQ);
+  const loaded=()=>p.evaluate(()=>!!window.MoTaRoom||!!window.MoTaRoomUI||!!document.querySelector("script[src*=room],#roomCss"));
+  await tab(p,"more");assert.ok(!(await moreRows(p,"With others")).some(x=>/room/i.test(x)));
+  assert.equal(await p.locator("[data-more='add:live']").count(),1,"only its row under Add to MoTa");
+  await goTab(p,"project");await p.click(".item:has-text('BBQ')");await has(p,"h2:has-text('Settle up')");
+  assert.equal(await p.locator("[data-room],[data-messsum],.pill.live").count(),0);assert.doesNotMatch(await p.locator("#view").innerText(),/live|invite|room/i);
+  assert.deepEqual(await settleRows(p),["Nayeem pays Rafi ৳300 Mark paid","Sabbir pays Rafi ৳200 Mark paid"]);
+  await cost(p,"Ice",100);assert.equal(await p.locator("#frm [data-for]").count(),0,"no For whom in an ordinary bill");await p.click("#frm [data-close]");
+  assert.equal(await loaded(),false);
+  await p.reload();await p.waitForSelector("#me.in",{state:"attached"});await p.waitForTimeout(800);assert.equal(await loaded(),false);
+  assert.deepEqual(p.errs,[]);await p.context().close();
+});
+
+test("live rooms: a bill goes live; two phones join after Allow, add at the same time, settle with I paid and Got it, close; a stranger gets nothing",async()=>{
+  const N=await phone("Nayeem"),R=await phone("Rafi"),X=await phone("Tania");await myDoc(N,"p1",BBQ);
+  // turning it on opens it
+  await openMore(N,"add:live");await has(N,"h1:has-text('Live rooms')");await N.click(".chip:has-text('BBQ')");
+  await has(N,"h1:has-text('Invite friends')");assert.equal(await N.locator("[data-me][aria-pressed=true]").innerText(),"Nayeem","found by the Google name");await N.click("#frm button[type=submit]");
+  const code=(await (await has(N,"#lrCode")).innerText()).replace(/\s/g,"");assert.match(code,/^[A-HJ-NP-Z2-9]{6}$/);await N.click(".sheet [data-close]");
+  await has(N,"#view .lroom");assert.deepEqual(await settleRows(N),["Nayeem pays Rafi ৳300 I paid","Sabbir pays Rafi ৳200 Mark paid"]);
+  // the old bill is a copy to read, and the list shows both
+  await N.click("[data-back]");await has(N,".item:has-text('Live')");assert.equal(await N.locator(".item:has(.t:text-is('BBQ'))").count(),2);
+  await N.click(".item:has(.pill:text-is('Copy'))");await has(N,"text=This bill is live now");
+  assert.equal(await N.locator("[data-addcost],[data-editproj],[data-paid],[data-addinc],[data-addpay]").count(),0);assert.equal(await N.locator("#fab").isVisible(),false);
+  await N.click("button:has-text('Open the room')");await has(N,"#view .lroom");
+  // a wrong code, then the right one, typed small and with a space; asking lets nobody in
+  await openMore(R,"add:live");await has(R,"h1:has-text('Live rooms')");await R.click("[data-h=join]");await R.fill("#f-code","ab");await R.click("#frm button[type=submit]");await has(R,".err:has-text('6 letters and numbers')");
+  await R.fill("#f-code","ZZZZZZ");await R.click("#frm button[type=submit]");await has(R,".err:has-text('No room uses this code')");await R.click(".sheet [data-close]");
+  await joinBy(R,code.slice(0,3).toLowerCase()+" "+code.slice(3));
+  assert.equal(await R.locator(".pill.live").count(),0,"the code alone opens nothing");
+  await has(N,".lreq:has-text('Rafi wants to join')");await N.click(".lreq [data-room^=allow]");
+  await has(N,"h1:has-text('Is Rafi one of these?')");assert.equal(await N.locator("[data-who][aria-pressed=true]").innerText(),"Rafi");await save(N);
+  await has(R,".item:has(.pill.live)");await R.click(".item:has(.pill.live)");await has(R,"#view .lroom");
+  assert.deepEqual(await settleRows(R),["Nayeem pays Rafi ৳300 Nayeem taps “I paid” first","Sabbir pays Rafi ৳200 Got it"]);
+  // both add a cost at the same moment: both are there on both phones, with who wrote them
+  await cost(N,"Drinks",400);await N.waitForTimeout(100);await cost(R,"Charcoal",240);await R.click("#frm [data-for='Joy']");await R.click("#frm [data-for='Rafi']");
+  await Promise.all([N.click("#frm button[type=submit]"),R.click("#frm button[type=submit]")]);
+  for(const p of[N,R]){await has(p,".cost:has-text('Drinks')");await has(p,".cost:has-text('Charcoal')")}
+  assert.match(await N.locator(".cost:has-text('Charcoal')").innerText(),/for Rafi, Joy · added by Rafi/);assert.match(await R.locator(".cost:has-text('Charcoal')").innerText(),/added by you/);
+  assert.deepEqual(await balances(N),["Rafi gets ৳520","Nayeem even","Sabbir owes ৳300","Joy owes ৳220"]);assert.deepEqual(await balances(R),await balances(N));
+  // Nayeem's cost opens to read on Rafi's phone; the owner can change Rafi's, and the log tells it
+  await R.click(".cost:has-text('Drinks')");await has(R,".sheet .lfacts");assert.equal(await R.locator("#delBtn,#frm").count(),0);await R.click(".sheet [data-close]");
+  await N.click(".cost:has-text('Drinks')");await has(N,"#delBtn");await N.click("#delBtn");await N.click("#delBtn");await has(N,".toast:has-text('Cost deleted')");
+  await N.click(".cost:has-text('Charcoal')");await N.click("#frm [data-for='']");await N.fill("#f-amount","200");await save(N);await has(R,".cost:has-text('changed by Nayeem')");
+  await N.click("[data-room=log]");await has(N,"#lrLog li:has-text('changed “Charcoal”: ৳240 → ৳200, for Rafi, Joy → everyone')");await has(N,"#lrLog li:has-text('deleted “Drinks” ৳400')");await has(N,"#lrLog li:has-text('let Rafi in as Rafi')");await N.click(".sheet [data-close]");
+  await N.click(".cost:has-text('Charcoal')");await N.click("#delBtn");await N.click("#delBtn");await has(R,".settle .sr:has-text('৳300')");
+  // settle: I paid on one phone isn't settled until Got it on the other
+  await N.click("[data-room='pay:0']");await has(N,".sr:has-text('Waiting for Rafi to tap')");await has(R,".sr:has-text('Did you get it?')");
+  assert.ok((await balances(R)).includes("Nayeem owes ৳300"));
+  await R.click("[data-room^=got]");await N.waitForFunction(()=>[...document.querySelectorAll(".prow")].some(r=>/Nayeem/.test(r.textContent)&&/even/.test(r.querySelector(".bal").textContent)));
+  await R.click(".sr:has-text('Sabbir') button:has-text('Got it')");await has(N,".evenbox:has-text('All settled')");
+  // the summary for friends who don't use MoTa
+  await N.click(".lroom [data-messsum]");assert.match(await N.inputValue("#msum"),/^BBQ · split bill\nTotal: ৳2,800 \(4 costs\), ৳700 each[\s\S]*Everyone is even/);await N.click(".sheet [data-close]");
+  // a third account: no room, no answer from the database
+  const rid=await N.evaluate(()=>JSON.parse(localStorage.getItem("mota-live-"+firebase.auth().currentUser.uid)).from.p1);
+  assert.deepEqual(await X.evaluate(async rid=>{const f=firebase.firestore(),out=[];for(const g of[()=>f.doc("rooms/"+rid).get(),()=>f.collection("rooms/"+rid+"/entries").get(),()=>f.collection("rooms").get()])out.push(await g().then(()=>"open",e=>e.code));return out},rid),Array(3).fill("permission-denied"));
+  // closing: read-only for everyone, and each is asked once about their own share
+  await N.click("[data-room=close]");await has(N,"h1:has-text('Close “BBQ”?')");await save(N);
+  for(const p of[N,R]){await has(p,".lreq:has-text('Add your share, ৳700')");assert.equal(await p.locator("[data-addcost],[data-addpay],[data-room=edit],[data-room=share]").count(),0);assert.equal(await p.locator("#fab").isVisible(),false)}
+  await N.click("[data-room=myshare]");await has(N,".toast:has-text('added to your expenses')");await N.waitForSelector("[data-room=myshare]",{state:"detached"});
+  await R.click("[data-room=noshare]");await R.waitForSelector("[data-room=myshare]",{state:"detached"});
+  const uid=await N.evaluate(()=>firebase.auth().currentUser.uid),mine=(await firestoreDocs(uid)).find(d=>d.id==="share-"+rid);assert.equal(mine.f.type.stringValue,"micro");assert.equal(Number(mine.f.amount.integerValue),700);
+  await R.click("[data-room=leave]");await has(R,"h1:has-text('off your list?')");await save(R);await has(R,"h1:has-text('Projects')");assert.equal(await R.locator(".item:has-text('BBQ')").count(),0);
+  for(const p of[N,R,X])assert.deepEqual(p.errs.filter(e=>!/permission/i.test(e)),[]);
+  for(const p of[N,R,X])await p.context().close();
+});
+
+test("live rooms: an invite link is remembered through Google sign-in; no internet says Waiting to send; a room goes back to being an ordinary bill with every cost",async()=>{
+  const N=await phone("Nayeem Two");await myDoc(N,"t1",Object.assign({},BBQ,{name:"Sajek trip"}));
+  await openMore(N,"add:live");await N.click(".chip:has-text('Sajek trip')");await N.click("#frm [data-me='Nayeem']");await N.click("#frm button[type=submit]");
+  const code=(await (await has(N,"#lrCode")).innerText()).replace(/\s/g,"");await N.click(".sheet [data-close]");
+  // the link: the code leaves the address, the sign-in page says what it's for, and after signing in it asks to join
+  const S=await phone("Sabbir Khan",{join:code,out:true});await has(S,".sheet:has-text(\"You're invited to a live room\") #lrIn");
+  assert.equal(new URL(S.url()).searchParams.has("join"),false);assert.match(await S.locator(".lcode").innerText(),new RegExp(code.slice(0,3)+" "+code.slice(3)));
+  await S.reload();await has(S,"#lrIn");await enter(S,"Sabbir Khan");
+  await has(S,"h1:has-text('Join “Sajek trip”?')");assert.equal(await S.inputValue("#f-name"),"Sabbir Khan");await save(S);await has(S,".lreq:has-text('Waiting for “Sajek trip”')");
+  // Decline first: told, and can ask again
+  await has(N,".lreq:has-text('Sabbir Khan wants to join')");await N.click("[data-room^=decline]");await has(S,".toast:has-text(\"You weren't let into\")",12000);
+  await joinBy(S,code);await has(N,"[data-room^=allow]");await N.click("[data-room^=allow]");assert.equal(await N.locator("[data-who][aria-pressed=true]").innerText(),"Sabbir");await save(N);
+  await has(S,".item:has(.pill.live)");await S.click(".item:has(.pill.live)");await has(S,".cost:has-text('Coal')");
+  // no internet: the form closes, the cost says it waits, and it arrives later
+  await S.context().setOffline(true);await S.waitForTimeout(200);await cost(S,"Boat",400);await save(S);await has(S,".cost:has-text('Boat') .pill:has-text('Waiting to send')");
+  assert.equal(await N.locator(".cost:has-text('Boat')").count(),0);
+  await S.context().setOffline(false);await has(N,".cost:has-text('Boat')",40000);await S.waitForFunction(()=>!/Waiting to send/.test(document.querySelector("#view").textContent),null,{timeout:20000});
+  // a new code ends the old one
+  await N.click("[data-room=share]");await N.click("#lrNew");await N.waitForFunction(c=>{const e=document.querySelector("#lrCode");return e&&e.textContent.replace(/\s/g,"")!==c},code);await N.click(".sheet [data-close]");
+  const X=await phone("Tania Two");await openMore(X,"add:live");await X.click("[data-h=join]");await X.fill("#f-code",code);await X.click("#frm button[type=submit]");await has(X,".err:has-text('No room uses this code')");
+  // back to an ordinary bill of the owner's own: over the old copy, with the new cost, and it can be changed again
+  await N.click("[data-room=keep]");await has(N,"h1:has-text('Make it your own bill?')");await save(N);await has(N,"[data-editproj]");
+  assert.deepEqual(await N.locator(".cost .t").allInnerTexts(),["Chicken","Spices","Coal","Stand","Boat"]);assert.equal(await N.locator(".cost:has-text('Boat') .pill").innerText(),"Sabbir Khan");assert.equal(await N.locator("[data-room^=invite]").count(),1);
+  await N.click("[data-back]");await has(N,".item:has-text('Sajek trip')");assert.equal(await N.locator(".item:has-text('Sajek trip')").count(),1);
+  await has(S,".pill:text-is('Closed')");assert.equal(await S.locator("[data-addcost]").count(),0);
+  // a phone where the add-on was never chosen turns it on by itself for someone who is in a room
+  const S2=await phone("Sabbir Khan");await has(S2,".toast:has-text('Live rooms is on')");await goTab(S2,"project");await has(S2,".item:has-text('Sajek trip')");
+  for(const p of[N,S,X,S2]){assert.deepEqual(p.errs,[]);await p.context().close()}
+});
+
+// a room of its own for a test: Nayeem's Picnic bill, with Joy Das let in ("": as someone new, "Joy": as the Joy who was a name)
+async function picnic(k,joy){
+  const N=await phone("Nayeem",{as:"n"+k}),J=await phone("Joy Das",{as:"j"+k});await myDoc(N,"k1",Object.assign({},BBQ,{name:"Picnic"}));
+  await openMore(N,"add:live");await N.click(".chip:has-text('Picnic')");await N.click("#frm button[type=submit]");const code=await (await has(N,"#lrCode")).innerText();await N.click(".sheet [data-close]");
+  await openMore(J,"add:live");await J.click(".sheet [data-close]");await joinBy(J,code);
+  await has(N,"[data-room^=allow]");await N.click("[data-room^=allow]");await N.click(joy?`[data-who]:text-is('${joy}')`:"[data-who='']");await save(N);await has(J,".item:has(.pill.live)");return{N,J,code};
+}
+const each=(p,t)=>p.waitForFunction(t=>[...document.querySelectorAll("#view .num")].some(x=>x.textContent===t),t);
+const people=async p=>(await p.locator(".sheet .lrow .t").allInnerTexts()).map(x=>x.replace(/\s+/g," "));
+async function removeFrom(p,n,how){await p.click(`.lrow:has(.t:text-is("${n}")) [data-p^=remove]`);await has(p,"h1:has-text('Remove "+n+"?')");if(how)await p.click(`[name=how][value=${how}]`);await p.click("#frm button[type=submit]");await has(p,".sheet h1:text-is('People')")}
+test("live rooms: the owner links, adds and removes people and sets percentages; a member writes what someone without MoTa paid",async()=>{
+  const{N,J}=await picnic(1,"");await each(N,"৳560");
+  // five people: Joy Das came in as someone new. Then it turns out to be the Joy who was here by name
+  await N.click("[data-room=people]");assert.deepEqual(await people(N),["Rafi","Nayeem you","Sabbir","Joy","Joy Das"]);
+  await N.click(".lrow:has(.t:text-is('Joy')) [data-p^=link]");await has(N,"h1:has-text('Who is Joy?')");await N.click("[data-who]:has-text('Joy Das')");await N.click("#frm button[type=submit]");await has(N,".toast:has-text('Linked')");
+  assert.deepEqual(await people(N),["Rafi","Nayeem you","Sabbir","Joy Das"]);await each(N,"৳700");
+  // someone by name shares every cost for everyone, and can be taken out again as if never there
+  await N.fill("#f-name","Rafi");await N.click("#frm button[type=submit]");await has(N,".err:has-text('already here')");
+  await N.fill("#f-name","Mina");await N.click("#frm button[type=submit]");await has(N,".toast:has-text('Mina added')");await each(N,"৳560");await removeFrom(N,"Mina","all");await each(N,"৳700");await N.click(".sheet [data-close]");
+  // percentages: they must make 100, and an empty one gets the rest
+  await N.click("[data-room=edit]");await N.click("[data-split='1']");const pct=N.locator(".lrow.pct input");await pct.nth(0).fill("60");await pct.nth(1).fill("60");await N.click("#frm button[type=submit]");await has(N,".err:has-text('make 120')");
+  await pct.nth(0).fill("40");await pct.nth(1).fill("20");await N.fill("#f-name","Picnic 2026");await save(N);await has(J,".item:has-text('Picnic 2026')");await J.click(".item:has-text('Picnic 2026')");await has(J,"#view .lroom");
+  assert.deepEqual(await balances(J),["Rafi gets ৳80","Nayeem owes ৳160","Sabbir owes ৳60","Joy Das gets ৳140"]);
+  await N.click("[data-room=edit]");await N.click("[data-split='0']");await save(N);await has(J,".prow:has-text('৳700 (25%)')");
+  // a member writes a cost someone without MoTa paid, and a part payment by them
+  await cost(J,"Fruit",400);await J.click("#frm .qchips button:text-is('Rafi') >> nth=0");await save(J);await has(N,".cost:has-text('Fruit'):has-text('added by Joy Das'):has-text('Rafi')");
+  assert.deepEqual(await balances(N),["Rafi gets ৳800","Nayeem owes ৳400","Sabbir owes ৳300","Joy Das owes ৳100"]);
+  await J.click("[data-addpay]");await J.selectOption("#f-from","Sabbir");await J.fill("#f-amount","100");await save(J);await has(N,".prow:has-text('Sabbir'):has-text('owes ৳200')");
+  for(const p of[N,J]){assert.deepEqual(p.errs.filter(e=>!/permission/i.test(e)),[]);await p.context().close()}
+});
+
+test("live rooms: someone removed sees nothing more and their costs stay; they can come back, and leave; a room off the list gives the old bill back",async()=>{
+  const{N,J,code}=await picnic(2,"Joy");await J.click(".item:has(.pill.live)");await cost(J,"Fruit",400);await J.click("#frm .qchips button:text-is('Rafi') >> nth=0");await save(J);await has(N,".cost:has-text('Fruit')");
+  // removed: the room is gone from their phone and the database refuses them, their costs stay
+  await N.click("[data-room=people]");await removeFrom(N,"Joy Das");await N.click(".sheet [data-close]");await has(J,".toast:has-text(\"You're not in\")");assert.equal(await J.locator(".item:has(.pill.live)").count(),0);
+  const rid=await N.evaluate(()=>JSON.parse(localStorage.getItem("mota-live-"+firebase.auth().currentUser.uid)).from.k1);
+  assert.equal(await J.evaluate(rid=>firebase.firestore().doc("rooms/"+rid).get({source:"server"}).then(()=>"open",e=>e.code),rid),"permission-denied");
+  assert.equal(await N.locator(".cost:has-text('Stand')").innerText().then(t=>/Joy Das/.test(t)),true);assert.match(await N.locator(".prow:has-text('Joy Das')").innerText(),/left[\s\S]*owes ৳100/);
+  await cost(N,"Cake",300);assert.equal(await N.locator("#frm [data-for='Joy Das']").count(),0,"no new cost for someone who left");await save(N);await has(N,".prow:has-text('Joy Das'):has-text('owes ৳100')");
+  // asks again and is back as the same person; then leaves by themselves
+  await joinBy(J,code);await has(N,"[data-room^=allow]");await N.click("[data-room^=allow]");await N.click("[data-who='']");await save(N);await has(J,".item:has(.pill.live)");await J.click(".item:has(.pill.live)");await has(J,"#view .lroom");
+  assert.equal(await N.locator(".prow").count(),4);await J.click("[data-room=leave]");await has(J,".sheet .banner:has-text('You still owe')");await save(J);await has(J,"h1:has-text('Projects')");await has(N,".prow:has-text('Joy Das'):has-text('left')");
+  // in a room: the add-on stays on. Closed and off the list: the old bill is an ordinary one again, and it can be turned off
+  const feat=async()=>{await tab(N,"more");await N.click("[data-more='feat:']");await N.waitForSelector(".sheet.feats")};
+  await feat();assert.equal(await N.isDisabled("[data-feat=live]"),true);assert.match(await N.locator("label:has([data-feat=live]) .use").innerText(),/^In use: 1 /);await N.click(".sheet [data-close]");
+  await goTab(N,"project");await N.click(".item:has(.pill.live)");await N.click("[data-room=close]");await has(N,".sheet .banner:has-text('Not everything is settled')");await save(N);await has(N,"[data-room=leave]");await N.click("[data-room=leave]");await save(N);await has(N,"h1:has-text('Projects')");
+  await N.click(".item:has-text('Picnic')");await has(N,"[data-addcost]");await feat();await N.click("label:has([data-feat=live])");await N.click(".sheet [data-close]");
+  await goTab(N,"project");if(!await N.locator("[data-addcost]").count())await N.click(".item:has-text('Picnic')");await has(N,"[data-addcost]");assert.equal(await N.locator("[data-room],[data-messsum]").count(),0,"off: nothing of it is left");
+  for(const p of[N,J]){assert.deepEqual(p.errs.filter(e=>!/permission/i.test(e)),[]);await p.context().close()}
 });

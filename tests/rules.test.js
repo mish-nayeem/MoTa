@@ -423,5 +423,14 @@ test("rooms: leaving is only for yourself, the owner removes and closes; closed 
   await assertFails(change(Ra,"r1","rafi",Ra.doc("rooms/r1/payments/p2"),{status:"done",doneAt:T0,updatedBy:"rafi"},"pay_done",{update:true,after:{amount:300}}));
   await assertFails(change(N,"r1","nayeem",N.doc("rooms/r1"),{name:"x"},"edit",{update:true}));await assertFails(change(N,"r1","nayeem",N.doc("rooms/r1"),{status:"open"},"edit",{update:true}));
   await assertFails(N.doc("rooms/r1").delete());await assertFails(ask(S,"r1","sabbir"));
-  await assertSucceeds(leave(Ra,"rafi","rafi"),"a closed room can still be taken off your list");
+  await assertSucceeds(leave(Ra,"rafi","rafi"),"a closed room can still be taken off your list");await assertSucceeds(leave(N,"nayeem","nayeem"),"by its owner too");
+  await assertFails(N.doc("rooms/r1").get());
+});
+
+test("rooms: back to the owner's own bill: the project and the closing are saved together",async()=>{
+  const{N,Ra}=await roomWithRafi(),room=(await N.doc("rooms/r1").get()).data(),docs=async c=>(await N.collection("rooms/r1/"+c).get()).docs.map(d=>Object.assign({id:d.id},d.data()));
+  const own=R.toManual(Object.assign({id:"r1"},room),await docs("entries"),await docs("payments")),both=(db,who)=>change(db,"r1",who,db.doc("rooms/r1"),{status:"closed",closedAt:T0,back:true},"close",
+    {update:true,after:{back:true},also:[b=>b.set(db.doc("users/"+who+"/entries/p1"),own),b=>b.delete(db.doc("invites/K7P4QX"))]});
+  await assertFails(both(Ra,"rafi"));await assertSucceeds(both(N,"nayeem"));
+  const p=(await N.doc("users/nayeem/entries/p1").get()).data();assert.equal(p.items.length,4);assert.equal(p.payments.length,1);assert.equal(p.type,"project");
 });

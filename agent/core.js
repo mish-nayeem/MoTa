@@ -656,10 +656,12 @@ function resolveProject(intent,entries,pickedId){
   const projects=entries.filter(e=>e.type==="project");
   const choices=list=>list.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,6).map(p=>({label:p.name,value:p.id}));
   if(!projects.length)return{ask:{kind:"answer",text:"You don't have any projects yet. Say \"notun project Cox trip, Nayeem, Noman\" and I'll make one."}};
-  if(pickedId){const p=projects.find(x=>x.id===pickedId);if(p)return{project:p}}
-  if(!intent.project)return{ask:ask(intent,"project",{choices:choices(projects)})};
+  // live: it became a live room, and what's left here is a copy to read. The agent never sees or changes a room
+  const found=p=>p.live?{ask:{kind:"answer",text:"\""+p.name+"\" is a live room now. Open it in Projects to add a cost or see who pays whom. I can't see or change rooms."}}:{project:p};
+  if(pickedId){const p=projects.find(x=>x.id===pickedId);if(p)return found(p)}
+  if(!intent.project)return projects.every(p=>p.live)?found(projects[0]):{ask:ask(intent,"project",{choices:choices(projects.filter(p=>!p.live))})};
   const m=matchByName(projects,intent.project,p=>p.name);
-  if(m.status==="one")return{project:m.item};
+  if(m.status==="one")return found(m.item);
   return{ask:ask(intent,"project",{question:(m.status==="many"?"More than one project matches \"":"I couldn't find a project called \"")+intent.project+"\". Which one?",choices:choices(m.status==="many"?m.matches:projects)})};
 }
 function preview(draft,ctx){
@@ -737,12 +739,12 @@ const TARGET_NAME={earning:"earning",expense:"expense",loan:"loan",project_cost:
 const TARGET_CHOICES=Object.entries(TARGET_NAME).map(([v,l])=>({label:l[0].toUpperCase()+l.slice(1),value:v}));
 function targetsOf(type,entries,intent){
   if(type==="project_cost"){
-    let projs=entries.filter(e=>e.type==="project");
+    let projs=entries.filter(e=>e.type==="project"&&!e.live);
     if(intent.project){const m=matchByName(projs,intent.project,p=>p.name);if(m.status==="one")projs=[m.item];else if(m.status==="many")projs=m.matches;else projs=[]}
     const out=[];projs.forEach(p=>(p.items||[]).forEach((it,idx)=>{if(it)out.push({key:p.id+"#"+idx,e:it,project:p,idx,date:p.date||""})}));
     return out;
   }
-  return entries.filter(e=>(TARGET_TYPES[type]||[]).includes(e.type)).map(e=>({key:e.id,e,date:e.date||""}));
+  return entries.filter(e=>(TARGET_TYPES[type]||[]).includes(e.type)&&!e.live).map(e=>({key:e.id,e,date:e.date||""}));
 }
 const nameOf=(entries,id)=>{const a=entries.find(x=>x.id===id);return a?a.name||"":""};
 function candText(c,entries){
@@ -2515,7 +2517,7 @@ function personQuery(q,ctx){
   const loans=t=>pl.filter(e=>e.type===t).sort(byRecent),gave=loans("loanOut"),took=loans("loanIn"),earn=pl.filter(e=>e.type==="earning").sort(byRecent);
   const spent=entries.filter(e=>(e.type==="micro"||e.type==="macro")&&n.length>=3&&low(e.desc).includes(n)).sort(byRecent);
   const PJ=getPJ(),proj=[];
-  for(const p of entries.filter(e=>e.type==="project").sort(byRecent)){
+  for(const p of entries.filter(e=>e.type==="project"&&!e.live).sort(byRecent)){
     const c=PJ.calc(p),r=c.rows.find(x=>low(x.name)===n)||c.rows.find(x=>near(x.name));
     if(r)proj.push({p,r,ok:c.pctOk})}
   if(!pl.length&&!spent.length&&!proj.length)return{text:"I found nothing with “"+name+"”: no loans, earnings, expenses or projects."};

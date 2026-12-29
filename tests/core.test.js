@@ -144,6 +144,18 @@ test("plan: project lookup — exact, partial, ambiguous, missing",()=>{
   assert.equal(r.kind,"answer");
 });
 
+test("plan: a bill that became a live room: the agent neither changes its copy nor answers from it",()=>{
+  const live=P({live:true,members:[{name:"Nayeem"},{name:"Joy"}]}),other=P({id:"p2",name:"Wedding shoot",items:[]}),room=/is a live room now\. Open it in Projects/;
+  const cost=o=>I(Object.assign({action:"add_project_cost",category:"Food",amount:300},o)),mine={date:null,category:"Food",amount:300};
+  assert.match(A.plan(cost({project:"sunday"}),ctx([live,other],["sunday 300 food"])).text,room);
+  assert.match(A.plan(cost({project:"sunday"}),ctx([live,other],["sunday 300 food"],{projectId:"p1"})).text,room);
+  let r=A.plan(cost({}),ctx([live,other],["project e 300 food"]));assert.deepEqual(r.choices.map(c=>c.value),["p2"],"never offered as a choice");
+  assert.match(A.plan(cost({}),ctx([live],["project e 300 food"])).text,room);
+  assert.match(A.plan(I({action:"query",query_kind:"project_status",project:"sunday"}),ctx([live,other],["sunday er hisab"])).text,room);
+  for(const target_type of["project","project_cost"]){r=A.plan(I({action:"delete_entry",target_type,project:"sunday"}),ctx([live],["sunday delete"]));assert.notEqual(r.kind,"preview",target_type)}
+  assert.doesNotMatch(A.runQuery({query_kind:"person",person:"Joy"},{entries:[live],today:TODAY}).text,/Sunday/);
+});
+
 test("write: earning is saved once, retry with the same operation id is a duplicate",async()=>{
   const db=fakeDb();
   const r=A.plan(I({action:"add_earning",amount:45000,date:"today",person:"Acme",description:"Salary"}),ctx([],["salary 45k today from Acme"]));

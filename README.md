@@ -8,7 +8,7 @@ A personal money management app. Single file, no build step.
 MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus History and Backup, are always there. Everything else is an add-on, so someone without a bank account or a credit card never sees them:
 - **Turn on what you use** in More → **Choose features**, or tap a tile under **Add to MoTa** (it turns on and opens). The add-ons are:
   - Cash, Mobile banking, Bank, Credit card, Savings & FDR: each one separately, so you only see the ones you have.
-  - EMI, Mess & meals and the Agent & voice. The agent is on to begin with.
+  - EMI, Mess & meals, Live rooms and the Agent & voice. The agent is on to begin with.
 - **When an add-on is on**, it appears everywhere it belongs: More, the Home *Accounts* cards with net worth, *Received in / Paid from* on forms, *Cash out* or *Pay card bill*, and *By meals* on a project.
 - **An add-on with saved entries stays on**, so nothing you saved is ever hidden. For example, a bKash account keeps Mobile banking on; delete the account to turn it off.
 - **A credit card brings EMI with it.**
@@ -60,6 +60,15 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
   Project costs are kept out of your monthly *Spent*.
 - **Split bill** (the shortcuts at the top of More, always on) – projects work like Splitwise for a trip with friends or a bachelor mess:
   - **Mark paid** under *Settle up* records that payment; the list then shows only what's still owed, and **Undo** takes it back. *+ Record payment* saves part of a payment, like ৳500 of ৳1,200. Tap a payment to change or delete it
+- **Live rooms** (add-on, off until you turn it on; needs Google sign-in) – one bill that everyone adds to from their own phone. A bill you keep by yourself works as before; nothing changes unless you turn this on.
+  1. **Invite friends** on any project copies it into a *room* with all its costs and payments, and shows a 6-letter code and a link (copy or share). Your old project stays as a copy to read. In the Projects list a room has a small *Live* mark.
+  2. **Joining:** a friend opens the link, or types the code in More → **Join a room**, signs in with Google and asks to join. You see *Sabbir wants to join* and tap **Allow** or **Decline**. If Sabbir was already in the bill as a name, pick it and its costs become theirs. Nobody gets in with a code alone. A code works for 7 days, and *Make a new code* stops the old one.
+  3. **Costs:** everyone in the room can add one, also for someone without MoTa (they stay in the room as a name). Each cost says who added it, and only that person or the room's owner can change or delete it. **For whom** shares a cost between only some of the people. Without internet a cost says *Waiting to send* and goes by itself later.
+  4. **Settle up:** the one who pays taps **I paid**, the one who gets it taps **Got it**, and only then is it settled. With someone who is there by name only, the other one confirms alone.
+  5. **People, Summary, Changes:** the owner adds and removes people and links a name to someone who joined. Summary is a text for WhatsApp. Changes lists everything anyone did, and nobody can edit it.
+  6. **Leaving and closing:** a member can leave; their costs stay. The owner can **close** the room (read-only for everyone, for good) or **make it my own bill** again, with every cost in it. When a room closes, MoTa asks once whether to add your share to your own expenses.
+
+  Your own earnings, expenses, loans and accounts are never in a room, and the agent can't see or change rooms. There is no phone notification for a request yet: you see it when MoTa is open.
 - **Mess** (add-on; More → *Mess and meals*) – a meal manager for a mess or shared flat, one entry per month:
   1. **Start a mess**: its name and everyone living there. Meals start at 0.
   2. **Count meals every day**: on the month's page, tap **+ / −** next to each person for today, or pick another day to fill in one you missed. A guest's meal counts for whoever brought them. Each person's month total adds up by itself. **Meal chart** shows every day in a table.
@@ -169,6 +178,8 @@ If you aren't signed in, MoTa opens on a landing page first: a headline with the
 Sign in with Google (Get started or Sign in on the landing page, or the round button at the top right of the app) to save your data in Firebase Firestore under `users/<uid>/entries`. It syncs across all your devices and works offline.
 The first time you sign in, entries already saved in that browser are copied to your account.
 
+A live room is saved apart from your entries, under `rooms/<room>` (its costs in `entries`, then `payments`, `requests` and the `log` of changes), and its code under `invites/<code>`. Only the people let into a room can read it; the rules check that on the server, along with who may change what.
+
 Without signing in, data stays in the browser's localStorage on that device only. Clearing browser data deletes it.
 Google sign-in needs the page served over http(s), so opening `index.html` as a file uses localStorage only.
 
@@ -177,7 +188,13 @@ Google sign-in needs the page served over http(s), so opening `index.html` as a 
 - Authentication → Settings → Authorized domains → add `mish-nayeem.github.io` (`localhost` is allowed by default)
 - Firestore Database → create it, then open **Rules**, paste the contents of [`firestore.rules`](firestore.rules) and **Publish**.
   The rules let each person read and write only their own entries and check every entry's shape on the server.
-  **When the app is updated, publish the rules again.** For example, accounts, transfers and EMIs, a mess project or a *Mark paid* payment, and the agent's budgets, monthly repeats and kinds of spending, **savings goals** and a phone's **nightly summary** setting only save once the rules that know them are published; until then saving one shows "The database refused this".
+  **When the app is updated, publish the rules again.** For example, accounts, transfers and EMIs, a mess project or a *Mark paid* payment, and the agent's budgets, monthly repeats and kinds of spending, **savings goals**, a phone's **nightly summary** setting and **live rooms** only save once the rules that know them are published; until then saving one shows "The database refused this".
+  To publish them:
+  1. Open https://console.firebase.google.com/project/money-ledger-fdda7/firestore/rules
+  2. Open [`firestore.rules`](firestore.rules) on GitHub, tap **Copy raw file**, and paste it over everything in the console's editor.
+  3. Tap **Publish**. It takes up to a minute to reach every phone.
+
+  New rules only add things, so they can be published before the app is updated: the version people are using keeps working.
 - **Nightly summary** needs the one-time setup in [Nightly summary setup](#nightly-summary-setup).
 - **Save to Google Drive** needs the Google Drive API turned on once for this Firebase project: open https://console.cloud.google.com/apis/library/drive.googleapis.com?project=money-ledger-fdda7 and click **Enable**. MoTa asks only for the `drive.file` permission, so it can see just the files it made itself (the *MoTa backups* folder), not the rest of your Drive. Until the API is on, the Drive row says so; downloading or sharing the backup file works without it
 
