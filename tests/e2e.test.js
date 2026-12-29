@@ -615,6 +615,11 @@ test("craft motion: gooey Add menu, month menu, favourites, error shake, success
   // the dial has its light, and a knob to turn
   assert.equal(await page.locator(".hero .watch .sheen").count(),1);assert.equal(await page.locator(".hero .watch .knob").count(),1);
 });
+// the project page as a reader finds it: the dial, a person's lines, the payments left
+const plain=s=>s.replace(/\s+/g," ").trim();
+const dial=async p=>plain(await p.locator(".pdl .wt").innerText());
+const person=async(p,n)=>plain((await p.locator(`.pp:has(.t:text-is("${n}")) .pm`).innerText()));
+const payments=async p=>(await p.locator(".pcard").allInnerTexts()).map(plain);
 test("projects: guide, split preview, tap-to-fill costs, settle up, linked income and profit",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
   const flat=s=>s.replace(/\s+/g," ").trim();
@@ -629,42 +634,54 @@ test("projects: guide, split preview, tap-to-fill costs, settle up, linked incom
   await page.fill("#f-members","Asha 50, Babu, Chhoto");
   assert.equal(await page.textContent("#splitPrev"),"Split: Asha 50% · Babu 25% · Chhoto 25%");
   await page.click("#frm button[type=submit]");
-  await page.waitForSelector(".nextstep:has-text('Add the first cost')");
+  await page.waitForSelector(".paper:has-text('No costs yet')");   // the empty paper lies right under the dial, with its button
+  assert.ok(await page.evaluate(()=>document.querySelector(".bill").compareDocumentPosition(document.querySelector(".ppl"))&4),"the bill comes before the people while it's empty");
   const addCost=async(cat,label,amt,who,typed)=>{
     await page.click(".psec [data-addcost]");await page.waitForSelector("#f-cat");
     await page.click(`.qchips .chip[data-fill=f-cat]:text-is("${cat}")`);
     await page.fill("#f-label",label);await page.fill("#f-amount",amt);
     if(typed)await page.fill("#f-paid",who);else await page.click(`.qchips .chip[data-payer]:text-is("${who}")`);
-    await page.click("#frm button[type=submit]");await page.waitForSelector(`.item:has-text("${label}")`);
+    await page.click("#frm button[type=submit]");await page.waitForSelector(`.rl:has-text("${label}")`);
   };
   await addCost("Transportation","Bus","400","Asha");
   await addCost("Food","Lunch","500+100","Babu");
   await addCost("Equipment","Light","200","Dulal",true);
-  assert.equal(await page.locator(".nextstep").count(),0);
-  assert.deepEqual((await page.locator(".settle .sr").allInnerTexts()).map(flat),["Chhoto pays Babu ৳300 Mark paid","Asha pays Dulal ৳200 Mark paid"]);
-  assert.match(flat(await page.locator(".prow:has-text('Dulal')").innerText()),/Dulal not sharing Share ৳0 \(0%\) · paid ৳200 gets ৳200/);
+  assert.equal(await page.locator(".rnone").count(),0);
+  assert.ok(await page.evaluate(()=>document.querySelector(".bill").compareDocumentPosition(document.querySelector(".ppl"))&2),"with costs in it the bill comes after the people");
+  assert.deepEqual(await payments(page),["Chhoto pays Babu ৳300 Mark paid","Asha pays Dulal ৳200 Mark paid"]);
+  assert.equal(await person(page,"Dulal"),"Dulal gets ৳200 paid ৳200 not sharing");
+  assert.equal(await person(page,"Asha"),"Asha owes ৳200 paid ৳400 share ৳600");
+  assert.equal(await page.textContent(".ppl .note"),"split by percentage");
+  // I'm not in this one, so the dial shows the total and how much is still to be squared
+  assert.equal(await dial(page),"Total ৳1,200 ৳500 left to settle");
+  // the receipt: the newest cost at the slot, who paid under it, a total for each kind, and each one's share
+  assert.deepEqual((await page.locator(".rl").allInnerTexts()).map(flat),["Light ৳200 Dulal paid, Equipment","Lunch ৳600 Babu paid, Food","Bus ৳400 Asha paid, Transportation"]);
+  assert.match(flat(await page.locator(".rsum").innerText()),/Total ৳1,200 Each person’s share Asha 50% ৳600 Babu 25% ৳300 Chhoto 25% ৳300$/);
+  assert.equal(await page.locator(".psec h2:has-text('Payments'),.psec h2:has-text('Income')").count(),0,"no empty sections");
   // Mark paid keeps the payment and takes it off the list; Undo puts it back
-  await page.click(".settle .sr:has-text('Chhoto') [data-paid]");
+  await page.click(".pcard:has-text('Chhoto') [data-paid]");
   await page.waitForSelector(".toast.act:has-text('Marked paid: Chhoto → Babu ৳300')");
-  await page.waitForFunction(()=>document.querySelectorAll(".settle .sr").length===1);
+  await page.waitForFunction(()=>document.querySelectorAll(".pcard").length===1);   // stamped, then it folds away
   assert.match(flat(await page.locator(".psec:has(h2:has-text('Payments')) .item").innerText()),/Chhoto paid Babu ৳300/);
-  assert.match(flat(await page.locator(".prow:has-text('Chhoto')").innerText()),/paid back ৳300 even/);
+  assert.equal(await person(page,"Chhoto"),"Chhoto even paid ৳300 share ৳300");
+  assert.equal(await person(page,"Babu"),"Babu even paid ৳600 share ৳300 Got back ৳300");
+  assert.equal(await dial(page),"Total ৳1,200 ৳200 left to settle");
   await page.click(".toast.act button");
-  await page.waitForFunction(()=>document.querySelectorAll(".settle .sr").length===2);
+  await page.waitForFunction(()=>document.querySelectorAll(".pcard").length===2);
   // part of a payment, from the form: Asha pays Dulal ৳150 of ৳200
   await page.click("[data-addpay]");await page.waitForSelector("#f-from");
   assert.equal(await page.inputValue("#f-from"),"Chhoto");assert.equal(await page.inputValue("#f-to"),"Babu");
   await page.selectOption("#f-from","Asha");await page.selectOption("#f-to","Asha");await page.fill("#f-amount","150");
   await page.click("#frm button[type=submit]");assert.equal(await page.textContent("#ferr"),"Pick two different people.");
   await page.selectOption("#f-to","Dulal");await page.click("#frm button[type=submit]");
-  await page.waitForFunction(()=>[...document.querySelectorAll(".settle .sr")].some(r=>r.innerText.replace(/\s+/g," ").startsWith("Asha pays Dulal ৳50 ")));
+  await page.waitForFunction(()=>[...document.querySelectorAll(".pcard")].some(r=>r.innerText.replace(/\s+/g," ").startsWith("Asha pays Dulal ৳50 ")));
   const proj=(await firestoreDocs(uid)).find(d=>d.f.name&&d.f.name.stringValue==="Rooftop shoot");
   await page.click("[data-addinc]");await page.waitForSelector("#f-projectId");
   assert.equal(await page.inputValue("#f-projectId"),proj.id);
   await page.fill("#f-amount","2000");await page.fill("#f-desc","Shoot fee");
   await page.click("#frm button[type=submit]");
   await page.waitForSelector(".psec .item:has-text('Shoot fee')");
-  assert.equal(await page.locator(".stat:has-text('Profit') b").innerText(),"৳800");
+  assert.equal(await page.locator(".psec:has(h2:has-text('Income')) .note").innerText(),"profit ৳800");
   let e;for(let i=0;i<50&&!e;i++){e=(await firestoreDocs(uid)).find(d=>d.f.desc&&d.f.desc.stringValue==="Shoot fee");if(!e)await page.waitForTimeout(100)}
   assert.equal(e.f.projectId.stringValue,proj.id);
 });
@@ -672,7 +689,7 @@ test("mess: its own page, meals by day, bazar by the meal rate, bills shared equ
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
   const flat=s=>s.replace(/\s+/g," ").trim();
   const docs=async(pred,n=1)=>{let d=[];for(let i=0;i<50;i++){d=(await firestoreDocs(uid)).filter(pred);if(d.length===n)return d;await page.waitForTimeout(100)}return d};
-  const settleRows=async()=>(await page.locator(".settle .sr").allInnerTexts()).map(flat);
+  const settleRows=()=>payments(page);
   // Mess & meals isn't on yet: its tile under Add to MoTa turns it on and opens the Mess page, which offers to start one
   await tab(page,"more");await page.click("#moreQ");await page.fill("#mq","বুয়া");
   assert.deepEqual(await moreRows(page,"Add to MoTa"),["Mess & meals"]);
@@ -684,7 +701,7 @@ test("mess: its own page, meals by day, bazar by the meal rate, bills shared equ
   await page.fill("#f-name","Basa December");await page.fill("#f-members","Rafi 30, Sabbir 20, Nayeem 49");
   assert.equal(await page.textContent("#splitPrev"),"By meals: Rafi 30 · Sabbir 20 · Nayeem 49 (99 meals)");
   await page.click("#frm button[type=submit]");await page.waitForSelector(".meals .mr");
-  assert.equal(await page.textContent(".back"),"‹ Mess");
+  assert.equal(await page.getAttribute(".back","aria-label"),"Mess");
   // a meal today for Nayeem: today's count and the month total both go up
   assert.equal(await page.textContent(".psec h2:has-text('Meals')"),"Meals today");
   await page.click(".meals .mr:has-text('Nayeem') [data-d='1']");
@@ -702,10 +719,9 @@ test("mess: its own page, meals by day, bazar by the meal rate, bills shared equ
   await addCost("Bazar","3000","Nayeem",false);
   await addCost("Rent","7500","Nayeem",true);
   await addCost("Bua","1500","Nayeem",true);
-  await page.waitForSelector(".item.cost:has-text('Bua'):has-text('shared equally')");
-  assert.equal(flat(await page.locator(".stat:has-text('Meal rate')").innerText()),"Meal rate ৳80 per meal · ৳8,000 ÷ 100 meals");
-  assert.equal(flat(await page.locator(".stat:has-text('Fixed costs')").innerText()),"Fixed costs ৳9,000 ৳3,000 each, shared equally");
-  assert.match(flat(await page.locator(".prow:has-text('Rafi')").innerText()),/Share ৳5,400 \(30 meals\) · paid ৳5,000 owes ৳400/);
+  await page.waitForSelector(".rl:has-text('Bua'):has-text('shared equally')");
+  assert.match(flat(await page.locator(".rsum").innerText()),/Total ৳17,000 Meal rate ৳8,000 ÷ 100 meals ৳80 Fixed costs, each ৳9,000 shared equally ৳3,000 Each person’s share Rafi 30 meals ৳5,400 Sabbir 20 meals ৳4,600 Nayeem 50 meals ৳7,000$/);
+  assert.equal(await person(page,"Rafi"),"Rafi owes ৳400 paid ৳5,000 share ৳5,400");
   assert.deepEqual(await settleRows(),["Sabbir pays Nayeem ৳4,600 Mark paid","Rafi pays Nayeem ৳400 Mark paid"]);
   // a deposit to the manager (whoever paid most) moves the balances
   await page.click("[data-addpay]");await page.waitForSelector("#f-from");
@@ -743,26 +759,27 @@ test("mess: its own page, meals by day, bazar by the meal rate, bills shared equ
   await page.waitForSelector("h1:text-is('Basa next')");
   assert.deepEqual((await page.locator(".item[data-pay] .t").allInnerTexts()),["Sabbir owed Nayeem","Rafi owed Nayeem"]);
   assert.deepEqual((await page.locator(".meals .mr small").allInnerTexts()),["0 meals this month","0 meals this month","0 meals this month"]);
-  assert.match(flat(await page.locator(".prow:has-text('Sabbir')").innerText()),/last month owed ৳600 owes ৳3,600/);
-  await page.click("[data-back]");await page.waitForSelector(".item[data-open]:has-text('Basa December')");
-  assert.equal(await page.locator(".item[data-open]").count(),2);
-  await page.click(".item[data-open]:has-text('Basa December')");
+  assert.equal(await person(page,"Sabbir"),"Sabbir owes ৳3,600 paid ৳0 share ৳3,000 Owed ৳600 from last month");
+  await page.click("[data-back]");await page.waitForSelector("[data-open]:has-text('Basa December')");
+  // December is settled, so it's a plain line; the new month lies on metal
+  assert.deepEqual([await page.locator(".pjc[data-open]").count(),await page.locator(".pjdone .item[data-open]").count()],[1,1]);
+  await page.click("[data-open]:has-text('Basa December')");
   await page.waitForSelector(".evenbox:has-text('All settled')");
   assert.match(flat(await page.locator(".item[data-pay]:has-text('Rafi → Nayeem')").innerText()),/Moved to Basa next/);
   // back to the shoot, where the next test carries on
-  await goTab(page,"project");await page.click(".item[data-open]:has-text('Rooftop shoot')");await page.waitForSelector(".item.cost:has-text('Light')");
+  await goTab(page,"project");await page.click("[data-open]:has-text('Rooftop shoot')");await page.waitForSelector(".rl:has-text('Light')");
 });
 test("edit and delete: rows show a pencil, delete can be undone, loan repayments can be removed and added",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
   const doc=async(pred,want=true)=>{let d;for(let i=0;i<50;i++){d=(await firestoreDocs(uid)).find(pred);if(!!d===want)return d;await page.waitForTimeout(100)}return d};
   // a project cost: delete, then Undo puts it back in the same place
-  await page.click(".item.cost:has-text('Light')");await page.click("#delBtn");
+  await page.click(".rl:has-text('Light')");await page.click("#delBtn");
   assert.equal(await page.textContent("#delBtn"),"Tap again to delete");
   await page.click("#delBtn");await page.waitForSelector(".toast.act:has-text('Cost deleted')");
-  await page.waitForSelector(".item.cost:has-text('Light')",{state:"detached"});
+  await page.waitForSelector(".rl:has-text('Light')",{state:"detached"});
   await page.click(".toast.act button:text-is('Undo')");
-  await page.waitForSelector(".item.cost:has-text('Light')");
-  assert.deepEqual((await page.locator(".item.cost .t").allInnerTexts()),["Bus","Lunch","Light"]);
+  await page.waitForSelector(".rl:has-text('Light')");
+  assert.deepEqual((await page.locator(".rl .t").allInnerTexts()),["Light","Lunch","Bus"]);
   // an earning: until the first tap the list says what a tap does; the entry opens where it is, and Edit saves in place
   await page.evaluate(()=>localStorage.removeItem("mota-tapped"));
   await goTab(page,"earning");
@@ -1667,7 +1684,7 @@ test("projects: one cost paid by several people; tap the names, write each part,
   await page.click("#agOk");
   await until(d=>paid(d).length===1,"the dinner");
   // by the form: tap two names, the hint shows equal parts; write one part and the other takes the rest
-  await goTab(page,"project");await page.click(".item[data-open]:has-text('Lunch club')");
+  await goTab(page,"project");await page.click("[data-open]:has-text('Lunch club')");
   await page.click(".psec [data-addcost]");await page.waitForSelector("#f-cat");
   await page.click(`.qchips .chip[data-fill=f-cat]:text-is("Food")`);await page.fill("#f-label","Lunch");await page.fill("#f-amount","800");
   assert.match(await page.textContent("#paidHint"),/^Tap who paid\. Paid in parts\?/);
@@ -1686,19 +1703,19 @@ test("projects: one cost paid by several people; tap the names, write each part,
   await page.click("#frm button[type=submit]");
   assert.match(await page.textContent("#ferr"),/^The parts add up to ৳700/);
   await page.fill("#f-paid","Noman 500, Nayeem 300");await page.click("#frm button[type=submit]");
-  await page.waitForSelector(".item.cost:has-text('Lunch')");
+  await page.waitForSelector(".rl:has-text('Lunch')");
   const d=await until(d=>paid(d).length===2,"the lunch");
   assert.deepEqual(paid(d),["Dinner: Noman 500, Nayeem 400","Lunch: Noman 500, Nayeem 300"]);
-  assert.equal(flat(await page.locator(".item.cost:has-text('Lunch') .pill").innerText()),"Noman + Nayeem");
+  assert.equal(flat(await page.locator(".rl:has-text('Lunch') .s").innerText()),"Noman ৳500, Nayeem ৳300");
   // 1,700 shared by three (৳566.66 or ৳566.67 each). Noman paid 1,000, Nayeem 700, Jisan nothing
-  assert.match(flat(await page.locator(".prow:has-text('Noman')").innerText()),/paid ৳1,000 gets ৳433\.33/);
-  assert.match(flat(await page.locator(".prow:has-text('Nayeem')").innerText()),/paid ৳700 gets ৳133\.34/);
-  assert.match(flat(await page.locator(".prow:has-text('Jisan')").innerText()),/paid ৳0 owes ৳566\.67/);
+  assert.equal(await person(page,"Noman"),"Noman gets ৳433.33 paid ৳1,000");
+  assert.equal(await person(page,"Nayeem"),"Nayeem gets ৳133.34 paid ৳700");
+  assert.equal(await person(page,"Jisan"),"Jisan owes ৳566.67 paid ৳0");
   const settle=flat(await page.locator(".psec:has-text('Settle up')").innerText());
   assert.match(settle,/Jisan pays Noman ৳433\.33/);assert.match(settle,/Jisan pays Nayeem ৳133\.34/);
-  if(process.env.MOTA_SHOTS){await page.locator(".psec:has-text('Who pays what')").scrollIntoViewIfNeeded();await page.waitForTimeout(400);await page.screenshot({path:path.join(process.env.MOTA_SHOTS,"cost-settle.png")})}
+  if(process.env.MOTA_SHOTS){await page.locator(".psec.ppl").scrollIntoViewIfNeeded();await page.waitForTimeout(400);await page.screenshot({path:path.join(process.env.MOTA_SHOTS,"cost-settle.png")})}
   // tapping a name again takes it off
-  await page.click(".item.cost:has-text('Lunch')");await page.waitForSelector("#f-paid");
+  await page.click(".rl:has-text('Lunch')");await page.waitForSelector("#f-paid");
   assert.equal(await page.getAttribute(`.qchips .chip[data-payer="Noman"]`,"aria-pressed"),"true");
   await page.click(`.qchips .chip[data-payer]:text-is("Nayeem")`);assert.equal(await page.inputValue("#f-paid"),"Noman 500");
   assert.match(await page.textContent("#paidHint"),/^Noman paid ৳500 of ৳800\./);
@@ -1723,9 +1740,9 @@ test("every card opens out of what was tapped, like the floating Add: Add cost u
     return got};
   await page.evaluate(()=>scrollTo(0,0));
   await opensFrom(".psec [data-addcost]");     // the one that used to rise from the bottom
-  await opensFrom(".item.cost:has-text('Lunch')");
+  await opensFrom(".rl:has-text('Lunch')");
   await opensFrom("[data-editproj]");
-  await opensFrom(".psec [data-addinc]");
+  await opensFrom(".pjend [data-addinc]");
   await tab(page,"agent");await page.waitForSelector("#hdAg:not([hidden])");
   // the top bar sits above where any sheet ends up, so the sheet starts moved up over the button
   assert.ok((await opensFrom("#agCan")).dy<0);assert.ok((await opensFrom("#agConnect")).dy<0);
@@ -2503,6 +2520,7 @@ test("landing: signed out shows it first; without an account goes on to Home and
   const ctx=await browser.newContext({viewport:{width:390,height:844}}),p=await ctx.newPage();
   p.on("pageerror",e=>{throw e});
   await routeGoogle(p);
+  await p.clock.setFixedTime(new Date("2026-12-22T12:00:00"));   // after sunset it wears its night look
   await p.goto(origin+"/?emulators");
   await p.waitForSelector("#landing h1");
   assert.match(await p.locator("#landing").innerText(),/Take control of your finances[\s\S]*Get started[\s\S]*Try without an account[\s\S]*Powerful features[\s\S]*About MoTa[\s\S]*FAQ/i);
@@ -2582,6 +2600,122 @@ test("claude: a wrong address or an account that isn't invited changes nothing; 
     assert.match(await p.locator(".msg.agent.err").last().getAttribute("data-text"),/credit or spend limit is used up/);assert.match(await p.locator("#agStatus").innerText(),/Claude API credit used up/);
     await p.reload();await p.waitForSelector("#agStatus:has-text('Ready · Claude Haiku 5.5')").catch(async()=>{await tab(p,"agent");await p.waitForSelector("#agStatus:has-text('Ready · Claude Haiku 5.5')")});
   }finally{console.error=log;await ctx.close();srv.closeAllConnections();srv.close();ai.closeAllConnections();ai.close()}
+});
+// one signed-in person with a name, a phone 360 wide, and projects written straight into their entries
+async function billPhone(sub,name,{still=true}={}){
+  const ctx=await browser.newContext({viewport:{width:360,height:780},reducedMotion:still?"reduce":"no-preference"}),p=await ctx.newPage();
+  p.errs=[];p.on("pageerror",e=>p.errs.push(String(e)));p.setDefaultTimeout(9000);
+  await routeGoogle(p);await p.clock.setFixedTime(new Date("2026-12-29T12:00:00"));await p.goto(origin+"/?emulators");await p.waitForFunction(()=>window.firebase&&firebase.apps.length);
+  await p.evaluate(([sub,name])=>firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({sub,name,email:sub+"@example.com",email_verified:true}))),[sub,name]);
+  await p.waitForSelector("#me.in",{state:"attached"});
+  p.put=(id,d)=>p.evaluate(([id,d])=>firebase.firestore().collection("users/"+firebase.auth().currentUser.uid+"/entries").doc(id).set(d),[id,d]);
+  p.list=async()=>{if(await p.locator("[data-back]").count())await p.click("[data-back]");else{await tab(p,"more");await p.click("[data-more='tab:project']")}await p.waitForSelector(".pjh")};
+  p.open=async id=>{await p.list();await p.click(`[data-open='${id}']`);await p.waitForSelector(".pdl")};
+  p.done=()=>ctx.close();
+  return p;
+}
+const bill=(name,createdAt,names,items,x)=>Object.assign({type:"project",name,date:"2026-12-18",createdAt,members:names.map(n=>Array.isArray(n)?{name:n[0],pct:n[1]}:{name:n,pct:null}),
+  items:items.map(([label,amount,paidBy,cat])=>({cat:cat||"Food",label,amount,paidBy}))},x||{});
+const marks=p=>p.evaluate(()=>["on","x","f"].map(c=>document.querySelectorAll(".pdl .tk."+c).length));
+test("a shared bill read by one of its people: the dial says what I owe or get, sixty marks for my share and gold for what I paid on top, everyone on one scale, my payments on the big cards",async()=>{
+  const p=await billPhone("shared-bill","Mish Nayeem");
+  try{
+    await p.put("b1",bill("Mukta Biriyani",4,["Jisan","Noman","Nayeem"],[["Chap polao",1000,"Jisan"],["Rickshaw",120,"Noman","Transportation"],["Rickshaw",100,"Nayeem","Transportation"]]));
+    await p.put("b2",bill("Cox trip",3,["Rafi","Sabbir","Nayeem","Joy","Tania","Imran"],[["Hotel",9000,"Rafi"],["Seafood",5400,"Sabbir"],["Bus",4800,"Nayeem"],["Jeep",2400,"Joy"],["Snacks",1200,"Tania"]]));
+    await p.put("b3",bill("Office lunch",2,["Rafi","Joy"],[["Lunch",1500,"Rafi"]]));
+    await p.put("b4",bill("BBQ",1,["Rafi","Nayeem"],[["Chicken",1200,"Rafi"]],{payments:[{from:"Nayeem",to:"Rafi",amount:600,date:"2026-12-19",createdAt:1}]}));
+    // the list: what I get and owe in all, what's open on metal with my part, what's settled below
+    await p.list();
+    assert.equal(plain(await p.locator(".pjsum").innerText()),"You get ৳1,000 You owe ৳306.67");
+    assert.deepEqual((await p.locator(".pjc").allInnerTexts()).map(plain),["Mukta Biriyani 18 Dec, 3 people You owe Jisan ৳306.67 paid 100 of 407","Cox trip 18 Dec, 6 people Joy owes you ৳1,000 paid 4,800 of 3,800","Office lunch 18 Dec, 2 people Total cost ৳1,500 750 to settle"]);
+    assert.deepEqual((await p.locator(".pjdone .item").allInnerTexts()).map(plain),["BBQ 18 Dec, 2 people ৳1,200"]);
+    assert.equal(new Set(await p.locator(".pjc").evaluateAll(l=>l.map(x=>getComputedStyle(x).backgroundImage))).size,3,"each on a metal of its own");
+    // I owe: a quarter of my share paid is fifteen marks, and the hand stands there
+    await p.open("b1");
+    assert.equal(await dial(p),"You owe Jisan ৳306.67 you paid ৳100 of ৳407");
+    assert.deepEqual(await marks(p),[15,0,45]);assert.equal(await p.locator(".pdl svg").evaluate(x=>x.style.getPropertyValue("--ha")),"90deg");
+    assert.equal(await person(p,"You"),"You owe ৳306.67 paid ৳100");assert.equal(await person(p,"Jisan"),"Jisan gets ৳593.34 paid ৳1,000");
+    assert.equal(await p.textContent(".ppl .note"),"share ৳406.67 each");
+    // one scale: every notch at the same place, the longest groove is the one who paid most
+    const g=await p.locator(".pp .gv").evaluateAll(l=>l.map(x=>["--p","--x","--n"].map(k=>+x.style.getPropertyValue(k))));
+    assert.deepEqual(g,[[40.67,100,40.67],[12,12,40.67],[10,10,40.67]]);
+    assert.deepEqual(await payments(p),["You pay Jisan ৳306.67 Mark paid","Noman pays Jisan ৳286.67 Mark paid"]);
+    assert.deepEqual(await p.locator(".pcard").evaluateAll(l=>l.map(x=>x.classList.contains("big"))),[true,false]);
+    assert.equal(await p.locator(".psec h2:has-text('Payments'),.psec h2:has-text('Income')").count(),0);
+    // tapping a cost on the receipt opens it
+    assert.equal(await p.textContent(".rhint"),"Tap a cost to change it");
+    await p.click(".rl:has-text('Chap polao')");await p.waitForSelector("#f-amount");assert.equal(await p.inputValue("#f-amount"),"1000");
+    await p.click("#modal [data-close]");await p.waitForSelector("#modal .overlay",{state:"detached"});
+    await p.open("b2");assert.equal(await p.locator(".rhint").count(),0,"said until the first tap");await p.open("b1");
+    // the summary text for the group
+    await p.click(".pjend [data-messsum]");await p.waitForSelector("#msum");
+    assert.match(await p.inputValue("#msum"),/^Mukta Biriyani[\s\S]*৳1,220[\s\S]*Nayeem → Jisan: ৳306\.67/);
+    await p.click(".sheet [data-close]");await p.waitForSelector("#msum",{state:"detached"});
+    // paid: even, all sixty lit; the payment is kept in its own section; without motion there's no stamp to wait for
+    await p.click(".pcard.big [data-paid]");await p.waitForFunction(()=>document.querySelector(".pdl h2").textContent==="You’re even");
+    assert.equal(await dial(p),"You’re even ৳406.67 your share, all paid");assert.deepEqual(await marks(p),[60,0,0]);
+    assert.equal(await p.locator(".pcard").count(),1);assert.match(plain(await p.locator(".psec:has(h2:has-text('Payments'))").innerText()),/You paid Jisan ৳306\.67/);
+    // I get: the share is full, and what I paid on top of it takes the end of the dial in gold
+    await p.open("b2");
+    assert.equal(await dial(p),"Joy owes you ৳1,000 you paid ৳4,800 of ৳3,800");
+    const[on,gold,off]=await marks(p);assert.deepEqual([on+gold,off],[60,0]);assert.equal(gold,Math.round(60*1000/4800));
+    assert.deepEqual((await payments(p))[0],"Joy pays you ৳1,000 Mark paid");
+    // nobody here has my name: the total, and how much is left
+    await p.open("b3");assert.equal(await dial(p),"Total ৳1,500 ৳750 left to settle");assert.equal(await p.locator(".pcard.big").count(),0);
+    assert.deepEqual(p.errs,[]);
+  }finally{await p.done()}
+});
+test("a shared bill with 2 to 10 people, long names and big amounts at 360px in the three themes: nothing cut, nothing on top of anything, nothing sideways; more than 12 costs wait behind Show all",async()=>{
+  const p=await billPhone("many-people","Mish Nayeem");
+  const names=["Nayeem","Mohammad Rezwanul Karim Chowdhury","Khandaker Tanvirul Islam","Noman","আব্দুল্লাহ আল মামুন","Jisan","Sadia","Wolfeschlegelsteinhausen","Tania","Imran"],cat=["Hotel","Transportation","Food"];
+  const costs=(n,c,f)=>Array.from({length:c},(_,i)=>[["Hotel, sea side room for three nights","Bus tickets","Tea","Boat to Saint Martin and back again"][i%4]+" "+(i+1),[125000.5,4800,120,18000.75][i%4]*f,names[(i*7+3)%n],cat[i%3]]);
+  // what would look broken: a page that goes sideways, two things on top of each other, text wider than its box
+  const broken=()=>p.evaluate(()=>{const out=[],R=e=>e.getBoundingClientRect(),W=innerWidth;if(document.documentElement.scrollWidth>W)out.push("sideways "+document.documentElement.scrollWidth);
+    const apart=(a,b,why)=>{if(!a||!b)return;const x=R(a),y=R(b);if(x.width&&y.width&&x.right>y.left+.5&&x.left<y.right-.5&&x.bottom>y.top+.5&&x.top<y.bottom-.5)out.push(why+": "+a.textContent.trim()+" / "+b.textContent.trim())};
+    const text=e=>{const r=document.createRange();r.selectNodeContents(e);return r.getBoundingClientRect()};
+    document.querySelectorAll(".pcard").forEach(c=>{apart(c.querySelector(".pw"),c.querySelector(".paidbtn"),"names on Mark paid");const b=c.querySelector(":scope>b"),m=c.querySelector(".paidbtn");if(b&&m&&text(b).right>R(m).left)out.push("amount under Mark paid: "+b.textContent)});
+    document.querySelectorAll(".pn").forEach(c=>{const t=c.querySelector(".t"),b=c.querySelector(".bal");if(b&&text(b).right>W-19)out.push("balance too wide");if(t.textContent.length>8&&R(t).width<70)out.push("no room for "+t.textContent)});
+    document.querySelectorAll(".pjc").forEach(c=>{const b=c.querySelector(".pl b"),r=c.querySelector(".pr");if(R(r).width&&text(b).right>R(r).left)out.push("amount on the ring: "+b.textContent)});
+    document.querySelectorAll(".rl,.rs,.rtot").forEach(c=>{const b=c.querySelector(".num");if(text(c).right>R(document.querySelector(".paper")).right-10)out.push("off the paper: "+c.textContent)});
+    const w=document.querySelector(".pdl");if(w){const o=R(w),cx=o.left+o.width/2,cy=o.top+o.height/2,rad=o.width/2*.76;for(const q of["h2",".big",".hsub"]){const t=text(w.querySelector(q));for(const[x,y]of[[t.left,t.top],[t.right,t.top],[t.left,t.bottom],[t.right,t.bottom]])if(Math.hypot(x-cx,y-cy)>rad+3){out.push("on the marks: "+w.querySelector(q).textContent);break}}}
+    document.querySelectorAll("#view button").forEach(b=>{const r=R(b);if(r.width&&(r.height<32||r.right>W+7||r.left<-7))out.push("button "+Math.round(r.height)+": "+b.textContent.trim().slice(0,30))});
+    return out});
+  try{
+    for(let n=2;n<=10;n++)await p.put("n"+n,bill(n===10?"Saint Martin and Cox's Bazar family trip with everyone from the office":"Trip of "+n,n,names.slice(0,n),costs(n,n===10?18:n+2,n===9?80:n%2?.1:1)));
+    for(const th of["","plum","orange"]){
+      await p.evaluate(t=>{localStorage.setItem("mota-theme",t);t?document.documentElement.dataset.theme=t:delete document.documentElement.dataset.theme},th);
+      await p.list();assert.equal(await p.locator(".pjc").count(),9);assert.deepEqual(await broken(),[],th+" list");
+      for(let n=2;n<=10;n++){await p.open("n"+n);assert.equal(await p.locator(".pp").count(),n);assert.deepEqual(await broken(),[],`${th||"olive"}, ${n} people`)}
+      const own=await p.evaluate(()=>[getComputedStyle(document.querySelector(".pdl"),"::after").backgroundImage,getComputedStyle(document.querySelector(".pcard.big")).backgroundImage]);
+      assert.ok(own.every(u=>u.includes(th||"olive")),"its own dial and card metal: "+own);
+    }
+    // 18 costs: the newest twelve, then all, then twelve again
+    assert.equal(await p.locator(".rl").count(),12);assert.match(await p.locator(".rl .t").first().innerText(),/ 18$/);
+    assert.equal(await p.textContent("[data-billall]"),"Show all 18");await p.click("[data-billall]");assert.equal(await p.locator(".rl").count(),18);
+    await p.click("[data-billall]");assert.equal(await p.locator(".rl").count(),12);
+    await p.open("n9");assert.equal(await p.locator("[data-billall]").count(),0,"11 costs are all there");
+    assert.deepEqual(p.errs,[]);
+  }finally{await p.done()}
+});
+test("Mark paid with motion: the card is stamped where it lies and folds away, and the dial's hand and the grooves go to their new places when they're seen",async()=>{
+  const p=await billPhone("stamped","Mish Nayeem",{still:false});
+  try{
+    await p.clock.resume();
+    await p.put("s1",bill("Mukta Biriyani",1,["Jisan","Noman","Nayeem"],[["Chap polao",1000,"Jisan"],["Rickshaw",120,"Noman"],["Rickshaw",100,"Nayeem"]]));
+    await p.open("s1");await p.waitForTimeout(1900);
+    const hand=()=>p.locator(".pdl .hand").evaluate(h=>{const m=new DOMMatrix(getComputedStyle(h).transform);return Math.round((Math.atan2(m.b,m.a)*180/Math.PI+360)%360)});
+    assert.equal(await hand(),90);
+    await p.locator(".pcard.big").scrollIntoViewIfNeeded();await p.evaluate(()=>{const r=document.querySelector(".pcard.big").getBoundingClientRect();scrollBy(0,r.top-120)});await p.waitForTimeout(200);
+    const top=()=>p.locator(".pcard").first().evaluate(x=>Math.round(x.getBoundingClientRect().top)),was=await top();
+    await p.click(".pcard.big [data-paid]");await p.waitForSelector(".pcard.paid .pstamp");
+    assert.equal(plain(await p.locator(".pcard.paid .pstamp").textContent()),"Paid29 Dec");assert.equal(await p.locator(".pcard.paid [data-paid]").count(),0);
+    assert.equal(await p.locator(".pcard").count(),2);await p.waitForTimeout(600);assert.ok(Math.abs(await top()-was)<=1,"it stays where it was");
+    assert.equal(await hand(),90,"the hand waits until it's seen");
+    await p.waitForSelector(".pcard.paid",{state:"detached"});assert.equal(await p.locator(".pcard").count(),1);
+    await p.evaluate(()=>scrollTo(0,0));await p.waitForFunction(()=>!document.querySelector(".pdl svg").getAnimations({subtree:true}).length);
+    assert.equal(await hand(),0,"round to the top: all of the share is paid");
+    assert.deepEqual(p.errs,[]);
+  }finally{await p.done()}
 });
 test("signed out: agent is disabled",async()=>{
   await signOut(page);
