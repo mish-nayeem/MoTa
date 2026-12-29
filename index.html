@@ -10,18 +10,18 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MoTa">
 <script>/* pick the saved theme before the first paint: olive (default), plum or orange. Glass was retired: it opens as plum */
-(function(){var t;try{t=localStorage.getItem("mota-theme")}catch(e){}if(t==="glass")t="plum";var c={plum:"#171017",orange:"#F8F7F5"}[t];if(!c)return;
-document.documentElement.setAttribute("data-theme",t);var m=function(n,v){document.querySelector('meta[name="'+n+'"]').content=v};m("theme-color",c);if(t==="orange"){m("color-scheme","light");m("apple-mobile-web-app-status-bar-style","default")}})();
+(function(){var t;try{t=localStorage.getItem("mota-theme")}catch(e){}if(t==="glass")t="plum";var c={plum:"#171017",orange:"#0E0D0D"}[t];if(!c)return;
+document.documentElement.setAttribute("data-theme",t);var m=function(n,v){document.querySelector('meta[name="'+n+'"]').content=v};m("theme-color",c)})();
 (function(){try{if(localStorage.getItem("mota-lock"))document.documentElement.classList.add("locked")}catch(e){}})();</script>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=2">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=3">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=3">
 <title>MoTa</title>
 <link rel="preload" href="fonts/mona-sans.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 /* Look: metal. Dark pages, brushed and sunray metal rendered as real pictures (metal/), ivory markers and buttons, and
    hairlines instead of boxes. Three themes share every rule below and only change the metal and the light:
-   Olive (default) and Plum (html[data-theme=plum]) are dark; Orange, black and white (html[data-theme=orange]) is a white page.
+   Olive (default) and Plum (html[data-theme=plum]) are dark metal; Orange (html[data-theme=orange]) is orange metal on glossy black.
    Whichever is on, the History page prints as a light A4 statement. */
 @font-face{font-family:"Mona Sans";src:url(fonts/mona-sans.woff2) format("woff2");font-weight:200 900;font-display:swap}
 @font-face{font-family:"MoTa Taka";src:url(fonts/taka.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+09F3}
@@ -38,7 +38,7 @@ document.documentElement.setAttribute("data-theme",t);var m=function(n,v){docume
   /* the metal: the lacquered plate (cards), the ivory one (buttons), the dial and the account cards */
   --lac-hi:#56663F; --lac:#2F3A25; --lac-lo:#1A2114;
   --metal:linear-gradient(176deg,#FBF9EF 0%,#E8E6D8 48%,#CBC9B8 100%); --metal-ink:#171A12;
-  --dial-img:url(metal/dial-olive.webp); --mini-img:url(metal/mini-olive.webp); --card-img:url(metal/card-olive.webp);
+  --dial-img:url(metal/dial-olive.webp); --mini-img:url(metal/mini-olive.webp); --logo-img:url(metal/logo-olive.webp); --card-img:url(metal/card-olive.webp);
   --c-cash:url(metal/card-olive.webp); --c-mfs:url(metal/card-rose.webp); --c-bank:url(metal/card-graphite.webp); --c-card:url(metal/card-steel.webp); --c-savings:url(metal/card-gold.webp);
   --st-cash:#6C7D53;
   --ab-add:#B9D6A3; --ab-change:#E9A78C; --ab-accounts:#9FC0DC; --ab-loans:#E0BD7E; --ab-projects:#C0B2E0; --ab-budgets:#8FC9BF; --ab-ask:#E0A6C0; --ab-plan:#CFCB8A; --ab-files:#BCC2B6;
@@ -66,29 +66,29 @@ html[data-theme="plum"]{
   --pos:#EBCF97; --neg:#CDB9F4; --bad:#F3A5AF; --warn:#EDB78E; --warn-soft:rgba(237,183,142,.11);
   --lac-hi:#7A5476; --lac:#46293F; --lac-lo:#271722;
   --metal:linear-gradient(176deg,#FFFBFC 0%,#EEE4E8 48%,#D2C3CB 100%); --metal-ink:#21141F;
-  --dial-img:url(metal/dial-plum.webp); --mini-img:url(metal/mini-plum.webp); --card-img:url(metal/card-plum.webp); --c-cash:url(metal/card-plum.webp);
+  --dial-img:url(metal/dial-plum.webp); --mini-img:url(metal/mini-plum.webp); --logo-img:url(metal/logo-plum.webp); --card-img:url(metal/card-plum.webp); --c-cash:url(metal/card-plum.webp);
   --st-cash:#8A6385;
 }
 html[data-theme="orange"]{
-  color-scheme:light;
-  --bg0:#FFFFFF; --bg1:#F6F5F2; --bg2:#EBE9E4; --paper:#E9E7E2; --sheet:#FBFAF8; --sheet-2:#FFFFFF;
-  --ink:#151413; --muted:#615C56; --line:rgba(21,20,19,.115);
-  --blue:#B5450B; --blue-soft:rgba(226,95,20,.1); --tint:#E4631A; --sage-2:#2A2928; --on-accent:#FFFFFF; --margin:#7A5A34;
-  --pos:#151413; --neg:#B5450B; --bad:#BC2A1C; --warn:#8C5200; --warn-soft:rgba(200,120,0,.1);
-  --lac-hi:#FFFFFF; --lac:#FFFFFF; --lac-lo:#EFEDE9;
-  --metal:linear-gradient(176deg,#454444 0%,#262525 50%,#131212 100%); --metal-ink:#FFFFFF;
-  --dial-img:url(metal/dial-orange.webp); --mini-img:url(metal/mini-orange.webp); --card-img:url(metal/card-orange.webp);
+  /* black lacquer: a polished page and cards that catch a window's light, white buttons, orange metal */
+  --bg0:#1D1B1A; --bg1:#0C0B0B; --bg2:#050404; --paper:#030303; --sheet:#121110; --sheet-2:#201E1D;
+  --ink:#F8F6F3; --muted:#A59F99; --line:rgba(255,248,240,.13);
+  --blue:#FF9D5C; --blue-soft:rgba(255,140,70,.13); --tint:#F0752B; --sage-2:#33200F; --on-accent:#180A02; --margin:#EBC79B;
+  --pos:#F8F6F3; --neg:#FF9D5C; --bad:#FF9384; --warn:#F3BE6E; --warn-soft:rgba(243,190,110,.11);
+  --lac-hi:#E8752E; --lac:#A5450B; --lac-lo:#652704;
+  --metal:linear-gradient(176deg,#FFFFFF 0%,#EDEBE9 48%,#CDCAC6 100%); --metal-ink:#151312;
+  --dial-img:url(metal/dial-orange.webp); --mini-img:url(metal/mini-orange.webp); --logo-img:url(metal/logo-orange.webp); --card-img:url(metal/card-orange.webp);
   --c-cash:url(metal/card-orange.webp); --c-mfs:url(metal/card-steel.webp); --c-card:url(metal/card-rose.webp);
   --st-cash:#D9661F;
-  --ab-add:#2F6B3A; --ab-change:#A8431C; --ab-accounts:#2B5F8C; --ab-loans:#80590F; --ab-projects:#5E4A9C; --ab-budgets:#1F6B62; --ab-ask:#99386B; --ab-plan:#66610F; --ab-files:#55585A;
-  --plate:linear-gradient(170deg,#FFFFFF 0%,#FAF9F7 55%,#F1EFEB 100%);
-  --edge:inset 0 1px 0 #FFF,inset 0 0 0 1px rgba(21,20,19,.075);
-  --raise:var(--edge),0 7px 14px -8px rgba(40,30,20,.35);
-  --lift:var(--edge),0 22px 34px -20px rgba(40,30,20,.42),0 4px 9px -5px rgba(40,30,20,.2);
-  --well:inset 0 2px 5px rgba(40,30,20,.16),inset 0 0 0 1px rgba(21,20,19,.05),0 1px 0 #FFF;
-  --ivory:inset 0 1px 0 rgba(255,255,255,.34),inset 0 -1px 1px rgba(0,0,0,.6),0 10px 18px -9px rgba(40,30,20,.7);
-  --shade:rgba(40,30,20,.5); --scrim:rgba(48,42,36,.42);
+  --plate:linear-gradient(127deg,#2B2928 0%,#1D1B1A 33.8%,#131211 34.2%,#0D0C0C 70%,#151312 100%);
+  --edge:inset 0 1px 0 rgba(255,255,255,.24),inset 0 0 0 1px rgba(255,255,255,.06),inset 0 -1px 0 rgba(0,0,0,.6);
 }
+/* the reflection has a clean edge, the way polish shows a window; no grain on a gloss */
+html[data-theme="orange"]::before,html[data-theme="orange"] #lock{background:
+  linear-gradient(127deg,rgba(255,255,255,.125) 0%,rgba(255,255,255,.04) 27.9%,transparent 28.1%),
+  linear-gradient(127deg,transparent 31.4%,rgba(255,255,255,.038) 31.6%,rgba(255,255,255,.018) 35.4%,transparent 35.6%),
+  radial-gradient(80% 26% at 50% 104%,rgba(240,112,36,.13),transparent 100%),
+  linear-gradient(180deg,var(--bg1) 0%,var(--bg2) 60%)}
 *{box-sizing:border-box}
 html{background:var(--bg2)}
 /* one soft light from the top left, the same light the metal is rendered in */
@@ -342,7 +342,7 @@ html.locked #lock,#lock.out{display:flex}
 html.locked body>*:not(#lock):not(script){visibility:hidden}
 html.locked,html.locked body{overflow:hidden}
 .lk-in{width:min(320px,100%);display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
-.lk-logo{width:64px;height:64px;border-radius:18px;box-shadow:0 14px 30px -14px rgba(0,0,0,.8)}
+.lk-logo{width:72px;height:72px}
 #lock h1{font-size:20px}
 .lk-dots{display:flex;gap:14px;min-height:14px}
 .lk-dots i{width:13px;height:13px;border-radius:50%;border:1.5px solid var(--blue);transition:background .15s,transform .2s var(--ease-spring)}
@@ -1118,7 +1118,7 @@ body.lp-on{padding-bottom:0}
 .lp{max-width:1080px;position:relative;display:flex;flex-direction:column;gap:56px;padding-top:12px;padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));
   min-height:calc(100vh - env(safe-area-inset-top,0px));min-height:calc(100svh - env(safe-area-inset-top,0px));overflow-x:clip}
 .lp-bar{display:flex;align-items:center;gap:10px}
-.lp-mark{width:34px;height:34px;border-radius:50%;background:var(--mini-img) center/100% no-repeat;box-shadow:0 6px 10px -4px var(--shade)}
+.lp-mark{width:34px;height:34px;border-radius:50%;background:var(--logo-img) center/100% no-repeat;box-shadow:0 6px 10px -4px var(--shade)}
 .lp-bar .logo{font-size:30px;margin-right:auto}
 .lp-links{display:none;gap:6px;margin-right:auto}
 .lp-links button{background:none;border:0;color:var(--ink);font:inherit;font-weight:500;font-size:15px;padding:8px 14px;border-radius:999px;cursor:pointer}
@@ -1262,9 +1262,9 @@ main .wrap{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:ma
 .watch .pick circle{fill:#F4F2E6;filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))}
 .watch .wt{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;text-align:center;text-shadow:0 1px 1px rgba(0,0,0,.24)}
 .watch h2{color:inherit;font-size:15.5px;opacity:.9}
-.hero.home .big{font-size:var(--fs,60px);font-weight:330;line-height:1;letter-spacing:-.038em;margin:9px 0 12px;color:inherit;padding-right:.12em}
-.hero.home .big.neg{color:#FFD2C0}
-.hero.home .hsub{margin:0;font-size:15.5px;color:inherit!important;opacity:.9}
+:is(.hero.home,.lp-art) .big{font-size:var(--fs,60px);font-weight:330;line-height:1;letter-spacing:-.038em;margin:9px 0 12px;color:inherit;padding-right:.12em}
+:is(.hero.home,.lp-art) .big.neg{color:#FFD2C0}
+:is(.hero.home,.lp-art) .hsub{margin:0;font-size:15.5px;color:inherit!important;opacity:.9}
 /* light moves over the dial as the page scrolls, the way it does when you turn your wrist */
 .watch .sheen,.watch .glare,.watch .lsw{position:absolute;inset:2.2%;border-radius:50%;overflow:hidden;pointer-events:none;opacity:1;mix-blend-mode:soft-light}
 .watch .sheen{background:conic-gradient(from 0deg,transparent 0 4%,rgba(255,255,255,.55) 11%,transparent 19% 54%,rgba(255,255,255,.4) 61%,transparent 68%);opacity:.55}
@@ -1299,7 +1299,6 @@ main .wrap{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:ma
 .sc-track{display:flex;width:max-content;height:100%;padding:0 calc(50% - var(--w)/2)}
 .sc-strip::before{content:"";position:absolute;left:0;right:0;bottom:0;height:40px;background:var(--brush),linear-gradient(180deg,color-mix(in srgb,var(--lac-hi) 72%,var(--sheet-2)) 0%,var(--lac) 58%,var(--lac-lo) 100%);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 -1px 0 rgba(0,0,0,.35),0 12px 20px -12px var(--shade)}
-html[data-theme="orange"] .sc-strip::before{background:var(--brush),linear-gradient(180deg,#3D3B3A 0%,#232221 58%,#161514 100%)}
 .sd{position:relative;flex:none;width:var(--w);height:100%;padding:0;border:0;background:none;color:#F1EFE2;font:inherit;cursor:pointer;scroll-snap-align:center;-webkit-tap-highlight-color:transparent}
 /* engraved: a long mark at the day, short ones between */
 .sd::before{content:"";position:absolute;left:0;right:0;bottom:29px;height:11px;pointer-events:none;
@@ -1466,8 +1465,6 @@ nav button[aria-current="page"] svg{--duo:.2}
 .hc{border-radius:8px;height:30px;font-size:13px;background:color-mix(in srgb,var(--tint) var(--hm,0%),var(--hbase))}
 .panel.heat{padding:0}.hgrid7{padding:0;gap:4px}.hleg{padding:9px 0 0;font-size:13px}.hw{font-size:12.5px}.heat .hmax{font-size:14px}
 .hc.l3,.hc.l4{color:var(--on-accent)}.hc.l3{--hm:80%}.hc.l4{--hm:100%}.hc.fut{opacity:.6}
-html[data-theme="orange"] :is(.hc.l3,.hc.l4){color:var(--ink)}
-html[data-theme="orange"] .cur{opacity:.88}
 .cats{display:flex;flex-direction:column;gap:19px}
 .catr .ct{display:flex;align-items:baseline;gap:10px;font-size:17px}
 .catr .ct small{font-size:14.5px;color:var(--muted)}
@@ -1502,7 +1499,7 @@ html[data-theme="orange"] .cur{opacity:.88}
 .gbig b{font-size:40px;font-weight:340;letter-spacing:-.034em;line-height:1.1}
 .gbig span{font-size:15.5px;color:var(--muted)}
 .gring,.gring.done{display:block;place-items:start;width:auto;height:54px;margin:14px 0 12px;border-radius:27px;padding:5px;background:linear-gradient(180deg,color-mix(in srgb,var(--paper) 88%,#000 6%),var(--paper));box-shadow:inset 0 3px 7px rgba(0,0,0,.34),inset 0 0 0 1px var(--line),0 1px 0 color-mix(in srgb,#fff 12%,transparent)}
-html[data-theme="orange"] .gring{box-shadow:inset 0 3px 7px rgba(40,30,20,.22),inset 0 1px 2px rgba(40,30,20,.2),0 1px 0 #fff}
+
 .gring::before,.gring.done::before{position:static;display:block;margin:0;height:44px;width:max(44px,calc(var(--p)*1%));border-radius:22px;-webkit-mask:none;mask:none;
   background:var(--card-img) center/108% 128% no-repeat;box-shadow:0 7px 10px -3px var(--shade),inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(0,0,0,.3);transform-origin:0 50%}
 .gring .num{display:none}
@@ -1635,7 +1632,7 @@ nav .wrap::before{top:0;bottom:auto;height:2.5px;border-radius:2px;background:li
 .ag-mic,.ag-lang{background:none;border:0;color:var(--ink)}
 .ag-form .ag-send{min-height:0}
 /* ---------- lock, landing, Wrapped ---------- */
-#lock{background:url(metal/grain.webp),radial-gradient(115% 66% at 16% -6%,var(--bg0) 0%,var(--bg1) 60%,var(--bg2) 100%)}
+html:not([data-theme="orange"]) #lock{background:url(metal/grain.webp),radial-gradient(115% 66% at 16% -6%,var(--bg0) 0%,var(--bg1) 60%,var(--bg2) 100%)}
 .lk-pad button{border:0;background:var(--plate);box-shadow:var(--raise);font-weight:380;font-size:27px;transition:transform .3s var(--ease-spring),box-shadow .15s}
 .lk-pad button:active{background:var(--plate);box-shadow:var(--well);transform:scale(.95)}
 .lk-pad .lk-del,.lk-pad .lk-bio{background:none;box-shadow:none}
@@ -1694,7 +1691,7 @@ button.stat small,button.stat b{display:block}
 .pdfv::-webkit-scrollbar{display:none}
 .pdfv img,.pdfv .sk{flex:none;width:min(74vw,330px);height:auto;aspect-ratio:1240/1754;margin:0 auto;border-radius:5px;scroll-snap-align:center;box-shadow:0 22px 34px -18px var(--shade),0 2px 6px rgba(0,0,0,.22)}
 .wallet .wf{position:absolute;left:22px;bottom:19px;font-size:14.5px;opacity:.82}
-.lk-logo{border-radius:16px}
+.lk-logo{border-radius:50%;background:var(--logo-img) center/100% no-repeat;box-shadow:0 14px 26px -10px var(--shade)}
 /* ---------- motion: metal is heavy, so things glide and settle; nothing bounces twice ---------- */
 @media screen and (prefers-reduced-motion:no-preference){
   /* a page opens piece by piece, from the side you're going to */
@@ -1790,7 +1787,7 @@ button.stat small,button.stat b{display:block}
 <div id="modal"></div>
 <div id="lock" role="dialog" aria-modal="true" aria-labelledby="lkTitle">
   <div class="lk-in">
-    <img src="icons/icon-192.png?v=2" alt="" class="lk-logo" width="64" height="64">
+    <span class="lk-logo" aria-hidden="true"></span>
     <h1 id="lkTitle">Enter your PIN</h1>
     <div class="lk-dots" aria-hidden="true"></div>
     <p class="lk-msg" id="lkMsg" role="status" aria-live="polite"></p>
@@ -1909,7 +1906,7 @@ let lpOn=false,lpTimers=[],lpIO=null;
 function landing(show){
   const el=$("#landing");if(!el||show===lpOn)return;lpOn=show;lpTimers.forEach(clearTimeout);lpTimers=[];
   if(lpIO){lpIO.disconnect();lpIO=null}
-  if(show){el.classList.remove("leaving","enter","lp-io");el.innerHTML=landingHtml();el.hidden=false;document.body.classList.add("lp-on");window.scrollTo(0,0);lpPlay(el);return}
+  if(show){el.classList.remove("leaving","enter","lp-io");el.innerHTML=landingHtml();dressNums(el);el.hidden=false;document.body.classList.add("lp-on");window.scrollTo(0,0);lpPlay(el);return}
   const done=()=>{if(lpOn)return;el.hidden=true;el.replaceChildren();el.classList.remove("leaving","enter","lp-io");
     document.body.classList.remove("lp-on");window.scrollTo(0,0);revealView($("#view"))};
   if(motionOff()||el.hidden)return done();
@@ -2160,7 +2157,7 @@ function confetti(from){
   if(motionOff())return;
   const r=from&&from.getBoundingClientRect?from.getBoundingClientRect():null;
   const x0=r?r.left+r.width/2:innerWidth/2,y0=r?r.top+r.height/2:innerHeight*.42;
-  const cols={olive:["#F3F1E6","#BCCBA6","#7E9166","#B9D6A3","#DCCDA2","#4E5F3C"],plum:["#FFFFFF","#DEC0DA","#A987A5","#EBCF97","#CDB9F4","#6B4A67"],orange:["#151413","#EE7A2B","#C4591A","#FFB27A","#8A8783","#E4631A"]}[curTheme()];
+  const cols={olive:["#F3F1E6","#BCCBA6","#7E9166","#B9D6A3","#DCCDA2","#4E5F3C"],plum:["#FFFFFF","#DEC0DA","#A987A5","#EBCF97","#CDB9F4","#6B4A67"],orange:["#FFFFFF","#EE7A2B","#C4591A","#FFB27A","#8A8783","#E4631A"]}[curTheme()];
   const box=document.createElement("div");box.className="confetti";box.setAttribute("aria-hidden","true");document.body.appendChild(box);
   for(let i=0;i<46;i++){
     const p=document.createElement("i");if(i%3===0)p.className="r";p.style.background=cols[i%cols.length];box.appendChild(p);
@@ -2488,8 +2485,8 @@ function shiftMonth(n){let[y,m]=st.month.split("-").map(Number);m+=n;if(m<1){m=1
 $("#prevM").onclick=()=>shiftMonth(-1);$("#nextM").onclick=()=>shiftMonth(1);
 $("#agCan").onclick=()=>agAbilities();$("#agConnect").onclick=()=>agConnect();
 
-/* ---------- theme: olive (default), plum, or orange with black and white; remembered on this device ---------- */
-const THEMES={olive:{label:"Olive",meta:"#12150F",scheme:"dark",bar:"black-translucent"},plum:{label:"Plum",meta:"#171017",scheme:"dark",bar:"black-translucent"},orange:{label:"Orange",meta:"#F8F7F5",scheme:"light",bar:"default"}};
+/* ---------- theme: olive (default), plum, or orange on glossy black; remembered on this device ---------- */
+const THEMES={olive:{label:"Olive",meta:"#12150F",scheme:"dark",bar:"black-translucent"},plum:{label:"Plum",meta:"#171017",scheme:"dark",bar:"black-translucent"},orange:{label:"Orange",meta:"#0E0D0D",scheme:"dark",bar:"black-translucent"}};
 const curTheme=()=>{const t=document.documentElement.getAttribute("data-theme");return THEMES[t]?t:"olive"};
 const themeImg=kind=>"metal/"+kind+"-"+curTheme()+".webp";
 $("#meThemes").innerHTML=Object.keys(THEMES).map(t=>`<button type="button" data-theme-to="${t}"><span class="tsw ${t}" aria-hidden="true"></span>${THEMES[t].label}</button>`).join("");
@@ -2738,7 +2735,7 @@ async function pushSync(always){
 async function pushPreview(){
   await askPermission();
   const m=MoTaSummary.daySummary(entries,today(),{apart:apartIds,loansInLeft:loansIn,hideAmounts:!!push&&push.amounts===false});
-  await(await swReg()).showNotification(m.title,{body:m.body,tag:"mota-preview",icon:"icons/icon-192.png?v=2",badge:"icons/badge-96.png",data:{url:"./"}});
+  await(await swReg()).showNotification(m.title,{body:m.body,tag:"mota-preview",icon:"icons/icon-192.png?v=3",badge:"icons/badge-96.png?v=3",data:{url:"./"}});
 }
 function pushErr(e){
   return e&&e.code==="blocked"?"Notifications are blocked for MoTa. Allow them in this browser's site settings (the icon next to the address), then try again."

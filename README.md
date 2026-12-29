@@ -118,7 +118,7 @@ The round button at the top right is you: your Google photo (or first letter) on
 Three themes; switch on Home or in that menu (remembered on that device). All three share one design: big light numbers, fine lines instead of boxes, and brushed metal for the things you use:
 - **Olive** (default): a black page with olive metal
 - **Plum**: a black page with plum metal (a phone that had the old Glass theme opens in this one)
-- **Orange**: a white page with black type, black buttons and an orange dial
+- **Orange**: glossy black, like lacquer that catches the light, with white type and buttons and orange metal
 
 **On a computer** (a window at least 1000 px wide and 560 px tall), Home is two columns side by side under the top bar. The left one has the month: the greeting, the dial, the day scale, earned and spent, loans, accounts and Full history. The right one has what's coming and what was written: Wrapped, the month-end warning, this week, what's due, budgets, goals, upcoming card bills and loans, and recent entries. Each column scrolls on its own, a save or a new month keeps both where they were, and Back brings them back to the same spot. Other pages, and Home on a phone or a narrow window, stay as one column.
 
@@ -146,7 +146,7 @@ Motion: everything moves on one small set of curves (a quick glide that settles 
 
 If the phone is set to reduce motion, all of this is off.
 
-MoTa has a web app manifest and icons (`manifest.webmanifest`, `icons/`), so it opens full screen like an app. The icon is a cream tile with a violet border and a violet *MoTa* in Fraunces; the Android version keeps its border inside the part every launcher shape shows (round, Samsung or Xiaomi style).
+MoTa has a web app manifest and icons (`manifest.webmanifest`, `icons/`), so it opens full screen like an app. The icon is Home's dial in orange metal on a black tile, with a wider arc and hand so it still reads at 32 px; the Android version keeps the whole dial inside the part every launcher shape shows (round, Samsung or Xiaomi style). The lock screen and the landing page show the same dial in the theme's own metal.
 
 To install it:
 - **Android (Chrome):** open the site → ⋮ menu → **Install app** / **Add to Home screen**
