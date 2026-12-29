@@ -119,9 +119,9 @@ Totals pop in when they change, cards lean toward your finger, saves end with a 
 The round button at the top right is you: your Google photo (or first letter) once signed in. It opens **More**, with your name and email and **Sign in** / **Sign out** at the top.
 
 Three themes; switch on Home or in More (remembered on that device). All three share one design: big light numbers, engraved lines, and brushed metal for the one thing on a page that matters most, the dial, a card or a coin. Each has its own ground:
-- **Olive** (default): black, with each section on a polished graphite plate, and olive metal
-- **Plum**: the page itself is brushed graphite with a plum tint, and the sections are cut into it (a phone that had the old Glass theme opens in this one)
-- **Orange**: glossy black plates and orange metal, with the day scale on a plate of white brushed metal
+- **Olive** (default): a deep olive black under a soft light from the top left, with each section on a polished graphite plate, and olive metal
+- **Plum**: the same light on a deep plum black, with each section on a plum graphite plate, and plum metal (a phone that had the old Glass theme opens in this one)
+- **Orange**: glossy black that catches a window's reflection, black plates and orange metal, with the day scale on a plate of white brushed metal
 
 **On a computer** (a window at least 1000 px wide and 560 px tall), Home is two columns side by side under the top bar. The left one has the month: the greeting, the dial, the day scale, earned and spent, loans, accounts and Full history. The right one has what's coming and what was written: Wrapped, the month-end warning, this week, what's due, budgets, goals, upcoming card bills and loans, and recent entries. Each column scrolls on its own, a save or a new month keeps both where they were, and Back brings them back to the same spot. Other pages, and Home on a phone or a narrow window, stay as one column.
 
