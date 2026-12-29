@@ -567,8 +567,8 @@ test("more motion: typed hints, kinetic titles, a liquid pill, Add grows into it
   // a new month: the big number counts to its total; the page text is the real total all along
   const was=await page.locator(".hero .big").textContent();
   await page.click("#prevM");
-  const c=await page.evaluate(()=>{const b=document.querySelector(".hero .big");return {counting:b.classList.contains("counting"),cu:b.dataset.cu||"",text:b.textContent}});
-  if(c.text!==was){assert.equal(c.counting,true);assert.match(c.cu,/^-?[\d,]+$/,"only the digits count; the smaller ৳ sign stays put in front")}
+  const c=await page.evaluate(()=>{const b=document.querySelector(".hero .big");return {counting:b.classList.contains("counting"),wheels:[...b.querySelectorAll(".od")].map(x=>x.textContent).join(""),text:b.textContent}});
+  if(c.text!==was){assert.equal(c.counting,true);assert.equal(c.wheels,c.text.replace(/\D/g,""),"every digit is a wheel; the smaller ৳ sign stays put in front")}
   await page.waitForFunction(()=>!document.querySelector(".hero .big.counting"));
   assert.equal(await page.locator(".hero .big").textContent(),c.text);
   await page.click("#nextM");await page.waitForFunction(()=>!document.querySelector(".hero .big.counting"));
@@ -1851,7 +1851,8 @@ test("plans: a budget set in the app with a heads-up at 80% and over the limit; 
   await tab(page,"home");
   const goal=page.locator("#goals .item.goal:has-text('Laptop')");await goal.waitFor();
   assert.equal(await goal.locator(".gring").getAttribute("aria-label"),"25% saved");
-  assert.match(await goal.innerText(),/৳3,000\s*of ৳12,000[\s\S]*৳3,000 a month to reach it by[\s\S]*25%/);
+  assert.match(await goal.innerText(),/25%\s*৳3,000\s*of ৳12,000[\s\S]*৳3,000 a month to reach it by/);
+  assert.match(await goal.locator(".jar img").getAttribute("src"),/jar-03\.webp$/,"a quarter of the way: a jar with some coins");
   // the rest put aside: reached, with confetti
   await goal.click();await page.waitForSelector("#frm #d-amt");
   await page.fill("#d-amt","9000");
@@ -1859,6 +1860,7 @@ test("plans: a budget set in the app with a heads-up at 80% and over the limit; 
   await page.waitForSelector(".toast:has-text('You reached Laptop')");
   await page.waitForSelector("#goals .item.goal:has-text('Reached')");
   assert.equal(await goal.locator(".gring").getAttribute("aria-label"),"100% saved");
+  await page.waitForFunction(()=>{const i=[...document.querySelectorAll("#goals .jar img")];return i.some(x=>/jar-10\.webp$/.test(x.getAttribute("src")))});   // full, once the coins are in
   d=await until(d=>{const x=d.find(x=>str(x.f.type)==="goal");return x&&x.f.deposits.arrayValue.values.length===2},"the second deposit");
   // a deposit can be taken out again, then the goal deleted
   await goal.click();await page.waitForSelector("[data-rmdep='1']");
@@ -2381,6 +2383,45 @@ test("signature: a statement entry opens in place, repeats and deletes; the dial
   assert.match(await p.locator(".coins").innerText(),/Came back to you[\s\S]*Jisan/i);
   await p.click(".ctile");await p.waitForSelector("#frm #f-settled");
   await ctx.close();
+});
+test("motion and graphics: a metal icon for each kind; a saved entry flies into the dial as a coin and the digits roll; the light follows the tilt; a new month turns the hand; none of it with Reduce motion",async()=>{
+  const d="2026-12-01",E=[{id:"a1",type:"earning",date:d,amount:20000,desc:"Salary",createdAt:1},{id:"a2",type:"macro",date:d,amount:4000,desc:"House rent",createdAt:2},
+    {id:"a3",type:"micro",date:d,amount:300,desc:"Rickshaw",createdAt:3},{id:"cash",type:"account",kind:"cash",name:"Cash",opening:9000,createdAt:4}];
+  const ctx=await browser.newContext({viewport:{width:390,height:844},timezoneId:"Asia/Dhaka"}),p=await ctx.newPage(),errs=[];p.on("pageerror",e=>errs.push(e.message));
+  await p.clock.setFixedTime(new Date("2026-12-22T12:00:00+06:00"));await routeGoogle(p);
+  await p.addInitScript(e=>{if(!localStorage.getItem("hisab-local-v1")){localStorage.setItem("hisab-local-v1",JSON.stringify(e));localStorage.setItem("mota-lp-skip","1")}},E);
+  await p.goto(origin+"/");await p.waitForSelector(".hero .watch");
+  const total=()=>p.locator(".hero .big").textContent(),closed=()=>p.waitForSelector("#modal .overlay",{state:"detached"});
+  const kind=l=>l.locator(".mi").evaluate(i=>[+i.style.getPropertyValue("--i"),i.getAttribute("aria-hidden"),getComputedStyle(i).backgroundImage.includes("metal/kinds.webp")]);
+  await p.waitForFunction(()=>!document.querySelector(".hero .big.counting"));assert.equal(await total(),"৳15,700");
+  // the pictures: a rickshaw for Transport, keys for Rent
+  await tab(p,"money");
+  assert.deepEqual(await p.evaluate(()=>{const b=document.querySelector(".mtot b.num");return[...new Set([b,...b.querySelectorAll(".od")].map(x=>getComputedStyle(x).fontSize))].length+":"+b.querySelectorAll(".od").length}),"1:4","Money's total rolls too, at its own size");
+  assert.deepEqual(await kind(p.locator(".catr[data-cat='Rent']")),[3,"true",true]);assert.deepEqual(await kind(p.locator(".catr[data-cat='Transport']")),[2,"true",true]);
+  assert.deepEqual(await kind(entry(p,"Rickshaw").locator(".eline")),[2,"true",true]);
+  // saving: a coin goes to the dial; the text is the new total from the start, the wheels wait for the coin and then stop on it
+  await tab(p,"home");await p.evaluate(()=>new Promise(r=>{const i=new Image();i.onload=i.onerror=()=>setTimeout(r,2600);i.src="metal/coin.webp"}));   // the coin's picture is fetched a little after the page opens
+  await p.evaluate(()=>{window.seen={coin:0,ping:0,first:null};new MutationObserver(l=>l.forEach(m=>m.addedNodes.forEach(n=>{if(!n.classList)return;
+    if(n.classList.contains("cfly")){const b=document.querySelector(".hero .big");seen.coin++;seen.first={text:b.textContent,wheels:b.querySelectorAll(".od").length}}if(n.classList.contains("ping"))seen.ping++}))).observe(document.body,{childList:true})});
+  const save=async a=>{await p.click("#fab");await p.click(".addp [data-pick=expense]");await p.waitForSelector("#frm #f-expr");await p.fill("#f-desc","Bazar");await p.fill("#f-expr",a);await p.click("#frm button[type=submit]");await closed()};
+  await save("1200");await p.waitForFunction(()=>seen.ping===1);
+  assert.deepEqual(await p.evaluate(()=>seen),{coin:1,ping:1,first:{text:"৳14,500",wheels:5}});
+  await p.waitForFunction(()=>!document.querySelector(".hero .big .od,.cfly,.ping"));assert.equal(await total(),"৳14,500");
+  // another month: the hand goes round once, and ends where it belongs
+  await p.click("#prevM");
+  const turn=await p.evaluate(()=>{const a=document.querySelector(".watch .hand").getAnimations().find(x=>x.effect.getKeyframes().length===2&&!x.transitionProperty);return a.effect.getKeyframes().map(k=>+k.transform.match(/-?[\d.]+/)[0])});
+  assert.ok(turn[0]-turn[1]>=240&&turn[0]-turn[1]<=720,"backwards, once round: "+turn);
+  await p.click("#nextM");await p.waitForFunction(()=>!document.querySelector(".hero .big .od"));
+  // tilt: the glint on the dial's edge moves, and the setting in More turns it off
+  const tilt=g=>p.evaluate(async g=>{for(let i=0;i<12;i++){dispatchEvent(new DeviceOrientationEvent("deviceorientation",{alpha:0,beta:40,gamma:i?g:0}));await new Promise(r=>setTimeout(r,16))}const x=document.querySelector(".watch>.rim");return x?parseFloat(x.style.rotate)||0:null},g);
+  assert.ok(await tilt(15)>10);
+  const set=async want=>{await p.click("#me");await p.click("[data-more='light:']");await p.waitForSelector("[data-more='light:'] .v:has-text('"+want+"')");await tab(p,"home")};
+  await set("Off");assert.equal(await tilt(-15),null);assert.equal(await p.locator(".shn").count(),0);
+  await set("On");assert.ok(await tilt(-15)<-10);
+  // Reduce motion: the entry is saved and shown, nothing flies, rolls or moves
+  await p.emulateMedia({reducedMotion:"reduce"});assert.equal(await tilt(15),null);
+  await save("500");assert.equal(await total(),"৳14,000");assert.equal(await p.evaluate(()=>seen.coin+document.querySelectorAll(".od").length),1);
+  assert.deepEqual(errs,[]);await ctx.close();
 });
 test("back: goes to the page you came from at the same spot; closes a sheet first; the page's own ‹ button doesn't grow the history; on Home it asks once",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:700}}),p=await ctx.newPage();

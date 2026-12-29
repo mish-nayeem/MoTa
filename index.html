@@ -957,10 +957,25 @@ input[type=checkbox]:not(.sw):focus-visible{outline:2px solid var(--blue);outlin
    wiping in from its button and an impact when Delete is armed. The looks need JS to start; the movement only runs when
    the phone allows motion. ===== */
 .hero .big{position:relative}
-.hero .big.counting{-webkit-text-fill-color:transparent;text-shadow:none}
-/* the counting digits and a drawing line get their own layer, so only they repaint each frame, not the whole card */
-.hero .big.counting .cur{-webkit-text-fill-color:currentColor}
-.hero .big.counting::after{content:attr(data-cu);position:absolute;left:var(--cu-x,0px);top:0;white-space:nowrap;-webkit-text-fill-color:currentColor;will-change:transform}
+/* a digit that rolls: a wheel with 0 to 9 twice, seen through a slot that's soft at the top and bottom. The real digit stays under it */
+.od{display:inline-block;position:relative;-webkit-text-fill-color:transparent;text-shadow:none;-webkit-mask:linear-gradient(transparent 1%,#000 17% 86%,transparent 99%);mask:linear-gradient(transparent 1%,#000 17% 86%,transparent 99%)}
+.od::before{content:"0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9\A 0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9";white-space:pre;position:absolute;left:50%;top:0;text-align:center;-webkit-text-fill-color:currentColor;transform:translate(-50%,calc(var(--b)*-5%));animation:reel var(--t) cubic-bezier(.22,.9,.24,1) var(--dl,0ms) backwards}
+.oc{display:inline-block;white-space:pre}
+.od.new::before{animation-name:reel,wheel-in}
+.hold .od::before{animation-play-state:paused}
+@keyframes reel{from{transform:translate(-50%,calc(var(--a)*-5%))}}
+@keyframes wheel-in{from{opacity:0}}
+/* the coin: 24 pictures of half a turn side by side, moved past a window, so only the compositor works */
+.cfly{position:fixed;left:0;top:0;z-index:60;pointer-events:none;will-change:transform}
+.cfly i{display:block;width:100%;height:100%;will-change:transform,opacity}
+.cfly b{display:block;width:100%;height:100%;overflow:hidden}
+.cfly b::before{content:"";display:block;width:2400%;height:100%;background:url(metal/coin.webp) 0 0/100% 100% no-repeat;animation:spin24 .46s steps(24) infinite}
+@keyframes spin24{to{transform:translate3d(-100%,0,0)}}
+.ping{position:fixed;width:0;height:0;z-index:59;pointer-events:none}
+.ping::before,.ping::after{content:"";position:absolute;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;animation:ping .6s var(--ease-out) both}
+.ping::before{box-shadow:inset 0 0 0 1.5px rgba(255,240,205,.85)}
+.ping::after{background:radial-gradient(circle,rgba(255,236,190,.75),rgba(255,226,160,.22) 38%,transparent 66%);animation-duration:.42s}
+@keyframes ping{from{transform:scale(.2);opacity:1}to{transform:scale(1.25);opacity:0}}
 .okc{position:relative}
 .lsw{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none}
 .lsw::before,.sweep::after{content:"";position:absolute;top:-30%;bottom:-30%;left:0;width:34%;pointer-events:none;opacity:0;
@@ -1210,6 +1225,9 @@ body.night .sc-needle{background:var(--lume);box-shadow:0 0 9px var(--lumeg)}
 .watch .sheen,.watch .glare,.watch .lsw{position:absolute;inset:2.2%;border-radius:50%;overflow:hidden;pointer-events:none;opacity:1;mix-blend-mode:soft-light}
 .watch .sheen{background:conic-gradient(from 0deg,transparent 0 4%,rgba(255,255,255,.55) 11%,transparent 19% 54%,rgba(255,255,255,.4) 61%,transparent 68%);opacity:.55}
 .watch .sheen::before,.watch .sheen::after{display:none}
+/* the glint on the edge of the case: it runs round as the phone is tilted */
+@keyframes rim-in{from{opacity:0}}
+.watch>.rim{position:absolute;animation:rim-in .9s ease-out backwards;inset:1.1% 1.1%;border-radius:50%;pointer-events:none;will-change:rotate;background:conic-gradient(from -78deg,transparent 0 2%,rgba(255,255,255,.2) 7%,rgba(255,255,255,.95) 11%,rgba(255,255,255,.2) 15%,transparent 21% 55%,rgba(255,255,255,.42) 61%,transparent 68%);-webkit-mask:radial-gradient(closest-side,transparent 96.6%,#000 97.6%,#000 98.8%,transparent 99.8%);mask:radial-gradient(closest-side,transparent 96.6%,#000 97.6%,#000 98.8%,transparent 99.8%)}
 .watch .glare{opacity:0;background:radial-gradient(48% 48% at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.7),transparent 70%)}
 .watch.tilting .glare{opacity:1}
 /* ---------- a group: everything on Home sits on one, so no number floats on the page ---------- */
@@ -1330,6 +1348,13 @@ button.item:active,.item.lit{opacity:.62}
 .sh b{font-size:17px;font-weight:470;color:var(--ink)}
 .sh b.pos,.ent .num.pos{color:var(--pos)}
 .item.ent{display:block;padding:0;border:0;border-radius:20px}
+/* the metal things: twelve in one picture, one for each kind of spending and one for money that came in */
+.mi{display:inline-block;flex:none;width:var(--ms,34px);height:var(--ms,34px);background:url(metal/kinds.webp) calc(var(--i)*100%/11) 0/1200% 100% no-repeat}
+.eline>.mi{align-self:center;margin:-3px -2px -3px -4px}
+@media (max-width:379px){.sday{grid-template-columns:52px minmax(0,1fr)}.eline{gap:9px}.eline>.mi{--ms:30px}.eline small{margin-left:1px;font-size:13.5px}}
+.catr>.mi{--ms:42px;grid-row:1/3}
+.item.bud>.mi{--ms:40px;grid-row:1/4}
+.qchips .chip .mi{--ms:24px;margin:-5px 5px -5px -7px;vertical-align:middle}
 .eline{display:flex;align-items:baseline;gap:12px;width:100%;min-height:38px;padding:6px 0;border:0;background:none;color:var(--ink);font:inherit;text-align:left}
 button.eline{cursor:pointer}
 .eline .et{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -1425,6 +1450,8 @@ svg{--duo:.13}
 /* one account: its card in front, the others as strips under it */
 .cfront{position:relative;display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:350/222;padding:18px 22px;border-radius:24px;color:#F8F6EC;background:var(--cimg) center/102% 102% no-repeat;box-shadow:0 34px 40px -24px var(--shade),inset 0 0 0 .5px rgba(255,255,255,.18),inset 0 1px 0 rgba(255,255,255,.22);transform-origin:0 0}
 .cfront>:not(.eng){position:relative}
+/* the light that goes over a card when the phone is tilted: a soft band, put where the tilt says */
+.acard>.shn,.wallet .item>.shn,.cfront>.shn{position:absolute;inset:-4% -70%;pointer-events:none;background:linear-gradient(104deg,transparent 47%,rgba(255,255,255,.05) 51%,rgba(255,255,255,.17) 55%,rgba(255,255,255,.04) 59%,transparent 64%);will-change:translate}
 .cfront .accthead{justify-content:space-between;align-items:flex-start}
 .cfront h1{font-size:19px;font-weight:480;letter-spacing:-.01em;color:inherit}
 .cfront small{font-size:14.5px;opacity:.8;color:inherit}
@@ -1612,8 +1639,19 @@ body.night .agdial .star{fill:#E4FFEC;filter:drop-shadow(0 0 7px var(--lumeg))}
 .mbt .btn{flex:1;min-height:54px;font-size:17px}
 .mom.wclose{animation:wout .26s ease-in forwards}
 /* ---------- goals: a metal bar growing in its tray; budgets: a fine line ---------- */
-.item.goal{display:block;padding:16px 0 18px}
+.item.goal{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-items:center;padding:16px 0 18px}
+.item.goal>.jar{grid-row:1/span 4}
+.item.goal>:not(.jar){grid-column:2}
+.item.goal .gbig{flex-wrap:wrap;gap:2px 10px;justify-content:flex-start}
+.item.goal .gbig b{font-size:34px}
+.item.goal .gbig span{white-space:nowrap}
+.item.goal .gring{height:18px;padding:3px;margin:11px 0 10px}
+.item.goal .gring::before{height:12px;width:max(12px,calc(var(--p)*1%))}
+.item.goal .gline{font-size:14.5px}
 .item.goal .t{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:15.5px}
+/* the jar: how full it is says how far along the goal is */
+.jar{position:relative;display:block;width:104px;aspect-ratio:300/360;margin:-4px 0 0 -7px;transform-origin:50% 96%}
+.jar img{position:absolute;inset:0;width:100%;height:100%;display:block}
 .gbig{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:3px}
 .gbig b{font-size:40px;font-weight:340;letter-spacing:-.034em;line-height:1.1}
 .gbig span{font-size:15.5px;color:var(--muted)}
@@ -1623,8 +1661,8 @@ body.night .agdial .star{fill:#E4FFEC;filter:drop-shadow(0 0 7px var(--lumeg))}
   background:var(--brush),var(--metal);box-shadow:0 7px 10px -3px var(--shade),inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(0,0,0,.3);transform-origin:0 50%}
 .gring .num{display:none}
 .gline{display:flex;justify-content:space-between;gap:12px;font-size:15.5px;line-height:1.4}
-.gline .p{color:var(--muted)}
-.panel .item.bud{display:block;border-top:0;padding:10px 0}
+.panel .item.bud{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-items:center;border-top:0;padding:10px 0}
+.item.bud>:not(.mi){grid-column:2}
 .bud .bt{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:17px}
 .bud .bt .num{letter-spacing:-.01em}
 .item.bud .bar{margin:10px 0 7px;height:3px}
@@ -1820,7 +1858,7 @@ button.stat small,button.stat b{display:block}
 .stats.two{grid-template-columns:1fr 1fr;gap:0}
 .stats.two .stat+.stat{padding-left:20px;border-left:1px solid var(--line)}
 .stats.two .stat b{font-size:24px}
-.catr{display:block;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.catr{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-items:center;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .catr:active{opacity:.6}
 .catr .ct>span:first-child{white-space:nowrap}
 .catr .bar,.catr .bar i{display:block}
@@ -2282,19 +2320,82 @@ function dressNums(root){
   });
 }
 const popMem={};
-function popNumbers(root,scope){
+function popNumbers(root,scope,wait){
   root.querySelectorAll(".hero .big,.nwtop .big,.fcard b.num,.stat b.num,.tot,.mtot b.num").forEach((el,i)=>{
     const k=scope+":"+i,t=el.textContent,old=popMem[k];if(old===t)return;popMem[k]=t;if(motionOff())return;
-    if(el.matches(".big,.tot,.mtot b"))countUp(el,numOf(old),numOf(t));else popIn(el)});
+    if(el.matches(".big,.tot,.mtot b"))countUp(el,numOf(old),numOf(t),wait);else popIn(el)});
 }
 // the dial follows the month: its hand and arc go from where they were to where they are now
 let dialWas=null;
-function dialMove(root,fresh){
+function dialMove(root,fresh,flip,wait=0){
   const w=root.querySelector(".watch svg");if(!w)return;
   const v=k=>parseFloat(w.style.getPropertyValue(k)),now={o:v("--o"),ha:v("--ha")},was=dialWas;dialWas=now;
-  if(motionOff())return;const c=v("--c"),from=fresh||!was?{o:c,ha:0}:was,rp=w.querySelector(".rp"),h=w.querySelector(".hand");   // a page you came to winds up from the top
-  if(rp&&Math.abs(from.o-now.o)>.5)rp.animate([{strokeDashoffset:from.o+"px"},{strokeDashoffset:now.o+"px"}],{duration:1300,easing:EASE.out});
-  if(h&&Math.abs(from.ha-now.ha)>.5)h.animate([{transform:`rotate(${from.ha}deg)`},{transform:`rotate(${now.ha}deg)`}],{duration:1500,easing:"cubic-bezier(.3,1.08,.4,1)"});
+  if(motionOff())return;const c=v("--c"),rp=w.querySelector(".rp"),h=w.querySelector(".hand"),o={delay:wait,fill:"backwards"};
+  const run=(el,k,p)=>{const a=el.animate(k,p);a.pause();held(()=>a.play())};
+  if(flip&&was){   // another month: the hand goes once round, forward or back, and the arc is drawn again
+    const d=flip>0?360:-360;let to=now.ha+d;if(Math.abs(to-was.ha)<240)to+=d;
+    if(h)run(h,[{transform:`rotate(${was.ha}deg)`},{transform:`rotate(${to}deg)`}],{duration:1400,easing:"cubic-bezier(.3,1.03,.4,1)"});
+    if(rp)run(rp,[{strokeDashoffset:was.o+"px",easing:"ease-in"},{strokeDashoffset:c+"px",offset:.3,easing:EASE.out},{strokeDashoffset:now.o+"px"}],{duration:1400});
+    return}
+  const from=fresh||!was?{o:c,ha:0}:was;   // a page you came to winds up from the top
+  if(rp&&Math.abs(from.o-now.o)>.5)run(rp,[{strokeDashoffset:from.o+"px"},{strokeDashoffset:now.o+"px"}],Object.assign({duration:1300,easing:EASE.out},o));
+  if(h&&Math.abs(from.ha-now.ha)>.5)run(h,[{transform:`rotate(${from.ha}deg)`},{transform:`rotate(${now.ha}deg)`}],Object.assign({duration:1500,easing:"cubic-bezier(.3,1.08,.4,1)"},o));
+}
+/* what you write goes into the dial as a coin: it leaves the Save button, turning, and lands where the arc ends (money that came in lands in
+   the middle). The number and the arc wait for it. On a page without the dial it goes to the month's total, or to Home in the bar */
+let coinNext=null,coinHeld=null;const COIN_MS=560;
+// what waits for the coin: kept until the sheet is closed and the coin is on its way; without a coin it starts at once
+const held=f=>coinHeld?coinHeld.push(f):f();
+const COIN="metal/coin.webp";let coinPic=null;
+const coinReady=()=>{if(!coinPic){coinPic=new Image();coinPic.src=COIN}return coinPic.complete&&coinPic.naturalWidth>0};
+function coinFrom(el,inn){
+  if(motionOff()||document.hidden||!coinReady()||!el)return;const r=el.getBoundingClientRect();if(!r.width)return;
+  const c=coinNext={x:r.left+r.width/2,y:r.top+r.height/2,inn};coinHeld=[];
+  setTimeout(()=>{if(coinNext===c)coinGo(true)},4000);   // a slow save: the page doesn't wait longer than this
+}
+function coinTo(v,inn){
+  const seen=r=>r.width&&r.top>40&&r.top+r.height*.6<innerHeight-90,w=v.querySelector(".hero .watch"),b=w&&w.getBoundingClientRect();
+  if(b&&b.top>-b.height*.3&&b.top+b.height*.6<innerHeight){
+    const s=w.querySelector("svg"),c=parseFloat(s.style.getPropertyValue("--c")),o=parseFloat(s.style.getPropertyValue("--o")),a=(1-o/c)*2*Math.PI,k=inn?0:120.2/173*b.width/2;
+    return{el:w,x:b.left+b.width/2+Math.sin(a)*k,y:b.top+b.height/2-Math.cos(a)*k,dial:true}}
+  const t=v.querySelector(".mtot b,.nwtop .big"),q=t&&t.getBoundingClientRect();if(q&&seen(q))return{el:t,x:q.left+q.width/2,y:q.top+q.height/2};
+  const nav=$("#dock"),h=nav.classList.contains("sm")?$("#dkLbl"):nav.querySelector("[data-tab=home]"),z=h&&h.getBoundingClientRect();return z&&z.width?{el:h,x:z.left+z.width/2,y:z.top+18}:null;
+}
+// the sheet is closed: the coin goes, and the numbers with it (none: the save failed, or took too long)
+function coinGo(none){
+  const c=coinNext,list=coinHeld||[];coinNext=coinHeld=null;list.forEach(f=>f());if(!c||none||document.hidden)return;
+  const to=coinTo($("#view"),c.inn);if(to)coinFly(c,to,()=>coinLand(to));
+}
+function coinFly(a,b,done,o={}){
+  const D=o.d||680,el=document.createElement("div"),S=o.s||56,peak=Math.max(18,Math.min(a.y,b.y)-(o.up==null?Math.min(150,70+Math.abs(a.y-b.y)*.16):o.up));
+  el.className="cfly";el.setAttribute("aria-hidden","true");el.innerHTML='<i><b></b></i>';document.body.appendChild(el);
+  const[i]=el.children,opt={duration:D,delay:o.wait||0,fill:"both"},f=Math.sqrt(Math.max(1,a.y-peak)),g=Math.sqrt(Math.max(1,b.y-peak)),k=f/(f+g);
+  el.style.width=el.style.height=S+"px";
+  el.animate([{transform:`translate3d(${a.x-S/2}px,0,0)`},{transform:`translate3d(${b.x-S/2}px,0,0)`}],Object.assign({easing:"linear"},opt));
+  // up and slowing, then falling: the way a thrown thing goes
+  i.animate([{transform:`translate3d(0,${a.y-S/2}px,0) scale(${o.from||.5})`,opacity:0,easing:"cubic-bezier(.2,.6,.5,1)"},{opacity:1,offset:k*.35},{transform:`translate3d(0,${peak-S/2}px,0) scale(${o.big||1.12})`,offset:k,easing:"cubic-bezier(.5,0,.8,.4)"},
+    {opacity:1,offset:.94},{transform:`translate3d(0,${b.y-S/2}px,0) scale(${o.to||.46})`,opacity:o.end==null?0:o.end}],opt).onfinish=()=>{el.remove();if(done)done()};
+}
+function coinLand(to){
+  if(!to.el.isConnected&&!to.dial)return;const p=document.createElement("i");p.className="ping";p.style.left=to.x+"px";p.style.top=to.y+"px";document.body.appendChild(p);setTimeout(()=>p.remove(),700);
+  try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}
+  const el=to.dial?$("#view .hero .watch"):to.el;if(!el)return;
+  el.animate([{scale:"1"},{scale:to.dial?".985":".93",offset:.25},{scale:to.dial?"1.004":"1.05",offset:.6},{scale:"1"}],{duration:380,easing:"ease-out"});
+}
+// putting money aside: coins fall into the goal's jar, and it is fuller. Until they do it's drawn the way it was
+let jarNext=null;
+function jarArm(id,old){jarNext=id&&!motionOff()&&coinReady()?{id,old}:null}
+function jarPlay(id,to){
+  const armed=jarNext;jarNext=null;if(motionOff()||!coinReady())return;
+  setTimeout(()=>{const el=$("#view").querySelector(`.jar[data-jar="${CSS.escape(id)}"]`),img=el&&el.querySelector("img");if(!img)return;
+    const b=el.getBoundingClientRect(),x=b.left+b.width/2,N=4,nu=armed&&img.cloneNode();
+    if(b.bottom<60||b.top>innerHeight-40||document.hidden){img.src=to;return}
+    if(nu){nu.src=to;nu.className="nu";el.appendChild(nu);nu.animate([{opacity:0},{opacity:1}],{duration:320,delay:560,fill:"both"}).onfinish=()=>{img.src=to;(img.decode?img.decode().catch(()=>{}):Promise.resolve()).then(()=>nu.remove())}}
+    for(let n=0;n<N;n++){const d=(n%2?1:-1)*(2+n*1.6);
+      coinFly({x:x+d*3,y:b.top-b.height*.9-n*8},{x:x+d*.6,y:b.top+b.height*.5},n<N-1?null:()=>{
+        el.animate([{rotate:"0deg"},{rotate:"-2.6deg"},{rotate:"1.8deg"},{rotate:"-.8deg"},{rotate:"0deg"}],{duration:620,easing:"ease-out"});try{navigator.vibrate&&navigator.vibrate([8,40,8])}catch(e){}},
+        {s:Math.round(b.width*.36),d:520,wait:n*110,up:14,from:.9,big:1,to:.86})}
+  },300);
 }
 function popIn(el){
   const html=el.innerHTML;let n=0;
@@ -2491,16 +2592,70 @@ function bindTilt(root){root.querySelectorAll(".watch,.card.hero:not(.home),.cfr
   h.addEventListener("pointerup",e=>{if(e.pointerType!=="mouse")reset()});
   h.addEventListener("pointerleave",reset);h.addEventListener("pointercancel",reset);
 })}
+/* the light on metal moves with the phone: tilt it and the shine goes over the dial and the cards the way it does on a real watch.
+   However it's held is "straight": only a change of tilt counts, and the light comes back slowly. On a computer it follows the mouse */
+const lamp={x:0,y:0,tx:0,ty:0,g:null,b:null,els:[],raf:0,seen:0,on:false};
+// only an iPhone or iPad asks first (Chrome has the same function now, but gives the tilt without it)
+const IOS_ASK=typeof DeviceOrientationEvent!=="undefined"&&typeof DeviceOrientationEvent.requestPermission==="function"&&(/iP(hone|ad|od)/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1);
+const lightMode=()=>lsGet("mota-light")||(IOS_ASK?"off":"on"),lightWord=()=>lightMode()==="on"?"On":"Off";
+function lightOn(root){
+  if(motionOff()||lightMode()!=="on")return;
+  root.querySelectorAll(".acard,.wallet .item,.cfront").forEach(c=>{if(!c.querySelector(":scope>.shn"))c.insertAdjacentHTML("beforeend",'<i class="shn" aria-hidden="true"></i>')});
+  root.querySelectorAll(".watch").forEach(w=>{if(!w.querySelector(":scope>.rim"))w.insertAdjacentHTML("beforeend",'<i class="rim" aria-hidden="true"></i>')});
+  lamp.els=[...root.querySelectorAll(".watch>.sheen,.watch>.rim")].map(el=>({el,k:"r",m:el.className==="rim"?115:46})).concat([...root.querySelectorAll(".watch>svg,.watch>.wt")].map(el=>({el,k:"t",m:el.tagName==="svg"?1.6:2.6})),
+    [...root.querySelectorAll(".shn")].map(el=>({el,k:"s",m:34})),[...root.querySelectorAll(".jar")].map(el=>({el,k:"j",m:4})));
+  lamp.seen=0;if(lamp.x||lamp.y)lightDraw();
+}
+function lightDraw(){
+  const now=performance.now();if(now-lamp.seen>300){lamp.seen=now;for(const q of lamp.els){const b=(q.k==="t"||q.k==="r"?q.el.parentElement:q.k==="s"?q.el.parentElement:q.el).getBoundingClientRect();q.v=b.width>0&&b.bottom>0&&b.top<innerHeight&&b.right>0&&b.left<innerWidth}}
+  const{x,y}=lamp;for(const q of lamp.els)if(q.v){const s=q.el.style;
+    if(q.k==="r")s.rotate=(x*q.m+y*18).toFixed(2)+"deg";else if(q.k==="t")s.translate=(x*q.m).toFixed(2)+"px "+(y*q.m).toFixed(2)+"px";else if(q.k==="s")s.translate=(x*q.m+y*10).toFixed(2)+"% 0";else s.rotate=(x*q.m).toFixed(2)+"deg"}
+}
+function lightStep(){
+  lamp.raf=0;const dx=lamp.tx-lamp.x,dy=lamp.ty-lamp.y;if(Math.abs(dx)<.004&&Math.abs(dy)<.004)return;
+  lamp.x+=dx*.14;lamp.y+=dy*.14;lightDraw();if(!lamp.els.some(q=>q.v)){lamp.x=lamp.tx;lamp.y=lamp.ty;return}   // no metal in sight: nothing to do
+  lamp.raf=requestAnimationFrame(lightStep);
+}
+function lightAim(x,y){lamp.tx=Math.max(-1,Math.min(1,x));lamp.ty=Math.max(-1,Math.min(1,y));if(!lamp.raf&&(Math.abs(lamp.tx-lamp.x)>.02||Math.abs(lamp.ty-lamp.y)>.02))lamp.raf=requestAnimationFrame(lightStep)}
+function lightTilt(e){
+  if(e.gamma==null||document.hidden)return;let g=e.gamma,b=e.beta;const side=screen.orientation&&screen.orientation.angle;if(side===90)[g,b]=[b,-g];else if(side===270||side===-90)[g,b]=[-b,g];
+  if(lamp.g==null||Math.abs(g-lamp.g)>70||Math.abs(b-lamp.b)>70){lamp.g=g;lamp.b=b}   // the first reading, or the phone turned over
+  lamp.g+=(g-lamp.g)*.009;lamp.b+=(b-lamp.b)*.009;lightAim((g-lamp.g)/20,(b-lamp.b)/20);
+}
+const lightMouse=e=>{if(e.pointerType==="mouse")lightAim(e.clientX/innerWidth*2-1,e.clientY/innerHeight*2-1)};
+function lightStart(){
+  const on=!motionOff()&&lightMode()==="on";if(on===lamp.on)return;lamp.on=on;const f=on?"addEventListener":"removeEventListener";
+  window[f]("deviceorientation",lightTilt);document[f]("pointermove",lightMouse,{passive:true});
+  if(!on){lamp.tx=lamp.ty=lamp.x=lamp.y=0;lightDraw();document.querySelectorAll(".shn,.watch>.rim").forEach(x=>x.remove());lamp.els=[]}
+}
+// an iPhone asks before it gives its tilt, and only from a tap: once from the setting, and quietly again on the first tap of a later visit
+async function lightAsk(){if(!IOS_ASK)return true;try{return await DeviceOrientationEvent.requestPermission()==="granted"}catch(e){return false}}
+async function lightSet(on){if(on&&!await lightAsk())return toast("Allow motion for MoTa to let the light move");lsSet("mota-light",on===!IOS_ASK?null:on?"on":"off");lightStart();lightOn($("#view"));const v=$("[data-more='light:'] .v");if(v)v.textContent=lightWord()}
+if(IOS_ASK&&lightMode()==="on")document.addEventListener("click",()=>lightAsk(),{once:true});
+RM.addEventListener&&RM.addEventListener("change",lightStart);lightStart();setTimeout(coinReady,2500);
 /* ---------- more motion (the CSS of the same name has the looks) ---------- */
-// count-up: the big number runs from what it showed before (0 the first time) to the new total; the real text stays in the page
-function countUp(el,from,to){
+// a big number that changed rolls to its new amount like a meter in a car: each digit is a wheel with 0 to 9 on it. The real
+// digits stay in the page (unseen while the wheels turn), so the text can always be read and copied. (A tag of their own: a page's
+// rules for span, like the small print beside Money's total, must not reach them)
+function countUp(el,from,to,wait=0){
   if(motionOff()||!isFinite(from)||!isFinite(to)||from===to)return;
-  const cur=el.querySelector(".cur"),t0=performance.now(),D=900,show=v=>cur?Math.abs(Math.round(v)).toLocaleString("en-IN"):tk(Math.round(v));
-  if(cur&&cur.nextSibling){const r=document.createRange();r.selectNode(cur.nextSibling);el.style.setProperty("--cu-x",(r.getBoundingClientRect().left-el.getBoundingClientRect().left).toFixed(1)+"px")}
-  el.classList.add("counting");el.dataset.cu=show(from);
-  const step=now=>{if(!el.isConnected)return;const p=Math.min(1,(now-t0)/D),e=p>=1?1:1-Math.pow(2,-10*p);
-    el.dataset.cu=show(from+(to-from)*e);if(p<1)requestAnimationFrame(step);else{el.classList.remove("counting");delete el.dataset.cu}};
-  requestAnimationFrame(step);
+  const html=el.innerHTML,old=String(Math.trunc(Math.abs(from))),up=Math.abs(to)>=Math.abs(from),list=[],w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+  for(let n=w.nextNode();n;n=w.nextNode())if(/\d/.test(n.data)&&!n.parentElement.closest(".cur,.dec"))list.push(n);
+  const N=list.reduce((k,n)=>k+(n.data.match(/\d/g)||[]).length,0);if(!N||N>12)return;
+  let i=0,moved=false,last=0;
+  // each sign keeps the width it has in the line (7 and a comma stand closer together), so nothing shifts when the wheels stop
+  const R=document.createRange(),q=el.offsetWidth/(el.getBoundingClientRect().width||1),wide=list.map(n=>[...n.data].map((c,k)=>{R.setStart(n,k);R.setEnd(n,k+1);return(R.getBoundingClientRect().width*q).toFixed(2)}));
+  list.forEach((n,ni)=>{const f=document.createDocumentFragment();
+    [...n.data].forEach((ch,ci)=>{const wd=`width:${wide[ni][ci]}px`;
+      if(!/\d/.test(ch)){const g=document.createElement("x-d");g.className="oc";g.textContent=ch;g.style.cssText=wd;f.append(g);return}
+      const r=N-1-i,had=old[old.length-1-r],a=had==null?0:+had,b=+ch,s=document.createElement("x-d"),turn=moved&&a===b;if(a!==b||had==null)moved=true;
+      s.className="od"+(had==null?" new":"");s.textContent=ch;
+      // up: the wheel goes on to a higher digit, past 9 to 0 when it has to; down: the other way
+      const A=up?a:a+(b>a||turn?10:0),B=up?b+(b<a||turn?10:0):b,D=620+i*Math.min(120,600/N);last=D;
+      s.style.cssText=`${wd};--a:${A};--b:${B};--t:${D}ms;--dl:${wait}ms`;f.append(s);i++});
+    n.replaceWith(f)});
+  el.classList.add("counting","hold");clearTimeout(el._cu);
+  held(()=>{el.classList.remove("hold");el._cu=setTimeout(()=>{if(el.isConnected&&el.querySelector(".od"))el.innerHTML=html;el.classList.remove("counting")},wait+last+60)});
 }
 const numOf=t=>t==null?0:+String(t).replace(/[^\d.-]/g,"")||0;
 // kinetic title: the letters rise one after another, then the title goes back to plain text
@@ -3187,6 +3342,8 @@ function bindScale(root){
 }
 /* monthly repeats that are due (Add saves it, Skip passes that month), what's due in the next 3 days, and this month's budgets.
    The agent sets them up ("proti mash er 1 tarikh e basa bhara 8000", "Food e mash e 5000 budget"). */
+// a goal's jar: eleven pictures, from empty to full. It looks full only when the goal is reached, and is never empty once something is in
+const jarImg=(pct,done)=>`metal/jar-${String(done?10:pct<=0?0:Math.min(9,Math.max(1,Math.round(pct/10)))).padStart(2,"0")}.webp`;
 function homePlans(){
   const A=window.MoTaAgent;if(!A)return"";
   const t=today(),due=A.recurringDue(entries,t),soon=A.upcomingList(entries,t,3).filter(x=>x.kind==="recurring"||x.kind==="emi");
@@ -3203,14 +3360,14 @@ function homePlans(){
   const ro=st.readOnly;
   if(budgets.length){
     const row=b=>{const over=b.leftP<0,cls=over?"neg":b.pct>=80?"warn":"",tag=ro?"div":"button";
-      return `<${tag} class="item bud"${ro?"":` type="button" data-bud="${esc(b.id)}"`}><div class="bt"><span class="t">${esc(b.name)}</span><span class="${cls}"><span class="num">${tk(Math.abs(b.leftP)/100)}</span> ${over?"over":"left"}</span></div><div class="bar ${cls}" role="img" aria-label="${b.pct}% of the ${esc(b.name)} budget used"><i style="--w:${Math.min(100,b.pct)}%"></i></div><div class="s"><span><span class="num">${tk(b.spentP/100)}</span> of <span class="num">${tk(b.limitP/100)}</span>${over?` · <span class="neg">Over the limit</span>`:b.pct>=80?` · <span class="warn">Almost at your limit</span>`:""}</span><span class="num">${b.pct}%</span></div></${tag}>`};
+      return `<${tag} class="item bud"${ro?"":` type="button" data-bud="${esc(b.id)}"`}>${kindIc(b.name==="All spending"?"Earning":b.name)}<div class="bt"><span class="t">${esc(b.name)}</span><span class="${cls}"><span class="num">${tk(Math.abs(b.leftP)/100)}</span> ${over?"over":"left"}</span></div><div class="bar ${cls}" role="img" aria-label="${b.pct}% of the ${esc(b.name)} budget used"><i style="--w:${Math.min(100,b.pct)}%"></i></div><div class="s"><span><span class="num">${tk(b.spentP/100)}</span> of <span class="num">${tk(b.limitP/100)}</span>${over?` · <span class="neg">Over the limit</span>`:b.pct>=80?` · <span class="warn">Almost at your limit</span>`:""}</span><span class="num">${b.pct}%</span></div></${tag}>`};
     h+=`<section class="panel" id="budgets"><div class="row spread"><h2>Budgets this month</h2>${ro?"":`<button class="link" data-addbud>+ Add</button>`}</div><div class="list">${budgets.map(row).join("")}</div>${ro?"":`<p class="listhint">Tap one to change it. You get a heads-up at 80% and when it's used up.</p>`}</section>`;
   }
   const goals=ofType("goal").map(g=>Object.assign(A.goalStatus(g,t),{date:g.date||""})).sort((a,b)=>a.done-b.done||b.pct-a.pct);
   if(goals.length){
     const row=g=>{const tag=ro?"div":"button";
       const sub=g.done?"All of it is there":g.perMonthP?`<span class="num">${tk(g.perMonthP/100)}</span> a month to reach it by ${shortMonth(g.date)}`:g.late?"Its date has passed":`<span class="num">${tk(g.leftP/100)}</span> to go`;
-      return `<${tag} class="item goal"${ro?"":` type="button" data-goal="${esc(g.id)}"`}><div class="t"><span>${esc(g.name)}</span>${g.done?`<span class="pill ok">Reached</span>`:""}</div><div class="gbig"><b class="num">${tk(g.savedP/100)}</b><span>of <span class="num">${tk(g.targetP/100)}</span></span></div><span class="gring${g.done?" done":""}" style="--p:${g.pct}" role="img" aria-label="${g.pct}% saved"></span><div class="gline"><span>${sub}</span><span class="p num">${g.pct}%</span></div></${tag}>`};
+      return `<${tag} class="item goal"${ro?"":` type="button" data-goal="${esc(g.id)}"`}><span class="jar" data-jar="${esc(g.id)}" aria-hidden="true"><img src="${jarNext&&jarNext.id===g.id?jarNext.old:jarImg(g.pct,g.done)}" alt="" width="300" height="360" decoding="async"></span><div class="t"><span>${esc(g.name)}</span>${g.done?`<span class="pill ok">Reached</span>`:`<span class="num">${g.pct}%</span>`}</div><div class="gbig"><b class="num">${tk(g.savedP/100)}</b><span>of <span class="num">${tk(g.targetP/100)}</span></span></div><span class="gring${g.done?" done":""}" style="--p:${g.pct}" role="img" aria-label="${g.pct}% saved"></span><div class="gline"><span>${sub}</span></div></${tag}>`};
     h+=`<section class="panel" id="goals"><div class="row spread"><h2>Savings goals</h2>${ro?"":`<button class="link" data-addgoal>+ Add</button>`}</div><div class="list">${goals.map(row).join("")}</div></section>`;
   }
   if(!ro&&(!budgets.length||!goals.length))h+=`<div class="planrow">${budgets.length?"":`<button class="planbtn" data-addbud><svg viewBox="0 0 24 24">${AC_ICON.budget}</svg><span><b>Set a budget</b><small>A monthly limit, like Food ৳5,000</small></span></button>`}${goals.length?"":`<button class="planbtn" data-addgoal><svg viewBox="0 0 24 24">${AC_ICON.goal}</svg><span><b>Save for something</b><small>A savings goal with progress</small></span></button>`}</div>`;
@@ -3270,7 +3427,7 @@ function budgetNudge(data,id){
 const GOAL_NAMES=["Emergency fund","New phone","Laptop","Eid","Trip","Wedding","Bike"];
 function openGoal(existing){
   const A=window.MoTaAgent;if(!A)return;
-  const deps=(existing&&existing.deposits||[]).filter(Boolean).map(d=>Object.assign({},d)),wasDone=existing?A.goalStatus(existing,today()).done:false;
+  const deps=(existing&&existing.deposits||[]).filter(Boolean).map(d=>Object.assign({},d)),was=existing?A.goalStatus(existing,today()):null,wasDone=!!was&&was.done,wasP=was?was.savedP:0,wasPct=was?was.pct:0;
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
     ${formHead(existing?"Savings goal":"New savings goal")}
     <div class="field"><label for="f-name">Saving for</label><input id="f-name" name="name" value="${esc(existing?.name||"")}" autocomplete="off" placeholder="e.g. New laptop"><div class="qchips" role="group" aria-label="Ideas">${GOAL_NAMES.map(n=>`<button type="button" class="chip" data-fill="f-name" aria-pressed="${n===existing?.name}">${n}</button>`).join("")}</div></div>
@@ -3309,8 +3466,9 @@ function openGoal(existing){
       if(!name)return err.textContent="Say what you're saving for, like New laptop.";
       if(isNaN(a)||a<=0)return err.textContent="Enter the amount you want to save, like 80000.";
       const data=Object.assign({},existing||{},{type:"goal",name:name.slice(0,60),amount:a,date:sh.querySelector("#f-date").value||"",deposits:deps,createdAt:existing?.createdAt||Date.now()});delete data.id;
-      let id;if(await safe(async()=>{id=await store.put(existing?.id,data)})){
-        const done=A.goalStatus(data,today()).done;closeSheet();
+      const now=A.goalStatus(data,today()),done=now.done,more=now.savedP>wasP;if(more&&existing)jarArm(existing.id,jarImg(wasPct,wasDone));
+      let id;if(!await safe(async()=>{id=await store.put(existing?.id,data)}))jarNext=null;else{
+        closeSheet();if(more)jarPlay(existing?existing.id:id,jarImg(now.pct,done));
         if(done&&!wasDone){toast("You reached "+name,{ok:true});confetti()}else toast(existing?"Saved":"Goal added",{ok:true});
         markNew(existing?existing.id:id)}};
   });
@@ -3526,11 +3684,15 @@ const EMPTY_ART=`<svg class="eart" viewBox="0 0 64 64" aria-hidden="true"><rect 
 function emptyBox(h,p,btn){return `<div class="card empty">${EMPTY_ART}<div class="h">${esc(h)}</div><div>${esc(p)}</div>${btn}</div>`}
 /* entries as a bank statement: the day once, big, with what it came to; under it what was written. Tapping a line opens it
    where it stands, with Edit, Repeat (the same again, today) and Delete */
+// a small metal thing for each kind of spending: a cup, a basket, a rickshaw, keys (all in one picture, metal/kinds.webp)
+const KIND_IC=["Food","Groceries","Transport","Rent","Bills","Shopping","Health","Education","Fun","Fees","Other","Earning"];
+const kindIc=c=>`<i class="mi" style="--i:${Math.max(0,KIND_IC.indexOf(KIND_IC.includes(c)?c:"Other"))}" aria-hidden="true"></i>`;
+const entIc=e=>kindIc(e.type==="earning"?"Earning":A?A.spendCat(e):"Other");
 const entSub=e=>e.type==="earning"?(e.party?"From "+e.party:""):A&&A.spendCat(e)!=="Other"?A.spendCat(e):e.type==="macro"?"Macro":"";
 function entLine(e){
   const inn=e.type==="earning",ro=st.readOnly,sub=entSub(e),label={earning:"Earning",micro:"Micro",macro:"Macro"}[e.type];
   const more=[label,/[+−-]/.test(e.expr||"")?`<span class="num">${esc(e.expr)}</span>`:"",e.accountId?esc(acctNameOr(e.accountId)):"",isApart(e)?"kept apart":""].filter(Boolean).join(" · ");
-  const line=`<span class="et"><span class="t">${esc(e.desc||label)}</span>${sub?` <small>${esc(sub)}</small>`:""}${apartTag(e)}</span><span class="num${inn?" pos":""}">${inn?"+":""}${tk(+e.amount||0)}</span>`;
+  const line=`${entIc(e)}<span class="et"><span class="t">${esc(e.desc||label)}</span>${sub?` <small>${esc(sub)}</small>`:""}${apartTag(e)}</span><span class="num${inn?" pos":""}">${inn?"+":""}${tk(+e.amount||0)}</span>`;
   return ro?`<div class="item ent"><div class="eline">${line}</div></div>`:`<div class="item ent" data-ent="${esc(e.id)}"><button type="button" class="eline" aria-expanded="false">${line}</button>
     <div class="eopen"><div><p>${more}</p><div class="eacts"><button type="button" class="btn sm" data-edit="${esc(e.id)}">Edit</button><button type="button" class="btn ghost sm" data-again="${esc(e.id)}">Repeat</button><button type="button" class="btn ghost sm del" data-del="${esc(e.id)}">Delete</button></div></div></div></div>`;
 }
@@ -3616,7 +3778,7 @@ function vCats(){
   const bud={};if(st.month===t.slice(0,7))for(const b of ofType("budget")){const s=A.budgetStatus(b,mainEntries(),t);bud[s.name]=s}
   const show=st.catsAll||list.length<=6?list:list.slice(0,5);
   return `<section class="grp cats" aria-label="Where it went">${show.map(([c,p],i)=>{const b=bud[c];
-    return `<button type="button" class="catr" data-cat="${esc(c)}" style="--k:${i}"><span class="ct"><span>${esc(c)}</span>${b?`<small class="${b.leftP<0?"over":""}"><span class="num">${tk(Math.abs(b.leftP)/100)}</span> ${b.leftP<0?"over":"left"}</small>`:""}<span class="num">${tk(p/100)}</span></span><span class="bar" aria-hidden="true"><i style="--w:${Math.max(1.5,p/list[0][1]*100).toFixed(1)}%"></i></span></button>`}).join("")}
+    return `<button type="button" class="catr" data-cat="${esc(c)}" style="--k:${i}">${kindIc(c)}<span class="ct"><span>${esc(c)}</span>${b?`<small class="${b.leftP<0?"over":""}"><span class="num">${tk(Math.abs(b.leftP)/100)}</span> ${b.leftP<0?"over":"left"}</small>`:""}<span class="num">${tk(p/100)}</span></span><span class="bar" aria-hidden="true"><i style="--w:${Math.max(1.5,p/list[0][1]*100).toFixed(1)}%"></i></span></button>`}).join("")}
     ${show.length<list.length?`<button type="button" class="link" data-catsall>All ${list.length} kinds ›</button>`:""}</section>`;
 }
 function openDay(iso){
@@ -3889,6 +4051,7 @@ const AC_ICON={
   wrapped:'<path class="dt" d="M11 3.5l2.1 5.4 5.4 2.1-5.4 2.1L11 18.5l-2.1-5.4L3.5 11l5.4-2.1z"/><path d="M18.5 3v4M16.5 5h4M18 15.5v3M16.5 17h3"/>',
   budget:'<circle class="dt" cx="12" cy="12" r="8.5"/><path d="M12 3.5V12l6 6"/><path d="M12 12h8.5"/>',
   goal:'<circle class="dt" cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6.5-6.5M16 5.5h2.5V8"/>',
+  light:'<circle class="dt" cx="12" cy="12" r="4.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
   moon:'<path class="dt" d="M19.5 14.4A8 8 0 0 1 9.6 4.5a8 8 0 1 0 9.9 9.9z"/>',
   lock:'<rect class="dt" x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2"/>',
   bell:'<path class="dt" d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/><path d="M12 3v2"/>',
@@ -3926,7 +4089,7 @@ const MORE=()=>[
     ["paybill","Pay card bill","tr:card","credit card bill payment","card",()=>{const n=acctSum().rows.reduce((n,r)=>n+(r.kind==="card"?r.dueP:0),0);return n?tk(n/100)+" due":"Nothing due"}],["emi","EMI","emi:",FEAT_KW.emi,"emi",()=>{const n=acctSum().emis.filter(m=>!m.done).length;return n?n+" running":"None yet"}]]],
   ["With others",[["project","Projects","tab:project","shoot trip event split",0,()=>{const n=ofType("project").length;return n?plural(n,"project","projects"):"None yet"}],["mess","Mess and meals","tab:mess",FEAT_KW.mess,"mess",()=>{const n=ofType("project").filter(p=>p.split==="meals").length;return n?plural(n,"mess","messes"):"None yet"}]]],
   ["Look back",[["wrapped","Wrapped","wrap:","wrapped story recap review year month spotify share fun cha tea",0,()=>{const p=window.MoTaWrapped&&MoTaWrapped.offer(today());return p&&lsGet("mota-wrap-seen-"+p)!=="1"?"New":""}],["history","Full history","hist:","statement pdf download history",0,()=>"PDF"]]],
-  ["This app",[["theme","Theme","theme:","olive plum orange purple black white dark light colour color",0,themeSwitch],["moon","Night glow","glow:","night dark lume watch evening sunset dial green",0,glowWord],["lock","App lock","lock:","pin fingerprint face lock password security privacy",0,lockWord],["bell","Nightly summary","notify:","notification notify summary reminder night daily 10 pm alert push",0,notifyWord],
+  ["This app",[["theme","Theme","theme:","olive plum orange purple black white dark light colour color",0,themeSwitch],["moon","Night glow","glow:","night dark lume watch evening sunset dial green",0,glowWord],["light","Moving light","light:","light shine metal tilt phone motion move gyroscope sensor 3d",0,lightWord],["lock","App lock","lock:","pin fingerprint face lock password security privacy",0,lockWord],["bell","Nightly summary","notify:","notification notify summary reminder night daily 10 pm alert push",0,notifyWord],
     ["backup","Backup and export","bk:","backup export excel csv sheet drive google cloud restore download json"],["sms","Paste an SMS","sms:","sms message bkash bank paste","agent"],["agent","Ask the agent","tab:agent",FEAT_KW.agent,"agent",0,1],
     ["features","Choose features","feat:","add remove turn on off features settings customize simple basic accounts bkash bank card emi mess agent",0,()=>FEATS.filter(f=>featOn(f[0])).length+" on"],["tasks","Tasks","tab:tasks","todo team",0,()=>"Soon"]]]];
 const moreNet=()=>tk(acctSum().netP/100+sumOpen(ofType("loanOut"))-sumOpen(ofType("loanIn")));
@@ -3972,6 +4135,7 @@ function moreGo(act){
   else if(k==="goal"){if(ofType("goal").length)goPage("home","goals");else if(!st.readOnly)openGoal(null)}
   else if(k==="lock")openLock();
   else if(k==="glow"){const g=GLOW[(GLOW.indexOf(glowMode())+1)%GLOW.length];lsSet("mota-glow",g==="auto"?null:g);paintNight();const v=$("[data-more='glow:'] .v");if(v)v.textContent=glowWord()}
+  else if(k==="light")lightSet(lightMode()!=="on");
   else if(k==="wrap")openWrapPick();
   else if(k==="notify")openNotify();
   else if(k==="split"){goPage("project");if(!st.readOnly)openForm("project",null,v?{split:v}:null)}
@@ -4615,8 +4779,8 @@ function render(){
   if(keep.length)v.querySelectorAll(".hcol").forEach((c,i)=>c.scrollTop=keep[i]||0);
   headTitle(v);hdrShade();
   dressNums(v);syncSegs(v);bindScale(v);slideIn(v,slide);if((slide||first||flip)&&!motionOff())growIn(v);if(first)revealView(v);v.classList.toggle("opens",opens);if(flip)flipIn(v,flip);
-  popNumbers(v,st.tab+"|"+(st.project||"")+"|"+(st.account||""));if(st.cardAt){cardIn(v,st.cardAt);st.cardAt=null}
-  if(opens)dialOpen(v);else dialMove(v,slide||first||flip);swapTexts(v);bindTilt(v);bindDial(v);
+  const cw=coinNext?COIN_MS:flip?160:0;popNumbers(v,st.tab+"|"+(st.project||"")+"|"+(st.account||""),cw);if(st.cardAt){cardIn(v,st.cardAt);st.cardAt=null}
+  if(opens)dialOpen(v);else dialMove(v,slide||first,flip,cw);lightOn(v);swapTexts(v);bindTilt(v);bindDial(v);
   if(slide||first)kinetic(v.querySelector("h1"));
   if(st.tab==="home"&&!motionOff()&&(slide||first||flip)){
     const fc=v.querySelector(".fcards"),h=v.querySelector(".watch");if(fc)fc.classList.add("drawing");if(h&&!opens)h.classList.add("sweeping");
@@ -4825,7 +4989,7 @@ function openForm(type,existing,preset,swap){
     ${F.fields.map(f=>(type==="project"&&f[0]==="members"&&(split==="meals"||featOn("mess"))?`<div class="field"><label id="splitL">How to split</label><div class="chips" role="group" aria-labelledby="splitL">${SPLITS.map(([k,l])=>`<button type="button" class="chip" data-split="${k}" aria-pressed="${k===split}">${l}</button>`).join("")}</div></div>`:"")+fieldHtml(f,vals[f[0]]??"")).join("")}
     ${type==="project"?`<div class="splitprev" id="splitPrev" aria-live="polite"></div>
       <div class="hint muted" style="font-size:12.5px" id="splitHint"></div>`:""}
-    ${(type==="micro"||type==="macro")&&window.MoTaAgent?`<div class="field"><label id="catL">Kind of spending</label><div class="qchips" role="group" aria-labelledby="catL">${MoTaAgent.SPEND_CATS.map(([k])=>`<button type="button" class="chip" data-ecat="${k}" aria-pressed="${k===vals.cat}">${k}</button>`).join("")}</div><div class="hint" id="catHint"></div></div>`:""}
+    ${(type==="micro"||type==="macro")&&window.MoTaAgent?`<div class="field"><label id="catL">Kind of spending</label><div class="qchips" role="group" aria-labelledby="catL">${MoTaAgent.SPEND_CATS.map(([k])=>`<button type="button" class="chip" data-ecat="${k}" aria-pressed="${k===vals.cat}">${kindIc(k)}${k}</button>`).join("")}</div><div class="hint" id="catHint"></div></div>`:""}
     ${accts.length?`<div class="field"><label for="f-accountId">${ACC_LBL[type]}</label><select id="f-accountId" name="accountId"><option value="">Not set</option>${accts.map(a=>`<option value="${esc(a.id)}" ${a.id===accSel?"selected":""}>${esc(a.name)}</option>`).join("")}</select></div>`:""}
     ${projs.length?`<div class="field"><label for="f-projectId">Project (optional)</label><select id="f-projectId" name="projectId"><option value="">None</option>${projs.map(pr=>`<option value="${esc(pr.id)}" ${vals.projectId===pr.id?"selected":""}>${esc(pr.name)}</option>`).join("")}</select><div class="hint">Link income to a project to see its profit.</div></div>`:""}
     ${reps?`<div class="field"><label for="r-amt">${type==="loanOut"?"Paid back to you":"You paid back"}</label><div class="reps" id="reps"></div>
@@ -4917,9 +5081,10 @@ function openForm(type,existing,preset,swap){
             if(paid>Math.round(amt*100))return err.textContent="Repayments add up to "+tk(paid/100)+", more than the loan amount.";
             if(reps.length||existing.repayments)data.repayments=reps}}
       }
-      let newId;const ok=await safe(async()=>{newId=await store.put(existing?.id,data)});
+      if(!existing&&/^(micro|macro|earning|loanOut|loanIn)$/.test(type))coinFrom(e.submitter||sh.querySelector("#frm button[type=submit]"),type==="earning"||type==="loanIn");
+      let newId;const ok=await safe(async()=>{newId=await store.put(existing?.id,data)});if(!ok)coinGo(true);
       const salP=!existing&&type==="earning"&&agentReady()&&window.MoTaAgent.isSalary({type:"earning",desc:data.desc,amount:Math.round(data.amount*100),projectId:data.projectId})?Math.round(data.amount*100):0;
-      if(ok){closeSheet();toast(existing?"Saved":"Added",salP?{ok:true,label:"Plan it",ms:8000,run:()=>agSalaryPlan(salP)}:{ok:true});markNew(existing?existing.id:newId);if(["micro","macro","earning"].includes(type))spendNudge(data,existing?existing.id:newId,!existing);if(isLoan&&data.settled&&!(existing&&existing.settled))coinSoon(existing?existing.id:newId);if(type==="project"&&!existing){go("next");if(st.tab!=="mess")st.tab="project";st.project=newId;window.scrollTo(0,0);render()}}
+      if(ok){closeSheet();coinGo();toast(existing?"Saved":"Added",salP?{ok:true,label:"Plan it",ms:8000,run:()=>agSalaryPlan(salP)}:{ok:true});markNew(existing?existing.id:newId);if(["micro","macro","earning"].includes(type))spendNudge(data,existing?existing.id:newId,!existing);if(isLoan&&data.settled&&!(existing&&existing.settled))coinSoon(existing?existing.id:newId);if(type==="project"&&!existing){go("next");if(st.tab!=="mess")st.tab="project";st.project=newId;window.scrollTo(0,0);render()}}
     };
   },{swap});
 }

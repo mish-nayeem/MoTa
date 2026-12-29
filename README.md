@@ -33,7 +33,7 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
   - **A heads-up**: when you save an expense for this month that takes a budget past 80% (*Food budget: 84% used, ৳800 left*) or past its limit (*Food budget is used up: over by ৳120*), a message follows the *Added*. Accounts kept apart from the main total don't count.
 - **Savings goals** (More → Goals, or *Save for something* on Home) – what you're saving for, how much, and by when (optional).
   - **Put aside** money one amount at a time, with its date, like loan repayments. The form shows a bar, what's saved and left and, with a date, how much a month it takes to reach it (rounded up to whole taka).
-  - **On Home**, *Savings goals* shows a metal bar with the share saved, what's left and the monthly amount. Reaching one shows *Reached* (with confetti).
+  - **On Home**, *Savings goals* shows a glass jar for each goal, as full of gold coins as you are far along, with a bar, the share saved and the monthly amount. Put money aside and coins drop into the jar. Reaching one fills it and shows *Reached* (with confetti).
   - A goal only keeps count. It doesn't move money between your accounts or change Left this month.
 - **Heads-ups right after a save** (worked out on the phone, from your own entries):
   - **Written twice?** An expense or earning with the same day, amount and words as one already saved says *Entered twice? “Cha” ৳20 was already added today.*, with **Delete this one** for 9 seconds.
@@ -79,7 +79,7 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
 - **More** (your round picture at the top right) – who's signed in, four shortcuts, then everything else as plain rows with what each one is at now, like *Food, 92%* beside Budgets. The magnifier searches it (type *bKash* or *বুয়া*). It shows only what's on:
   - Your money (Accounts, Budgets, Goals, Pay card bill, EMI): with some saved, Budgets and Goals go to them on Home; with none, they start one;
   - With others (Projects, Mess and meals) and Look back (Wrapped, Full history);
-  - This app: Theme, **Night glow**, **App lock**, **Nightly summary**, Backup and export, Paste an SMS, **Choose features**. *Tasks* is marked *Soon*.
+  - This app: Theme, **Night glow**, **Moving light**, **App lock**, **Nightly summary**, Backup and export, Paste an SMS, **Choose features**. *Tasks* is marked *Soon*.
 
   Add-ons that are off are listed under **Add to MoTa**
 - **Accounts** (add-ons, one per kind) – Cash, Mobile banking (bKash, Nagad, Rocket, Upay), Bank, Credit card and Savings/FDR/DPS, with **Net worth** (accounts + savings − card dues − EMI still to pay + money owed to you − money you owe)
@@ -114,7 +114,7 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
   - **Voice**: tap the mic and say it, like "আজকে দুপুরের খাবারে ২৫০ টাকা খরচ হলো" or "spent 120 on tea today". The button left of the box switches between **বাং** (Bangla) and **EN** (English). While it listens, the dial's rim moves with your voice and your words are written large under it, and the mic keeps listening when you pause: nothing is sent until you tap **↑** Send. Tap the mic to stop listening and fix the words first (typing in the box also stops it). It stops by itself after a minute of quiet, and the words stay in the box. The preview still waits for *Save*. Voice typing uses the browser's speech recognition: Chrome on Android or desktop and Safari on iPhone, with internet. The first time, allow the microphone
 
 ## Look & install as an app
-Totals pop in when they change, cards lean toward your finger, saves end with a check that draws itself, and a loan paid back in full becomes a coin. With **Reduce motion** on in the phone's settings, MoTa keeps still.
+Every kind of spending has its own small metal thing, rendered in 3D (a cup of tea, a basket, a rickshaw, keys, a lightning bolt and so on), in Money, the budgets, every entry and the form. Totals roll when they change, cards lean toward your finger, saves end with a check that draws itself, and a loan paid back in full becomes a coin. With **Reduce motion** on in the phone's settings, MoTa keeps still.
 
 The round button at the top right is you: your Google photo (or first letter) once signed in. It opens **More**, with your name and email and **Sign in** / **Sign out** at the top.
 
@@ -129,7 +129,7 @@ Home starts with a greeting (the day, *Good morning / afternoon / evening / nigh
 
 Icons are thin lines with a faint fill of the same colour inside (the open tab's fill is a little stronger). The favourite heart stays an outline until you turn it on.
 
-Fonts: Mona Sans (Latin and numbers) and Noto Sans Bengali (Bangla), both under the SIL Open Font License and kept in `fonts/` with their licences, so nothing is loaded from Google Fonts. The metal in `metal/` is rendered in 3D and saved as small pictures (about 270 KB for all three themes; a phone only loads its own). The History PDF looks the same in every theme.
+Fonts: Mona Sans (Latin and numbers) and Noto Sans Bengali (Bangla), both under the SIL Open Font License and kept in `fonts/` with their licences, so nothing is loaded from Google Fonts. The metal in `metal/` is rendered in 3D and saved as small pictures (a phone only loads the ones it shows). The History PDF looks the same in every theme.
 
 Amounts: the ৳ sign is a little smaller (and raised on the big totals), and poisha are lighter (*৳1,240.5*). A sum you typed, like `1200+40.5`, stays as you wrote it.
 
@@ -137,9 +137,11 @@ Back: the phone's Back button (or the back swipe) goes to the page you came from
 
 Motion: everything moves on one small set of curves (a quick glide that settles softly, a gentle spring for taps and pills, and an iOS-style curve for sheets), and nothing animates a blur, so it stays smooth on phones. Pages slide in from the side you're heading, the active tab and segment pills slide between choices, sheets rise and sink (the row you tapped stays lit underneath), and buttons give under the finger and spring back. Tap the open tab again to glide back to the top. Also:
 - **Pages you open** (History, a project, an account) zoom toward you from where you tapped. Page titles rise in letter by letter.
-- **A new month** rises in card by card, from below for a later month and from above for an earlier one. The big number counts up to its total, the trend lines draw themselves and light crosses the dial.
+- **A new month** rises in card by card, from below for a later month and from above for an earlier one. The dial's hand goes once round (forward or back), its arc is drawn again, the big number rolls to its total, the trend lines draw themselves and light crosses the dial.
 - **The background** drifts slower than the page as you scroll.
 - **Opening and saving:** every card opens out of what you tapped, in its shape and place, like + Add cost, Edit, a row or the top bar buttons. When the button sits above where the card ends up, the card starts over it and glides down into place. The saved row pops into its list, and the success check bursts.
+- **A coin for every entry:** what you save in the form leaves the Save button as a turning gold ৳ coin and lands on the dial where the arc ends (in the middle for money that came in). Then the hand and the arc move, and the big number rolls to its new amount like a meter, digit by digit. On another page the coin goes to that page's total, or to Home in the bar.
+- **Moving light:** tilt the phone and the light runs round the edge of the dial and across the account cards, the way it does on a real watch; on a computer it follows the mouse. The tilt is only used on the phone, never saved or sent. More → *Moving light* turns it off (an iPhone asks for permission first, so there it starts off).
 - **Errors and Delete:** a failed save or agent error gives a soft shake, and Delete takes a small hit when it's armed.
 - **Metal:** buttons sink when pressed and light runs across them; the dial leans toward your finger, and its shine turns as you scroll. Account cards are dealt out one by one, a tapped one slides up and becomes the top of its page, and bars and lines grow from the left.
 - **Theme:** the new theme goes round the dial once, like a watch hand, and the page changes behind it.
