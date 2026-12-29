@@ -465,7 +465,7 @@ const ABILITIES=[
     {t:"Can I afford it?",d:"How the month ends after it, what's in your accounts and what's due.",ex:["5000 takar jacket kinle ki hobe?"],do:["can_afford"]},
     {t:"Saving for something",d:"How much a month, and where it can come from.",ex:["6 mash e 50000 takar bike kinte chai, kivabe save korbo?"],do:["savings_plan"]},
     {t:"Savings goals",d:"Start one with a date if you like, put money aside, and see how close you are and how much a month it takes.",ex:["Laptop er jonno 80000 er goal, December 2027 er moddhe","Laptop goal e 2000 rakhlam","amar goal koto dur?"],do:["add_goal","goal_deposit","goals"]},
-    {t:"Plan your salary",d:"What has to be paid before the next one, your goals' share and what's left a day. Confirm puts the goals' share aside.",ex:["salary 45000 pelam, kivabe vag korbo?"],do:["plan_salary"]},
+    {t:"Plan your salary",d:"What has to be paid before the next one, your goals' share and what's left a day. Saving puts the goals' share aside.",ex:["salary 45000 pelam, kivabe vag korbo?"],do:["plan_salary"]},
     {t:"Where to spend less",d:"Small things that add up, eating out, subscriptions, weekends, with what each saves.",ex:["kivabe khoroch komabo?"],do:["save_tips"]}]},
   {group:"Pages and files",key:"files",items:[
     {t:"Open a page",d:"Any page, account, project, or History for a period.",ex:["bKash er page khulo","last month er expense dekhao"],do:["open_page"]},
@@ -621,7 +621,7 @@ function planOne(intent,ctx){
     const loan=pool[0],out=outstandingPoisha(loan);
     let amt=intent.repay_full?out:amount;
     // "Rahul taka ferot dise" with no amount at all: the whole loan
-    if(amt===null&&!numbersIn(texts.join("\n")).length){amt=out;warnings.push("You didn't say how much, so this is the full "+fmtTk(out)+" still open. Tap Edit to change it.")}
+    if(amt===null&&!numbersIn(texts.join("\n")).length){amt=out;warnings.push("You didn't say how much, so this is the full "+fmtTk(out)+" still open. Tap Change if it was less.")}
     if(amt===null)return ask(intent,"repay_amount",{field:"amount",choices:[{label:"Full "+fmtTk(out),value:"full"}],loanId:loan.id});
     if(amt>out)return{kind:"answer",text:"That's more than the "+fmtTk(out)+" still open on this loan. MoTa doesn't track interest, so I can't split the extra. Enter the principal part only, or update the loan by hand."};
     if(!date)return ask(intent,"date",{choices:dateChoices(today),loanId:loan.id});
@@ -1771,7 +1771,7 @@ function describeDraft(d){
     d.goals.forEach(x=>rows.push(["",x.name+" "+fmtTk(x.amount)+" · "+x.why]));
     rows.push(["To spend",sign(d.restP)+(d.perDayP?" · about "+fmtTk(d.perDayP)+" a day":"")]);
     if(d.budSumP)rows.push(["Budgets",fmtTk(d.budSumP)+" a month"]);
-    rows.push(["How","Confirm adds these amounts to your goals. It doesn't move money between your accounts."]);return rows}
+    rows.push(["How","Saving adds these amounts to your goals. It doesn't move money between your accounts."]);return rows}
   if(d.type==="bulk")return describeBulk(d);
   if(d.type==="recurring"){
     const rows=[["Type",TYPE_LABEL.recurring],["Name",d.name],["Each month",fmtTk(d.amount)],["Saves as",TYPE_LABEL[d.entryType]],["Repeats","Every month on the "+ordinal(d.day)],["First",d.date]];
