@@ -375,6 +375,25 @@ test("existing forms still work alongside the agent",async()=>{
   let e;for(let i=0;i<50&&!e;i++){e=(await firestoreDocs(uid)).find(d=>d.f.desc&&d.f.desc.stringValue==="Freelance");if(!e)await page.waitForTimeout(100)}
   assert.equal(Number(e.f.amount.integerValue??e.f.amount.doubleValue),1500);assert.equal(e.f.source,undefined);
 });
+test("offline: Save closes the form, says it syncs later, and the entry reaches the account when internet is back",async()=>{
+  const ctx=await browser.newContext({viewport:{width:390,height:844}}),p=await ctx.newPage();await routeGoogle(p);
+  await p.goto(origin+"/?emulators");await signIn(p,"offie");await p.waitForSelector("#view .hero");await p.waitForTimeout(500);
+  await ctx.setOffline(true);
+  await add(p,"expense");await p.waitForSelector("#frm #f-expr");await p.fill("#f-desc","Tea on the ferry");await p.fill("#f-expr","20");
+  await p.click("#frm button[type=submit]");
+  await p.waitForSelector("#frm",{state:"detached",timeout:3000});
+  assert.match(await p.locator(".toast").innerText(),/^Added\. It syncs when you're online$/);
+  await goTab(p,"expense");await p.waitForSelector(".ent:has-text('Tea on the ferry')");
+  assert.equal((await firestoreDocs(await p.evaluate(()=>firebase.auth().currentUser.uid))).length,0,"not on the server yet");
+  // deleting without internet doesn't wait either
+  await editEntry(p,"Tea on the ferry");await p.click("#delBtn");await p.click("#delBtn");await p.waitForSelector("#frm",{state:"detached",timeout:3000});
+  await p.click(".toast button:has-text('Undo')");await p.waitForSelector(".ent:has-text('Tea on the ferry')");
+  await ctx.setOffline(false);
+  const uid=await p.evaluate(()=>firebase.auth().currentUser.uid);let docs=[];
+  for(let i=0;i<60&&!docs.length;i++){await p.waitForTimeout(500);docs=await firestoreDocs(uid)}
+  assert.equal(docs.length,1);assert.equal(docs[0].f.desc.stringValue,"Tea on the ferry");
+  await ctx.close();
+});
 test("loan with a repayment shows what's left, and editing it keeps the repayment",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
   await page.evaluate(()=>firebase.firestore().collection("users/"+firebase.auth().currentUser.uid+"/entries").doc("loan1").set(

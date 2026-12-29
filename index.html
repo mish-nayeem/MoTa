@@ -2211,8 +2211,16 @@ const store={col:null,unsub:null,auth:null,user:null,fs:null,uid:null,
   },
   async signOut(){lsSet(LP_SKIP,null);await pushForget();try{await this.auth.signOut()}catch(e){toast("Couldn't sign out. Try again.")}},   // signed out: the landing again
   saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify(entries))}catch(e){}},
+  /* Firestore keeps a write on the phone at once, but its promise waits for the server. Without internet that never comes,
+     and the form used to stay open as if nothing was saved. So wait for a refusal only while there is internet, and not
+     for long; the write goes out by itself later, and a refusal that comes late is still told */
+  sent(w){
+    if(!this.fs)return w;let late=false;
+    w.catch(()=>{if(late)toast("The database refused one of your last changes, so it was taken back.",{err:true})});
+    return Promise.race([w,new Promise(r=>setTimeout(()=>{late=true;r()},navigator.onLine===false?0:6000))]);
+  },
   async put(id,data){
-    if(this.col){const ref=id?this.col.doc(id):this.col.doc();await ref.set(data);return ref.id}
+    if(this.col){const ref=id?this.col.doc(id):this.col.doc();await this.sent(ref.set(data));return ref.id}
     id=id||("l"+Date.now().toString(36)+Math.random().toString(36).slice(2,7));
     const i=entries.findIndex(x=>x.id===id),obj=Object.assign({id},data);
     if(i<0)entries.push(obj);else entries[i]=obj;this.saveLocal();render();return id;
@@ -2222,13 +2230,13 @@ const store={col:null,unsub:null,auth:null,user:null,fs:null,uid:null,
   async putMany(list,progress){
     const strip=x=>{const d=Object.assign({},x);delete d.id;return d};
     if(this.col&&this.fs){for(let i=0;i<list.length;i+=400){const b=this.fs.batch();list.slice(i,i+400).forEach(x=>b.set(this.col.doc(x.id),strip(x)));
-      await b.commit();progress&&progress(Math.min(i+400,list.length))}return}
+      await this.sent(b.commit());progress&&progress(Math.min(i+400,list.length))}return}
     if(this.col){for(let i=0;i<list.length;i++){await this.col.doc(list[i].id).set(strip(list[i]));if(progress&&i%25===24)progress(i+1)}return}
     for(const x of list){const i=entries.findIndex(y=>y.id===x.id);if(i<0)entries.push(Object.assign({},x));else entries[i]=Object.assign({},x)}
     this.saveLocal();render();
   },
   async del(id){
-    if(this.col){await this.col.doc(id).delete();return}
+    if(this.col){await this.sent(this.col.doc(id).delete());return}
     entries=entries.filter(x=>x.id!==id);this.saveLocal();render();
   }
 };
@@ -2250,6 +2258,8 @@ function toast(msg,act){
   document.querySelectorAll(btn?".toast":".toast:not(.act)").forEach(x=>x.remove());
   const t=document.createElement("div");t.className="toast"+(btn?" act":"");t.setAttribute("role","status");
   if(act&&act.ok)t.insertAdjacentHTML("beforeend",OKC);
+  // saved without internet: it's on the phone, and goes to the account by itself later
+  if(act&&act.ok&&store.fs&&navigator.onLine===false)msg+=". It syncs when you're online";
   const m=document.createElement("span");m.textContent=msg;t.appendChild(m);if(act&&act.err)setTimeout(()=>glitch(m),180);
   if(btn){const b=document.createElement("button");b.type="button";b.textContent=act.label;b.onclick=()=>{t.remove();act.run()};t.appendChild(b)}
   document.body.appendChild(t);setTimeout(()=>t.remove(),act&&act.ms||(btn?6000:3200));
