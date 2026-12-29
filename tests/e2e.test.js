@@ -2275,6 +2275,47 @@ test("back: goes to the page you came from at the same spot; closes a sheet firs
   await p.waitForSelector(".toast:has-text('Go back once more to leave MoTa')");
   await ctx.close();
 });
+test("computer: Home in two columns that scroll on their own; a save keeps each where it was; Back brings them back; a phone keeps one column",async()=>{
+  const ctx=await browser.newContext({viewport:{width:1280,height:640}}),p=await ctx.newPage();
+  p.on("pageerror",e=>{throw e});
+  await routeGoogle(p);
+  const d=new Date(),T=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-";
+  const E=[...Array(30)].map((_,i)=>({id:"m"+i,type:"micro",date:T+String(1+i%27).padStart(2,"0"),amount:50+i,desc:"Cha "+i,expr:String(50+i),cat:"Food",createdAt:i}));
+  E.push({id:"e1",type:"earning",date:T+"01",amount:30000,desc:"Salary",createdAt:50},{id:"b1",type:"budget",cat:"Food",amount:5000,createdAt:51},
+    {id:"b2",type:"budget",cat:"Transport",amount:2000,createdAt:52},{id:"g1",type:"goal",name:"New phone",amount:40000,date:"",deposits:[],createdAt:53});
+  await p.addInitScript(e=>{if(!localStorage.getItem("hisab-local-v1")){localStorage.setItem("hisab-local-v1",JSON.stringify(e));localStorage.setItem("mota-lp-skip","1")}},E);
+  await p.goto(origin+"/?emulators");await p.waitForSelector("#view .hero");
+  const cols=()=>p.evaluate(()=>{const c=[...document.querySelectorAll("#view .hcol")];
+    return {shown:c.map(x=>getComputedStyle(x).display),box:c.map(x=>{const r=x.getBoundingClientRect();return [Math.round(r.left),Math.round(r.top),Math.round(r.width)]}),
+      y:c.map(x=>Math.round(x.scrollTop)),room:c.map(x=>x.scrollHeight-x.clientHeight),win:document.documentElement.scrollHeight-innerHeight,shade:document.querySelector("header").classList.contains("scrolled")}});
+  // side by side under the top bar: the month on the left, plans and recent entries on the right; the window itself doesn't scroll
+  let c=await cols();
+  assert.deepEqual(c.shown,["flex","flex"]);
+  assert.ok(c.box[0][0]<c.box[1][0]&&c.box[0][1]===c.box[1][1]&&Math.abs(c.box[0][2]-c.box[1][2])<2,JSON.stringify(c.box));
+  assert.ok(c.win<=0,"the page itself has nothing to scroll");assert.ok(c.room[0]>0&&c.room[1]>0,JSON.stringify(c.room));
+  assert.equal(await p.locator(".hcol >> nth=0").locator(".hero").count(),1);
+  assert.equal(await p.locator(".hcol >> nth=1").locator("h2:text-is('Recent this month')").count(),1);
+  // the wheel over one column scrolls only that one, and the top bar gets its shadow
+  const at=async k=>{const b=await p.locator(".hcol >> nth="+k).boundingBox();await p.mouse.move(b.x+b.width/2,b.y+b.height/2)};
+  await at(1);await p.mouse.wheel(0,500);await p.waitForTimeout(400);
+  c=await cols();assert.equal(c.y[0],0);assert.ok(c.y[1]>200,JSON.stringify(c.y));assert.equal(await p.evaluate(()=>scrollY),0);assert.ok(c.shade);
+  await at(0);await p.mouse.wheel(0,120);await p.waitForTimeout(400);
+  const before=(await cols()).y;assert.ok(before[0]>0&&before[1]>200,JSON.stringify(before));
+  // a save draws Home again: each column stays where it was
+  await p.locator(".hcol >> nth=1").locator(".item[data-edit] >> nth=0").click();await p.waitForSelector("#frm");
+  await p.fill("#f-desc","Cha with friends");await p.click("#frm button[type=submit]");
+  await p.waitForSelector("#modal .overlay",{state:"detached"});await p.waitForSelector(".hcol .item:has-text('Cha with friends')");
+  assert.deepEqual((await cols()).y,before);
+  // another page is one column again; Back brings both columns back to where they were
+  await p.click("nav button[data-tab=money]");await p.waitForSelector("#view .mtab.on");
+  assert.equal(await p.evaluate(()=>document.body.classList.contains("hsplit")),false);
+  await p.goBack();await p.waitForSelector("#view .hero");await p.waitForTimeout(150);
+  assert.deepEqual((await cols()).y,before);
+  // a phone: one column, and the page scrolls as before
+  await p.setViewportSize({width:390,height:760});await p.waitForTimeout(200);
+  c=await cols();assert.deepEqual(c.shown,["contents","contents"]);assert.ok(c.win>500,"the page scrolls");
+  await ctx.close();
+});
 test("landing: signed out shows it first; without an account goes on to Home and is remembered; signing out brings it back",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:844}}),p=await ctx.newPage();
   p.on("pageerror",e=>{throw e});
