@@ -1,0 +1,19 @@
+{
+  "name": "mota-claude",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "minify": true,
+  "keep_vars": true, // what you add in the dashboard stays when a new version goes up
+  "workers_dev": true,
+  "preview_urls": false,
+  // Two more values are saved as Secrets in the Cloudflare dashboard, never here (this file is public):
+  // ANTHROPIC_API_KEY, and ALLOWED_EMAILS (who may use it, separated by commas)
+  "vars": {
+    "FIREBASE_PROJECT_ID": "money-ledger-fdda7",
+    "ALLOWED_ORIGINS": "https://mish-nayeem.github.io",
+    "EFFORT": "medium"
+  },
+  // each person: 20 messages a minute
+  "ratelimits": [{ "name": "RATE", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }]
+}

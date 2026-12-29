@@ -21,7 +21,7 @@ function createVerifier({projectId,emulator=false,fetchCerts}){
     }
     return cache.keys[kid];
   }
-  // returns {uid,email} or throws
+  // returns {uid,email,emailVerified} or throws
   return async function verify(token){
     if(typeof token!=="string"||token.length>4096)throw new Error("missing token");
     const parts=token.split(".");
@@ -42,7 +42,7 @@ function createVerifier({projectId,emulator=false,fetchCerts}){
     if(typeof payload.exp!=="number"||payload.exp<=now)throw new Error("token expired");
     if(typeof payload.iat!=="number"||payload.iat>now+300)throw new Error("token issued in the future");
     if(typeof payload.sub!=="string"||!payload.sub||payload.sub.length>128)throw new Error("bad subject");
-    return{uid:payload.sub,email:payload.email||null};
+    return{uid:payload.sub,email:payload.email||null,emailVerified:payload.email_verified===true};
   };
 }
 module.exports={createVerifier};

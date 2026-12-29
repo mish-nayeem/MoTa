@@ -3,14 +3,15 @@
 The Agent tab lets you add entries and ask questions in Bangla, Banglish or English, for example
 "aj lunch e 250 taka khoroch", "Rahim ke 2000 dhar dilam" or "ei mashe koto khoroch holo?".
 The agent is on to begin with. To hide it, turn off **Agent & voice** in **More → Choose features**; the Agent tab then leaves the bottom bar.
-It can use one of two free AI engines (choose in **Agent → Settings**: the sliders button in the top bar on the Agent page):
+It can use one of three AI engines, two free and one paid (choose in **Agent → Settings**: the sliders button in the top bar on the Agent page):
 
 | Engine | Works on | Where your message goes | Setup |
 |---|---|---|---|
 | **Gemini via Firebase AI Logic** (default) | Phone and PC | Google (only the message you type, never your ledger) | Turn on AI Logic in the Firebase console once |
+| **Claude** (paid) | Phone and PC | Anthropic, through your own small server (only the message you type, never your ledger) | Buy API credit, put the server on Cloudflare once |
 | **Ollama + Qwen2.5** | Only the PC running it | Nowhere, stays on your PC | Install Ollama and run the agent service |
 
-No paid AI API or key is used.
+Gemini and Ollama need no paid API and no key. Claude needs both, and the key stays on your server: never in the app, whose code is public.
 
 **It never saves anything by itself.** Every add shows a preview first. You confirm, edit or cancel it.
 
@@ -19,6 +20,10 @@ No paid AI API or key is used.
 ```
 Gemini engine:
 MoTa in your browser (phone or PC) ──► Firebase AI Logic ──► Gemini (free tier of your Firebase project)
+
+Claude engine:
+MoTa in your browser ──► your Cloudflare Worker (claude-service) ──► Claude API (your credit)
+                           checks site, Google sign-in, your email list; keeps the key
 
 Ollama engine:
 MoTa in your browser ──► agent service on your PC (127.0.0.1:8787) ──► Ollama on your PC (127.0.0.1:11434)
@@ -59,6 +64,33 @@ MoTa already has the Fraud Defense **key ID** (site key) for `mish-nayeem.github
 3. **Enforce:** once they do, press **Enforce** on Firebase AI Logic. From then on, Google rejects Gemini requests without a valid token. The change can take up to about 15 minutes.
 
 If the agent says **"Security check (App Check) failed"**: reload the page and try again. If it keeps happening, check step 1, and that the key ID in `index.html` is the one registered in Firebase and lists `mish-nayeem.github.io`. To use Gemini anywhere else (another domain, or `localhost` with enforcement on), add that domain to the key, or unenforce. If reCAPTCHA can't load (no internet, or an ad blocker blocking google.com), the agent says so and keeps your message for Retry.
+
+## Setup: Claude (paid, works on phone)
+
+Claude costs money for every message, so it runs through a small server of your own that holds the API key and only answers the people you list. The server (`claude-service`) is a Cloudflare Worker; Cloudflare's free plan is enough, with no card needed there. All of this can be done in a phone's browser.
+
+1. **Credit and key.** Open https://platform.claude.com and sign in. A Claude Pro plan doesn't include API credit, so buy some under **Billing** (the smallest amount is $5) and leave **auto-reload off**: then it can never cost more than what you bought. Under **Spend limits** you can also set a monthly limit. Then make a key under **API keys** and copy it. Don't paste it in a chat or in this repository.
+2. **Server.** Open https://dash.cloudflare.com and make a free account. Go to **Workers & Pages** → **Create application** → **GitHub**, connect your GitHub account and choose this repository. Keep the name `mota-claude`, set **Root directory** to `claude-service`, leave the rest, and press **Save and Deploy**.
+3. **Two secrets.** Open the new Worker → **Settings** → **Variables and Secrets** → **Add**, type **Secret** for both:
+   - `ANTHROPIC_API_KEY`: the key from step 1
+   - `ALLOWED_EMAILS`: the Google email you use in MoTa. More than one: separate them with commas. Everyone on it uses your credit.
+4. **MoTa.** Copy the Worker's address (`https://mota-claude.….workers.dev`). In MoTa go to **Agent → Settings**, choose **Claude**, paste the address, pick a model and press **Save**. MoTa checks the server, the key and the model first (this is free) and switches only if they work. Do this once on each device.
+
+- **Models:** Haiku 5.5 costs the least and is the default; a message costs up to about 20 times as much on Sonnet 5.6 and up to about 40 times on Opus 5.6. For Opus 5.6, Anthropic keeps requests for 30 days.
+- **Limits:** 20 messages a minute for each person (`claude-service/wrangler.jsonc`).
+- **How hard it thinks:** `EFFORT` in the same file (`low`, `medium` or `high`). Higher can understand more, but is slower and costs more.
+- **Safety filter:** on Sonnet and Opus, a message that Claude's filter stops by mistake is answered by another Claude model instead of failing.
+- **Updates:** Cloudflare builds the server again by itself when this repository's `main` changes, so the server and the app stay in step.
+- **To stop it:** choose Gemini again in Settings. To cut it off completely, delete the key in the Claude Console.
+- **To check how well it understands:** `ANTHROPIC_API_KEY=… npm run eval` in `claude-service` (after `npm install` there) sends the sample messages to Claude and shows which ones it got right. It uses a little credit.
+
+| Message | What to do |
+|---|---|
+| "The Claude server isn't finished" | One of the two secrets in step 3 is missing |
+| "This Claude server doesn't know the Google account…" | Add that email to `ALLOWED_EMAILS` |
+| "Claude didn't accept the API key" | Make a new key and save it as `ANTHROPIC_API_KEY` |
+| "Your Claude API credit or spend limit is used up" | Add credit, or raise your limit, in the Claude Console |
+| "Can't reach your Claude server" | Check the address in Settings, and that the last build on Cloudflare succeeded |
 
 ## Setup: Ollama (optional, private, PC only)
 
@@ -128,7 +160,7 @@ Keep this window open while you use the agent.
 
 Chrome or Edge may ask to let the site "access other apps and services on this device". Allow it, because that's the agent service. Safari may block a secure site from calling a local address, so use Chrome, Edge or Firefox.
 
-To check your model, run `npm run eval` in `agent-service`. It sends 17 sample Bangla, Banglish and English messages to your Ollama and shows which ones it understood.
+To check your model, run `npm run eval` in `agent-service`. It sends 44 sample Bangla, Banglish and English messages to your Ollama and shows which ones it understood.
 
 ### Environment variables (`agent-service/.env`)
 
@@ -329,6 +361,7 @@ Every entry the agent makes (and each project cost or payment it adds) also stor
 ## Limits
 
 - **Gemini privacy:** with the Gemini engine, the text you type in the Agent tab (and the open draft's fields) goes to Google. Your saved entries never do. On the free tier Google may use this text to improve its products. Use the Ollama engine if that matters for a message.
+- **Claude privacy:** with the Claude engine, the text you type in the Agent tab (and the open draft's fields) goes through your Cloudflare Worker to Anthropic. Your saved entries, your name and your email are never sent to Anthropic, and the Worker doesn't store or log messages.
 - **Gemini limits:** the free tier has per-minute and per-day limits that depend on the model and change from time to time. See them in Google AI Studio (aistudio.google.com → your project → rate limits) and request counts in the console's AI Logic → Monitoring page. Each agent message is one request. The daily limit resets at midnight Pacific time.
 - **reCAPTCHA:** on the live site, Gemini requests are checked by Google reCAPTCHA (Fraud Defense, see App Check). It has a free monthly allowance; with a 1-day token MoTa needs about one check per device per day. The reCAPTCHA badge is hidden, so the Agent settings show the required notice instead.
 - **Ollama, same PC only:** a phone's `localhost` is the phone, not your PC. The agent works only in a browser on the PC running Ollama and the service. To use it from a phone you'd need a private encrypted network such as Tailscale, with `HOST` and `ALLOWED_HOSTS` set for it. That setup is not tested. **Never expose Ollama (port 11434) or the service to the internet.**
@@ -348,7 +381,7 @@ Every entry the agent makes (and each project cost or payment it adds) also stor
 
 ```bash
 npm install
-npm test                 # 189 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages, month-by-month trends, income sources, entries written twice, monthly regulars, split bills, taking back the last save, money by account, loan reminder messages, several people's loans in one message, amounts left out of a preview, month reports, can I afford it, the last time, adding an entry again, the shape of spending, where to spend less, loans cut against each other, statement downloads, names in Bangla letters, deleting many projects, the What I can do list, a project cost paid by several people, deleting all of a kind or everything, numbers in words, replies read on the phone, Gemini's busy servers, savings goals, budgets made for you, salary plans, the nightly summary, budget alerts and the mid-month heads-up on the phone, an entry written twice, a day far above usual, the day money runs out, Wrapped
+npm test                 # 202 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, Claude server, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages, month-by-month trends, income sources, entries written twice, monthly regulars, split bills, taking back the last save, money by account, loan reminder messages, several people's loans in one message, amounts left out of a preview, month reports, can I afford it, the last time, adding an entry again, the shape of spending, where to spend less, loans cut against each other, statement downloads, names in Bangla letters, deleting many projects, the What I can do list, a project cost paid by several people, deleting all of a kind or everything, numbers in words, replies read on the phone, Gemini's busy servers, savings goals, budgets made for you, salary plans, the nightly summary, budget alerts and the mid-month heads-up on the phone, an entry written twice, a day far above usual, the day money runs out, Wrapped
 npm run test:firebase    # 63 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 
