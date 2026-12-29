@@ -40,7 +40,6 @@ document.documentElement.setAttribute("data-theme",t);var m=function(n,v){docume
   --lac-hi:#56663F; --lac:#2F3A25; --lac-lo:#1A2114;
   --metal:linear-gradient(176deg,#FBF9EF 0%,#E8E6D8 48%,#CBC9B8 100%); --metal-ink:#171A12;
   --dial-img:url(metal/dial-olive.webp); --mini-img:url(metal/mini-olive.webp); --logo-img:url(metal/logo-olive.webp); --card-img:url(metal/card-olive.webp);
-  --c-cash:url(metal/card-olive.webp); --c-mfs:url(metal/card-rose.webp); --c-bank:url(metal/card-graphite.webp); --c-card:url(metal/card-steel.webp); --c-savings:url(metal/card-gold.webp);
   --st-cash:#6C7D53;
   --ab-add:#B9D6A3; --ab-change:#E9A78C; --ab-accounts:#9FC0DC; --ab-loans:#E0BD7E; --ab-projects:#C0B2E0; --ab-budgets:#8FC9BF; --ab-ask:#E0A6C0; --ab-plan:#CFCB8A; --ab-files:#BCC2B6;
   --brush:url(metal/brush.webp);
@@ -72,7 +71,7 @@ html[data-theme="plum"]{
   --pos:#EBCF97; --neg:#CDB9F4; --bad:#F3A5AF; --warn:#EDB78E; --warn-soft:rgba(237,183,142,.11);
   --lac-hi:#7A5476; --lac:#46293F; --lac-lo:#271722;
   --metal:linear-gradient(176deg,#FFFBFC 0%,#EEE4E8 48%,#D2C3CB 100%); --metal-ink:#21141F;
-  --dial-img:url(metal/dial-plum.webp); --mini-img:url(metal/mini-plum.webp); --logo-img:url(metal/logo-plum.webp); --card-img:url(metal/card-plum.webp); --c-cash:url(metal/card-plum.webp);
+  --dial-img:url(metal/dial-plum.webp); --mini-img:url(metal/mini-plum.webp); --logo-img:url(metal/logo-plum.webp); --card-img:url(metal/card-plum.webp);
   --st-cash:#8A6385;
   --plate:linear-gradient(180deg,#4A3D49 0%,#382E38 26%,#2C242C 100%);
   --dock:linear-gradient(180deg,#5B4C59 0%,#3A303A 46%,#262026 100%);
@@ -88,7 +87,6 @@ html[data-theme="orange"]{
   --lac-hi:#E8752E; --lac:#A5450B; --lac-lo:#652704;
   --metal:linear-gradient(176deg,#FFFFFF 0%,#EDEBE9 48%,#CDCAC6 100%); --metal-ink:#151312;
   --dial-img:url(metal/dial-orange.webp); --mini-img:url(metal/mini-orange.webp); --logo-img:url(metal/logo-orange.webp); --card-img:url(metal/card-orange.webp);
-  --c-cash:url(metal/card-orange.webp); --c-mfs:url(metal/card-steel.webp); --c-card:url(metal/card-rose.webp);
   --st-cash:#D9661F;
   --plate:linear-gradient(180deg,#2C2A28 0%,#1E1C1B 24%,#151413 100%);
   --dock:linear-gradient(180deg,#312E2C 0%,#1C1A19 46%,#100F0E 100%);
@@ -1401,7 +1399,7 @@ svg{--duo:.13}
 .quick.acts .qi{display:none}
 .quick.acts{flex-wrap:wrap}
 /* ---------- accounts: metal cards. Side by side on Home; on the Accounts page one on top of the other, like in a wallet ---------- */
-.acard{flex:0 0 min(78%,262px);min-height:0;aspect-ratio:350/220;padding:16px 18px;border-radius:16px;color:var(--ink);background:var(--plate);box-shadow:var(--edge),0 18px 24px -15px var(--shade)}
+.acard{flex:0 0 min(78%,262px);min-height:0;aspect-ratio:350/220;padding:16px 18px;border-radius:16px;color:#F8F6EC;background:var(--cimg) center/102% 102% no-repeat;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.16),inset 0 1px 0 rgba(255,255,255,.24),0 18px 24px -15px var(--shade)}
 .acard::before,.acard::after{display:none}
 .acard .ah{font-size:14px;font-weight:430;text-transform:none;letter-spacing:0;opacity:.84}
 .acard .ah .ai{display:none}
@@ -1419,7 +1417,7 @@ svg{--duo:.13}
 .wallet .item+.item{margin-top:calc((100vw - 40px)*-.6286 + 78px)}
 @media (min-width:720px){.wallet .item+.item{margin-top:-351px}}
 .wallet .item:first-child{border:0}
-.wallet .item,.acard,.cfront{overflow:hidden}
+.wallet .item,.acard,.cfront{overflow:hidden;text-shadow:0 1px 2px rgba(0,0,0,.3)}
 .eng{position:absolute;right:-12%;bottom:-24%;width:68%;height:auto;aspect-ratio:1;pointer-events:none}
 .eng *{fill:none;stroke-width:.8}.eng .a{stroke:rgba(0,0,0,.34)}.eng .b{stroke:rgba(255,255,255,.2)}
 .acard .eng{opacity:.75;right:-16%;bottom:-30%}
@@ -2407,11 +2405,25 @@ function engrave(kind){
     return o};
   return ENG[k]=`<svg class="eng" viewBox="0 0 236 236" aria-hidden="true">${line("b",.9)}${line("a",0)}</svg>`;
 }
-const cardImg=k=>`var(--c-${STACK_KINDS.includes(k)?k:"cash"})`;
+// every account has a metal of its own: the first cash one the theme's, the others the first free one their kind likes, oldest
+// account first, so a new account never changes the colour of an old one. After twelve they start again
+const METALS={mfs:"rose bronze indigo teal wine sapphire emerald steel gold graphite",bank:"sapphire emerald wine teal indigo bronze steel graphite rose gold",
+  card:"graphite wine steel indigo sapphire teal bronze emerald rose gold",savings:"gold emerald bronze teal wine sapphire indigo rose steel graphite",cash:"steel bronze teal wine emerald indigo sapphire rose gold graphite"};
+function cardImg(id){
+  const th=curTheme(),used=[];let n=0;
+  for(const a of ofType("account").sort((x,y)=>(+x.createdAt||0)-(+y.createdAt||0)||(x.id<y.id?-1:1))){
+    let m="";
+    if((a.kind==="cash"||!METALS[a.kind])&&!used.includes(th))m=th;
+    else{const l=(METALS[a.kind]||METALS.cash).split(" ").concat(Object.keys(THEMES).filter(t=>t!==th));m=l.find(x=>!used.includes(x))||l[n++%l.length]}
+    if(a.id===id)return m===th?"var(--card-img)":`url(metal/card-${m}.webp)`;
+    used.push(m);
+  }
+  return"var(--card-img)";
+}
 function acard(r){
   const a=r.account,card=a.kind==="card",p=card?r.dueP:r.balP;
   const sub=card?(r.limitP?`<span class="num">${tk(r.availP/100)}</span> available`:r.dueP?"due now":"Nothing due"):a.kind==="savings"&&a.maturity?"Matures "+shortD(a.maturity):"Balance";
-  return `<button class="acard" role="listitem" data-acct="${esc(a.id)}" style="--cimg:${cardImg(a.kind)}">${engrave(a.kind)}
+  return `<button class="acard" role="listitem" data-acct="${esc(a.id)}" style="--cimg:${cardImg(a.id)}">${engrave(a.kind)}
     <span class="ah">${acctIcon(a.kind)}<span>${esc(AC.KIND_LABEL[a.kind]||"")}</span>${apartNow.has(a.id)?`<span class="pill apart">Apart</span>`:""}</span>
     <span class="an">${esc(a.name)}</span><b class="ab num ${!card&&p<0?"neg":""}">${tk((card?-p:p)/100)}</b><span class="as">${card&&r.dueP?"Due · ":""}${sub}</span></button>`;
 }
@@ -4015,7 +4027,7 @@ function walletCard(r,i,pile){
   const a=r.account,card=a.kind==="card",p=card?r.dueP:r.balP,mv=i===pile.length-1&&AC.movements(a.id,entries,today())[0];
   const sub=card?[r.limitP?`<span class="num">${tk(r.availP/100)}</span> available`:"",dueTag(r)].filter(Boolean).join(" · ")||"Nothing due":a.kind==="savings"&&a.maturity?"Matures "+fmtD(a.maturity):AC.KIND_LABEL[a.kind]===a.name?"":AC.KIND_LABEL[a.kind]||"";
   const first=pile.findIndex(x=>x.kind===a.kind)===i;
-  return `<button class="item" data-acct="${esc(a.id)}"${first?` id="k-${a.kind}"`:""} style="--cimg:${cardImg(a.kind)};--k:${i}">${engrave(a.kind)}<div class="main"><div class="t">${esc(a.name)}</div><div class="s">${sub}${apartNow.has(a.id)?`<span class="pill apart" title="Kept apart from the main total">Apart</span>`:""}</div></div><div class="amt num ${!card&&p<0?"neg":""}">${tk(p/100)}${card?`<small class="muted">due</small>`:""}</div>${mv&&mv.date?`<span class="wf">Last used ${esc(dayWord(mv.date).replace(/^(To|Yes)/,x=>x.toLowerCase()))}, <span class="num">${tk(Math.abs(mv.p)/100)}</span></span>`:""}</button>`;
+  return `<button class="item" data-acct="${esc(a.id)}"${first?` id="k-${a.kind}"`:""} style="--cimg:${cardImg(a.id)};--k:${i}">${engrave(a.kind)}<div class="main"><div class="t">${esc(a.name)}</div><div class="s">${sub}${apartNow.has(a.id)?`<span class="pill apart" title="Kept apart from the main total">Apart</span>`:""}</div></div><div class="amt num ${!card&&p<0?"neg":""}">${tk(p/100)}${card?`<small class="muted">due</small>`:""}</div>${mv&&mv.date?`<span class="wf">Last used ${esc(dayWord(mv.date).replace(/^(To|Yes)/,x=>x.toLowerCase()))}, <span class="num">${tk(Math.abs(mv.p)/100)}</span></span>`:""}</button>`;
 }
 const pileOf=rows=>{const at=k=>{const i=STACK_KINDS.indexOf(k);return i<0?9:i};return rows.slice().sort((a,b)=>at(b.kind)-at(a.kind)||b.name.localeCompare(a.name))};
 const netWorth=()=>acctSum().netP/100+sumOpen(ofType("loanOut"))-sumOpen(ofType("loanIn"));
@@ -4090,10 +4102,10 @@ function vAccount(a){
     <span class="s">${on?"Its earnings and expenses count in Earned, Spent and Left on Home, and in budgets.":"Kept apart: its earnings and expenses don't count in Earned, Spent or Left on Home, or in budgets. Its balance still adds up here."} Saved on this device.</span></span>
     <input type="checkbox" class="sw" role="switch" data-apart="${esc(a.id)}" ${on?"checked":""} aria-label="Count ${esc(a.name)} in the main total"></label></div>`;
   return `<section class="nwtop" aria-labelledby="nwH"><div class="row spread"><h2 id="nwH">Net worth</h2><button class="back" data-acctback>‹ All accounts</button></div><div class="big num ${net<0?"neg":""}">${tkBig(net)}</div></section>
-  <section class="cfront" style="--cimg:${cardImg(a.kind)}">${engrave(a.kind)}
+  <section class="cfront" style="--cimg:${cardImg(a.id)}">${engrave(a.kind)}
     <div class="accthead"><div><h1>${esc(a.name)}</h1><small>${label===a.name?"":label}</small></div>${a.kind==="bank"||card?`<i class="cchip" aria-hidden="true"></i>`:""}</div>
     <div class="cbal"><div class="stat"><small>${card?"Due now":"Balance"}</small><b class="num ${main<0?"neg":""}">${tk(main/100)}</b></div>${note?`<span>${note}</span>`:""}</div></section>
-  ${rest.length?`<div class="cstrips" role="group" aria-label="Your other accounts">${rest.map(x=>`<button type="button" data-acct="${esc(x.id)}" style="--cimg:${cardImg(x.kind)}"><span>${esc(x.account.name)}</span></button>`).join("")}</div>`:""}
+  ${rest.length?`<div class="cstrips" role="group" aria-label="Your other accounts">${rest.map(x=>`<button type="button" data-acct="${esc(x.id)}" style="--cimg:${cardImg(x.id)}"><span>${esc(x.account.name)}</span></button>`).join("")}</div>`:""}
   ${ro?"":`<div class="row acctacts">${card?`<button class="btn sm" data-tr="card:${esc(a.id)}">Pay bill</button><button class="btn ghost sm" data-addemi="${esc(a.id)}">+ EMI on this card</button>`
     :`<button class="btn sm" data-tr="from:${esc(a.id)}">Transfer from here</button>`}<button class="btn ghost sm" data-editacct="${esc(a.id)}">Edit</button></div>`}
   ${stats?`<div class="grp stats">${stats}</div>`:""}
