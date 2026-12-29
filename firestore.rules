@@ -80,12 +80,29 @@ service cloud.firestore {
       return !('source' in d) || (d.source == 'ai_agent' && d.createdBy == uid
         && d.operationId is string && d.operationId.matches('^ag_[0-9a-f]{24}$'));
     }
+    // Online business: a sale (what the customer pays, the buying and delivery cost, the courier and where the parcel is), and a
+    // cost of the business. They are kinds of their own, so no personal total counts them
+    function validShop(d) {
+      return d.keys().hasOnly(['type', 'createdAt', 'date', 'amount', 'name', 'party', 'desc', 'cat', 'cost', 'ship', 'via', 'state', 'doneOn',
+          'paidOut', 'repayments'])
+        && isAmount(d.amount) && d.date is string && d.date.size() == 10 && isDate(d.date) && d.createdAt is number
+        && isText(d, 'name') && isText(d, 'party') && isText(d, 'desc')
+        && (d.type == 'sale'
+          ? (!d.keys().hasAny(['cat', 'desc']) && d.name.size() > 0 && isMoney(d.cost) && d.cost >= 0 && isMoney(d.ship) && d.ship >= 0
+            && d.via is string && d.via.size() <= 40 && d.state in ['sent', 'done', 'back'] && (d.via != '' || d.state == 'done')
+            && isDate(d.get('doneOn', '')) && isDate(d.get('paidOut', '')) && d.repayments is list && d.repayments.size() <= 200)
+          : (d.cat in ['Ads', 'Packing', 'Other', 'Goods', 'Courier', 'Start']
+            && !d.keys().hasAny(['name', 'party', 'cost', 'ship', 'via', 'state', 'doneOn', 'paidOut', 'repayments'])));
+    }
     function validEntry(d, uid) {
+      return d.type in ['sale', 'shopcost'] ? validShop(d) : validOwn(d, uid);
+    }
+    function validOwn(d, uid) {
       return d.keys().hasOnly(['type', 'createdAt', 'date', 'amount', 'desc', 'party', 'expr', 'returnDate',
           'settled', 'name', 'members', 'items', 'projectId', 'repayments', 'source', 'operationId', 'createdBy',
           'accountId', 'kind', 'opening', 'limit', 'billDay', 'dueDay', 'maturity', 'from', 'to', 'transferId', 'cardId', 'months',
           'split', 'payments', 'day', 'entryType', 'done', 'auto', 'cat', 'deposits',
-          'days', 'classes', 'was', 'skip', 'till', 'studentId', 'forMonth', 'claim', 'photo'])
+          'days', 'classes', 'was', 'skip', 'till', 'studentId', 'forMonth', 'claim', 'photo', 'shop'])
         && d.type in ['earning', 'micro', 'macro', 'loanIn', 'loanOut', 'project', 'account', 'transfer', 'emi', 'budget', 'recurring', 'goal', 'student']
         && (d.type in ['project', 'account'] || isAmount(d.amount))
         && (!('date' in d) || isDate(d.date))
@@ -106,6 +123,8 @@ service cloud.firestore {
         // Office claims: money the office owes, kept as money lent; its photo is a document of its own
         && (!('claim' in d) || (d.claim == true && d.type == 'loanOut'))
         && (!('photo' in d) || ('claim' in d && isId(d.photo)))
+        // money between the business and its owner: "Owner took" is an earning, money put in is an expense
+        && (!('shop' in d) || (d.shop == 'took' && d.type == 'earning') || (d.shop == 'put' && d.type in ['micro', 'macro']))
         && validAudit(d, uid);
     }
 

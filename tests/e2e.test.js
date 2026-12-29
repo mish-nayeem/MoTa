@@ -1059,7 +1059,7 @@ test("features: a new user starts with the basics; Choose features adds or remov
   assert.equal(await p.locator("[data-page=accounts]").count(),0);
   assert.deepEqual(await more(),["Your money","With others","Look back","This app","Add to MoTa"]);
   assert.deepEqual(await tiles("Your money"),["Budgets","Goals"]);assert.deepEqual(await tiles("With others"),["Projects"]);
-  assert.deepEqual(await tiles("Add to MoTa"),["Cash","Mobile banking","Bank","Credit card","Savings & FDR","EMI","Mess & meals","Live rooms","Live mess","Work rooms","Tuition","Office claims"]);
+  assert.deepEqual(await tiles("Add to MoTa"),["Cash","Mobile banking","Bank","Credit card","Savings & FDR","EMI","Mess & meals","Live rooms","Live mess","Work rooms","Tuition","Office claims","Online business"]);
   assert.equal(await p.getAttribute("[data-more='add:mfs']","aria-label"),"Add Mobile banking");
   // a project can't be split by meals until Mess & meals is on
   await goTab(p,"project");await add(p,"project");await p.waitForSelector("#f-members");
@@ -3072,17 +3072,51 @@ test("office claims: an expense the office pays back isn't your spending; its ph
   await has(p,"#claims:has-text('4,350'):has-text('2 claims')");await tab(p,"loan");assert.equal(await p.locator("#loan-out .item").count(),1);assert.match(await p.innerText("#loan-out"),/4,350[\s\S]*Office claims[\s\S]*2 claims/);
   await p.click("#loan-out [data-page=claims]");await p.click("[data-x^='claims:list']");assert.match(await p.inputValue("#rmTxt"),/^Expense claim\n1\. .*Hotel: ৳4,000\n2\. .*Taxi to the client: ৳350, receipt kept\nTotal: ৳4,350$|^Expense claim\n1\. .*Taxi to the client: ৳350, receipt kept\n2\. .*Hotel: ৳4,000\nTotal: ৳4,350$/);await p.click(".sheet [data-close]");await out();
   // money for one of the two, into the bank; Undo; then a part of the other
-  await p.click(".clcard .paidbtn");await p.click(".clpick:has-text('Taxi')");assert.match(await p.innerText("#clGo"),/4,000/);await p.selectOption("#f-acc","bk");await p.click("#clGo");await out();await has(p,".pjdone:has-text('Hotel')");
+  await p.click(".clcard .paidbtn");await p.click(".xpick:has-text('Taxi')");assert.match(await p.innerText("#clGo"),/4,000/);await p.selectOption("#f-acc","bk");await p.click("#clGo");await out();await has(p,".pjdone:has-text('Hotel')");
   assert.match(await bal(),/9,650/);await openMore(p,"tab:claims");
-  await p.click(".clist .item:has-text('Taxi')");await p.click("[data-c=photo]");await has(p,".pshot");await p.click("[data-c=got]");await p.fill("#f-amount","300");await p.click("#clGo");await out();await has(p,".clist .item:has-text('300 of')");
+  await p.click(".xlist .item:has-text('Taxi')");await p.click("[data-c=photo]");await has(p,".pshot");await p.click("[data-c=got]");await p.fill("#f-amount","300");await p.click("#clGo");await out();await has(p,".xlist .item:has-text('300 of')");
   // the rest won't come: my own cost, and what came back stays; Undo puts it back
-  await p.click(".clist .item:has-text('Taxi')");await p.click("[data-c=own]");await out();await p.waitForSelector(".clcard",{state:"detached"});let own=(await myDocs(p)).filter(e=>e.type==="micro");assert.deepEqual(own.map(e=>[e.amount,e.desc,e.accountId,e.claim,e.photo]),[[50,"Taxi to the client","bk",undefined,undefined]]);
+  await p.click(".xlist .item:has-text('Taxi')");await p.click("[data-c=own]");await out();await p.waitForSelector(".clcard",{state:"detached"});let own=(await myDocs(p)).filter(e=>e.type==="micro");assert.deepEqual(own.map(e=>[e.amount,e.desc,e.accountId,e.claim,e.photo]),[[50,"Taxi to the client","bk",undefined,undefined]]);
   await p.click("#toast button, .toast button");await has(p,".clcard:has-text('50')");assert.equal((await myDocs(p)).filter(e=>e.type==="micro").length,0);
   // a deleted claim takes its photo along, once Undo has passed
   const ph=()=>p.evaluate(()=>firebase.firestore().collection("users/"+firebase.auth().currentUser.uid+"/photos").get().then(q=>q.size));assert.equal(await ph(),1);
-  await p.click(".clist .item:has-text('Taxi')");await p.click("#delBtn");await p.click("#delBtn");await out();await p.waitForSelector(".clist .item:has-text('Taxi')",{state:"detached"});assert.equal(await ph(),1,"still there for Undo");
+  await p.click(".xlist .item:has-text('Taxi')");await p.click("#delBtn");await p.click("#delBtn");await out();await p.waitForSelector(".xlist .item:has-text('Taxi')",{state:"detached"});assert.equal(await ph(),1,"still there for Undo");
   for(let i=0;i<50&&await ph();i++)await p.waitForTimeout(400);assert.equal(await ph(),0);
   // in use, so it stays on
   await tab(p,"more");await p.click("[data-more='feat:']");assert.equal(await p.isDisabled("[data-feat=claims]"),true);assert.match(await p.innerText(".feat:has([data-feat=claims])"),/In use: 1 claim/);await p.click(".sheet [data-close]");await out();
+  assert.deepEqual(p.errs,[]);await p.context().close();
+});
+
+test("online business: a sale's real profit, parcels and what the courier owes, a customer who owes, and Owner took; your own totals don't move",async()=>{
+  const p=await phone("Seller",{as:"seller1"}),d=new Date(),ago=n=>isoOf(new Date(d.getFullYear(),d.getMonth(),d.getDate()-n)),T=ago(0),out=()=>p.waitForSelector(".overlay",{state:"detached"}),docs=async t=>(await myDocs(p)).filter(e=>e.type===t),txt=q=>p.locator(q).innerText();
+  await tab(p,"more");assert.equal(await p.locator("[data-more='add:shop']").count(),1);assert.deepEqual(await extraFiles(p),[]);
+  await p.click("[data-more='feat:']");await p.click("[data-fset=business]");assert.deepEqual([await p.isChecked("[data-feat=mfs]"),await p.isChecked("[data-feat=shop]"),await p.isChecked("[data-feat=claims]")],[true,true,false]);await p.click("[data-fs=ok]");await out();
+  await openMore(p,"tab:shop");await p.click("[data-x^='shop:new']");
+  // the form works the profit out while you type; by hand, someone who doesn't pay needs a name
+  await p.fill("#f-name","Hijab set");await p.fill("#f-amount","850");await p.fill("#f-cost","480");await p.click("[data-via='']");await p.click("[data-paid=no]");assert.match(await txt(".shprof"),/Profit\s*৳370/);await p.click("#shGo");assert.match(await txt("#ferr"),/who owes/);
+  await p.fill("#f-party","Joy");await p.click("#shGo");await out();await has(p,".shcard:has-text('370'):has-text('1 sale')");await has(p,"#shOwe:has-text('Joy'):has-text('850')");
+  // the same thing again with one tap, this time by courier
+  await p.click("[data-x='shop:new:']");await p.click("[data-us='0']");assert.equal(await p.inputValue("#f-cost"),"480");await p.fill("#f-amount","920");await p.click("[data-via=Pathao]");await p.fill("#f-ship","70");await p.fill("#f-party","Tania");await p.click("#shGo");await out();
+  await has(p,"#shWay:has-text('Tania')");await p.click("#shWay .shgo");await has(p,"#shCourier:has-text('Pathao'):has-text('850'):has-text('delivered today')");assert.equal(await p.locator("#shWay").count(),0);
+  // one that came back, one that's late
+  await myDoc(p,"b1",{type:"sale",date:ago(9),name:"Cotton saree",party:"Nadia",amount:1500,cost:900,ship:110,via:"Pathao",state:"done",doneOn:ago(7),repayments:[],createdAt:1});await myDoc(p,"b2",{type:"sale",date:ago(6),name:"Cotton saree",party:"Mim",amount:1500,cost:900,ship:120,via:"Pathao",state:"sent",repayments:[],createdAt:2});
+  await has(p,"#shCourier:has-text('4 days late'):has-text('2,240')");await p.click("#shWay .sb:has-text('Cotton saree')");await p.click("[data-c=back]");await out();await has(p,"#shCourier:has-text('3 parcels'):has-text('2,120')");
+  // it pays for two of the three and keeps a little more; the rest waits; Undo takes it all back
+  await p.click("#shCourier .sb");await p.click(".xpick:has-text('Tania')");assert.equal(await p.inputValue("#f-amount"),"1270");await p.fill("#f-amount","1300");await p.click("#shGo");assert.match(await txt("#ferr"),/more than these parcels bring \(৳1,270\)/);await p.fill("#f-amount","1250");assert.match(await txt("#shLess"),/৳20 less/);await p.click("#shGo");await out();
+  await has(p,"#shCourier:has-text('1 parcel'):has-text('850')");assert.deepEqual((await docs("shopcost")).map(c=>[c.cat,c.amount]),[["Courier",20]]);await has(p,"#shMoney:has-text('1,250')");
+  await p.click("#toast button, .toast button");await has(p,"#shCourier:has-text('3 parcels')");assert.equal((await docs("shopcost")).length,0);
+  // ads come out of today's profit; goods bought don't
+  await p.click("[data-x='shop:cost:']");await p.click("[data-kc=Ads]");await p.fill("#f-amount","200");await p.click("#shGo");await out();await has(p,".shcard:has-text('540')");
+  await p.click("[data-x='shop:cost:']");await p.click("[data-kc=Goods]");await p.fill("#f-amount","1000");await p.click("#shGo");await out();await has(p,"#shMoney:has-text('−৳1,200')");await has(p,".shcard:has-text('540')");
+  // a customer: the reminder, then the money
+  await p.click("#shOwe .sb");await p.click("[data-c=remind]");assert.match(await p.inputValue("#rmTxt"),/^Assalamu alaikum Joy\. Hijab set \(.+\) er ৳850 ekhono baki ache\./);await p.click(".sheet [data-close]");await out();
+  await p.click("#shOwe .sb");await p.click("[data-c=got]");await p.click("#shGo");await out();await p.waitForSelector("#shOwe",{state:"detached"});await has(p,"#shMoney:has-text('−৳350')");
+  // your own money: nothing of this is in it, until Owner took
+  const own=async()=>{await tab(p,"home");await has(p,"#shop:has-text('540')");return p.evaluate(()=>[...document.querySelectorAll("#view .flow .num, #hero .num")].map(x=>x.textContent).join("|"))};
+  const A0=await own();assert.doesNotMatch(A0,/540|850|1,?500/);await openMore(p,"tab:shop");await p.click("[data-x='shop:took:']");assert.equal(await p.inputValue("#f-desc"),"From my business");await p.fill("#f-amount","300");await p.click("#frm button[type=submit]");await out();
+  await has(p,"#shMoney:has-text('−৳650'):has-text('You took')");assert.deepEqual((await docs("earning")).map(e=>[e.amount,e.shop]),[[300,"took"]]);
+  // the month, and in use so it stays on
+  await p.click("[data-x='shop:mode:month']");await has(p,".shcard:has-text('Profit in')");
+  await tab(p,"more");await p.click("[data-more='feat:']");assert.match(await p.innerText(".feat:has([data-feat=shop])"),/In use: 4 sales/);await p.click(".sheet [data-close]");await out();
   assert.deepEqual(p.errs,[]);await p.context().close();
 });

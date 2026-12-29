@@ -8,11 +8,11 @@ A personal money management app. Single file, no build step.
 MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus History and Backup, are always there. Everything else is an add-on, so someone without a bank account or a credit card never sees them:
 - **Turn on what you use** in More → **Choose features**, or tap a tile under **Add to MoTa** (it turns on and opens). The add-ons are:
   - Cash, Mobile banking, Bank, Credit card, Savings & FDR: each one separately, so you only see the ones you have.
-  - EMI, Mess & meals, Live rooms, Live mess, Work rooms, Tuition, Office claims and the Agent & voice. The agent is on to begin with. Live mess and Work rooms turn on what they need, and say so.
+  - EMI, Mess & meals, Live rooms, Live mess, Work rooms, Tuition, Office claims, Online business and the Agent & voice. The agent is on to begin with. Live mess and Work rooms turn on what they need, and say so.
 - **When an add-on is on**, it appears everywhere it belongs: More, the Home *Accounts* cards with net worth, *Received in / Paid from* on forms, *Cash out* or *Pay card bill*, and *By meals* on a project.
 - **An add-on with saved entries stays on**, so nothing you saved is ever hidden. For example, a bKash account keeps Mobile banking on; delete the account to turn it off.
 - **A credit card brings EMI with it.**
-- **Student** and **Job** at the top of Choose features tick what people like you usually use (Job: Bank, Credit card with EMI, Office claims). Change anything, then **Save**; nothing is turned on before that, and *Cancel* puts it back.
+- **Student**, **Job** and **Business** at the top of Choose features tick what people like you usually use (Job: Bank, Credit card with EMI, Office claims; Business: Mobile banking, Online business). Change anything, then **Save**; nothing is turned on before that, and *Cancel* puts it back.
 - **The choice is remembered on that device**, like the theme. On another device, add-ons with saved entries are on by themselves.
 - **New users see an *Add what you use* link on Home** until they open Choose features once.
 
@@ -101,6 +101,13 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
   4. *They won't pay* makes a claim, or what's left of it, your own spending, with **Undo**.
   - A claim is saved as money you lent, so the Loan page, net worth and account balances already count it right; the Loan page shows all claims as one row.
   - Photos need Google sign-in. They're made small on the phone (about 150 KB, without the place), only you can open them, and they aren't in backup files.
+- **Online business** (add-on; More → *Online business*) – for people who sell on Facebook or Instagram:
+  1. **New sale**: what the customer pays, the buying cost and the delivery cost; the profit shows while you type. Things you sold before are one tap at the top.
+  2. The page shows **today's real profit** (or a month's): sales less buying cost, delivery, ads, packing and other costs. A parcel that came back earns nothing and costs its delivery.
+  3. **Courier money**: a parcel is *On the way* until you tap **Delivered** or *It came back*. Then the page says what each courier owes you and how many days late it is (3 days after delivery, or what you set for that courier). When it pays, tick the parcels; if it sent less, the difference is saved as its charge.
+  4. **Customers who owe**, with the same kind of reminder as a loan.
+  5. **Business money** is kept apart from yours: no sale or business cost is in your earnings, spending, net worth, history or statement. **Owner took** makes one earning of yours, and **Put money in** one expense of yours; that's the only way money moves between the two. *Goods bought* comes out of the business's money but not out of the profit, because each sale has its own buying cost.
+  - There's no stock, invoice or tax in it. Sales are in the backup file, not in the CSV or PDF of your own ledger.
 - **Mess** (add-on; More → *Mess and meals*) – a meal manager for a mess or shared flat, one entry per month:
   1. **Start a mess**: its name and everyone living there. Meals start at 0.
   2. **Count meals every day**: on the month's page, tap **+ / −** next to each person for today, or pick another day to fill in one you missed. A guest's meal counts for whoever brought them. Each person's month total adds up by itself. **Meal chart** shows every day in a table.

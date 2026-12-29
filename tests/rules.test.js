@@ -248,6 +248,17 @@ test("office claims: a claim is money lent with its mark; the photo is a small J
   await assertSucceeds(ph.doc("p1").delete());
 });
 
+test("online business: sales and business costs have a shape of their own; money to and from the owner is marked",async()=>{
+  const c=col(dbFor("seller"),"seller"),s={type:"sale",date:"2026-12-16",name:"Cotton saree",party:"Rima",amount:1580,cost:900,ship:70,via:"Pathao",state:"sent",repayments:[],createdAt:1},k={type:"shopcost",cat:"Ads",amount:300,date:"2026-12-16",desc:"Boost",createdAt:1},bad=(d,why)=>assertFails(c.doc("bad").set(d),why);
+  await assertSucceeds(c.doc("s1").set(s));await assertSucceeds(c.doc("s1").set(Object.assign({},s,{state:"done",doneOn:"2026-12-18",paidOut:"2026-12-20",repayments:[{date:"2026-12-16",amount:100}]})));await assertSucceeds(c.doc("s2").set(Object.assign({},s,{via:"",state:"done",cost:0,ship:0,party:""})));
+  for(const x of[{name:""},{amount:0},{cost:-5},{ship:"70"},{state:"lost"},{via:"",state:"sent"},{doneOn:"soon"},{date:""},{cat:"Ads"},{accountId:"bk"},{repayments:"all"}])await bad(Object.assign({},s,x),JSON.stringify(x));
+  await assertSucceeds(c.doc("k1").set(k));for(const x of[{cat:"Food"},{amount:-1},{name:"x"},{state:"done"},{accountId:"bk"}])await bad(Object.assign({},k,x),JSON.stringify(x));
+  await assertFails(c.doc("s1").set(k),"a sale doesn't turn into a cost");
+  await assertSucceeds(c.doc("t1").set({type:"earning",shop:"took",amount:2000,date:"2026-12-16",desc:"From my business",createdAt:1}));await assertSucceeds(c.doc("t2").set({type:"macro",shop:"put",amount:2000,date:"2026-12-16",desc:"Into my business",createdAt:1}));
+  await bad({type:"macro",shop:"took",amount:2000,date:"2026-12-16"});await bad({type:"loanOut",shop:"put",amount:2000,date:"2026-12-16"});await bad({type:"micro",state:"done",cost:5,amount:2000,date:"2026-12-16"});
+  await assertFails(dbFor("bob").doc("users/seller/entries/s1").get());
+});
+
 test("tuition: a student and a fee received are saved; anything else with their fields is refused",async()=>{
   const c=col(dbFor("tutor"),"tutor"),s={type:"student",name:"Rafi",amount:5000,date:"2026-10-01",days:[6,1,3],classes:["2026-12-05"],createdAt:1};
   await assertSucceeds(c.doc("s1").set(s));
