@@ -6,6 +6,7 @@ const fs=require("fs");
 const path=require("path");
 const{initializeTestEnvironment,assertFails,assertSucceeds}=require("@firebase/rules-unit-testing");
 const A=require("../agent/core.js");
+const FB=require("firebase/compat/app").default;require("firebase/compat/firestore");
 
 const PID="money-ledger-fdda7";
 let env;
@@ -232,6 +233,21 @@ test("a phone's nightly summary setting: only its owner can save, read or remove
   await assertSucceeds(dev.doc("p1").delete());
 });
 
+test("office claims: a claim is money lent with its mark; the photo is a small JPEG that only its owner opens",async()=>{
+  const db=dbFor("worker"),c=col(db,"worker"),ph=db.collection("users/worker/photos"),k={type:"loanOut",claim:true,party:"Office",date:"2026-12-05",amount:350,expr:"200+150",desc:"Taxi",cat:"Transport",returnDate:"",settled:false,photo:"p1",createdAt:1};
+  const jpg=n=>FB.firestore.Blob.fromUint8Array(new Uint8Array(n)),P={at:1,w:900,h:1200,jpg:jpg(150000)};
+  await assertSucceeds(c.doc("c1").set(k));await assertSucceeds(c.doc("c1").update({repayments:[{date:"2026-12-10",amount:350}],settled:true}));
+  await assertFails(c.doc("c2").set(Object.assign({},k,{type:"micro"})),"an expense can't be a claim as well");
+  await assertFails(c.doc("c2").set(Object.assign({},k,{claim:"yes"})));
+  await assertFails(c.doc("c2").set({type:"loanOut",party:"Rahim",date:"2026-12-05",amount:350,photo:"p1"}),"a photo is only for a claim");
+  await assertFails(c.doc("c2").set({type:"loanOut",party:"Rahim",date:"2026-12-05",amount:350,cat:"Food"}),"nor is a kind of spending for a loan");
+  await assertSucceeds(ph.doc("p1").set(P));await assertSucceeds(ph.doc("p1").get());
+  await assertFails(ph.doc("p2").set(Object.assign({},P,{jpg:jpg(300000)})),"too big");await assertFails(ph.doc("p2").set(Object.assign({},P,{place:"Dhaka"})));
+  await assertFails(ph.doc("p1").set(Object.assign({},P,{w:1})),"a photo isn't changed, a new one takes its place");
+  const o=dbFor("bob").collection("users/worker/photos");await assertFails(o.doc("p1").get());await assertFails(o.doc("p3").set(P));await assertFails(o.doc("p1").delete());
+  await assertSucceeds(ph.doc("p1").delete());
+});
+
 test("tuition: a student and a fee received are saved; anything else with their fields is refused",async()=>{
   const c=col(dbFor("tutor"),"tutor"),s={type:"student",name:"Rafi",amount:5000,date:"2026-10-01",days:[6,1,3],classes:["2026-12-05"],createdAt:1};
   await assertSucceeds(c.doc("s1").set(s));
@@ -249,7 +265,6 @@ test("tuition: a student and a fee received are saved; anything else with their 
 });
 
 /* ---------- live rooms ---------- */
-const FB=require("firebase/compat/app").default;require("firebase/compat/firestore");
 const R=require("../lib/room.js");
 const stamp=()=>FB.firestore.FieldValue.serverTimestamp(),FV=FB.firestore.FieldValue;
 const soon=d=>new Date(Date.now()+d*864e5),T0=1798500000000;

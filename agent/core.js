@@ -760,7 +760,7 @@ function candLabel(c,entries,today){
   if(e.type==="budget")return e.name+" budget · "+tkTaka(e.amount)+" a month";
   if(e.type==="recurring")return e.name+" · "+tkTaka(e.amount)+" every month on the "+ordinal(+e.day);
   if(e.type==="goal"){const g=goalStatus(e,today||localToday());return e.name+" goal · "+fmtTk(g.savedP)+" of "+fmtTk(g.targetP)}
-  const what=e.type==="transfer"?nameOf(entries,e.from)+" → "+nameOf(entries,e.to):e.type==="loanIn"?"Loan from "+(e.party||"—"):e.type==="loanOut"?"Loan to "+(e.party||"—")
+  const what=e.type==="transfer"?nameOf(entries,e.from)+" → "+nameOf(entries,e.to):e.type==="loanIn"?"Loan from "+(e.party||"—"):e.claim?"Office claim: "+(e.desc||e.party||"—"):e.type==="loanOut"?"Loan to "+(e.party||"—")
     :e.type==="emi"?(e.name||"EMI")+" · "+tkTaka(e.amount)+"/month":(e.desc||e.party||TYPE_LABEL[e.type]||"Entry");
   return[shortDay(e.date),what,e.type==="emi"?"":tkTaka(e.amount)].filter(Boolean).join(" · ");
 }

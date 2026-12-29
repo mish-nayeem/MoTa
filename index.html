@@ -2430,7 +2430,7 @@ const RM=window.matchMedia?matchMedia("(prefers-reduced-motion: reduce)"):{match
 // the same four curves as the CSS (--ease-out, --ease-in, --ease-spring, --ease-sheet)
 const EASE={out:"cubic-bezier(.16,1,.3,1)",in:"cubic-bezier(.4,0,1,1)",spring:"cubic-bezier(.34,1.32,.64,1)",sheet:"cubic-bezier(.32,.72,0,1)"};
 const motionOff=()=>RM.matches;
-const PAGE_ORDER=["home","history","earning","expense","loan","more","project","mess","tuition","accounts","tasks","agent"];
+const PAGE_ORDER=["home","history","earning","expense","loan","more","project","mess","tuition","claims","accounts","tasks","agent"];
 const go=dir=>{st.slide=dir};   // the next render() slides the page in from this side
 function slideIn(el,dir){if(!dir||motionOff())return;el.classList.remove("in-next","in-prev","zoom-in","zoom-out");
   if(dir==="in"||dir==="out"){const r=el.getBoundingClientRect(),at=st.zoomAt;st.zoomAt=null;
@@ -2923,15 +2923,16 @@ const FEATS=[
   ["live","Live rooms","For friends sharing a trip, party or bill: invite them and everyone adds costs from their own phone","live"],
   ["livemess","Live mess","For a mess of about eight: everyone counts their own meals and sees their own bill, from their own phone","livemess"],
   ["work","Work rooms","For a boss and workers on a job: the advance, costs with photos to approve, and one PDF at the end","work"],
-  ["tuition","Tuition","For students who teach: each student's classes, monthly fee and who hasn't paid yet","tuition"]];
+  ["tuition","Tuition","For students who teach: each student's classes, monthly fee and who hasn't paid yet","tuition"],
+  ["claims","Office claims","For people with a job: what you paid for the office, with its photo, until the money comes back","claims"]];
 // what people like you usually turn on: ticked together from Choose features, and changed before saving
-const FEAT_SETS=[["student","Student",["mess","live","livemess","tuition"]]];
+const FEAT_SETS=[["student","Student",["mess","live","livemess","tuition"]],["job","Job",["bank","card","claims"]]];
 // what a feature can't work without: turned on together with it
 const FEAT_NEEDS={livemess:["mess","live"],work:["live"]};
 const ACCT_KINDS=["cash","mfs","bank","card","savings"];
 const FEAT_KW={cash:"hand wallet",mfs:"bkash nagad rocket upay mfs",bank:"bank account city brac dbbl",card:"credit card limit bill due",savings:"savings fdr dps deposit",
-  emi:"installment kisti emi",mess:"mess meal bazar bachelor basa flat rent bua maid wifi electricity bill মেস মিল বাজার বুয়া বিল",agent:"ai chat gemini voice",live:"room rooms invite join friends code link party trip bbq share group",livemess:"mess live invite room members own meals bill মেস",work:"work job boss worker office shoot tour advance photo proof approve staff",tuition:"tuition student teach tutor coaching class fee batch private poray টিউশন"};
-const FEAT_GO={cash:"acct:cash",mfs:"acct:mfs",bank:"acct:bank",card:"acct:card",savings:"acct:savings",emi:"emi:",mess:"tab:mess",agent:"tab:agent",live:"room:home",livemess:"room:messhome",work:"room:workhome",tuition:"tab:tuition"};
+  emi:"installment kisti emi",mess:"mess meal bazar bachelor basa flat rent bua maid wifi electricity bill মেস মিল বাজার বুয়া বিল",agent:"ai chat gemini voice",live:"room rooms invite join friends code link party trip bbq share group",livemess:"mess live invite room members own meals bill মেস",work:"work job boss worker office shoot tour advance photo proof approve staff",tuition:"tuition student teach tutor coaching class fee batch private poray টিউশন",claims:"office claim reimburse expense bill receipt boss company pay back job"};
+const FEAT_GO={cash:"acct:cash",mfs:"acct:mfs",bank:"acct:bank",card:"acct:card",savings:"acct:savings",emi:"emi:",mess:"tab:mess",agent:"tab:agent",live:"room:home",livemess:"room:messhome",work:"room:workhome",tuition:"tab:tuition",claims:"tab:claims"};
 let featPref={};
 try{featPref=JSON.parse(localStorage.getItem("mota-features")||"{}")||{}}catch(e){}
 // why a feature can't be turned off: saved entries use it (so nothing saved is ever hidden), or it comes with another one
@@ -2943,6 +2944,7 @@ function featLock(k){
   if(k==="livemess"){const n=roomsSeen().mess;return n?"In use: "+plural(n,"live mess","live messes"):""}
   if(k==="work"){const n=roomsSeen().work;return n?"In use: "+plural(n,"job","jobs"):""}
   if(k==="tuition"){const n=ofType("student").length;return n?"In use: "+plural(n,"student","students"):""}
+  if(k==="claims"){const n=ofType("loanOut").filter(l=>l.claim).length;return n?"In use: "+plural(n,"claim","claims"):""}
   const by=Object.keys(FEAT_NEEDS).find(x=>FEAT_NEEDS[x].includes(k)&&featOn(x));if(by)return"Comes with "+FEATS.find(f=>f[0]===by)[1];
   return "";
 }
@@ -2972,10 +2974,10 @@ function roomsSync(){
     .catch(()=>{rmLoad=null;toast("Couldn't load Live rooms. Check your internet connection.",{err:true})});
   return rmLoad.then(()=>{if(LR)LR.user(featOn("live")?store.user:null,store.fs);return LR});
 }
-/* ---------- extras: Tuition. Off until it's turned on, and while it's off none of its code is loaded: lib/<name>.js has the
+/* ---------- extras: Tuition and Office claims. Off until it's turned on, and while it's off none of its code is loaded: lib/<name>.js has the
    counting and lib/<name>-ui.js the screens. Each hands back {page, home, add, act, addWord}; here are the places they plug into.
    Something that's open in one (a student) uses st.project, so back and the + work as they do in a project ---------- */
-const EXTRAS={tuition:["lib/tuition.js","lib/tuition-ui.js","MoTaTuitionUI"]};
+const EXTRAS={tuition:["lib/tuition.js","lib/tuition-ui.js","MoTaTuitionUI"],claims:["lib/claims.js","lib/photo-ui.js","lib/claims-ui.js","MoTaClaimsUI"]};
 const exUI={},exLoad={};let exFail=0;
 function extra(k){
   if(!featOn(k))return null;if(exUI[k])return exUI[k];
@@ -2983,7 +2985,9 @@ function extra(k){
     .catch(()=>{exLoad[k]=null;exFail=Date.now();toast("Couldn't load "+FEATS.find(f=>f[0]===k)[1]+". Check your internet connection.",{err:true})});
   return null;
 }
-const EX=()=>({esc,tk,tk2,shortD,today,st,store,toast,showSheet,closeSheet,formHead,delBtnHtml,armed,safe,go,goPage,navUp,render,plural,openForm,openEntry,openMessage,deleteWithUndo,steelCoin,pjRing,pjMetal,PJ_BACK,figSize,parseAmt,ofType,entries:()=>entries,banner,emptyBox,acctNameOr,impact,featOn,loadScript});
+// run something of an extra, once its code is here
+const exRun=(k,fn)=>{const U=extra(k);if(U)fn(U);else if(exLoad[k])exLoad[k].then(()=>{if(exUI[k])fn(exUI[k])})};
+const EX=()=>({esc,tk,tk2,shortD,today,st,store,toast,showSheet,closeSheet,formHead,delBtnHtml,armed,safe,go,goPage,navUp,render,plural,openForm,openEntry,openMessage,deleteWithUndo,steelCoin,pjRing,pjMetal,PJ_BACK,figSize,parseAmt,ofType,entries:()=>entries,banner,emptyBox,acctNameOr,impact,featOn,loadScript,catOf:e=>A?A.spendCat(Object.assign({},e,{type:"micro"})):"",claimIc:e=>kindIc(A?A.spendCat(Object.assign({},e,{type:"micro"})):"Other")});
 const vExtra=k=>{const U=extra(k);return U?U.page():`${banner()}<p class="muted">Opening…</p>`};
 const exHome=()=>Object.keys(EXTRAS).map(k=>{const U=extra(k);return U?U.home():""}).join("");
 const roomAct=(a,el)=>roomsSync().then(m=>{if(m)m.act(a,el)});
@@ -4093,13 +4097,14 @@ async function coinShare(l){
 }
 function coinTray(list){return `<div class="tray">${list.map((l,i)=>`<button type="button" class="ctile" data-edit="${esc(l.id)}">${coin(l,i>0)}<b>${esc(l.party||"—")}</b><small class="num">${tk(+l.amount||0)}</small></button>`).join("")}</div>`}
 function vLoan(){
-  const all=[...ofType("loanOut"),...ofType("loanIn")],any=all.some(l=>l.settled),F=any?st.loanFilter:"open";
+  const all=[...ofType("loanOut"),...ofType("loanIn")],claims=all.filter(l=>l.claim&&!l.settled),any=all.some(l=>l.settled&&!l.claim),F=any?st.loanFilter:"open";
   const pass=l=>F==="all"||(F==="open"?!l.settled:l.settled),key=l=>(l.settled?"9":"0")+(l.returnDate||"9999");
-  const sec=(ty,id,head,none)=>{const list=ofType(ty).filter(pass).sort((a,b)=>key(a).localeCompare(key(b))||byDateDesc(a,b));
+  const sec=(ty,id,head,none)=>{const list=ofType(ty).filter(l=>!l.claim&&pass(l)).sort((a,b)=>key(a).localeCompare(key(b))||byDateDesc(a,b));
     if(F==="settled"){list.sort((a,b)=>(lastBack(b)||b.date||"").localeCompare(lastBack(a)||a.date||""));
       return list.length||ty==="loanOut"?`<section class="lsec coins" id="${id}"><h2>${ty==="loanOut"?"Came back to you":"You paid back"}</h2><b class="num tot">${tk(sum(list))}</b>${list.length?coinTray(list):`<p class="phelp muted">${none}</p>`}</section>`:""}
+    const cl=ty==="loanOut"&&claims.length?`<button type="button" class="item loan" data-page="claims"><span class="ai" aria-hidden="true"><svg viewBox="0 0 24 24">${AC_ICON.claims}</svg></span><div class="main"><div class="t">Office claims</div><div class="s">${plural(claims.length,"claim","claims")} not paid back yet</div></div><div class="amt num">${tk(sumOpen(claims))}</div></button>`:"";
     return `<section class="grp lsec" id="${id}"><h2>${head}</h2><b class="num tot">${tk(sumOpen(ofType(ty)))}</b>
-      ${list.length?`<div class="list">${list.map(l=>{const d=daysUntil(l.returnDate);return loanRow(l)+(ty==="loanOut"&&!l.settled&&d!==null&&d<=0&&A?`<button type="button" class="btn ghost sm remind" data-remind="${esc(l.party||"")}">Send a reminder</button>`:"")}).join("")}</div>`:`<p class="phelp muted">${none}</p>`}</section>`};
+      ${list.length||cl?`<div class="list">${cl}${list.map(l=>{const d=daysUntil(l.returnDate);return loanRow(l)+(ty==="loanOut"&&!l.settled&&d!==null&&d<=0&&A?`<button type="button" class="btn ghost sm remind" data-remind="${esc(l.party||"")}">Send a reminder</button>`:"")}).join("")}</div>`:`<p class="phelp muted">${none}</p>`}</section>`};
   return `${banner()}<div class="row spread"><h1>Loans</h1></div>
   ${any?`<div class="lfil" role="group" aria-label="Which loans">${["open","settled","all"].map(f=>`<button type="button" data-lf="${f}" aria-pressed="${F===f}">${{open:"Open",settled:"Returned",all:"All"}[f]}</button>`).join("")}</div>`:""}
   ${all.length?sec("loanOut","loan-out","You will get",F==="settled"?"Nothing returned to you yet.":"Nobody owes you anything right now.")+sec("loanIn","loan-in","You will pay",F==="settled"?"Nothing paid back yet.":"You don't owe anyone right now.")
@@ -4455,6 +4460,7 @@ const AC_ICON={
   history:QA_ICONS.doc,project:ICONS.project,agent:ICONS.agent,tasks:ICONS.tasks,
   live:'<circle class="dt" cx="12" cy="8.6" r="2.7"/><path class="df" d="M6.8 19.5c0-2.9 2.3-5.2 5.2-5.2s5.2 2.3 5.2 5.2z"/><path d="M6.8 19.5c0-2.9 2.3-5.2 5.2-5.2s5.2 2.3 5.2 5.2z"/><path d="M6.3 4.4a6 6 0 0 0 0 8.4M17.7 4.4a6 6 0 0 1 0 8.4M3.6 2.6a9.4 9.4 0 0 0 0 12M20.4 2.6a9.4 9.4 0 0 1 0 12"/>',
   split:'<path class="dt" d="M5 4.5h14v15l-2.3-1.5-2.4 1.5-2.3-1.5-2.3 1.5-2.4-1.5L5 19.5z"/><path d="M9 9h6M9 12.5h6"/>',
+  claims:'<path class="dt" d="M6 3.500h9l3.500 3.500v13.500l-2.100-1.300-2.100 1.300-2.100-1.300-2.100 1.300-2.100-1.300L6 20.500z"/><path d="M9 12.200h6.200M9 12.200l2.300-2.300M9 12.200l2.300 2.300"/>',
   tuition:'<path class="dt" d="M12 5 2.8 9.4 12 13.8l9.2-4.4z"/><path d="M6.5 11.4v4.3c0 1.5 2.5 2.8 5.5 2.8s5.5-1.3 5.5-2.8v-4.3M21.2 9.4v5.1"/>',
   livemess:'<path class="dt" d="M4 14.5h16a8 7 0 0 1-16 0z"/><path d="M12 11.5v-1M9.2 9.4a4 4 0 0 1 5.6 0M6.6 6.7a7.7 7.7 0 0 1 10.8 0"/>',
   work:'<rect class="dt" x="3.5" y="8" width="17" height="11.5" rx="2.2"/><path d="M9 8V6.5A1.5 1.5 0 0 1 10.5 5h3A1.5 1.5 0 0 1 15 6.5V8M3.5 13h17M12 11.8v2.4"/>',
@@ -4478,7 +4484,7 @@ const MORE=()=>[
     ["budget","Budgets","bud:","budget limit monthly cap food khoroch alert",0,moreBudget],["goal","Goals","goal:","save saving savings goal target laptop phone eid emergency fund",0,moreGoal],
     ["paybill","Pay card bill","tr:card","credit card bill payment","card",()=>{const n=acctSum().rows.reduce((n,r)=>n+(r.kind==="card"?r.dueP:0),0);return n?tk(n/100)+" due":"Nothing due"}],["emi","EMI","emi:",FEAT_KW.emi,"emi",()=>{const n=acctSum().emis.filter(m=>!m.done).length;return n?n+" running":"None yet"}]]],
   ["With others",[["project","Projects","tab:project","shoot trip event split",0,()=>{const n=ofType("project").length;return n?plural(n,"project","projects"):"None yet"}],["mess","Mess and meals","tab:mess",FEAT_KW.mess,"mess",()=>{const n=ofType("project").filter(p=>p.split==="meals").length;return n?plural(n,"mess","messes"):"None yet"}],["live","Join a room","room:join",FEAT_KW.live,"live",()=>{const n=roomsSeen().n;return n?plural(n,"room","rooms"):""}],["livemess","Invite the mess","room:messhome",FEAT_KW.livemess,"livemess",()=>{const n=roomsSeen().mess;return n?plural(n,"live mess","live messes"):""}],["work","New job","room:job",FEAT_KW.work,"work",()=>{const n=roomsSeen().work;return n?plural(n,"job","jobs"):""}],
-    ["tuition","Tuition","tab:tuition",FEAT_KW.tuition,"tuition",()=>{const n=ofType("student").filter(s=>!s.till||s.till>=today()).length;return n?plural(n,"student","students"):"None yet"}]]],
+    ["tuition","Tuition","tab:tuition",FEAT_KW.tuition,"tuition",()=>{const n=ofType("student").filter(s=>!s.till||s.till>=today()).length;return n?plural(n,"student","students"):"None yet"}],["claims","Office claims","tab:claims",FEAT_KW.claims,"claims",()=>{const l=ofType("loanOut").filter(x=>x.claim&&!x.settled);return l.length?tk(sumOpen(l))+" to come":"Nothing waits"}]]],
   ["Look back",[["wrapped","Wrapped","wrap:","wrapped story recap review year month spotify share fun cha tea",0,()=>{const p=window.MoTaWrapped&&MoTaWrapped.offer(today());return p&&lsGet("mota-wrap-seen-"+p)!=="1"?"New":""}],["history","Full history","hist:","statement pdf download history",0,()=>"PDF"]]],
   ["This app",[["theme","Theme","theme:","olive plum orange purple black white dark light colour color",0,themeSwitch],["moon","Night glow","glow:","night dark lume watch evening sunset dial green",0,glowWord],["light","Moving light","light:","light shine metal tilt phone motion move gyroscope sensor 3d",0,lightWord],["lock","App lock","lock:","pin fingerprint face lock password security privacy",0,lockWord],["bell","Nightly summary","notify:","notification notify summary reminder night daily 10 pm alert push",0,notifyWord],
     ["backup","Backup and export","bk:","backup export excel csv sheet drive google cloud restore download json"],["sms","Paste an SMS","sms:","sms message bkash bank paste","agent"],["agent","Ask the agent","tab:agent",FEAT_KW.agent,"agent",0,1],
@@ -4651,9 +4657,9 @@ function moveRow(m,id){
   const e=m.entry,line=(at,t,sub)=>`<button class="item mv" ${at}><span class="et"><span class="t">${esc(t)}</span> <small>${esc([shortD(m.date),sub].filter(Boolean).join(" · "))}</small></span><span class="num ${m.p>0?"pos":""}">${m.p>0?"+":"−"}${tk(Math.abs(m.p)/100)}</span></button>`;
   if(e.type==="emi")return line(`data-emi="${esc(e.id)}"`,e.name||"EMI",`Installment ${m.emi} of ${+e.months}`);
   const at=`data-edit="${esc(e.id)}"`;
-  if(m.repay)return line(at,e.type==="loanOut"?(e.party||"—")+" paid you back":"Paid back to "+(e.party||"—"),"Loan repayment");
-  const t=e.type==="transfer"?(e.to===id?"From "+acctName(e.from):"To "+acctName(e.to)):e.type==="loanIn"?"Loan from "+(e.party||"—"):e.type==="loanOut"?"Loan to "+(e.party||"—"):e.desc||(e.type==="earning"?"Earning":"Expense");
-  return line(at,t,e.type==="transfer"?"Transfer"+(e.desc?" · "+e.desc:""):e.type==="earning"?e.party||"":e.type==="micro"||e.type==="macro"?(e.transferId?"Fee":""):"Loan");
+  if(m.repay)return line(at,e.type==="loanOut"?(e.party||"—")+" paid you back":"Paid back to "+(e.party||"—"),e.claim?e.desc||"Office claim":"Loan repayment");
+  const t=e.type==="transfer"?(e.to===id?"From "+acctName(e.from):"To "+acctName(e.to)):e.type==="loanIn"?"Loan from "+(e.party||"—"):e.claim?e.desc||"Office claim":e.type==="loanOut"?"Loan to "+(e.party||"—"):e.desc||(e.type==="earning"?"Earning":"Expense");
+  return line(at,t,e.type==="transfer"?"Transfer"+(e.desc?" · "+e.desc:""):e.type==="earning"?e.party||"":e.type==="micro"||e.type==="macro"?(e.transferId?"Fee":""):e.claim?"Office claim":"Loan");
 }
 function vAccount(a){
   const s=acctSum(),r=s.rows.find(x=>x.id===a.id),ro=st.readOnly,mv=AC.movements(a.id,entries,today());
@@ -4865,7 +4871,7 @@ function openEmi(existing,cardId){
 // tap on any entry: the right form for its type
 function openEntry(en){
   if(!en)return;
-  if(en.type==="transfer")openTransfer(en);else if(en.type==="account")openAccount(en);else if(en.type==="emi")openEmi(en);else openForm(en.type,en);
+  if(en.type==="transfer")openTransfer(en);else if(en.type==="account")openAccount(en);else if(en.type==="emi")openEmi(en);else if(en.claim)exRun("claims",U=>U.open(en));else openForm(en.type,en);
 }
 
 /* backup & export: the ledger as a spreadsheet or as one backup file. A backup can be saved to Google Drive (a
@@ -5004,7 +5010,7 @@ function histRow(r){
   const amt=r.dir==="in"?`<span class="pos">+${tkP(r.poisha)}</span>`:r.dir==="out"?`−${tkP(r.poisha)}`:`<span class="muted">${tkP(r.poisha)}</span>`;
   const go=r.kind==="project"?`data-gproj="${esc(r.id)}"`:`data-edit="${esc(r.id)}"`;
   const status=r.status?` <span class="pill ${r.status==="Returned"?"ok":"line"}">${esc(r.status)}</span>`:"";
-  return `<tr><td class="d">${d}</td><td class="det"><button class="lnk" ${go}>${esc(r.title)}</button> <span class="pill ${KIND_PILL[r.kind]}">${HI.KIND_LABEL[r.kind]}</span>${status}${r.sub?`<div class="s">${esc(r.sub)}</div>`:""}</td><td class="r num">${amt}</td></tr>`;
+  return `<tr><td class="d">${d}</td><td class="det"><button class="lnk" ${go}>${esc(r.title)}</button> <span class="pill ${KIND_PILL[r.kind]}">${r.label||HI.KIND_LABEL[r.kind]}</span>${status}${r.sub?`<div class="s">${esc(r.sub)}</div>`:""}</td><td class="r num">${amt}</td></tr>`;
 }
 function vHistory(){
   const h=st.hist,{range,rows,t,typeLbl}=histData(),T=h.type;
@@ -5177,7 +5183,7 @@ function render(){
   const v=$("#view");
   if(!st.ready){document.body.classList.remove("hsplit");v.innerHTML=SKELETON;st.skel=true;showFab(null);if(!motionOff())document.body.classList.add("waking");return}
   const first=st.skel;st.skel=false;document.body.classList.remove("waking");const opens=first&&st.tab==="home"&&!motionOff()&&!!v.querySelector(".watch.dark");if(!first)v.classList.remove("reveal");   // the rise-in is only for the first page after loading
-  if({agent:!featOn("agent"),mess:!featOn("mess"),tuition:!featOn("tuition"),accounts:!anyAcct()&&!featOn("emi")}[st.tab]){st.tab="home";st.project=null;st.account=null;renderTabs()}
+  if({agent:!featOn("agent"),mess:!featOn("mess"),tuition:!featOn("tuition"),claims:!featOn("claims"),accounts:!anyAcct()&&!featOn("emi")}[st.tab]){st.tab="home";st.project=null;st.account=null;renderTabs()}
   navSync(slide);apartLive();document.body.classList.toggle("hsplit",st.tab==="home");
   $("#hdAg").hidden=!(st.tab==="agent"&&agentReady());
   const agOn=st.tab==="agent"&&agentReady();document.body.classList.toggle("ag-on",agOn);
@@ -5185,7 +5191,7 @@ function render(){
   if(st.tab==="agent"){showFab(null);renderAgent();if(first)revealView(v);if(slide||first)kinetic(v.querySelector(".ag-ask"));return slideIn(v,slide)}
   voiceStop(true);hush();
   const keep=st.tab==="home"?[...v.querySelectorAll(".hcol")].map(c=>c.scrollTop):[];   // Home drawn again (a save, a new month): each column stays where it was
-  v.innerHTML={home:vHome,earning:vEarning,expense:vExpense,loan:vLoan,project:vProjects,mess:vMess,tasks:vTasks,history:vHistory,accounts:vAccounts,more:vMore,tuition:()=>vExtra("tuition")}[st.tab]();
+  v.innerHTML={home:vHome,earning:vEarning,expense:vExpense,loan:vLoan,project:vProjects,mess:vMess,tasks:vTasks,history:vHistory,accounts:vAccounts,more:vMore,tuition:()=>vExtra("tuition"),claims:()=>vExtra("claims")}[st.tab]();
   if(keep.length)v.querySelectorAll(".hcol").forEach((c,i)=>c.scrollTop=keep[i]||0);
   headTitle(v);hdrShade();
   dressNums(v);syncSegs(v);bindScale(v);slideIn(v,slide);if((slide||first||flip)&&!motionOff()){growIn(v);drawLines(v,120)}if(first)revealView(v);v.classList.toggle("opens",opens);if(flip)flipIn(v,flip);
@@ -5400,7 +5406,9 @@ function openForm(type,existing,preset,swap){
   if(!accts.some(a=>a.id===accSel))accSel="";
   const twins=!existing&&TWIN[type]?(type==="micro"||type==="macro"?["micro","macro"]:["loanOut","loanIn"]):null;
   if(twins)st[type==="micro"||type==="macro"?"addKind":"loanSeg"]=type;
-  const favable=FAV_TYPES.includes(type)&&!st.readOnly,favStart=favId({type,desc:vals.desc,amount:vals.amount,expr:vals.expr}),favOn=favable&&favs().some(f=>favId(f)===favStart);
+  // Office claims: what the office pays back is kept apart from your own spending
+  const xf=(type==="micro"||type==="macro")&&featOn("claims")&&extra("claims")?exUI.claims.field(vals,existing):null;
+  const favable=FAV_TYPES.includes(type)&&!st.readOnly&&!vals.claimOf,favStart=favId({type,desc:vals.desc,amount:vals.amount,expr:vals.expr}),favOn=favable&&favs().some(f=>favId(f)===favStart);
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
     <div class="row spread"><h1 style="font-size:19px">${preset&&preset.title||(existing?"Edit":"New")+" "+F.title.toLowerCase()}</h1><div class="row" style="gap:8px;flex-wrap:nowrap">${favable?`<button type="button" class="fav" id="favBtn" aria-pressed="${favOn}" aria-label="Favourite: keep it on Home to add again with one tap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg></button>`:""}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div></div>
     ${twins?`<div class="seg" role="group" aria-label="Kind">${twins.map(k=>`<button type="button" data-twin="${k}" aria-pressed="${k===type}">${TWIN_L[k]}</button>`).join("")}</div>`:""}
@@ -5414,13 +5422,15 @@ function openForm(type,existing,preset,swap){
       <div class="repadd"><input type="date" id="r-date" aria-label="Repayment date" value="${today()}"><input id="r-amt" inputmode="decimal" autocomplete="off" placeholder="Amount"><button type="button" class="btn ghost sm" id="r-add">Add</button></div>
       <div class="bar lbar big" id="r-bar" role="img"><i></i></div><div class="hint" id="r-sum"></div></div>`:""}
     ${isLoan&&existing?`<label class="row" style="gap:8px"><input type="checkbox" id="f-settled" ${existing.settled?"checked":""}> Returned in full</label>`:""}
+    ${xf?xf.html:""}
     <div class="err" id="ferr"></div>
     <div class="row spread">${existing?delBtnHtml(type==="project"?"project":""):"<span></span>"}<button class="btn" type="submit">${existing?"Save changes":"Save"}</button></div>
   </form>`,sh=>{
     // the other kind: the same form with what's typed so far
     if(twins){syncSegs(sh);sh.querySelectorAll("[data-twin]").forEach(b=>b.onclick=()=>{const k=b.dataset.twin;if(k===type)return;
       const v=id=>(sh.querySelector("#f-"+id)||{}).value||"",amt=v("expr")||v("amount");
-      openForm(k,null,Object.assign({},preset,{date:v("date"),desc:v("desc"),party:v("party"),returnDate:v("returnDate"),accountId:v("accountId"),amount:amt,expr:amt}),true)})}
+      openForm(k,null,Object.assign({},preset,{date:v("date"),desc:v("desc"),party:v("party"),returnDate:v("returnDate"),accountId:v("accountId"),amount:amt,expr:amt},xf?xf.keep():{}),true)})}
+    if(xf)xf.bind(sh);
     const fb=sh.querySelector("#favBtn");
     if(fb){fb.dataset.id=favOn?favStart:"";fb.onclick=()=>{
       const v=id=>(sh.querySelector(id)||{}).value||"",raw=type==="micro"?v("#f-expr"):v("#f-amount"),a=parseAmt(raw);
@@ -5499,6 +5509,9 @@ function openForm(type,existing,preset,swap){
             if(paid>Math.round(amt*100))return err.textContent="Repayments add up to "+tk(paid/100)+", more than the loan amount.";
             if(reps.length||existing.repayments)data.repayments=reps}}
       }
+      if(xf&&xf.on()){
+        const b=sh.querySelector("#frm button[type=submit]");b.disabled=true;let id;const ok=await safe(async()=>{id=await xf.save(data)});b.disabled=false;
+        if(ok){closeSheet();toast(xf.said,{ok:true});markNew(id)}return}
       if(!existing&&/^(micro|macro|earning|loanOut|loanIn)$/.test(type))coinFrom(e.submitter||sh.querySelector("#frm button[type=submit]"),type==="earning"||type==="loanIn");
       let newId;const ok=await safe(async()=>{newId=await store.put(existing?.id,data)});if(!ok)coinGo(true);
       const salP=!existing&&type==="earning"&&agentReady()&&window.MoTaAgent.isSalary({type:"earning",desc:data.desc,amount:Math.round(data.amount*100),projectId:data.projectId})?Math.round(data.amount*100):0;

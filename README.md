@@ -8,11 +8,11 @@ A personal money management app. Single file, no build step.
 MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus History and Backup, are always there. Everything else is an add-on, so someone without a bank account or a credit card never sees them:
 - **Turn on what you use** in More → **Choose features**, or tap a tile under **Add to MoTa** (it turns on and opens). The add-ons are:
   - Cash, Mobile banking, Bank, Credit card, Savings & FDR: each one separately, so you only see the ones you have.
-  - EMI, Mess & meals, Live rooms, Live mess, Work rooms, Tuition and the Agent & voice. The agent is on to begin with. Live mess and Work rooms turn on what they need, and say so.
+  - EMI, Mess & meals, Live rooms, Live mess, Work rooms, Tuition, Office claims and the Agent & voice. The agent is on to begin with. Live mess and Work rooms turn on what they need, and say so.
 - **When an add-on is on**, it appears everywhere it belongs: More, the Home *Accounts* cards with net worth, *Received in / Paid from* on forms, *Cash out* or *Pay card bill*, and *By meals* on a project.
 - **An add-on with saved entries stays on**, so nothing you saved is ever hidden. For example, a bKash account keeps Mobile banking on; delete the account to turn it off.
 - **A credit card brings EMI with it.**
-- **Student** at the top of Choose features ticks what people like you usually use. Change anything, then **Save**; nothing is turned on before that, and *Cancel* puts it back.
+- **Student** and **Job** at the top of Choose features tick what people like you usually use (Job: Bank, Credit card with EMI, Office claims). Change anything, then **Save**; nothing is turned on before that, and *Cancel* puts it back.
 - **The choice is remembered on that device**, like the theme. On another device, add-ons with saved entries are on by themselves.
 - **New users see an *Add what you use* link on Home** until they open Choose features once.
 
@@ -94,6 +94,13 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
   2. **Got it** on the fee opens an earning that's already filled in; choose the account and save. It's an ordinary earning, so nothing is counted twice, and deleting it makes the month unpaid again. A part of the fee works too.
   3. A month before this one that isn't paid shows as late, with **Send a reminder**: a polite message to change, copy or share. MoTa sends nothing by itself.
   4. A new fee counts from this month; earlier months keep the old one. **No fee this month** is for a break, and *Not teaching now* (under Edit) ends the fees but keeps what's still owed.
+- **Office claims** (add-on; More → *Office claims*) – for what you pay for the office and get back:
+  1. On an expense, tick **Office will pay back** and add a photo of the receipt. It leaves the account you paid from, but it isn't counted as your spending, in your budgets or in the calendar. An expense you already wrote can be turned into a claim the same way.
+  2. The page and Home show what's still to come and how long the oldest one waits. **Send the list** writes the claims and the total as a message to copy or share.
+  3. **Received**: tick what was paid, pick the account, and all of it is marked at once. For one claim you can write a smaller amount; the rest keeps waiting.
+  4. *They won't pay* makes a claim, or what's left of it, your own spending, with **Undo**.
+  - A claim is saved as money you lent, so the Loan page, net worth and account balances already count it right; the Loan page shows all claims as one row.
+  - Photos need Google sign-in. They're made small on the phone (about 150 KB, without the place), only you can open them, and they aren't in backup files.
 - **Mess** (add-on; More → *Mess and meals*) – a meal manager for a mess or shared flat, one entry per month:
   1. **Start a mess**: its name and everyone living there. Meals start at 0.
   2. **Count meals every day**: on the month's page, tap **+ / −** next to each person for today, or pick another day to fill in one you missed. A guest's meal counts for whoever brought them. Each person's month total adds up by itself. **Meal chart** shows every day in a table.
@@ -202,6 +209,8 @@ If you aren't signed in, MoTa opens on a landing page first: a headline with the
 
 Sign in with Google (Get started or Sign in on the landing page, or the round button at the top right of the app) to save your data in Firebase Firestore under `users/<uid>/entries`. It syncs across all your devices and works offline.
 The first time you sign in, entries already saved in that browser are copied to your account.
+
+The photo of an office claim is saved under `users/<uid>/photos`, one small JPEG each; only its owner can read it.
 
 A live room is saved apart from your entries, under `rooms/<room>` (its costs in `entries`, then `payments`, `requests`, `photos`, a mess's `meals` and `late` changes, and the `log` of what changed), and its code under `invites/<code>`. Only the people let into a room can read it; the rules check that on the server, along with who may change what.
 

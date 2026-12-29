@@ -58,7 +58,7 @@ service cloud.firestore {
         && (d.type != 'goal' || (d.name is string && d.name.size() > 0 && d.name.size() <= 60))
         && (!('deposits' in d) || (d.type == 'goal' && d.deposits is list && d.deposits.size() <= 1000))
         // an expense's kind of spending (Food, Shopping…), when the user named it or the agent remembered it
-        && (!('cat' in d) || (d.type in ['micro', 'macro'] && d.cat is string && d.cat.size() > 0 && d.cat.size() <= 40));
+        && (!('cat' in d) || ((d.type in ['micro', 'macro'] || 'claim' in d) && d.cat is string && d.cat.size() > 0 && d.cat.size() <= 40));
     }
     function isMonth(v) {
       return v is string && v.matches('^[0-9]{4}-[0-9]{2}$');
@@ -85,7 +85,7 @@ service cloud.firestore {
           'settled', 'name', 'members', 'items', 'projectId', 'repayments', 'source', 'operationId', 'createdBy',
           'accountId', 'kind', 'opening', 'limit', 'billDay', 'dueDay', 'maturity', 'from', 'to', 'transferId', 'cardId', 'months',
           'split', 'payments', 'day', 'entryType', 'done', 'auto', 'cat', 'deposits',
-          'days', 'classes', 'was', 'skip', 'till', 'studentId', 'forMonth'])
+          'days', 'classes', 'was', 'skip', 'till', 'studentId', 'forMonth', 'claim', 'photo'])
         && d.type in ['earning', 'micro', 'macro', 'loanIn', 'loanOut', 'project', 'account', 'transfer', 'emi', 'budget', 'recurring', 'goal', 'student']
         && (d.type in ['project', 'account'] || isAmount(d.amount))
         && (!('date' in d) || isDate(d.date))
@@ -103,6 +103,9 @@ service cloud.firestore {
         && validMoneyParts(d)
         && validPlans(d)
         && validTuition(d)
+        // Office claims: money the office owes, kept as money lent; its photo is a document of its own
+        && (!('claim' in d) || (d.claim == true && d.type == 'loanOut'))
+        && (!('photo' in d) || ('claim' in d && isId(d.photo)))
         && validAudit(d, uid);
     }
 
@@ -124,6 +127,14 @@ service cloud.firestore {
     match /users/{uid}/devices/{deviceId} {
       allow read, delete: if isOwner(uid);
       allow create, update: if isOwner(uid) && deviceId.size() <= 64 && validDevice(request.resource.data);
+    }
+
+    // the photo of a claim's receipt: a small JPEG only its owner can open
+    match /users/{uid}/photos/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && id.size() <= 64 && request.resource.data.keys().hasOnly(['at', 'jpg', 'w', 'h'])
+        && request.resource.data.at is int && request.resource.data.w is int && request.resource.data.h is int
+        && request.resource.data.jpg is bytes && request.resource.data.jpg.size() > 100 && request.resource.data.jpg.size() <= 256000;
     }
 
     match /users/{uid}/entries/{entryId} {

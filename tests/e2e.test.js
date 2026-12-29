@@ -1059,7 +1059,7 @@ test("features: a new user starts with the basics; Choose features adds or remov
   assert.equal(await p.locator("[data-page=accounts]").count(),0);
   assert.deepEqual(await more(),["Your money","With others","Look back","This app","Add to MoTa"]);
   assert.deepEqual(await tiles("Your money"),["Budgets","Goals"]);assert.deepEqual(await tiles("With others"),["Projects"]);
-  assert.deepEqual(await tiles("Add to MoTa"),["Cash","Mobile banking","Bank","Credit card","Savings & FDR","EMI","Mess & meals","Live rooms","Live mess","Work rooms","Tuition"]);
+  assert.deepEqual(await tiles("Add to MoTa"),["Cash","Mobile banking","Bank","Credit card","Savings & FDR","EMI","Mess & meals","Live rooms","Live mess","Work rooms","Tuition","Office claims"]);
   assert.equal(await p.getAttribute("[data-more='add:mfs']","aria-label"),"Add Mobile banking");
   // a project can't be split by meals until Mess & meals is on
   await goTab(p,"project");await add(p,"project");await p.waitForSelector("#f-members");
@@ -3049,4 +3049,40 @@ test("tuition: Student ticks a set that can be changed before saving; classes by
   await tab(p,"more");await p.click("[data-more='feat:']");assert.equal(await p.isDisabled("[data-feat=tuition]"),true);assert.match(await p.innerText(".feat:has([data-feat=tuition])"),/In use: 2 students/);await p.click(".sheet [data-close]");await p.waitForSelector(".overlay",{state:"detached"});
   await openMore(p,"tab:tuition");await p.click(".pjc:has-text('Rafi')");await p.click("[data-x^='tuition:edit']");await p.click("#delBtn");await p.click("#delBtn");await p.waitForSelector(".pjc:has-text('Rafi')",{state:"detached"});
   assert.equal((await myDocs(p)).filter(e=>e.type==="earning").length,2);assert.deepEqual(p.errs,[]);await p.context().close();
+});
+
+test("office claims: an expense the office pays back isn't your spending; its photo, the money coming back, and your own cost after all",async()=>{
+  const p=await phone("Worker",{as:"worker1"}),T=isoOf(new Date()),out=()=>p.waitForSelector(".overlay",{state:"detached"}),claims=async()=>(await myDocs(p)).filter(e=>e.claim),bal=async()=>{await tab(p,"home");return(await p.innerText("[data-acct=bk],.acard:has-text('City Bank')")).replace(/\s+/g," ")};
+  await myDoc(p,"bk",{type:"account",kind:"bank",name:"City Bank",opening:10000,createdAt:1});
+  // off: the expense form has no switch, and nothing of it is loaded
+  await add(p,"expense");await p.waitForSelector("#f-expr");assert.equal(await p.locator("#clOn,#clWho,#phIn").count(),0);await p.click("#frm [data-close]");await out();assert.deepEqual(await extraFiles(p),[]);
+  await tab(p,"more");await p.click("[data-more='add:claims']");await has(p,"h1:has-text('Office claims')");
+  // a new one from its page: switching to Macro keeps who pays and the photo
+  await p.click("[data-x^='claims:new']");await p.fill("#f-desc","Taxi to the client");await p.fill("#f-expr","200+150");await p.selectOption("#f-accountId","bk");await p.fill("#clWho","Acme Ltd");
+  const jpg=await p.evaluate(()=>{const c=document.createElement("canvas");c.width=600;c.height=800;const x=c.getContext("2d");x.fillStyle="#eee";x.fillRect(0,0,600,800);x.fillStyle="#222";x.font="40px serif";x.fillText("Receipt 350",60,120);return c.toDataURL("image/jpeg",.9).split(",")[1]});
+  await p.setInputFiles("#phIn",{name:"r.jpg",mimeType:"image/jpeg",buffer:Buffer.from(jpg,"base64")});await has(p,".pthumb img");
+  await p.click("[data-twin=macro]");await has(p,"#f-amount");assert.equal(await p.isChecked("#clOn"),true);assert.equal(await p.inputValue("#clWho"),"Acme Ltd");await has(p,".pthumb img");await p.click("[data-twin=micro]");await has(p,"#f-expr");
+  await p.fill("#f-expr","200+150");await p.click("#frm button[type=submit]");await out();await has(p,".clcard:has-text('Acme Ltd owes you'):has-text('350')");
+  let c=(await claims())[0];assert.deepEqual([c.type,c.amount,c.desc,c.accountId,c.settled,typeof c.photo],["loanOut",350,"Taxi to the client","bk",false,"string"]);
+  // an expense you already wrote becomes one: one entry, not two, and out of this month's spending
+  await myDoc(p,"x1",{type:"macro",amount:4000,desc:"Hotel",date:T,accountId:"bk",createdAt:2,source:"ai_agent",operationId:"ag_"+"0".repeat(24),createdBy:await p.evaluate(()=>firebase.auth().currentUser.uid)}).catch(()=>myDoc(p,"x1",{type:"macro",amount:4000,desc:"Hotel",date:T,accountId:"bk",createdAt:2}));
+  assert.match(await bal(),/5,650/);await goTab(p,"expense");await p.click("[data-seg=macro]");await editEntry(p,"Hotel");await p.click("label:has(#clOn)");await p.fill("#clWho","Office");await p.click("#frm button[type=submit]");await out();
+  assert.deepEqual((await myDocs(p)).filter(e=>e.type==="macro").length,0);assert.equal((await claims()).length,2);assert.match(await bal(),/5,650/,"the money left the account either way");
+  // on Home and on the Loan page, as one row
+  await has(p,"#claims:has-text('4,350'):has-text('2 claims')");await tab(p,"loan");assert.equal(await p.locator("#loan-out .item").count(),1);assert.match(await p.innerText("#loan-out"),/4,350[\s\S]*Office claims[\s\S]*2 claims/);
+  await p.click("#loan-out [data-page=claims]");await p.click("[data-x^='claims:list']");assert.match(await p.inputValue("#rmTxt"),/^Expense claim\n1\. .*Hotel: ৳4,000\n2\. .*Taxi to the client: ৳350, receipt kept\nTotal: ৳4,350$|^Expense claim\n1\. .*Taxi to the client: ৳350, receipt kept\n2\. .*Hotel: ৳4,000\nTotal: ৳4,350$/);await p.click(".sheet [data-close]");await out();
+  // money for one of the two, into the bank; Undo; then a part of the other
+  await p.click(".clcard .paidbtn");await p.click(".clpick:has-text('Taxi')");assert.match(await p.innerText("#clGo"),/4,000/);await p.selectOption("#f-acc","bk");await p.click("#clGo");await out();await has(p,".pjdone:has-text('Hotel')");
+  assert.match(await bal(),/9,650/);await openMore(p,"tab:claims");
+  await p.click(".clist .item:has-text('Taxi')");await p.click("[data-c=photo]");await has(p,".pshot");await p.click("[data-c=got]");await p.fill("#f-amount","300");await p.click("#clGo");await out();await has(p,".clist .item:has-text('300 of')");
+  // the rest won't come: my own cost, and what came back stays; Undo puts it back
+  await p.click(".clist .item:has-text('Taxi')");await p.click("[data-c=own]");await out();await p.waitForSelector(".clcard",{state:"detached"});let own=(await myDocs(p)).filter(e=>e.type==="micro");assert.deepEqual(own.map(e=>[e.amount,e.desc,e.accountId,e.claim,e.photo]),[[50,"Taxi to the client","bk",undefined,undefined]]);
+  await p.click("#toast button, .toast button");await has(p,".clcard:has-text('50')");assert.equal((await myDocs(p)).filter(e=>e.type==="micro").length,0);
+  // a deleted claim takes its photo along, once Undo has passed
+  const ph=()=>p.evaluate(()=>firebase.firestore().collection("users/"+firebase.auth().currentUser.uid+"/photos").get().then(q=>q.size));assert.equal(await ph(),1);
+  await p.click(".clist .item:has-text('Taxi')");await p.click("#delBtn");await p.click("#delBtn");await out();await p.waitForSelector(".clist .item:has-text('Taxi')",{state:"detached"});assert.equal(await ph(),1,"still there for Undo");
+  for(let i=0;i<50&&await ph();i++)await p.waitForTimeout(400);assert.equal(await ph(),0);
+  // in use, so it stays on
+  await tab(p,"more");await p.click("[data-more='feat:']");assert.equal(await p.isDisabled("[data-feat=claims]"),true);assert.match(await p.innerText(".feat:has([data-feat=claims])"),/In use: 1 claim/);await p.click(".sheet [data-close]");await out();
+  assert.deepEqual(p.errs,[]);await p.context().close();
 });
