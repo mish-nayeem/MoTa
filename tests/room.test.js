@@ -1,7 +1,7 @@
 // Live rooms without a browser: codes, people, the split, who may do what, a project to a room and back.
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict");
-const R=require("../lib/room.js"),PJ=require("../lib/project.js");
+const R=require("../lib/room.js"),PJ=require("../lib/project.js"),SV=require("../lib/splitview.js");
 const tk=n=>"৳"+n.toLocaleString("en-IN");
 const NOW=1798500000000;
 const BBQ={id:"p1",type:"project",name:"BBQ",date:"2026-12-29",members:["Rafi","Nayeem","Sabbir","Joy"].map(name=>({name,pct:null})),
@@ -34,7 +34,7 @@ test("BBQ: the same bill as a project and as a room gives the same answer",()=>{
   assert.deepEqual(PJ.calc(p).rows.map(r=>[r.name,r.share,r.paid,r.bal]),c.rows.map(r=>[r.name,r.share,r.paid,r.bal]));
   assert.deepEqual(pays(R.toPay(p)),want);
   assert.equal(m.room.from,"p1");assert.deepEqual(m.room.uids,["uN"]);assert.equal(m.room.people.uN.name,"Nayeem");
-  assert.equal(PJ.splitSummary(p,tk),["BBQ · split bill","Total: ৳2,800 (4 costs), ৳700 each","","Rafi: share ৳700, paid ৳1,200 → gets back ৳500",
+  assert.equal(SV.splitText(p,PJ.calc(p),R.toPay(p),tk),["BBQ · split bill","Total: ৳2,800 (4 costs), ৳700 each","","Rafi: share ৳700, paid ৳1,200 → gets back ৳500",
     "Nayeem: share ৳700, paid ৳400 → owes ৳300","Sabbir: share ৳700, paid ৳500 → owes ৳200","Joy: share ৳700, paid ৳700 → even","","To settle:","Nayeem → Rafi: ৳300","Sabbir → Rafi: ৳200"].join("\n"));
   // and back to an ordinary project: nothing lost
   const back=R.toManual(m.room,m.costs,m.pays);

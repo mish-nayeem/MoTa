@@ -444,8 +444,6 @@ svg .db{fill:currentColor;fill-opacity:calc(var(--duo)*.6);stroke:none}
 .err{color:var(--bad);font-size:13px;min-height:1em}
 input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px}
 .cat{display:flex;flex-direction:column}
-.cat-h{display:flex;justify-content:space-between;align-items:baseline;padding:10px 16px;font-weight:600;border-top:1px solid var(--line);background:rgba(0,0,0,.18)}
-.cat:first-child .cat-h{border-top:0}
 .scroll{overflow-x:auto}
 .back{border:0;background:none;color:var(--blue);font-weight:600;cursor:pointer;padding:0;align-self:flex-start}
 .tasks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
@@ -474,26 +472,13 @@ input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px}
 .nextstep b{display:block;font-weight:600}
 .nextstep small{display:block;color:var(--muted);font-size:13px}
 .ni{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;flex:none;background:var(--tile);box-shadow:var(--raise);color:var(--blue)}
-.ni svg,.pays svg,.evenbox svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ni svg,.evenbox svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .pmeta{font-size:13px;margin-top:2px;overflow-wrap:anywhere}
 .psec{display:flex;flex-direction:column;gap:8px}
 .phelp{margin:-2px 0 2px;font-size:13px;color:var(--muted)}
 .phelp b{color:var(--ink);font-weight:600}
 .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:99px;background:var(--blue-soft);color:var(--blue);font-size:11px;letter-spacing:0;text-align:center}
-.settle .sr{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:13px 16px;border-top:1px solid var(--line)}
-.settle .sr:first-child{border-top:0}
-.settle .who{font-weight:600;overflow-wrap:anywhere}
-.settle .sr .who:nth-child(3){text-align:right}
-.settle .pays{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
-.settle .pays svg{width:16px;height:16px;color:var(--blue)}
-.settle b{text-align:right;font-weight:600;min-width:76px}
-.prow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line)}
-.prow:first-child{border-top:0}
-.prow .t{font-weight:600;overflow-wrap:anywhere}
-.prow .s{font-size:13px;color:var(--muted)}
-.prow .bal{font-weight:600;text-align:right;white-space:nowrap}
 .evenbox{display:flex;align-items:center;gap:10px;padding:13px 16px;color:var(--pos);font-weight:500}
-.settle .sr .paidbtn{grid-column:1/-1;justify-self:end;margin-top:-2px}
 .meals .mr{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:8px;padding:9px 12px 9px 16px;border-top:1px solid var(--line)}
 .meals .mr:first-child{border-top:0}
 .meals .mr .t{font-weight:600;overflow-wrap:anywhere}
@@ -526,11 +511,10 @@ input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px}
 .qchips .chip[aria-pressed="true"],.chip[data-split][aria-pressed="true"],.chip[data-even][aria-pressed="true"]{background:var(--blue);color:var(--on-accent);border-color:transparent}
 /* editing: every row you can change carries a pencil; tapping it opens the form with Save and Delete */
 .item[data-edit],.item[data-item]{grid-template-columns:auto 1fr auto 14px}
-.item.cost{grid-template-columns:1fr auto auto 14px}
 .item[data-edit]::after,.item[data-item]::after{content:"";width:14px;height:14px;color:var(--muted);background:currentColor;opacity:.8;
   -webkit-mask:var(--pen) center/contain no-repeat;mask:var(--pen) center/contain no-repeat}
 .item[data-edit]:hover::after,.item[data-item]:hover::after{color:var(--blue);opacity:1}
-.ro .item[data-edit],.ro .item[data-item]{grid-template-columns:auto 1fr auto}.ro .item.cost{grid-template-columns:1fr auto auto}
+.ro .item[data-edit],.ro .item[data-item]{grid-template-columns:auto 1fr auto}
 .ro .item::after,.ro .listhint{display:none}
 .listhint{display:flex;align-items:center;gap:6px;margin:-4px 2px 0;font-size:12.5px;color:var(--muted)}
 .listhint::before{content:"";width:13px;height:13px;flex:none;background:currentColor;-webkit-mask:var(--pen) center/contain no-repeat;mask:var(--pen) center/contain no-repeat}
@@ -820,10 +804,6 @@ button{touch-action:manipulation}
 .confetti i.r{border-radius:50%;width:9px;height:9px}
 /* the gooey Add menu on Home: the + grows into the choices */
 /* avatar group (projects and mess): the faces spread apart under the finger or pointer */
-.avs{display:flex;align-items:center;margin-top:7px;padding-left:7px}
-.av{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:11.5px;font-weight:700;color:#16201A;margin-left:-7px;border:2px solid var(--sheet);flex:none;line-height:1}
-.av.more{background:#3A413B;color:var(--muted);font-weight:600}
-.item:hover .av,.item:focus-visible .av,.item:active .av{margin-left:3px}
 /* card stack (Home → Accounts): the cards fan out */
 /* accounts on Home: cards like the real ones, side by side; swipe for more */
 .acsec{display:flex;flex-direction:column;gap:10px}
@@ -912,8 +892,6 @@ input[type=checkbox]:not(.sw):focus-visible{outline:2px solid var(--blue);outlin
   .toast .okc path,.fresh .okc path{stroke-dasharray:1;stroke-dashoffset:1;animation:ok-draw .42s .18s var(--ease-out) forwards}
   @keyframes ok-ring{from{transform:scale(0)}}
   @keyframes ok-draw{to{stroke-dashoffset:0}}
-  .av{transition:margin .32s cubic-bezier(.3,1.35,.5,1),transform .25s cubic-bezier(.3,1.35,.5,1)}
-  .item:hover .av:hover{transform:translateY(-3px) scale(1.12)}
   .shake,button.err{animation:shake .42s cubic-bezier(.36,.07,.19,.97)}
   @keyframes shake{18%{transform:translateX(-6px)}42%{transform:translateX(5px)}66%{transform:translateX(-3px)}86%{transform:translateX(1px)}}
   .dissolve span{animation:dissolve .62s cubic-bezier(.4,0,.7,1) forwards;animation-delay:calc(min(var(--i),60)*8ms)}
@@ -1324,8 +1302,6 @@ button.item:active,.item.lit{opacity:.62}
 .item .amt small{font-size:13px;margin-top:1px}
 .date{width:36px;height:auto;border-radius:0;background:none;box-shadow:none;font-size:13px;letter-spacing:0;text-transform:none;text-align:left;place-content:start}
 .date b{font-size:19px;font-weight:430;letter-spacing:-.02em;line-height:1.1}
-.cat-h{background:none;padding:9px 0;font-size:14.5px}
-.cat-h{font-weight:520}
 .pill{font-size:13px;font-weight:460;padding:1px 9px;border-radius:99px;background:color-mix(in srgb,var(--ink) 8%,transparent);color:color-mix(in srgb,var(--muted) 62%,var(--ink));border-color:transparent}
 .cnt{background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink);font-size:12px}
 .pill.g{background:var(--sage-2);color:#F3F1E6}
@@ -1451,7 +1427,7 @@ svg{--duo:.13}
 .cfront{position:relative;display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:350/222;padding:18px 22px;border-radius:24px;color:#F8F6EC;background:var(--cimg) center/102% 102% no-repeat;box-shadow:0 34px 40px -24px var(--shade),inset 0 0 0 .5px rgba(255,255,255,.18),inset 0 1px 0 rgba(255,255,255,.22);transform-origin:0 0}
 .cfront>:not(.eng){position:relative}
 /* the light that goes over a card when the phone is tilted: a soft band, put where the tilt says */
-.acard>.shn,.wallet .item>.shn,.cfront>.shn{position:absolute;inset:-4% -70%;pointer-events:none;background:linear-gradient(104deg,transparent 47%,rgba(255,255,255,.05) 51%,rgba(255,255,255,.17) 55%,rgba(255,255,255,.04) 59%,transparent 64%);will-change:translate}
+.acard>.shn,.wallet .item>.shn,.cfront>.shn,.pjc>.shn,.pcard>.shn{position:absolute;inset:-4% -70%;pointer-events:none;background:linear-gradient(104deg,transparent 47%,rgba(255,255,255,.05) 51%,rgba(255,255,255,.17) 55%,rgba(255,255,255,.04) 59%,transparent 64%);will-change:translate}
 .cfront .accthead{justify-content:space-between;align-items:flex-start}
 .cfront h1{font-size:19px;font-weight:480;letter-spacing:-.01em;color:inherit}
 .cfront small{font-size:14.5px;opacity:.8;color:inherit}
@@ -1618,6 +1594,153 @@ body.night .agdial{background-image:none}
 body.night .agdial::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:50%;background:var(--dial-img) center/100% no-repeat;filter:brightness(.3) saturate(.6)}
 body.night .agdial .tk,body.night .agdial .vw,body.night .agdial .spin{stroke:var(--lume)}
 body.night .agdial .star{fill:#E4FFEC;filter:drop-shadow(0 0 7px var(--lumeg))}
+/* ---------- a shared bill: a project, a split bill, a mess month. One dial (my share), a groove per person, the payments left on
+   metal, and the costs on the paper they came on. --get is what comes to someone, --owe what they still have to pay ---------- */
+:root{--get:#E9D08F;--owe:#F0AE93;--dgold:#FFD87C;--gold:linear-gradient(180deg,#FBE3A6 0%,#DDAF55 46%,#A97A2B 100%);--short:#7A4C3C;--paper-c:#F4F1E4;--paper-ink:#1B1E15}
+html[data-theme="plum"]{--get:#F0CE8B;--owe:#CFBDF6;--short:#574A7C;--paper-c:#F8F1F5;--paper-ink:#24171F}
+html[data-theme="orange"]{--get:#FFD98A;--owe:#FF9D5C;--dgold:#FFE08A;--short:#8A4316;--paper-c:#F8F5F1;--paper-ink:#1A1614}
+.pjtop{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin:-6px 0 -22px}
+.pjtop .back{display:grid;place-items:center start;width:48px;height:44px;margin-left:-5px;color:var(--ink)}
+.pjtop .back svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pjed{min-height:44px;margin-right:-10px;padding:0 10px;border:0;background:none;color:var(--ink);font:inherit;font-size:16.5px;cursor:pointer}
+.pjhead{text-align:center;padding:0 6px;margin-bottom:-8px}
+.pjhead h1{font-size:25px;font-weight:540;letter-spacing:-.02em;line-height:1.18;text-wrap:balance;overflow-wrap:anywhere}
+.pjhead .pmeta{margin-top:5px;font-size:16px;color:var(--muted)}
+/* the dial */
+.pdl .tk{stroke-width:3.6;stroke-linecap:butt}
+.pdl .tk.x{stroke:var(--dgold);stroke-width:4.4;opacity:1}
+.pdl .tk.f{opacity:.3}
+.pdl .hand rect{fill:#FFFDF4}
+.pdl .hand,.pdl .tk{transition:none}
+.pdl .wt{padding:0 21%}
+.pdl h2{font-size:17px;font-weight:480;line-height:1.2;opacity:1;text-wrap:balance;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.pdl h2.get{color:#FFE2A0}.pdl h2.owe{color:color-mix(in srgb,var(--owe) 56%,#fff)}
+html[data-theme="orange"] body:not(.night) .pdl h2{color:#fff}
+.pdl .big{font-size:var(--fs,60px);font-weight:340;line-height:1;letter-spacing:-.038em;margin:8px 0 10px;padding-right:.1em}
+.pdl .hsub{font-size:16px;line-height:1.3;text-wrap:balance}
+body.night .pdl .tk{stroke-width:3.8}
+body.night .pdl .tk.x{stroke:var(--dgold);opacity:1}
+.nextstep{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 14px}.nextstep .btn{grid-column:2;justify-self:start}
+.pjwarn{margin:0;font-size:15px;line-height:1.45}
+.nextstep b{font-size:16.5px;font-weight:480}.nextstep small{font-size:14.5px}
+.note{font-size:15px;color:var(--muted);text-align:right}
+.note .num.get{color:var(--get)}.note .num.owe{color:var(--owe)}
+.psec>.row.spread{gap:12px;min-height:36px}
+.ppl h2,.stl h2,.bill h2,.pjdone h2{font-size:20px!important}
+/* a person */
+.pp{display:grid;grid-template-columns:46px minmax(0,1fr);gap:14px;padding:12px 0 13px;align-items:center}
+.pc{width:46px;box-shadow:0 7px 11px -5px var(--shade)}
+.pc b{position:absolute;inset:0;display:grid;place-items:center;font-size:18px;font-weight:640;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.55),0 -1px 0 rgba(0,0,0,.22)}
+.pn{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.pn .t{min-width:0;font-size:17.5px;font-weight:520;letter-spacing:-.008em;line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.bal{flex:none;font-size:15.5px;color:var(--muted);white-space:nowrap}
+.bal b{font-size:19.5px;font-weight:560;letter-spacing:-.02em;margin-left:2px}
+.bal.get{color:var(--get)}.bal.owe{color:var(--owe)}
+.pp .s{margin-top:2px;font-size:15px;line-height:1.4;color:color-mix(in srgb,var(--muted) 62%,var(--ink))}
+.pp .s .num,.note .num{color:var(--ink)}
+.pp .sp{display:inline-block;width:3px;height:3px;border-radius:50%;margin:0 3px;vertical-align:.24em;background:currentColor;opacity:.55}
+.gv{position:relative;height:10px;margin-top:9px;border-radius:5px;background:rgba(0,0,0,.42);box-shadow:inset 0 1px 3px rgba(0,0,0,.85),inset 0 0 0 .5px rgba(255,255,255,.07),0 1px 0 rgba(255,255,255,.09)}
+.gv i{position:absolute;inset:0;border-radius:5px}
+.gv .go{background:repeating-linear-gradient(115deg,rgba(255,255,255,.13) 0 1.2px,transparent 1.2px 5px),var(--short);clip-path:inset(0 calc(100% - var(--n)*1%) 0 0 round 5px)}
+.gv .gx{background:var(--gold);clip-path:inset(0 calc(100% - var(--x)*1%) 0 calc(min(var(--n),var(--x))*1%) round 5px)}
+.gv .gp{background:linear-gradient(180deg,#FFFFFF 0%,#E3E1DA 46%,#A7A59D 100%);clip-path:inset(0 calc(100% - var(--p)*1%) 0 0 round 5px)}
+.gv b{position:absolute;top:-6px;bottom:-6px;left:calc(var(--n)*1%);width:3px;margin-left:-1.5px;border-radius:1.5px;background:#fff;box-shadow:0 0 0 1.5px var(--bg2),0 1px 3px rgba(0,0,0,.8)}
+/* the payments left */
+.settle{display:flex;flex-direction:column;gap:12px;--gap:12px}
+.pcard{--gap:12px;position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 14px;min-height:78px;padding:13px 14px 14px 18px;border-radius:18px;overflow:hidden;color:#F8F6EC;text-shadow:0 1px 2px rgba(0,0,0,.35);
+  background:url(metal/card-graphite.webp) center/106% 122% no-repeat;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.15),inset 0 1px 0 rgba(255,255,255,.2),0 14px 18px -13px var(--shade)}
+.pcard .pw{font-size:16px;line-height:1.3;color:rgba(248,246,236,.9);overflow-wrap:anywhere}
+.pcard .pw i{display:inline-block;margin:0 7px;vertical-align:-.2em}
+.pcard .pw svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
+.pcard>b{grid-column:1;font-size:21px;font-weight:480;letter-spacing:-.02em;line-height:1.15}
+.pcard .paidbtn{grid-column:2;grid-row:1/3;min-height:44px;padding:0 17px;font-size:15.5px;white-space:nowrap;text-shadow:none;color:#F8F6EC;background:rgba(0,0,0,.42);box-shadow:inset 0 1px 3px rgba(0,0,0,.65),0 1px 0 rgba(255,255,255,.13)}
+.pcard.big{min-height:148px;padding:18px 18px 18px 20px;border-radius:21px;align-items:end;background-image:var(--card-img);background-size:104% 116%;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.16),inset 0 1px 0 rgba(255,255,255,.26),0 20px 26px -15px var(--shade)}
+.pcard.big .pw{grid-column:1/-1;align-self:start;font-size:18.5px;font-weight:480;color:#fff}
+.pcard.big>b{font-size:var(--fs,36px);font-weight:370;letter-spacing:-.032em;align-self:end}
+.pcard.big .paidbtn{grid-row:2;min-height:50px;padding:0 21px;font-size:16.5px;color:var(--metal-ink);background:var(--brush),var(--metal);box-shadow:var(--ivory)}
+/* struck into the metal */
+.pstamp{position:absolute;right:16px;top:50%;translate:0 -50%;rotate:-9deg;display:grid;justify-items:center;padding:6px 14px 7px;border-radius:9px;color:#FBE3A6;font-size:21px;font-weight:720;line-height:1.05;letter-spacing:.06em;text-transform:uppercase;text-shadow:0 1px 0 rgba(0,0,0,.55);
+  border:2.5px solid #EBC876;background:rgba(0,0,0,.24);box-shadow:inset 0 1px 4px rgba(0,0,0,.5),0 1px 0 rgba(255,255,255,.18)}
+.pstamp small{font-size:11.5px;font-weight:600;letter-spacing:.08em;margin-top:1px}
+.pcard.big .pstamp{font-size:30px;padding:8px 18px 9px;right:20px}
+.stl .evenbox{padding:6px 0;font-size:16.5px;color:var(--ink)}
+.stl .evenbox svg{width:22px;height:22px;color:var(--get)}
+/* the paper */
+.slot{position:relative;margin:4px -6px 0;padding-top:7px}
+.slot::before{content:"";position:absolute;left:0;right:0;top:0;height:14px;border-radius:7px;background:linear-gradient(180deg,#000 0%,#0D0B0C 60%,#1B1719 100%);box-shadow:inset 0 2px 4px #000,0 1px 0 rgba(255,255,255,.2),0 -1px 0 rgba(0,0,0,.6)}
+.feed{position:relative;overflow:hidden;margin:0 14px;padding-bottom:22px}
+.feed::before{content:"";position:absolute;z-index:1;left:0;right:0;top:0;height:20px;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.72),rgba(0,0,0,.2) 45%,transparent)}
+.paper{position:relative;padding:22px 18px 26px;color:var(--paper-ink);background:linear-gradient(180deg,rgba(0,0,0,.07) 0,transparent 70px),linear-gradient(90deg,rgba(0,0,0,.05),transparent 5% 95%,rgba(0,0,0,.05)),var(--paper-c);
+  -webkit-mask:linear-gradient(#000 0 0) 0 0/100% calc(100% - 8px) no-repeat,conic-gradient(from -45deg at 50% 100%,#000 90deg,#0000 0) 50% 100%/14px 8px repeat-x;mask:linear-gradient(#000 0 0) 0 0/100% calc(100% - 8px) no-repeat,conic-gradient(from -45deg at 50% 100%,#000 90deg,#0000 0) 50% 100%/14px 8px repeat-x}
+.rl{display:block;width:100%;padding:9px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rl .rt{display:flex;align-items:baseline;align-items:last baseline;gap:9px}
+.rl .t{min-width:0;font-size:17px;font-weight:560;letter-spacing:-.01em;line-height:1.28;overflow-wrap:anywhere}
+.rl .rt i{flex:1 1 18px;min-width:14px;height:1.6px;align-self:end;margin-bottom:6px;background:radial-gradient(circle,currentColor .8px,transparent 1px) 0 50%/5px 1.6px repeat-x;opacity:.42}
+.rl .rt b{flex:none;font-size:17px;font-weight:560}
+.rl .s{display:block;margin-top:1px;font-size:14.5px;line-height:1.4;color:color-mix(in srgb,var(--paper-ink) 72%,var(--paper-c));overflow-wrap:anywhere}
+.rl:active,.rl.lit{opacity:.55}
+.rl:focus-visible,.rmore:focus-visible{outline:2px solid var(--paper-ink);outline-offset:2px;border-radius:6px}
+.rmore{display:block;width:100%;min-height:46px;margin:6px 0 2px;border:0;border-top:1.5px dashed color-mix(in srgb,var(--paper-ink) 34%,transparent);background:none;color:inherit;font:inherit;font-size:16px;font-weight:540;cursor:pointer}
+.paper .rhint{margin:8px 0 0;font-size:14.5px;color:color-mix(in srgb,var(--paper-ink) 72%,var(--paper-c))}
+.rnone{margin:6px 0 4px;font-size:16px;text-align:center}
+.rsum{margin-top:12px;padding-top:13px;border-top:2px solid var(--paper-ink)}
+.rtot{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:18px;font-weight:560}
+.rtot b{font-size:31px;font-weight:560;letter-spacing:-.034em;line-height:1.15}
+.rs{display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding:3px 0;font-size:16px}
+.rs .num{font-weight:540}
+.rs span:first-child{min-width:0;overflow-wrap:anywhere}
+.rs small,.rs em{font-style:normal;font-size:14.5px;color:color-mix(in srgb,var(--paper-ink) 72%,var(--paper-c))}
+.rs small{display:block}.rs small .num{font-weight:inherit}
+.rs em{margin-left:4px;white-space:nowrap}
+.rs.sm{font-size:15px;color:color-mix(in srgb,var(--paper-ink) 80%,var(--paper-c))}
+.rs.sm+.rtot{margin-top:6px}
+.rh{margin-top:10px;padding-top:11px;border-top:1.5px dashed color-mix(in srgb,var(--paper-ink) 34%,transparent);font-size:14.5px;color:color-mix(in srgb,var(--paper-ink) 72%,var(--paper-c))}
+body.night .paper{--paper-c:#DDD8CF}
+/* the last line of the page */
+.pjend{display:flex;gap:4px;margin:0 -8px}
+.pjend button{flex:1 1 auto;min-width:0;display:grid;justify-items:center;align-content:start;gap:7px;padding:12px 4px;border:0;border-radius:16px;background:none;color:var(--ink);font:inherit;font-size:14.5px;line-height:1.25;text-align:center;cursor:pointer}
+.pjend svg{width:23px;height:23px;fill:none;stroke:var(--blue);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.pjend button:active{opacity:.6}
+/* meals: a machined counter for each person */
+.meals .mr{grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:9px 0}
+.meals .mr .t{font-size:17.5px;font-weight:520;line-height:1.25}
+.meals .mr .t small{font-size:14.5px;margin-top:1px;color:color-mix(in srgb,var(--muted) 62%,var(--ink))}
+.stp{display:grid;grid-template-columns:44px 46px 44px;align-items:center;padding:3px;border-radius:26px;background:rgba(0,0,0,.42);box-shadow:var(--well)}
+.stp b{min-width:0!important;font-size:21px;font-weight:480!important;text-align:center}
+.meals .mr .stp .icon-btn{width:44px;height:44px;border:0;font-size:22px;font-weight:400;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.6);background:url(metal/coin-steel.webp) center/100% no-repeat;box-shadow:0 4px 8px -3px #000}
+.meals .mr .stp .icon-btn:disabled{opacity:.35}
+.ro .stp{grid-template-columns:46px}
+.mdate{min-height:44px;padding:8px 14px;border:0;border-radius:22px;font-size:15px;color:var(--ink);background:var(--plate);box-shadow:var(--raise)}
+.card.mchart,.card.guide{padding:0}
+.card.guide{background:none;box-shadow:none;border-top:1px solid var(--line);border-radius:0}
+.card.guide>summary{padding:16px 0;font-size:16.5px}.card.guide>summary b{font-weight:480}
+.card.guide>.steps{padding-inline:0}.card.guide>.know{margin-inline:0}
+.note .dec,.pdl .dec,.pp .dec,.pcard .dec,.pjc .dec,.pjsum .dec,.bill .dec,.pdl .big small{opacity:.76}
+/* the lists */
+.pjh h1{font-size:34px;font-weight:540;letter-spacing:-.03em;line-height:1.1}
+.pjsum{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:-6px 0 2px}
+.pjsum small{display:block;font-size:16px;color:var(--get)}
+.pjsum b{display:block;margin-top:2px;font-size:29px;font-weight:380;letter-spacing:-.03em;line-height:1.15}
+.pjsum .owe{text-align:right}.pjsum .owe small{color:var(--owe)}
+.pjcards{display:grid;gap:14px}
+.pjc{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:space-between;gap:2px 12px;width:100%;min-height:158px;padding:18px 18px 17px 20px;border:0;border-radius:21px;overflow:hidden;color:#F8F6EC;font:inherit;text-align:left;text-shadow:0 1px 2px rgba(0,0,0,.4);cursor:pointer;-webkit-tap-highlight-color:transparent;
+  background:var(--cimg) center/104% 114% no-repeat;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.16),inset 0 1px 0 rgba(255,255,255,.26),0 20px 26px -16px var(--shade)}
+.pjc>*{position:relative}
+.pjc>.t{grid-column:1/-1;font-size:20px;font-weight:540;letter-spacing:-.015em;line-height:1.22;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.pjc>.s{grid-column:1/-1;font-size:15.5px;color:rgba(248,246,236,.9)}
+.pjc .pl{align-self:end;margin-top:20px;min-width:0}
+.pjc .pl .s{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:16px;overflow-wrap:anywhere}
+.pjc .pl b{display:block;margin-top:2px;font-size:var(--fs,33px);font-weight:380;letter-spacing:-.034em;line-height:1.1}
+.pjc .pr{align-self:end;display:flex;align-items:center;gap:10px}
+.pjc .pf{font-size:15px;line-height:1.35;text-align:right}
+.pjc .pill{background:rgba(0,0,0,.34);color:#F8F6EC;font-size:14.5px;padding:5px 12px;margin-bottom:4px}
+.pring{width:54px;height:54px;flex:none;overflow:visible}
+.pring path{stroke:#fff;stroke-width:1.9;fill:none}
+.pring .f{opacity:.34}.pring .x{stroke:#FFD87C}
+.pjdone h2{margin-bottom:-2px}
+.pjdone .item .t{font-weight:480}.pjdone .item .amt{font-size:18px}
+@media (min-width:720px){.pjcards{grid-template-columns:1fr 1fr}.pjc{min-height:176px}.ppl,.stl,.bill,.meals-s,.pjend{width:100%;max-width:560px;margin-inline:auto}}
+@media (max-width:374px){.pn .t{font-size:17px}.bal b{font-size:18.5px}.pdl h2,.pdl .hsub{font-size:15.5px}.pdl .big{font-size:calc(var(--fs,60px)*.88)}}
 /* ---------- a loan paid back: a struck coin ---------- */
 .coin{position:relative;isolation:isolate;display:block;border-radius:50%;aspect-ratio:1;background:var(--dial-img) center/100% no-repeat;box-shadow:0 18px 26px -10px var(--shade)}
 .coin.steel{background-image:url(metal/coin-steel.webp)}
@@ -1790,9 +1913,8 @@ button.mt:active,.mshort button:active{opacity:.6}
 .guide summary{font-size:16.5px}
 .steps li::before{background:var(--plate);font-weight:480}
 .mchart summary{font-weight:480}
-.meals .mr{padding-inline:0}.settle .sr,.prow,.evenbox{padding-inline:0}
-.settle .who,.prow .t,.meals .mr .t{font-weight:460}
-.settle.card,.card.settle,.meals.card{padding:6px 18px}
+.meals .mr,.evenbox{padding-inline:0}
+.meals.card{padding:6px 18px}
 .reps{border:0;box-shadow:var(--well)}
 .stmt-head{border-top:0}
 .stmt-head .period{font-size:30px;font-weight:420;letter-spacing:-.025em}
@@ -1927,6 +2049,14 @@ button.stat small,button.stat b{display:block}
   @keyframes coin-glint{from{transform:rotate(-150deg);opacity:1}to{transform:rotate(60deg);opacity:.35}}
   .mom h1,.mom p,.mbt{animation:rise .6s .55s var(--ease-out) both}.mom p{animation-delay:.63s}.mbt{animation-delay:.75s}
   #view.grow .ctile{animation:rise .55s var(--ease-out) both}
+  /* a payment marked paid: the stamp comes down, the card takes the hit */
+  .pcard.paid{animation:hit .34s calc(.2s + var(--el,0ms)) cubic-bezier(.3,.7,.3,1) both}
+  @keyframes hit{0%{transform:none}35%{transform:scale(.975) rotate(-.4deg)}100%{transform:none}}
+  .pcard.paid .pstamp{animation:stamp .26s var(--el,0ms) cubic-bezier(.5,0,.9,.4) both}
+  @keyframes stamp{from{opacity:0;transform:scale(2.3) rotate(7deg)}40%{opacity:1}to{transform:none}}
+  .evenbox.wait{animation:rise .5s .9s var(--ease-out) both}
+  #view.grow .pjc{animation:rise .55s var(--ease-out) both}
+  .pjc{transition:transform .5s var(--ease-spring)}.pjc:active{transform:scale(.975);transition-duration:.1s}
   .opening .tk{animation:tick-lit .3s ease-out both;animation-delay:calc(var(--k)*1.1s)}
   @keyframes tick-lit{from{opacity:.1}40%{opacity:1}}
   .opening .wt{animation:wt-in .55s .28s both}
@@ -2018,6 +2148,7 @@ button.stat small,button.stat b{display:block}
 <script src="agent/core.js"></script>
 <script src="lib/history.js"></script>
 <script src="lib/project.js"></script>
+<script src="lib/splitview.js"></script>
 <script src="lib/accounts.js"></script>
 <script src="lib/sms.js"></script>
 <script src="lib/backup.js"></script>
@@ -2340,7 +2471,7 @@ function popNumbers(root,scope,wait){
 // the dial follows the month: its hand and arc go from where they were to where they are now
 let dialWas=null;
 function dialMove(root,fresh,flip,wait=0){
-  const w=root.querySelector(".watch svg");if(!w)return;
+  const w=root.querySelector(".hero .watch svg");if(!w)return;
   const v=k=>parseFloat(w.style.getPropertyValue(k)),now={o:v("--o"),ha:v("--ha")},was=dialWas;dialWas=now;
   if(motionOff())return;const c=v("--c"),rp=w.querySelector(".rp"),h=w.querySelector(".hand"),o={delay:wait,fill:"backwards"};
   const run=(el,k,p)=>{const a=el.animate(k,p);a.pause();held(()=>a.play())};
@@ -2499,13 +2630,6 @@ function closeAdd(now){
   [...p.children].forEach(x=>x.animate([{opacity:1},{opacity:0}],{duration:150,fill:"forwards"}));
   p.animate([{clipPath:"inset(0px 0px 0px 0px round 34px)"},{clipPath:clip}],{duration:320,easing:"cubic-bezier(.4,0,.3,1)",fill:"forwards"}).onfinish=done;
 }
-// avatar group (projects and mess): first letters of the people, the rest as +N
-const AV_COL=["#A6C4A3","#E3B868","#F2A594","#9CB8E0","#C9B3E6","#8FD0C4","#D7C9A3"];
-function avatars(names){
-  const list=names.map(n=>String(n||"").trim()).filter(Boolean);if(!list.length)return "";
-  const hue=s=>AV_COL[[...s].reduce((h,c)=>(h*31+c.codePointAt(0))>>>0,7)%AV_COL.length],show=list.slice(0,5),more=list.length-show.length;
-  return `<span class="avs" aria-hidden="true">${show.map(n=>`<span class="av" title="${esc(n)}" style="background:${hue(n)}">${esc(([...n][0]||"?").toUpperCase())}</span>`).join("")}${more>0?`<span class="av more">+${more}</span>`:""}</span>`;
-}
 // card stack (Home → Accounts): one little card per account kind, front to back
 const STACK_KINDS=["cash","mfs","bank","card","savings"];
 // Home: each account as a card, side by side (swipe for more); the most used kinds first
@@ -2620,7 +2744,7 @@ const IOS_ASK=typeof DeviceOrientationEvent!=="undefined"&&typeof DeviceOrientat
 const lightMode=()=>lsGet("mota-light")||(IOS_ASK?"off":"on"),lightWord=()=>lightMode()==="on"?"On":"Off";
 function lightOn(root){
   if(motionOff()||lightMode()!=="on")return;
-  root.querySelectorAll(".acard,.wallet .item,.cfront").forEach(c=>{if(!c.querySelector(":scope>.shn"))c.insertAdjacentHTML("beforeend",'<i class="shn" aria-hidden="true"></i>')});
+  root.querySelectorAll(".acard,.wallet .item,.cfront,.pjc,.pcard.big").forEach(c=>{if(!c.querySelector(":scope>.shn"))c.insertAdjacentHTML("beforeend",'<i class="shn" aria-hidden="true"></i>')});
   root.querySelectorAll(".watch").forEach(w=>{if(!w.querySelector(":scope>.rim"))w.insertAdjacentHTML("beforeend",'<i class="rim" aria-hidden="true"></i>')});
   lamp.els=[...root.querySelectorAll(".watch>.sheen,.watch>.rim")].map(el=>({el,k:"r",m:el.className==="rim"?115:46})).concat([...root.querySelectorAll(".watch>svg,.watch>.wt")].map(el=>({el,k:"t",m:el.tagName==="svg"?1.6:2.6})),
     [...root.querySelectorAll(".shn")].map(el=>({el,k:"s",m:34})),[...root.querySelectorAll(".jar")].map(el=>({el,k:"j",m:4})));
@@ -2824,7 +2948,7 @@ const loadScript=src=>new Promise((ok,no)=>{const s=document.createElement("scri
 function roomsSync(){
   if(!featOn("live")){if(LR)LR.user(null);return Promise.resolve(null)}
   if(!rmLoad)rmLoad=(window.MoTaRoom?Promise.resolve():loadScript("lib/room.js")).then(()=>loadScript("lib/room-ui.js")).then(()=>{
-    LR=MoTaRoomUI({esc,tk,shortD,today,st,store,toast,showSheet,closeSheet,formHead,go,goPage,render,plural,openForm,vProject,avatars,confetti,lsGet,lsSet,
+    LR=MoTaRoomUI({esc,tk,shortD,today,st,store,toast,showSheet,closeSheet,formHead,go,goPage,render,plural,openForm,vProject,steelCoin,pjIcon,PJ_BACK,figSize,tk2,confetti,lsGet,lsSet,
       roomsSeen,setRoomsSeen,roomOf,entries:()=>entries,IOS,G_LOGO,JOIN_KEY})})
     .catch(()=>{rmLoad=null;toast("Couldn't load Live rooms. Check your internet connection.",{err:true})});
   return rmLoad.then(()=>{if(LR)LR.user(featOn("live")?store.user:null,store.fs);return LR});
@@ -3988,69 +4112,212 @@ function projGuide(open){
     </ul></div>
   </details>`;
 }
-function vProjects(){
-  if(isRoom(st.project)){const h=!featOn("live")?"":LR?LR.page(st.project.slice(5)):roomsSync()&&`<button class="back" data-back>‹ All projects</button><p class="muted">Opening the room…</p>`;if(h)return h;st.project=null}
-  if(st.project){const p=entries.find(e=>e.id===st.project);if(p)return vProject(p);st.project=null}
-  const list=[...ofType("project"),...(featOn("live")&&LR?LR.list():[])].sort(byDateDesc);
-  const open=st.projGuide??!list.length;
-  return `${banner()}<div class="row spread"><h1>Projects</h1></div>
-  <p class="muted" style="margin:0">Shared costs for a shoot, trip or event: who paid for what, each person's share, and who pays whom at the end.</p>
-  ${featOn("live")&&LR?LR.asks():""}${list.length?`<div class="list">${list.map(p=>{const c=calcProject(p),n=(p.members||[]).length;
-    const flag=!n?`<span class="pill line">Add people</span>`:!c.pctOk?`<span class="pill warn">${c.mode==="meals"?"Add meals":"Fix %"}</span>`:"";
-    return `<button class="item" data-open="${p.id}">${dateCell(p.date)}<div class="main"><div class="t">${esc(p.name)}</div>
-      <div class="s">${p.room?LR.mark(p):p.split==="meals"?`<span class="pill">Mess</span> `:roomOf(p.id)?`<span class="pill line">Copy</span> `:""}${n?`${n} ${n===1?"person":"people"}`:"No people yet"}${p.room&&!p.loaded?"":` · ${c.count} ${c.count===1?"cost":"costs"}`} ${flag}</div>${avatars((p.members||[]).map(m=>m.name))}</div>
-      <div class="amt num">${p.room&&!p.loaded?"":`${tk(c.total)}<small class="muted">total cost</small>`}</div></button>`}).join("")}</div>`
-  :emptyBox("No projects yet","Start with the people and the costs. The split and who-pays-whom work themselves out.",st.readOnly?"":`<div class="row" style="justify-content:center"><button class="btn" data-add="project">New project</button><button class="btn ghost" id="loadExample">See an example</button></div>`)}
-  ${projGuide(open)}`;
+/* The page of a project, a split bill or a mess month. What it shows is worked out in lib/splitview.js from calcProject's rows;
+   "you" is the person whose name is the one on the account */
+const SV=window.MoTaSplitView;
+const myName=()=>store.user&&store.user.displayName||"";
+const thisYear=d=>d.slice(0,4)===today().slice(0,4);
+const longD=d=>d?+d.slice(8,10)+" "+MONTHS_L[+d.slice(5,7)-1]+(thisYear(d)?"":" "+d.slice(0,4)):"";
+const whenOf=(p,short)=>!p.date?"":p.split==="meals"?MONTHS_L[+p.date.slice(5,7)-1]+(thisYear(p.date)?"":" "+p.date.slice(0,4)):short?shortD(p.date)+(thisYear(p.date)?"":" "+p.date.slice(0,4)):longD(p.date);
+const peopleOf=p=>{const n=(p.members||[]).length;return n?plural(n,"person","people"):"no people yet"};
+const upFirst=s=>s.charAt(0).toUpperCase()+s.slice(1);
+// "৳407" where a line only gives the size of something; the exact figure is where it counts
+const tkAbout=P=>tk(P>=10000?Math.round(P/100):P/100);
+function pjInfo(p){
+  // a live room knows by itself which of them is you
+  const c=calcProject(p),pay=c.pctOk?PJ.settle(c.rows):[],V=c.rows.map(SV.person),mi=p.room?c.rows.findIndex(r=>r.name===LR.myName(p)):SV.findMe(c.rows,myName(),A&&A.soundsLike),me=c.pctOk&&mi>=0?V[mi]:null;
+  return{c,pay,V,mi,me,meals:c.mode==="meals",mine:me?SV.mine(pay,me.name):{word:"",text:""},all:SV.together(V),done:SV.settled(c,pay)};
+}
+const isMe=(I,name)=>I.mi>=0&&I.V[I.mi].name.toLowerCase()===String(name||"").trim().toLowerCase();
+const nameOr=(I,name,you="you")=>isMe(I,name)?you:esc(name);
+// figures that would not fit get smaller, never cut
+const figSize=(amt,max,room)=>{const digits=(amt.match(/\d/g)||[]).length;return Math.min(max,Math.floor(room/(digits*.6+(amt.length-digits-1)*.26+.46)))};
+/* The dial: sixty marks are my share. Lit ones are the part I've paid, gold ones what I paid on top of it, and the hand stands
+   where they end. Without me in the bill it's about everyone: the total, and how much of it has been squared */
+function pjDial(p,I){
+  const{c,me,mine,all}=I,mem=(p.members||[]).length,mark=SV.marks;
+  let m={on:0,gold:0,hand:0},label="Total",amt=c.total,sub="",word="";
+  if(me&&(me.putP||me.needP||me.balP)){
+    m=mark(me.putP,me.needP);word=mine.word;
+    if(word){label=esc(mine.text);amt=Math.abs(me.balP)/100;sub=me.needP?`you paid ${numAbout(me.putP)} of ${numAbout(me.needP)}`:`you paid ${numAbout(me.putP)}, not sharing`}
+    else{label="You’re even";amt=me.needP/100;sub=me.needP?"your share, all paid":"nothing to pay"}
+  }else if(!mem)sub="nobody in it yet";
+  else if(!c.count)sub="no costs yet";
+  else if(!c.pctOk)sub=I.meals?"meals not written yet":"the split isn’t 100% yet";
+  else{m=mark(all.putP,all.needP);sub=all.leftP?`${numAbout(all.leftP)} left to settle`:"everyone is even"}
+  let marks="";for(let i=1;i<=60;i++)marks+=`<path class="tk ${i<=m.on?"on":i<=m.on+m.gold?"x":"f"}" d="${i>m.on&&i<=m.on+m.gold?"M0-132V-164":"M0-136V-161"}" transform="rotate(${i*6})"/>`;
+  const say=label.replace(/’/g,"'")+" "+tk2(amt)+", "+sub.replace(/<[^>]+>/g,"").replace(/’/g,"'");
+  return `<div class="watch pdl"><svg viewBox="-173 -173 346 346" role="img" aria-label="${say}" style="--ha:${m.hand*6}deg">${marks}${m.hand?`<g class="hand"><rect x="-2.6" y="-164" width="5.2" height="47" rx="1.6"/></g>`:""}</svg>
+    <div class="wt"><h2${word?` class="${word}"`:""}>${label}</h2><div class="big num" style="--fs:${figSize(tk2(amt),62,204)}px">${tk2(amt).replace(/\.\d+/,"<small>$&</small>")}</div><div class="hsub">${sub}</div></div></div>`;
+}
+// poisha are always two digits here: ৳444.40, not ৳444.4
+const tk2=n=>tk(n).replace(/\.(\d)$/,".$10");
+const numAbout=P=>`<span class="num">${tkAbout(P)}</span>`;
+const steelCoin=n=>`<span class="coin steel pc" aria-hidden="true"><b>${initial(n)}</b></span>`;
+/* Everyone: who has paid what, against what they have to. The grooves share one scale, and the notch is that person's share */
+function pjPeople(p,I,R){
+  const{c,V}=I,max=SV.scaleP(V),pc=x=>+(x/max*100).toFixed(2),n=(p.members||[]).length;
+  if(!c.rows.length)return "";
+  const note=I.meals?"split by meals":c.mode==="equal"?(c.count&&n&&!c.some?`share <span class="num">${tk2(c.total/n)}</span> each`:"split equally"):"split by percentage";
+  const row=({r,x})=>{const you=isMe(I,r.name),w=x.balP>0?"get":x.balP<0?"owe":"",num=v=>`<span class="num">${tk2(v)}</span>`;
+    const main=[`paid ${num((r.paidP+r.sentP)/100)}`,!r.member?"not sharing":!c.pctOk?(I.meals?"no meals yet":Math.round(r.pct*10)/10+"%"):c.mode==="equal"&&!c.some?"":`share ${num(r.share)}`].filter(Boolean);
+    const more=[r.gotP?`${I.meals?"received":"got back"} ${num(r.got)}`:"",r.carryP?`${r.carryP<0?"owed":"was owed"} ${num(Math.abs(r.carry))} from last month`:"",r.movedP?`${num(Math.abs(r.moved))} moved to next month`:""].filter(Boolean);
+    return `<div class="pp" role="listitem" data-pp="${esc(x.name.toLowerCase())}">${steelCoin(r.name)}<div class="pm">
+      <div class="pn"><span class="t">${you?"You":esc(r.name)}${R?R.tag(r.name):""}</span>${c.pctOk?`<span class="bal ${w}">${w?`${w==="get"?(you?"get":"gets"):you?"owe":"owes"} <b class="num">${tk2(Math.abs(r.bal))}</b>`:"even"}</span>`:""}</div>
+      <div class="s">${main.join(` <i class="sp"></i> `)}${more.length?`<br>${upFirst(more.join(", "))}`:""}</div>
+      <div class="gv" aria-hidden="true" style="--p:${pc(c.pctOk?Math.min(x.putP,x.needP):x.putP)};--x:${pc(c.pctOk?x.putP:0)};--n:${pc(c.pctOk?x.needP:0)}">${c.pctOk?`<i class="go"></i><i class="gx"></i>`:""}<i class="gp"></i>${c.pctOk&&x.needP?`<b></b>`:""}</div></div></div>`};
+  // whoever spent most is on top. Paying somebody back doesn't change the order, so nobody jumps when a payment is marked
+  const list=c.rows.map((r,i)=>({r,x:V[i],i})).sort((a,b)=>b.r.paidP-a.r.paidP||a.i-b.i);
+  return `<section class="psec ppl"><div class="row spread"><h2>Everyone</h2><span class="note">${note}</span></div><div role="list">${list.map(row).join("")}</div></section>`;
+}
+/* Settle up: what I pay or get on metal of the theme, everyone else's on graphite. The one just marked stays a moment, stamped */
+let paidNow=null;
+function pjSettle(p,I,ro,R){
+  const{c,mi}=I,pay=R?R.pay:I.pay;if(!(p.members||[]).length||c.rows.length<2||!c.pctOk||!(c.count||pay.length))return "";
+  const mine=t=>mi>=0&&(isMe(I,t.from)||isMe(I,t.to));
+  const card=(t,i,stamp)=>{const big=mine(t);return `<div class="pcard${big?" big":""}${stamp?" paid":""}" role="listitem"${stamp?` style="--el:${-Math.round(performance.now()-paidNow.at)}ms"`:""}>
+    <div class="pw"><span>${nameOr(I,t.from,"You")}</span><i>${pjIcon("arrow")}</i><span class="vh"> ${isMe(I,t.from)?"pay":"pays"} </span><span>${nameOr(I,t.to)}</span></div><b class="num"${big?` style="--fs:${figSize(tk2(t.amount),36,152)}px"`:""}>${tk2(t.amount)}</b>${
+    stamp?`<span class="pstamp" aria-hidden="true">Paid<small>${shortD(today())}</small></span>`:R?R.step(t,i):ro?"":`<button type="button" class="btn sm paidbtn" data-paid="${i}">Mark paid</button>`}</div>`};
+  const list=pay.map((t,i)=>({t,i})),now=paidNow&&paidNow.id===p.id&&performance.now()-paidNow.at<STAMP_MS&&(p.payments||[]).some(x=>x.createdAt===paidNow.c)?paidNow:null;
+  const L=list.filter(x=>mine(x.t)).concat(list.filter(x=>!mine(x.t))).map(x=>card(x.t,x.i));
+  if(now)L.splice(Math.min(now.pos,L.length),0,card(now.t,-1,true));
+  return `<section class="psec stl"><div class="row spread"><h2>Settle up</h2>${pay.length?`<span class="note">${plural(pay.length,"payment","payments")} left</span>`:""}</div>
+    ${R?R.sent(mine):""}${L.length?`<div class="settle" role="list">${L.join("")}</div>`:""}
+    ${pay.length||R&&p.sent.length?"":`<div class="evenbox${now?" wait":""}">${pjIcon("check")}<span>${(p.payments||[]).length?"All settled. Everyone is even.":"Everyone is even. Nobody needs to pay anyone."}</span></div>`}</section>`;
+}
+/* The bill: the costs on the paper they came on, the newest at the slot. Tapping one opens it */
+const BILL_MAX=12;
+function pjBill(p,I,ro,R){
+  const{c}=I,num=v=>`<span class="num">${tk2(v)}</span>`,n=(p.members||[]).length,many=c.cats.length>1;
+  const lines=c.cats.flatMap(k=>k.items.map(it=>({it,cat:k.name}))).sort((a,b)=>b.it.i-a.it.i),all=st.billAll===p.id,show=all?lines:lines.slice(0,BILL_MAX);
+  const payer=it=>{const l=PJ.payersOf(it.paidBy,it.amount).list;return !l.length?"payer not written":l.length===1?nameOr(I,l[0].name,"You")+" paid":l.map((x,i)=>nameOr(I,x.name,i?"you":"You")+" "+num(x.P/100)).join(", ")};
+  const line=({it,cat})=>`<button type="button" class="rl" data-item="${it.i}"><span class="rt"><span class="t">${esc(it.label||cat)}</span><i></i><b class="num">${tk2(+it.amount)}</b></span>
+    <span class="s">${payer(it)}${many&&cat!==it.label?`, ${esc(cat)}`:""}${I.meals&&it.even?", shared equally":""}${PJ.onlyFor(p,it)?`, for ${it.for.map(x=>nameOr(I,x)).join(", ")}`:""}${R?R.note(it):""}</span></button>`;
+  const sums=(l,cls)=>l.map(([a,b])=>`<div class="${cls||"rs"}"><span>${a}</span>${b}</div>`).join("");
+  const under=!c.count||!n?"":I.meals?sums([...(c.mealP?[[c.totalMeals?`Meal rate<small>${num(c.mealP/100)} ÷ ${c.totalMeals} meals</small>`:"Meal rate<small>no meals written yet</small>",c.totalMeals?num(Math.round(c.mealRate*100)/100):""]]:[]),...(c.evenP?[[`Fixed costs, each<small>${num(c.evenP/100)} shared equally</small>`,num(Math.round(c.evenEach*100)/100)]]:[])])
+    :c.mode==="equal"&&!c.some?sums([["Each person",num(c.total/n)]]):"";
+  const shares=c.count&&n&&c.pctOk&&(c.mode!=="equal"||c.some)?`<div class="rh">Each person’s share</div>`+sums(c.rows.filter(r=>r.member).map(r=>[`${nameOr(I,r.name,"You")} ${c.some?"":`<em>${I.meals?plural(r.meals,"meal","meals"):Math.round(r.pct*10)/10+"%"}</em>`}`,num(r.share)])):"";
+  return `<section class="psec bill"><div class="row spread"><h2>The bill</h2>${ro?"":`<button type="button" class="btn sm" data-addcost>Add cost</button>`}</div>
+    <div class="slot"><div class="feed"><div class="paper">${lines.length?show.map(line).join("")+(lines.length>BILL_MAX?`<button type="button" class="rmore" data-billall>${all?"Show fewer":`Show all ${lines.length}`}</button>`:"")
+      :`<p class="rnone">No costs yet. Write each one with who paid.</p>`}
+      ${lines.length&&!ro&&lsGet("mota-tapped-cost")!=="1"?`<p class="listhint rhint">Tap a cost to change it</p>`:""}
+      ${c.count?`<div class="rsum">${many?sums(c.cats.map(k=>[esc(k.name),num(k.total)]),"rs sm"):""}<div class="rtot"><span>Total</span><b class="num">${tk2(c.total)}</b></div>${under}${shares}</div>`:""}</div></div></div></section>`;
 }
 function vProject(p){
   // R: what a live room shows differently; rid: this project went live, so it's a copy to read
   const R=p.room?LR.parts(p):null,rid=!R&&featOn("live")?roomOf(p.id):"";
-  const c=calcProject(p),inc=R?[]:ofType("earning").filter(e=>e.projectId===p.id).sort(byDateDesc),incT=sum(inc);
-  const mem=p.members||[],ro=st.readOnly||!!rid||!!R&&R.ro,pay=R?R.pay:c.pctOk?PJ.settle(c.rows):[],meals=c.mode==="meals",pays=p.payments||[];
-  const next=!mem.length?["Add the people sharing the cost","Tap Edit and write their names, like “Nayeem, Noman, Jinan”.",ro?"":`<button class="btn sm" data-editproj="${p.id}">Add people</button>`]
-    :!c.count?["Add the first cost","What it was, how much, and who paid. Add each one as it happens.",ro?"":`<button class="btn sm" data-addcost>+ Add cost</button>`]:null;
-  const sec=(title,help,right,body)=>`<section class="psec"><div class="row spread"><h2>${title}</h2>${right||""}</div>${help?`<p class="phelp">${help}</p>`:""}${body}</section>`;
-  return `<button class="back" data-back>‹ ${st.tab==="mess"?"Mess":"All projects"}</button>
-  <div class="row spread" style="align-items:flex-start;flex-wrap:nowrap"><div style="min-width:0"><h1>${esc(p.name)}</h1>
-    <div class="muted pmeta">${fmtD(p.date)} · ${mem.length?`${mem.length} ${mem.length===1?"person":"people"}: ${mem.map(m=>esc(m.name)).join(", ")}`:"no people yet"}</div></div>
-    ${R?R.edit:ro?"":`<button class="btn ghost sm" data-editproj="${p.id}">Edit</button>`}</div>
-  ${R?R.top:rid?`<div class="card nextstep"><span class="ni">${pjIcon("people")}</span><div><b>This bill is live now</b><small>What you see here is the copy from before, to read only.</small></div><button class="btn sm" data-open="room:${esc(rid)}">Open the room</button></div>`
-    :featOn("live")&&!meals&&!ro?`<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-room="invite:${p.id}">Invite friends</button>${c.count&&mem.length?`<button class="btn ghost sm" data-messsum>Share summary</button>`:""}</div>`:""}
-  ${next?`<div class="card nextstep"><span class="ni">${pjIcon(mem.length?"add":"people")}</span><div><b>Next: ${next[0]}</b><small>${next[1]}</small></div>${next[2]}</div>`:""}
-  ${!c.pctOk?`<div class="banner" style="margin:0">${meals?"Write how many meals each person had (under Meals below, or in Edit) to share the bazar.":R&&!R.edit?`Percentages add up to ${Math.round(c.fixedPct*10)/10}%. The room's owner can fix them with Edit.`:`Percentages add up to ${Math.round(c.fixedPct*10)/10}%. Tap Edit and make them 100%, or leave someone without a number to take the rest.`}</div>`:""}
-  <div class="stats">
-    <div class="stat"><small>Total cost</small><b class="num">${tk(c.total)}</b><span class="sub">${c.count} ${c.count===1?"cost":"costs"}</span></div>
-    ${c.mode==="equal"&&!c.some&&mem.length?`<div class="stat"><small>Each person</small><b class="num">${tk(c.total/mem.length)}</b><span class="sub">split equally</span></div>`:""}
-    ${meals&&c.mealP?`<div class="stat"><small>Meal rate</small><b class="num">${c.totalMeals?tk(Math.round(c.mealRate*100)/100):"—"}</b><span class="sub">${c.totalMeals?`per meal · ${tk(c.mealP/100)} ÷ ${c.totalMeals} meals`:"no meals written yet"}</span></div>`:""}
-    ${meals&&c.evenP?`<div class="stat"><small>Fixed costs</small><b class="num">${tk(c.evenP/100)}</b><span class="sub">${tk(Math.round(c.evenEach*100)/100)} each, shared equally</span></div>`:""}
-    ${inc.length?`<div class="stat"><small>Income</small><b class="num pos">${tk(incT)}</b><span class="sub">${inc.length} linked</span></div>
-      <div class="stat"><small>Profit</small><b class="num ${incT-c.total<0?"neg":"pos"}">${tk(incT-c.total)}</b><span class="sub">income − costs</span></div>`:""}
-  </div>
-  ${meals&&mem.length?`<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ghost sm" data-messsum>Share summary</button>${ro?"":`<button class="btn ghost sm" data-nextmonth>Start next month</button>`}</div>`:""}
-  ${meals&&mem.length?mealsSection(p,mem,ro):""}
-  ${c.count&&mem.length&&c.pctOk?sec("Settle up",`The fewest payments that make everyone even.${R?R.help:ro||!pay.length?"":" Tap Mark paid once one is done."}`,"",
-    (R?R.sent:"")+(pay.length?`<div class="list settle">${pay.map((t,i)=>`<div class="sr"><span class="who">${esc(t.from)}</span><span class="pays">pays ${pjIcon("arrow")}</span><span class="who">${esc(t.to)}</span><b class="num">${tk(t.amount)}</b>${R?R.step(t,i):ro?"":`<button type="button" class="btn ghost sm paidbtn" data-paid="${i}">Mark paid</button>`}</div>`).join("")}</div>`
-    :R&&R.sent?"":`<div class="card evenbox">${pjIcon("check")}<span>${pays.length?"All settled. Everyone is even.":"Everyone is even. Nobody needs to pay anyone."}</span></div>`)):""}
-  ${pays.length||(mem.length>1&&!ro&&(c.count||meals))?sec(`${meals?"Deposits & payments":"Payments"}${pays.length?` <span class="cnt">${pays.length}</span>`:""}`,
-    pays.length?(meals?"Money people gave the manager or each other. Tap one to change or delete it.":R?"Money already paid back, and confirmed. Tap one to see it.":"Money already paid back between people. Tap one to change or delete it."):"",
-    ro?"":`<button class="btn ghost sm" data-addpay>${meals?"+ Deposit":"+ Record payment"}</button>`,
-    pays.length?`<div class="list">${pays.map((x,i)=>({x,i})).sort((a,b)=>(b.x.date||"").localeCompare(a.x.date||"")).map(({x,i})=>`<button class="item" data-pay="${i}">${dateCell(x.date)}<div class="main"><div class="t">${
-      x.carry?`${esc(x.to)} owed ${esc(x.from)}`:x.carriedTo?`${esc(x.from)} → ${esc(x.to)}`:`${esc(x.from)} ${meals?"gave":"paid"} ${esc(x.to)}`}</div>${
-      x.carry?`<div class="s">Carried over from ${esc(x.carry)}</div>`:x.carriedTo?`<div class="s">Moved to ${esc(x.carriedTo)}</div>`:""}</div><div class="amt num">${tk(+x.amount)}</div></button>`).join("")}</div>`
-    :`<div class="muted" style="font-size:14px">${meals?"None yet. When someone gives the manager money for bazar or bills, add it here.":R?"None yet. Paid only a part? Record it here.":"None yet. Use Mark paid above, or record part of a payment here."}</div>`):""}
-  ${sec(`Costs${c.count?` <span class="cnt">${c.count}</span>`:""}`,c.count?R?"Tap a cost to see it. Whoever added it, and the owner, can change it.":ro?"":"Tap a cost to change or delete it.":"",ro?"":`<button class="btn ghost sm" data-addcost>+ Add cost</button>`,
-    c.cats.length?`<div class="list">${c.cats.map(k=>`<div class="cat"><div class="cat-h"><span>${esc(k.name)}</span><span class="num">${tk(k.total)}</span></div>${k.items.map(it=>`<button class="item cost" data-item="${it.i}"><div class="main"><div class="t">${esc(it.label)}</div>${R?R.note(it):meals&&it.even?`<div class="s">shared equally</div>`:PJ.onlyFor(p,it)?`<div class="s">for ${esc(it.for.join(", "))}</div>`:""}</div><span class="pill">${esc(PJ.payersOf(it.paidBy,it.amount).list.map(x=>x.name).join(" + ")||"—")}</span><div class="amt num">${tk(+it.amount)}</div></button>`).join("")}</div>`).join("")}</div>`
-    :`<div class="card empty" style="padding:18px"><div>No costs yet. Transport, food, rent, equipment: add each with who paid.</div></div>`)}
-  ${sec("Who pays what",c.rows.length?"<b>Share</b> is each person's part of the total, <b>paid</b> is what they spent. On the right: who gets money back and who still owes.":"",
-    `<span class="pill">${meals?"Split by meals":c.mode==="equal"?c.some?"Split equally, some for a few":"Split equally":"Split by percentage"}</span>`,
-    c.rows.length?`<div class="list">${c.rows.map(r=>`<div class="prow"><div class="main"><div class="t">${esc(r.name)}${r.member?R?R.tag(r.name):"":` <span class="pill line">not sharing</span>`}</div>
-      <div class="s">Share <span class="num">${tk(r.share)}</span> (${meals?plural(r.meals,"meal","meals"):Math.round(r.pct*10)/10+"%"}) · paid <span class="num">${tk(r.paid)}</span>${r.sentP?` · ${meals?"gave":"paid back"} <span class="num">${tk(r.sent)}</span>`:""}${r.gotP?` · ${meals?"received":"got back"} <span class="num">${tk(r.got)}</span>`:""}${r.carryP?` · last month ${r.carryP<0?"owed":"was owed"} <span class="num">${tk(Math.abs(r.carry))}</span>`:""}${r.movedP?` · <span class="num">${tk(Math.abs(r.moved))}</span> moved to next month`:""}</div></div>
-      <div class="bal num ${r.balP>0?"pos":r.balP<0?"neg":"muted"}">${r.balP===0?"even":r.balP>0?"gets "+tk(r.bal):"owes "+tk(-r.bal)}</div></div>`).join("")}</div>`
-    :`<div class="muted" style="font-size:14px">Add people in Edit to see the split.</div>`)}
-  ${R?R.end:sec("Income","Money you were paid for this project. MoTa shows the profit after costs.",ro?"":`<button class="btn ghost sm" data-addinc>+ Add income</button>`,
-    inc.length?`<div class="list">${inc.map(e=>`<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||"Income")}</div><div class="s">${esc(e.party||"")}</div></div><div class="amt num pos">+${tk(+e.amount)}</div></button>`).join("")}</div>`
-    :`<div class="muted" style="font-size:14px">No income linked yet.</div>`)}`;
+  const I=pjInfo(p),{c,meals}=I,inc=R?[]:ofType("earning").filter(e=>e.projectId===p.id).sort(byDateDesc),incT=sum(inc);
+  const mem=p.members||[],ro=st.readOnly||!!rid||!!R&&R.ro,pays=p.payments||[],from=st.tab==="mess"?"Mess":"All projects",num=v=>`<span class="num">${tk2(v)}</span>`;
+  const bill=mem.length||c.count?pjBill(p,I,ro,R):"";   // nothing spent yet: the empty paper comes right under the dial, with its button
+  const sec=(title,right,body)=>`<section class="psec"><div class="row spread"><h2>${title}</h2>${right||""}</div>${body}</section>`;
+  const end=(attr,icon,label)=>`<button type="button" ${attr}>${icon}<span>${label}</span></button>`;
+  const payRow=({x,i})=>`<button class="item" data-pay="${i}">${dateCell(x.date)}<div class="main"><div class="t">${
+      x.carry?`${nameOr(I,x.to,"You")} owed ${nameOr(I,x.from)}`:x.carriedTo?`${nameOr(I,x.from,"You")} → ${nameOr(I,x.to)}`:`${nameOr(I,x.from,"You")} ${meals?"gave":"paid"} ${nameOr(I,x.to)}`}</div>${
+      x.carry?`<div class="s">Carried over from ${esc(x.carry)}</div>`:x.carriedTo?`<div class="s">Moved to ${esc(x.carriedTo)}</div>`:""}</div><div class="amt num">${tk2(+x.amount)}</div></button>`;
+  return `<div class="pjtop"><button class="back" data-back aria-label="${from}">${PJ_BACK}</button><span>${R?R.edit:ro?"":`${featOn("live")&&!meals?`<button class="pjed" data-room="invite:${p.id}">Invite friends</button>`:""}<button class="pjed" data-editproj="${p.id}">Edit</button>`}</span></div>
+  <div class="pjhead"><h1>${esc(p.name)}</h1><div class="pmeta">${R?R.meta:[whenOf(p),peopleOf(p)].filter(Boolean).join(", ")}</div></div>
+  ${R?R.asks:rid?`<div class="card nextstep"><span class="ni">${pjIcon("people")}</span><div><b>This bill is live now</b><small>What you see here is the copy from before, to read only.</small></div><button class="btn sm" data-open="room:${esc(rid)}">Open the room</button></div>`:""}
+  ${pjDial(p,I)}
+  ${R?R.acts:""}
+  ${mem.length?"":`<div class="card nextstep"><span class="ni">${pjIcon("people")}</span><div><b>Add the people sharing the cost</b><small>Write their names, like “Nayeem, Noman, Jinan”.</small></div>${ro?"":`<button class="btn sm" data-editproj="${p.id}">Add people</button>`}</div>`}
+  ${!c.pctOk?`<div class="banner pjwarn">${meals?"Write how many meals each person had, below or in Edit, to share the bazar.":R&&!R.edit?`Percentages add up to ${Math.round(c.fixedPct*10)/10}%. The room’s owner can fix them with Edit.`:`Percentages add up to ${Math.round(c.fixedPct*10)/10}%. Tap Edit and make them 100%, or leave someone without a number to take the rest.`}</div>`:""}
+  ${c.count?"":bill}
+  ${meals&&mem.length?mealsSection(p,mem,ro,I):""}
+  ${pjPeople(p,I,R)}
+  ${pjSettle(p,I,ro,R)}
+  ${c.count?bill:""}
+  ${pays.length?sec(`${meals?"Deposits & payments":"Payments"} <span class="cnt">${pays.length}</span>`,meals&&!ro?`<button class="btn ghost sm" data-addpay aria-label="Add deposit">Add</button>`:"",
+    `<div class="list">${pays.map((x,i)=>({x,i})).sort((a,b)=>(b.x.date||"").localeCompare(a.x.date||"")).map(payRow).join("")}</div>`):""}
+  ${inc.length?sec("Income",`<span class="note">${incT<c.total?"loss":"profit"} <span class="num ${incT<c.total?"owe":"get"}">${tk2(Math.abs(incT-c.total))}</span></span>`,
+    `<div class="list">${inc.map(e=>`<button class="item" data-edit="${e.id}">${dateCell(e.date)}<div class="main"><div class="t">${esc(e.desc||"Income")}</div>${e.party?`<div class="s">${esc(e.party)}</div>`:""}</div><div class="amt num pos">+${tk2(+e.amount)}</div></button>`).join("")}</div>`):""}
+  <div class="pjend">${mem.length?end("data-messsum",PJ_END.share,"Share summary"):""}${ro?"":`${mem.length>1&&(c.count||meals)?end("data-addpay",PJ_END.part,meals?"Add deposit":"Part payment"):""}${R?"":end("data-addinc",PJ_END.income,"Add income")}${meals&&mem.length?end("data-nextmonth",PJ_END.next,"Start next month"):""}`}</div>${R?R.end:""}`;
+}
+const PJ_BACK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5l-7 7 7 7"/></svg>';
+const pjEnd=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const PJ_END={share:pjEnd("M12 15V3.8M8 7.6l4-4 4 4M6 11.5H5v9h14v-9h-1"),part:pjEnd("M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12zM15.5 4.3a8.5 8.5 0 0 1 4.2 4.2h-4.2z"),income:pjEnd("M12 4v11M7.5 10.8L12 15.3l4.5-4.5M5 20h14"),next:pjEnd("M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4M10 15h4.5M12.6 13l2 2-2 2")};
+/* ---------- the lists: what isn't settled yet on metal, a card each; what is, in plain lines below ---------- */
+// the first lies on the theme's own metal, the next on gold, graphite and so on: no two in a row look the same
+const PJ_METALS="gold graphite teal bronze sapphire wine emerald steel indigo rose".split(" ");
+const pjMetal=i=>i%(PJ_METALS.length+1)?`url(metal/card-${PJ_METALS[i%(PJ_METALS.length+1)-1]}.webp)`:"var(--card-img)";
+function pjRing(m){
+  let s="";for(let i=1;i<=24;i++)s+=`<path class="${i<=m.on?"on":i<=m.on+m.gold?"x":"f"}" d="M0-22V-28.4" transform="rotate(${i*15})"/>`;
+  return `<svg class="pring" viewBox="-30 -30 60 60" aria-hidden="true">${s}</svg>`;
+}
+function pjCard(p,I,img){
+  const{c,me}=I,mine=me?SV.mine(I.pay,me.name,0):I.mine,n=(p.members||[]).length,small=P=>`<span class="num">${tkAbout(P).slice(1)}</span>`,mess=I.meals&&c.totalMeals&&c.mealP;
+  const flag=!n?"Add people":!c.pctOk?(I.meals?"Add meals":"Fix the split"):!c.count?"No costs yet":"";
+  const solo=c.rows.length<2,has=!solo&&me&&(me.putP||me.needP),wide=(has?Math.max(me.putP,me.needP):I.all.leftP)>=1e8,label=has?(mine.text||"You’re even"):"Total cost",amt=has&&mine.word?Math.abs(me.balP)/100:c.total;
+  const lp=p.room?LR.mark(p)+" ":"";
+  if(p.room&&!p.loaded)return `<button class="pjc" data-open="${p.id}" style="--cimg:${img}"><span class="t">${lp}${esc(p.name)}</span><span class="s">${[whenOf(p,true),peopleOf(p)].filter(Boolean).join(", ")}</span></button>`;
+  const side=flag?`<span class="pill">${flag}</span>`:solo?"":has?`${wide?"":`<span class="pf">paid ${small(me.putP)}<br>of ${small(me.needP)}</span>`}${pjRing(SV.marks(me.putP,me.needP,24))}`
+    :`${wide?"":`<span class="pf">${I.pay.length?small(I.all.leftP)+"<br>to settle":"all even"}</span>`}${pjRing(SV.marks(I.all.putP,I.all.needP,24))}`;
+  return `<button class="pjc" data-open="${p.id}" style="--cimg:${img}"><span class="t">${lp}${esc(p.name)}</span><span class="s">${[whenOf(p,true),peopleOf(p)].filter(Boolean).join(", ")}${mess?`, meal rate <span class="num">${tk2(Math.round(c.mealRate*100)/100)}</span>`:""}</span>
+    <span class="pl"><span class="s">${has&&!mine.word?"You’re even, total":esc(label)}</span><b class="num" style="--fs:${figSize(tk2(amt),33,side.includes("pf")?142:190)}px">${tk2(amt)}</b></span><span class="pr">${side}</span></button>`;
+}
+function pjList(list,title,add){
+  // over: nothing more to do in it. A bill that went live is counted in its room, and its old copy is only there to read
+  const live=featOn("live")&&LR,copy=p=>live&&!p.room&&!!roomOf(p.id),shut=p=>!!p.room&&LR.closed(p),all=list.map(p=>({p,I:pjInfo(p)})),over=x=>x.I.done||copy(x.p)||shut(x.p),open=all.filter(x=>!over(x)),done=all.filter(over);
+  const tag=p=>copy(p)?`<span class="pill line">Copy</span> `:p.room?LR.mark(p)+" ":"",mine=all.filter(x=>x.I.me&&!copy(x.p)&&!shut(x.p)),P=f=>mine.reduce((s,x)=>s+Math.max(0,f*x.I.me.balP),0),get=P(1),owe=P(-1),tot=(w,l,v)=>`<div class="${w}"><small>${l}</small><b class="num">${tk2(v/100)}</b></div>`;
+  return `<div class="row spread pjh"><h1>${title}</h1>${st.readOnly||!list.length?"":add}</div>
+  ${get||owe?`<div class="pjsum">${tot("get","You get",get)}${tot("owe","You owe",owe)}</div>`:""}
+  ${open.length?`<div class="pjcards">${open.map((x,i)=>pjCard(x.p,x.I,pjMetal(i))).join("")}</div>`:""}
+  ${done.length?`<section class="psec pjdone"><h2>${done.some(x=>!x.I.done)?"Settled and closed":"Settled"}</h2><div class="list">${done.map(({p,I})=>`<button class="item" data-open="${p.id}"><div class="main"><div class="t">${esc(p.name)}</div><div class="s">${tag(p)}${[whenOf(p,true),peopleOf(p)].filter(Boolean).join(", ")}</div></div><div class="amt num">${p.room&&!p.loaded?"":tk2(I.c.total)}</div></button>`).join("")}</div></section>`:""}`;
+}
+function vProjects(){
+  if(isRoom(st.project)){const h=!featOn("live")?"":LR?LR.page(st.project.slice(5)):roomsSync()&&`<div class="pjtop"><button class="back" data-back aria-label="All projects">${PJ_BACK}</button></div><p class="muted">Opening the room…</p>`;if(h)return h;st.project=null}
+  if(st.project){const p=entries.find(e=>e.id===st.project);if(p)return vProject(p);st.project=null}
+  const live=featOn("live")&&LR,list=[...ofType("project"),...(live?LR.list():[])].sort(byDateDesc);
+  return `${banner()}${live?LR.asks():""}${pjList(list,"Projects",`<button class="btn" data-add="project">New</button>`)}
+  ${list.length?"":emptyBox("No projects yet","Start with the people and the costs. The split and who-pays-whom work themselves out.",st.readOnly?"":`<div class="row" style="justify-content:center"><button class="btn" data-add="project">New project</button><button class="btn ghost" id="loadExample">See an example</button></div>`)}
+  ${projGuide(st.projGuide??!list.length)}`;
+}
+/* Motion on this page. The dial, each groove and the paper move when they're on the screen and not before, from the way they were
+   last seen: mark a payment paid further down, and the hand goes to its new place when you come back up to it */
+const STAMP_MS=1500;
+const pjSeen={};let pjIO=null;
+function pjMove(v,fresh){
+  if(pjIO)pjIO.disconnect();pjIO=null;
+  if(!st.project||!["project","mess"].includes(st.tab))return;
+  const old=v.querySelector(".pcard.paid");
+  if(old){if(paidNow.top!=null)window.scrollBy({top:old.getBoundingClientRect().top-paidNow.top,behavior:"instant"});paidNow.top=null;foldPaid(old)}   // a new line further up doesn't push it away from the finger
+  const seen=pjSeen[st.project]=!fresh&&pjSeen[st.project]||{},todo=new Map();
+  const css=(el,k)=>parseFloat(el.style.getPropertyValue(k))||0,ease=EASE.out;
+  // each part: what it shows now, what it showed when last seen, and how it gets from one to the other. The moves wait, paused, on the old look
+  const part=(el,k,now,make)=>{const was=k in seen?seen[k]:fresh?null:now;if(motionOff()||was!==null&&JSON.stringify(was)===JSON.stringify(now)){seen[k]=now;return}
+    const an=make(was).filter(Boolean);an.forEach(a=>a.pause());todo.set(el,()=>{seen[k]=now;an.forEach(a=>a.play())})};
+  const w=v.querySelector(".pdl");
+  if(w){const svg=w.querySelector("svg"),tk=[...svg.querySelectorAll(".tk")],cls=tk.map(x=>x.classList[1]),big=w.querySelector(".big");
+    const now={ha:css(svg,"--ha"),t:cls.map(x=>x[0]).join(""),n:numOf(big.textContent)};
+    part(w,"dial",now,was=>{const a=was?was.t:"f".repeat(60),from=was?was.ha:0,ch=tk.map((_,i)=>i).filter(i=>a[i]!==now.t[i]),up=now.ha>=from,D=was?900:1300,h=svg.querySelector(".hand");if(!up)ch.reverse();
+      if(was&&was.n!==now.n)setTimeout(()=>countUp(big,was.n,now.n),0);
+      const look={f:[.34,"#F1EFE2"],o:[1,"#fff"],x:[1,getComputedStyle(w).getPropertyValue("--dgold").trim()||"#fff"]};
+      return[...ch.map((i,q)=>{const[op,s]=look[a[i]],[op2,s2]=look[now.t[i]];return tk[i].animate([{opacity:op,stroke:s},{opacity:1,stroke:"#fff",offset:.45},{opacity:op2,stroke:s2}],{duration:320,delay:80+(D-260)*(ch.length<2?0:Math.acos(1-2*q/(ch.length-1))/Math.PI),fill:"backwards"})}),
+        h&&h.animate([{transform:`rotate(${from}deg)`},{transform:`rotate(${now.ha}deg)`}],{duration:D+200,easing:"cubic-bezier(.45,.05,.3,1)",fill:"backwards"})]});
+  }
+  v.querySelectorAll(".pp").forEach((el,i)=>{const g=el.querySelector(".gv"),q=s=>g.querySelector(s),now={p:css(g,"--p"),x:css(g,"--x"),n:css(g,"--n")};
+    part(g,"g:"+el.dataset.pp,now,was=>{
+      // one sum running along the groove: white up to the notch, and only past it gold
+      const a=was||{p:0,x:0,n:now.n},o={duration:was?900:1050,delay:was?0:Math.min(i,8)*55,fill:"backwards"},clip=(l,r)=>`inset(0 ${(100-r).toFixed(2)}% 0 ${l.toFixed(2)}% round 5px)`,
+        at=Array.from({length:21},(_,k)=>{const t=1-(1-k/20)**3,m=q=>a[q]+(now[q]-a[q])*t,n=m("n"),x=m("x");return{n,x,p:now.n||now.x?Math.min(n,x):m("p")}}),run=(s,k)=>{const el=q(s);return el&&el.animate(at.map(k),o)};
+      return[run(".gp",z=>({clipPath:clip(0,z.p)})),run(".gx",z=>({clipPath:clip(Math.min(z.n,z.x),z.x)})),a.n!==now.n&&run(".go",z=>({clipPath:clip(0,z.n)})),a.n!==now.n&&run("b",z=>({left:z.n+"%"}))]})});
+  // the paper comes out of the slot: all of it on arriving, one line's height for a cost that was added
+  const pap=v.querySelector(".paper");
+  if(pap){const h=pap.offsetHeight,n=pap.querySelectorAll(".rl").length;part(pap.closest(".slot"),"paper",{h,n},was=>{const by=was?h-was.h:Math.min(h,460);
+    return by>0&&(!was||n>was.n||pap.querySelector(".rnone"))&&!st.billGrew?[pap.animate([{transform:`translateY(${-by}px)`},{transform:"none"}],{duration:was?700:1100,easing:was?ease:"cubic-bezier(.25,.7,.25,1)",fill:"backwards"})]:[]})}
+  st.billGrew=false;
+  if(!todo.size)return;
+  const go=el=>{const f=todo.get(el);if(f){todo.delete(el);held(f)}};
+  if(!("IntersectionObserver" in window))return[...todo.keys()].forEach(go);
+  pjIO=new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting){pjIO&&pjIO.unobserve(x.target);go(x.target)}}),{rootMargin:"-40px 0px -90px 0px",threshold:.08});
+  [...todo.keys()].forEach(el=>pjIO.observe(el));
+}
+// the stamped card lies there long enough to be read, then the others close up
+function foldPaid(el){
+  const left=STAMP_MS-(performance.now()-paidNow.at),go=()=>{if(!el.isConnected)return;const cs=getComputedStyle(el),h=el.offsetHeight;
+    if(motionOff()){el.remove();return}
+    const a=el.animate([{height:h+"px",opacity:1},{height:h+"px",opacity:0,offset:.4},{height:"0px",minHeight:"0px",paddingTop:"0px",paddingBottom:"0px",marginBottom:-parseFloat(cs.getPropertyValue("--gap")||12)+"px",opacity:0}],{duration:460,easing:EASE.sheet,fill:"forwards"});
+    a.onfinish=()=>{const b=el.parentElement;el.remove();if(b&&!b.children.length)b.remove()}};
+  setTimeout(go,Math.max(0,left));
 }
 /* ---------- mess: a project split by meals, one per month ---------- */
 function vMess(){
@@ -4061,39 +4328,34 @@ function vMess(){
     ["Add bazar and bills","Bazar is shared by meals. Rent, bua, Wi-Fi, electricity, gas and water are shared equally."],
     ["Add deposits","Money each person gives the manager. MoTa keeps track of who put in what."],
     ["End of the month","Share the summary in your group and tap Mark paid as people settle. Then Start next month: same people, fixed bills copied, anything still owed carried over."]];
-  return `${banner()}<div class="row spread"><h1>Mess</h1></div>
-  <p class="muted" style="margin:0">For a mess or shared flat: meal count, bazar shared by the meal rate, rent, bua, Wi-Fi and electricity shared equally, and who pays whom at the end of the month.</p>
-  ${list.length?`<div class="list">${list.map(p=>{const c=calcProject(p),n=(p.members||[]).length;
-    return `<button class="item" data-open="${p.id}">${dateCell(p.date)}<div class="main"><div class="t">${esc(p.name)}</div>
-      <div class="s">${n} ${n===1?"person":"people"} · ${plural(c.totalMeals,"meal","meals")}${c.totalMeals&&c.mealP?" · meal rate "+tk(Math.round(c.mealRate*100)/100):""}${!c.pctOk?` <span class="pill warn">Add meals</span>`:""}</div>${avatars((p.members||[]).map(m=>m.name))}</div>
-      <div class="amt num">${tk(c.total)}<small class="muted">total cost</small></div></button>`}).join("")}</div>`
-  :emptyBox("No mess yet","Start this month's mess with everyone's names. Count meals each day and add bazar and bills. MoTa works out the meal rate and who pays whom.",
+  return `${banner()}${pjList(list,"Mess",`<button class="btn" data-newmess>New month</button>`)}
+  ${list.length?"":emptyBox("No mess yet","Start this month's mess with everyone's names. Count meals each day and add bazar and bills. MoTa works out the meal rate and who pays whom.",
     st.readOnly?"":`<div class="row" style="justify-content:center"><button class="btn" data-newmess>Start a mess</button></div>`)}
   <details class="card guide" ${list.length?"":"open"}><summary><span class="gq" aria-hidden="true">?</span><b>How the mess works</b><span class="chev" aria-hidden="true">›</span></summary>
     <ol class="steps">${steps.map(([h,t])=>`<li><b>${h}</b><span>${t}</span></li>`).join("")}</ol></details>`;
 }
-function mealsSection(p,mem,ro){
+function mealsSection(p,mem,ro,I){
   const day=st.mealDate||today(),isToday=day===today(),md=PJ.mealDays(p),r2=x=>Math.round(x*100)/100;
   const rows=mem.map((m,i)=>{const n=+((m.days||{})[day])||0,tot=+m.meals>0?+m.meals:0;
-    return `<div class="mr"><span class="t">${esc(m.name)}<small>${plural(tot,"meal","meals")} this month</small></span>${ro?"":`<button type="button" class="icon-btn" data-meal="${i}" data-d="-1" aria-label="One meal less for ${esc(m.name)}"${n>0?"":" disabled"}>−</button>`}<b>${n}</b>${ro?"":`<button type="button" class="icon-btn" data-meal="${i}" data-d="1" aria-label="One more meal for ${esc(m.name)}">+</button>`}</div>`}).join("");
+    const name=isMe(I,m.name)?"You":esc(m.name),step=(d,word,off)=>`<button type="button" class="icon-btn" data-meal="${i}" data-d="${d}" aria-label="One ${word} for ${esc(m.name)}"${off?" disabled":""}>${d<0?"−":"+"}</button>`;
+    return `<div class="mr"><span class="t">${name}<small>${plural(tot,"meal","meals")} this month</small></span><span class="stp">${ro?"":step(-1,"meal less",!(n>0))}<b>${n}</b>${ro?"":step(1,"more meal")}</span></div>`}).join("");
   const chart=md.rows.length?`<details class="card mchart"><summary>Meal chart <span class="muted">· ${md.rows.length} ${md.rows.length===1?"day":"days"}</span></summary><div class="mtab"><table>
     <thead><tr><th>Day</th>${mem.map(m=>`<th>${esc(m.name)}</th>`).join("")}<th>All</th></tr></thead>
     <tbody>${md.rows.map(r=>`<tr><td>${shortD(r.date)}</td>${r.counts.map(n=>`<td>${n||"·"}</td>`).join("")}<td>${r.total}</td></tr>`).join("")}</tbody>
     <tfoot>${md.hasOther?`<tr class="oth"><td>Not by day</td>${md.other.map(n=>`<td>${n||"·"}</td>`).join("")}<td>${r2(md.other.reduce((a,b)=>a+b,0))}</td></tr>`:""}
       <tr><td>Total</td>${md.totals.map(n=>`<td>${n}</td>`).join("")}<td>${r2(md.totals.reduce((a,b)=>a+b,0))}</td></tr></tfoot></table></div></details>`:"";
-  return `<section class="psec"><div class="row spread"><h2>Meals ${isToday?"today":"on "+shortD(day)}</h2><input type="date" id="mealDate" class="mdate" value="${esc(day)}" max="${today()}" aria-label="Day to count meals for"></div>
-    ${ro?"":`<p class="phelp">Tap + for each meal; a guest's meal goes to whoever brought them. Pick another day to fill in one you missed.</p>`}
+  return `<section class="psec meals-s"><div class="row spread"><h2>Meals ${isToday?"today":"on "+shortD(day)}</h2><input type="date" id="mealDate" class="mdate" value="${esc(day)}" max="${today()}" aria-label="Day to count meals for"></div>
     <div class="list meals">${rows}</div>${chart}</section>`;
 }
 function openMessSummary(p){
-  if(!p)return;const mess=p.split==="meals",grp=mess?"your mess group":"your group",text=mess?PJ.messSummary(p,tk):PJ.splitSummary(p,tk),canShare=!!navigator.share;
+  if(!p)return;const mess=p.split==="meals",I=pjInfo(p),text=mess?PJ.messSummary(p,tk):SV.splitText(p,I.c,I.pay,tk),canShare=!!navigator.share;
   showSheet(`<div class="more-h"><h1>${mess?"Mess summary":"Summary"}</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
-    <p class="bkinfo">${mess?"Send this to your mess group so everyone sees the meal rate and what they owe.":"Send this to your group so everyone sees their share and who pays whom, with or without MoTa."}</p>
+    <p class="bkinfo">${mess?"Send this to your mess group so everyone sees the meal rate and what they owe.":"Send this to everyone on the bill, so they see what they paid and who pays whom."}</p>
     <textarea id="msum" class="msum" rows="12" readonly aria-label="Summary text">${esc(text)}</textarea>
     <div class="row" style="gap:10px;justify-content:flex-end"><button type="button" class="btn ${canShare?"ghost":""}" id="msCopy">Copy</button>${canShare?`<button type="button" class="btn" id="msShare">Share</button>`:""}</div>`,sh=>{
     sh.querySelector("#msCopy").onclick=async()=>{
       let ok=false;try{await navigator.clipboard.writeText(text);ok=true}catch(e){const ta=sh.querySelector("#msum");ta.select();try{ok=document.execCommand("copy")}catch(_){}}
-      toast(ok?"Copied. Paste it in "+grp+".":"Select the text and copy it.")};
+      toast(ok?`Copied. Paste it in your ${mess?"mess ":""}group.`:"Select the text and copy it.")};
     const sb=sh.querySelector("#msShare");if(sb)sb.onclick=async()=>{try{await navigator.share({title:p.name,text})}catch(e){if(!(e&&e.name==="AbortError"))toast("Couldn't share. Copy it instead.")}};
   },{noFocus:true});
 }
@@ -4865,7 +5127,7 @@ function render(){
   headTitle(v);hdrShade();
   dressNums(v);syncSegs(v);bindScale(v);slideIn(v,slide);if((slide||first||flip)&&!motionOff()){growIn(v);drawLines(v,120)}if(first)revealView(v);v.classList.toggle("opens",opens);if(flip)flipIn(v,flip);
   const cw=coinNext?COIN_MS:flip?160:0;popNumbers(v,st.tab+"|"+(st.project||"")+"|"+(st.account||""),cw);if(st.cardAt){cardIn(v,st.cardAt);st.cardAt=null}
-  if(opens)dialOpen(v);else dialMove(v,slide||first,flip,cw);lightOn(v);swapTexts(v);bindTilt(v);bindDial(v);
+  if(opens)dialOpen(v);else dialMove(v,slide||first,flip,cw);pjMove(v,!!(slide||first));lightOn(v);swapTexts(v);bindTilt(v);bindDial(v);
   if(slide||first)kinetic(v.querySelector("h1"));
   if(st.tab==="home"&&!motionOff()&&(slide||first||flip)){
     const fc=v.querySelector(".fcards"),h=v.querySelector(".watch");if(fc)fc.classList.add("drawing");if(h&&!opens)h.classList.add("sweeping");
@@ -4901,7 +5163,7 @@ $("#dock").addEventListener("focusin",e=>{if(e.target.matches(":focus-visible")&
 // a page that is a list (Loans, Accounts, Projects…): its name sits in the top bar; the heading stays for screen readers
 function headTitle(v){
   const h=v.querySelector("h1");if(st.account&&h){$("#hdt").textContent="Accounts";$("#hdt").hidden=false;$("#logo").hidden=true}
-  if(!h||!$("#monthBox").hidden||st.project||st.account)return;
+  if(!h||!$("#monthBox").hidden||st.project||st.account||["project","mess"].includes(st.tab))return;
   $("#hdt").textContent=h.textContent;$("#hdt").hidden=false;$("#logo").hidden=true;
   const row=h.closest(".row");(row&&row.children.length===1&&row.parentNode===v?row:h).classList.add("vh");
 }
@@ -4968,9 +5230,11 @@ $("#view").addEventListener("click",e=>{
   else if(t.dataset.open){zoomFrom(t);st.project=t.dataset.open;window.scrollTo(0,0);render()}
   else if(t.hasAttribute("data-back"))navUp({project:null});
   else if(t.dataset.editproj){openForm("project",entries.find(x=>x.id===t.dataset.editproj))}
-  else if(t.dataset.item!=null){t.classList.add("lit");const p=curProject();openItem(p,+t.dataset.item)}
+  else if(t.dataset.item!=null){lsSet("mota-tapped-cost","1");t.classList.add("lit");openItem(curProject(),+t.dataset.item)}
   else if(t.hasAttribute("data-addcost"))openItem(curProject(),-1);
   else if(t.hasAttribute("data-addinc"))openForm("earning",null,{projectId:st.project});
+  else if(t.hasAttribute("data-billall")){st.billAll=st.billAll===st.project?null:st.project;st.billGrew=true;const y=t.getBoundingClientRect().top;render();
+    if(!st.billAll){const n=$("#view [data-billall]");if(n)window.scrollBy(0,n.getBoundingClientRect().top-y)}}   // folded up again: the button stays under the finger
   else if(t.dataset.paid!=null)markPaid(curProject(),+t.dataset.paid);
   else if(t.dataset.meal!=null)stepMeal(curProject(),+t.dataset.meal,+t.dataset.d);
   else if(t.hasAttribute("data-messsum"))openMessSummary(curProject());
@@ -5270,7 +5534,11 @@ const writeProj=(p,patch)=>{const d=Object.assign({},p,patch);delete d.id;return
 async function markPaid(p,i){
   if(!p||p.room)return;const t=PJ.settle(calcProject(p).rows)[i];if(!t)return;
   const pm={from:t.from,to:t.to,amount:t.amount,date:today(),createdAt:Date.now()};
-  if(!await writeProj(p,{payments:[...(p.payments||[]),pm]}))return;
+  // the page is drawn again as soon as it's written: it finds the card here and shows it stamped, where it was
+  const b=document.querySelector(`#view [data-paid="${i}"]`),el=b&&b.closest(".pcard");
+  paidNow=el&&!motionOff()?{id:p.id,t,c:pm.createdAt,at:performance.now(),top:el.getBoundingClientRect().top,pos:[...el.parentElement.querySelectorAll(".pcard:not(.paid)")].indexOf(el)}:null;
+  if(paidNow)setTimeout(()=>{try{navigator.vibrate&&navigator.vibrate(22)}catch(e){}},230);
+  if(!await writeProj(p,{payments:[...(p.payments||[]),pm]})){paidNow=null;return}
   if(!PJ.settle(calcProject(Object.assign({},p,{payments:[...(p.payments||[]),pm]})).rows).length)confetti();
   toast(`Marked paid: ${t.from} → ${t.to} ${tk(t.amount)}`,{label:"Undo",run:async()=>{
     const cur=entries.find(x=>x.id===p.id);if(!cur)return;
