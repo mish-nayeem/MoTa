@@ -34,6 +34,17 @@ const SCRIPT={
 let ollamaUp=true;
 // stand-in for Google's Firebase AI Logic endpoint; the real Firebase 13.4.0 SDK runs in the page
 let gemini={mode:"ok",last:null,calls:0,overload:0};
+/* Agent mode: what the stand-in model does for a message, turn by turn. An array asks for tools, a function gets every result so far
+   and answers; quotaAfter makes Google's limit run out in the middle */
+const LOOP={};
+function loopReply(route,body){
+  let i=body.contents.length-1;while(!(body.contents[i].role==="user"&&body.contents[i].parts[0].text))i--;
+  const steps=LOOP[body.contents[i].parts[0].text]||["I don't know."],step=steps[Math.min((body.contents.length-1-i)/2,steps.length-1)];
+  if(step==="quota")return route.fulfill({status:429,contentType:"application/json",body:JSON.stringify({error:{code:429,status:"RESOURCE_EXHAUSTED",message:"Quota exceeded"}})});
+  const got=body.contents.flatMap(c=>c.parts).filter(p=>p.functionResponse).map(p=>typeof p.functionResponse.response.result==="string"?p.functionResponse.response.result:JSON.stringify(p.functionResponse.response.result)).join("\n");
+  const parts=Array.isArray(step)?step.map(([name,args])=>({functionCall:{name,args},thoughtSignature:"sig-"+name})):[{text:typeof step==="function"?step(got):step}];
+  return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({candidates:[{content:{role:"model",parts},finishReason:"STOP",index:0}]})});
+}
 async function geminiRoute(route){
   const req=route.request(),body=JSON.parse(req.postData()||"{}");
   gemini.last={url:req.url(),body,headers:req.headers()};gemini.calls++;
@@ -43,6 +54,7 @@ async function geminiRoute(route){
   if(gemini.mode==="disabled")return route.fulfill({status:403,contentType:"application/json",body:JSON.stringify({error:{code:403,status:"PERMISSION_DENIED",
     message:"Firebase AI Logic API has not been used in project 363185956594 before or it is disabled.",details:[{"@type":"type.googleapis.com/google.rpc.ErrorInfo",reason:"SERVICE_DISABLED"}]}})});
   if(gemini.mode==="quota")return route.fulfill({status:429,contentType:"application/json",body:JSON.stringify({error:{code:429,status:"RESOURCE_EXHAUSTED",message:"Quota exceeded"}})});
+  if(body.tools)return loopReply(route,body);
   const last=body.contents.filter(c=>c.role==="user").at(-1).parts[0].text;
   const reply=SCRIPT[last]||blank({action:"unsupported",unsupported_kind:"other"});
   route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({candidates:[{content:{role:"model",parts:[{text:JSON.stringify(reply)}]},finishReason:"STOP",index:0}]})});
@@ -1059,7 +1071,7 @@ test("features: a new user starts with the basics; Choose features adds or remov
   assert.equal(await p.locator("[data-page=accounts]").count(),0);
   assert.deepEqual(await more(),["Your money","With others","Look back","This app","Add to MoTa"]);
   assert.deepEqual(await tiles("Your money"),["Budgets","Goals"]);assert.deepEqual(await tiles("With others"),["Projects"]);
-  assert.deepEqual(await tiles("Add to MoTa"),["Cash","Mobile banking","Bank","Credit card","Savings & FDR","EMI","Mess & meals","Live rooms","Live mess","Work rooms","Tuition","Office claims","Online business"]);
+  assert.deepEqual(await tiles("Add to MoTa"),["Cash","Mobile banking","Bank","Credit card","Savings & FDR","EMI","Mess & meals","Live rooms","Live mess","Work rooms","Tuition","Office claims","Online business","Agent mode"]);
   assert.equal(await p.getAttribute("[data-more='add:mfs']","aria-label"),"Add Mobile banking");
   // a project can't be split by meals until Mess & meals is on
   await goTab(p,"project");await add(p,"project");await p.waitForSelector("#f-members");
@@ -3119,4 +3131,47 @@ test("online business: a sale's real profit, parcels and what the courier owes, 
   await p.click("[data-x='shop:mode:month']");await has(p,".shcard:has-text('Profit in')");
   await tab(p,"more");await p.click("[data-more='feat:']");assert.match(await p.innerText(".feat:has([data-feat=shop])"),/In use: 4 sales/);await p.click(".sheet [data-close]");await out();
   assert.deepEqual(p.errs,[]);await p.context().close();
+});
+
+/* ---------- Agent mode ---------- */
+test("agent mode: off changes nothing; it says what goes to Google first; real steps, several changes in one list, the limit halfway, and rooms and SMS stay on the phone",async()=>{
+  const p=await phone("Mode",{as:"mode1"}),d=new Date(),ago=n=>isoOf(new Date(d.getFullYear(),d.getMonth(),d.getDate()-n)),T=ago(0),txt=q=>p.locator(q).last().innerText(),out=()=>p.waitForSelector(".overlay",{state:"detached"});
+  const modeJs=()=>p.locator("script[src='agent/mode.js']").count(),send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},docs=async()=>myDocs(p),sent=()=>JSON.stringify(gemini.last.body),idle=()=>p.waitForFunction(()=>!document.querySelector(".msg.typing"));
+  const E=(id,o)=>myDoc(p,id,Object.assign({createdAt:1,expr:String(o.amount)},o));
+  await E("lap",{type:"macro",desc:"Xenon laptop",amount:55000,date:T});await E("lunch",{type:"micro",desc:"Lunch",amount:220,date:ago(1)});await E("uber",{type:"micro",desc:"Uber",amount:350,date:ago(2)});
+  await E("rah",{type:"loanOut",party:"Rahim",amount:3000,date:ago(20),repayments:[{amount:1000,date:ago(3)}]});await E("share-r9",{type:"micro",desc:"Sylhet room, my share",amount:4321,date:T});
+  Object.assign(SCRIPT,{"aj cha 20":blank({action:"add_expense",amount:20,date:"today",description:"Tea",expense_kind:"micro"}),"gotokal er lunch ta 260 koro, Uber ta delete koro ar aj dinner 480":{action:"look_up"},"ar aj nasta 90":blank({action:"add_expense",amount:90,date:"today",description:"Nasta",expense_kind:"micro"})});
+  Object.assign(LOOP,{"ei mashe eto khoroch keno, ar Rahim ki taka dise?":[[["get_summary",{}],["compare_periods",{}],["search_entries",{period:"all"}]],[["get_loans",{person:"Rahim"}]],g=>"**Laptop** took ৳55,000. Rahim paid back "+(/repaid.{0,60}?(৳1,000)/.exec(g)||[])[1]+"."],
+    "gotokal er lunch ta 260 koro, Uber ta delete koro ar aj dinner 480":[[["propose_action",{action:"edit_entry",target_type:"expense",target_text:"Lunch",amount:260}],["propose_action",{action:"delete_entry",target_type:"expense",target_text:"Uber"}],["propose_action",{action:"add_expense",amount:480,description:"Dinner",date:"today",expense_kind:"micro"}]],"Check the preview."],
+    "why less left":[[["get_summary",{}]],"quota"]});
+  // off: the ordinary request, none of its code, and only its row in More
+  await tab(p,"agent");await p.waitForSelector("#agInput");assert.equal(await p.locator("text=look up").count(),0);await send("aj cha 20");await has(p,".preview");
+  assert.doesNotMatch(sent(),/look_up|Xenon|functionDeclarations/);assert.equal(await modeJs(),0);assert.equal(await p.locator(".how").count(),0);assert.doesNotMatch(await txt(".msg.agent"),/AI call/);await p.click("#agNo");
+  // it says what goes and to whom, and Not now leaves it off
+  await openMore(p,"add:agentmode");await has(p,"#amYes");for(const re of[/names, amounts and notes your question needs/,/Google may use them to improve its products/,/Entries from live rooms, and the text of an\s+SMS/,/nothing is saved until you confirm/])assert.match((await txt(".sheet")).replace(/\s+/g," "),re);
+  await p.click(".sheet-acts [data-close]");await out();assert.equal(await p.locator("[data-more='add:agentmode']").count(),1);
+  // the same from Choose features: the switch asks first
+  await p.click("[data-more='feat:']");await p.click("label:has([data-feat=agentmode])");await p.click("#amYes");await out();await openMore(p,"feat:");assert.equal(await p.isChecked("[data-feat=agentmode]"),true);await p.click(".sheet [data-close]");await out();
+  // a question with two parts: straight to the steps, every one of them real, and the answer without markdown
+  await tab(p,"agent");await p.waitForSelector("#agInput");let c0=gemini.calls;await send("ei mashe eto khoroch keno, ar Rahim ki taka dise?");await has(p,".msg .how");
+  assert.match(await txt(".msg.agent"),/Laptop took ৳55,000\. Rahim paid back ৳1,000\./);assert.equal(gemini.calls-c0,3);assert.match(await txt(".how summary"),/4 steps, 3 AI calls/);await p.click(".how summary");
+  const mon=["January","February","March","April","May","June","July","August","September","October","November","December"][d.getMonth()];assert.deepEqual((await p.locator(".how li").allTextContents()).filter((_,i)=>i!==1),["Reading "+mon,"Looking for entries in all your entries","Checking Rahim"]);
+  assert.match(sent(),/Xenon/);assert.doesNotMatch(sent(),/Sylhet|4,?321/,"a room's share never goes");assert.match(await txt(".msg.agent"),/1 entry from live rooms left out/);assert.match(sent(),/"thoughtSignature":"sig-get_loans"/);
+  // three changes: one list, one more joins it, one is unticked
+  c0=gemini.calls;await send("gotokal er lunch ta 260 koro, Uber ta delete koro ar aj dinner 480");await has(p,".plist");assert.equal(gemini.calls-c0,3);assert.equal(await p.locator(".plrow").count(),3);assert.match(await txt(".msg.agent"),/Here are 3 changes/);const before=(await docs()).length;
+  await send("ar aj nasta 90");await p.waitForFunction(()=>document.querySelectorAll(".plrow").length===4);await idle();assert.equal((await docs()).length,before,"nothing is saved before Confirm");
+  await p.click("[data-pl='1']");assert.match(await txt("#agOk"),/Save 3/);await p.reload();await p.waitForSelector(".plist");assert.equal(await p.isChecked("[data-pl='1']"),false,"the list and its ticks survive a reload");
+  await p.click("#agOk");await p.waitForSelector(".plist",{state:"detached"});assert.match(await txt(".msg.agent"),/Saved\s+✓\s+3 changes:\s+• Lunch: ৳220 → ৳260\s+• Dinner · ৳480\s+• Nasta · ৳90/);
+  const now=await docs();assert.equal(now.length,before+2);assert.equal(now.find(e=>e.id==="lunch").amount,260);assert.ok(now.find(e=>e.id==="uber"),"unticked, so it stays");
+  // a simple message still takes one call, and says so
+  c0=gemini.calls;await send("aj cha 20");await has(p,".preview");assert.equal(gemini.calls-c0,1);assert.match(await txt(".msg.agent"),/1 AI call/);await p.click("#agNo");
+  // the free limit runs out halfway: said plainly, and the message is kept
+  await send("why less left");await has(p,"#agRetry");assert.match(await txt(".msg.agent"),/ran out partway, after 1 AI call\. Nothing was saved\./);LOOP["why less left"]=[[["get_summary",{}]],"The laptop."];await p.click("#agRetry");await p.waitForFunction(()=>/The laptop\./.test([...document.querySelectorAll(".msg.agent")].at(-1).innerText));
+  // an SMS is read on the phone, as always
+  c0=gemini.calls;await send("You have received Tk 500.00 from 01711111111. Fee Tk 0.00. Balance Tk 1,500.00. TrxID ABC123 at 01/12/2026 10:00");await has(p,".msg:has-text('read this SMS on this device')");assert.equal(gemini.calls,c0);if(await p.locator("#agNo").count())await p.click("#agNo");
+  // Claude and Ollama work as before; the setting says what's sent with this one
+  await p.click("#agConnect");await has(p,".sheet:has-text('Agent mode is on')");await p.click(".sheet [data-close]");await out();
+  // off again: exactly as it was
+  await openMore(p,"feat:");await p.click("label:has([data-feat=agentmode])");await p.click(".sheet [data-close]");await out();await tab(p,"agent");await p.waitForSelector("#agInput");await send("aj cha 20");await has(p,".preview");assert.doesNotMatch(sent(),/look_up|Xenon|Laptop took/);await p.click("#agNo");
+  assert.deepEqual(p.errs.filter(x=>!/429|Quota/.test(x)),[]);await p.context().close();
 });

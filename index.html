@@ -1593,6 +1593,16 @@ body.ag-on .dk{opacity:0;visibility:hidden}
 .preview .note{margin-top:10px}
 .preview>.btn{align-self:flex-start;margin-top:12px}
 .pv-acts{display:flex;gap:9px;margin-top:12px}
+/* Agent mode: the steps while it works, how an answer was made, and several changes as one list */
+.msg .agst{display:block;position:relative;padding:3px 0 3px 24px;color:var(--ink);font-size:15px}.msg .agst::before{content:"";position:absolute;left:4px;top:8px;width:9px;height:5px;border:solid var(--pos);border-width:0 0 2px 2px;transform:rotate(-45deg)}
+.msg.typing .agst+.shim{display:inline-block;margin-top:4px}
+.msg .how{margin-top:4px;font-size:14px;color:color-mix(in srgb,var(--muted) 62%,var(--ink));white-space:normal}.msg .how summary{min-height:40px;display:flex;align-items:center;gap:7px;cursor:pointer;list-style:none}.msg .how summary::-webkit-details-marker{display:none}
+.msg .how summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg)}.msg .how[open] summary::after{transform:translateY(2px) rotate(-135deg)}
+.msg .how ol{margin:0;padding:0 0 4px 20px;display:flex;flex-direction:column;gap:4px}
+.plrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 13px;align-items:center;padding:13px 0;border-top:1px solid var(--line);cursor:pointer}.pv-top+.plrow{border-top:0}
+.plrow input{grid-row:1;width:22px;height:22px}.plrow .t{font-size:17px;font-weight:500;overflow-wrap:anywhere}.plrow .num{font-size:18px;font-weight:430}.plrow small{grid-column:2/4;font-size:14.5px;line-height:1.45;color:color-mix(in srgb,var(--muted) 62%,var(--ink));overflow-wrap:anywhere}
+.plrow .note{grid-column:2/4;margin-top:6px}.plrow.del .t{color:var(--bad)}.plrow:has(input:not(:checked)) :is(.t,.num,small){opacity:.5}
+.amode{margin:0;display:flex;flex-direction:column}.amode dt{padding-top:13px;border-top:1px solid var(--line);font-size:15px;color:var(--muted)}.amode dd{margin:2px 0 13px;font-size:16.5px;line-height:1.42}
 .pv-acts .btn{flex:1;min-height:52px;border-radius:26px;font-size:17px}
 body.night .agdial{background-image:none}
 body.night .agdial::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:50%;background:var(--dial-img) center/100% no-repeat;filter:brightness(.3) saturate(.6)}
@@ -2240,7 +2250,7 @@ function landingHtml(){
     <div class="lp-faq">
       ${q("Do I need an account?","No. Tap Try without an account and your entries stay on this phone. Sign in with Google any time to sync them across your devices; what’s already on the phone is copied to your account.")}
       ${q("Who can see my entries?","Only you. They’re saved under your own Google account, and the database doesn’t let anyone else read them.")}
-      ${q("What does the AI see?","Only the message you send it. Totals and answers about your money are worked out on your phone, a pasted SMS is read on your phone, and nothing is saved until you confirm.")}
+      ${q("What does the AI see?","Only the message you send it. Totals and answers about your money are worked out on your phone, a pasted SMS is read on your phone, and nothing is saved until you confirm. Agent mode, an extra that is off until you turn it on, also lets the AI read the entries a question needs.")}
       ${q("Can I install it like an app?","Yes. On iPhone, open MoTa in Safari, tap Share, then Add to Home Screen. On Android, open it in Chrome and tap ⋮, then Install app.")}
       ${q("Does it work offline?","Yes. Add entries without internet and they sync when you’re back online.")}
     </div>
@@ -2920,6 +2930,7 @@ const FEATS=[
   ["emi","EMI","Things bought in installments: what's paid and what's left","emi"],
   ["mess","Mess & meals","Daily meal count, bazar shared by the meal rate, and bills like Bua and Wi-Fi shared equally","mess"],
   ["agent","Agent & voice","Add entries and ask questions by typing or speaking, in Bangla or English","agent"],
+  ["agentmode","Agent mode","For bigger questions, like why so much went this month: the agent looks through your entries, which sends them to Google","agentmode"],
   ["live","Live rooms","For friends sharing a trip, party or bill: invite them and everyone adds costs from their own phone","live"],
   ["livemess","Live mess","For a mess of about eight: everyone counts their own meals and sees their own bill, from their own phone","livemess"],
   ["work","Work rooms","For a boss and workers on a job: the advance, costs with photos to approve, and one PDF at the end","work"],
@@ -2929,11 +2940,11 @@ const FEATS=[
 // what people like you usually turn on: ticked together from Choose features, and changed before saving
 const FEAT_SETS=[["student","Student",["mess","live","livemess","tuition"]],["job","Job",["bank","card","claims"]],["business","Business",["mfs","shop"]]];
 // what a feature can't work without: turned on together with it
-const FEAT_NEEDS={livemess:["mess","live"],work:["live"]};
+const FEAT_NEEDS={livemess:["mess","live"],work:["live"],agentmode:["agent"]};
 const ACCT_KINDS=["cash","mfs","bank","card","savings"];
 const FEAT_KW={cash:"hand wallet",mfs:"bkash nagad rocket upay mfs",bank:"bank account city brac dbbl",card:"credit card limit bill due",savings:"savings fdr dps deposit",
-  emi:"installment kisti emi",mess:"mess meal bazar bachelor basa flat rent bua maid wifi electricity bill মেস মিল বাজার বুয়া বিল",agent:"ai chat gemini voice",live:"room rooms invite join friends code link party trip bbq share group",livemess:"mess live invite room members own meals bill মেস",work:"work job boss worker office shoot tour advance photo proof approve staff",tuition:"tuition student teach tutor coaching class fee batch private poray টিউশন",claims:"office claim reimburse expense bill receipt boss company pay back job",shop:"online business shop sale sell order facebook instagram page customer courier pathao steadfast redx parcel cod profit ads boost"};
-const FEAT_GO={cash:"acct:cash",mfs:"acct:mfs",bank:"acct:bank",card:"acct:card",savings:"acct:savings",emi:"emi:",mess:"tab:mess",agent:"tab:agent",live:"room:home",livemess:"room:messhome",work:"room:workhome",tuition:"tab:tuition",claims:"tab:claims",shop:"tab:shop"};
+  emi:"installment kisti emi",mess:"mess meal bazar bachelor basa flat rent bua maid wifi electricity bill মেস মিল বাজার বুয়া বিল",agent:"ai chat gemini voice",agentmode:"ai agent mode why look up steps tools gemini keno কেন",live:"room rooms invite join friends code link party trip bbq share group",livemess:"mess live invite room members own meals bill মেস",work:"work job boss worker office shoot tour advance photo proof approve staff",tuition:"tuition student teach tutor coaching class fee batch private poray টিউশন",claims:"office claim reimburse expense bill receipt boss company pay back job",shop:"online business shop sale sell order facebook instagram page customer courier pathao steadfast redx parcel cod profit ads boost"};
+const FEAT_GO={cash:"acct:cash",mfs:"acct:mfs",bank:"acct:bank",card:"acct:card",savings:"acct:savings",emi:"emi:",mess:"tab:mess",agent:"tab:agent",agentmode:"tab:agent",live:"room:home",livemess:"room:messhome",work:"room:workhome",tuition:"tab:tuition",claims:"tab:claims",shop:"tab:shop"};
 let featPref={};
 try{featPref=JSON.parse(localStorage.getItem("mota-features")||"{}")||{}}catch(e){}
 // why a feature can't be turned off: saved entries use it (so nothing saved is ever hidden), or it comes with another one
@@ -4463,6 +4474,7 @@ const AC_ICON={
   history:QA_ICONS.doc,project:ICONS.project,agent:ICONS.agent,tasks:ICONS.tasks,
   live:'<circle class="dt" cx="12" cy="8.6" r="2.7"/><path class="df" d="M6.8 19.5c0-2.9 2.3-5.2 5.2-5.2s5.2 2.3 5.2 5.2z"/><path d="M6.8 19.5c0-2.9 2.3-5.2 5.2-5.2s5.2 2.3 5.2 5.2z"/><path d="M6.3 4.4a6 6 0 0 0 0 8.4M17.7 4.4a6 6 0 0 1 0 8.4M3.6 2.6a9.4 9.4 0 0 0 0 12M20.4 2.6a9.4 9.4 0 0 1 0 12"/>',
   split:'<path class="dt" d="M5 4.5h14v15l-2.3-1.5-2.4 1.5-2.3-1.5-2.3 1.5-2.4-1.5L5 19.5z"/><path d="M9 9h6M9 12.5h6"/>',
+  agentmode:'<path class="dt" d="M4.500 10.500a6 6 0 1 1 12 0 6 6 0 0 1-12 0z"/><path d="M15 15l5 5M10.500 7.500q.4 2.600 3 3-2.600.4-3 3-.4-2.600-3-3 2.600-.4 3-3z"/>',
   shop:'<path class="dt" d="M4.500 10.500v9h15v-9"/><path d="M5.500 4.500h13l2 5a2.700 2.700 0 0 1-5.600.4 2.900 2.900 0 0 1-5.800 0 2.700 2.700 0 0 1-5.600-.4zM10 19.500v-5h4v5"/>',
   claims:'<path class="dt" d="M6 3.500h9l3.500 3.500v13.500l-2.100-1.300-2.100 1.300-2.100-1.300-2.100 1.300-2.100-1.300L6 20.500z"/><path d="M9 12.200h6.200M9 12.200l2.300-2.300M9 12.200l2.300 2.300"/>',
   tuition:'<path class="dt" d="M12 5 2.8 9.4 12 13.8l9.2-4.4z"/><path d="M6.5 11.4v4.3c0 1.5 2.5 2.8 5.5 2.8s5.5-1.3 5.5-2.8v-4.3M21.2 9.4v5.1"/>',
@@ -4540,6 +4552,7 @@ function moreGo(act){
   else if(k==="wrap")openWrapPick();
   else if(k==="notify")openNotify();
   else if(k==="split"){goPage("project");if(!st.readOnly)openForm("project",null,v?{split:v}:null)}
+  else if(k==="add"&&v==="agentmode")askAgentMode(()=>{setFeat(v,true);goPage("agent");toast("Agent mode is on",{ok:true})});
   else if(k==="add"){const was=featsOn(),sheet=FEAT_GO[v].startsWith("room:");setFeat(v,true);render();const came=featCame(v,was);if(!sheet||came)toast(FEATS.find(f=>f[0]===v)[1]+" added. "+(came||"Change it in More → Choose features"),{up:sheet});moreGo(FEAT_GO[v])}   // rooms open a sheet that says what they are
   else if(k==="room"){if(v==="home"||v==="workhome")goPage("project");if(v==="messhome")goPage("mess");roomAct(v)}
   else if(k==="feat")openFeatures();
@@ -4570,12 +4583,25 @@ function openFeatures(){
     sh.addEventListener("click",e=>{const b=e.target.closest("[data-fset]"),s=e.target.closest("[data-fs]");
       if(b){if(want&&which===b.dataset.fset){want=null;which=""}else{which=b.dataset.fset;want=needs(featsOn());FEAT_SETS.find(x=>x[0]===which)[2].forEach(k=>want.add(k));needs(want)}
         paint();const f=want&&sh.querySelector(".feat.new");if(f)f.scrollIntoView({block:"nearest",behavior:motionOff()?"auto":"smooth"})}
-      else if(s){if(s.dataset.fs==="ok"&&want){const on=want,ch=FEATS.map(f=>f[0]).filter(k=>on.has(k)!==featOn(k));ch.forEach(k=>setFeat(k,on.has(k)));want=null;closeSheet();render();if(ch.length)toast("Saved. They're in More",{ok:true})}else{want=null;which="";paint()}}});
+      else if(s){if(s.dataset.fs==="ok"&&want){const on=want,ch=FEATS.map(f=>f[0]).filter(k=>on.has(k)!==featOn(k)),am=ch.includes("agentmode")&&on.has("agentmode");ch.filter(k=>!(am&&k==="agentmode")).forEach(k=>setFeat(k,on.has(k)));want=null;closeSheet();render();if(am)return askAgentMode(()=>{setFeat("agentmode",true);render();toast("Agent mode is on",{ok:true})});if(ch.length)toast("Saved. They're in More",{ok:true})}else{want=null;which="";paint()}}});
     sh.addEventListener("change",e=>{const x=e.target.closest("[data-feat]");if(!x)return;const k=x.dataset.feat;
       if(want){if(x.checked)want.add(k);else want.delete(k);needs(want);return paint()}
+      // this one sends entries to Google, so it says so first and turns on from there
+      if(k==="agentmode"&&x.checked){x.checked=false;return askAgentMode(()=>{const was=featsOn();setFeat(k,true);render();toast("Agent mode is on. "+featCame(k,was),{ok:true})})}
       const was=featsOn();setFeat(k,x.checked);paint();render();const came=x.checked&&featCame(k,was);if(came)toast(name(k)+" is on. "+came,{up:true})});
     paint();
   },{noFocus:true});
+}
+/* Agent mode changes what leaves the phone, so what goes, to whom and what stays is said plainly before it turns on */
+function askAgentMode(yes){
+  showSheet(`${formHead("Agent mode")}
+    <p style="margin:0;font-size:17px;line-height:1.45">Today only the message you type goes to the AI. With Agent mode on, the agent also reads your entries when a question needs it.</p>
+    <dl class="amode"><dt>Goes to Google</dt><dd>The names, amounts and notes your question needs. On Gemini's free tier, Google may use them to improve its products.</dd>
+      <dt>Never goes</dt><dd>Entries from live rooms, and the text of an SMS.</dd>
+      <dt>Stays the same</dt><dd>A simple message like "lunch 250". And nothing is saved until you confirm.</dd></dl>
+    <p class="phelp" style="margin:0">It works with the Gemini engine. You can turn it off any time in More → Choose features.</p>
+    <div class="row sheet-acts" style="gap:10px;flex-wrap:nowrap"><button type="button" class="btn ghost" style="flex:1" data-close>Not now</button><button type="button" class="btn" style="flex:1" id="amYes">Turn on</button></div>`,sh=>{
+    sh.querySelector("#amYes").onclick=()=>{closeSheet();yes()}},{noFocus:true});
 }
 // open a page (not a bottom-bar tab), optionally scrolled to a section
 function goPage(tab,anchor){
@@ -5775,14 +5801,65 @@ function agContext(){
   const cur=ag.msgs.slice(Math.max(from,ag.msgs.length-6)).filter(m=>m.role==="user"||!m.err).map(m=>({role:m.role==="user"?"user":"assistant",content:m.sms?"(an SMS the app read itself)":A.normNumbers(m.text).slice(0,1000)}));
   return ag.pending?cur:agEarlier(from).concat(cur);
 }
+/* Agent mode: an add-on, only with the Gemini engine for now. While it's off nothing here changes and agent/mode.js isn't loaded */
+const agMode=()=>featOn("agentmode")&&agConn().engine==="gemini";
+let modeLoad=null;
+function agModeJs(){
+  if(window.MoTaAgentMode)return Promise.resolve(MoTaAgentMode);
+  if(!modeLoad)modeLoad=loadScript("agent/mode.js").then(()=>MoTaAgentMode).catch(()=>{modeLoad=null;throw new MoTaGemini.GeminiError("offline","Couldn't load Agent mode. Check your internet connection.")});
+  return modeLoad;
+}
+// the last questions Agent mode answered, with its answers, so "ar November e?" makes sense. Replies from the ordinary path aren't sent
+function agModeTalk(before){
+  const out=[],now=Date.now();
+  for(let i=before-1;i>=0&&out.length<4;i--){const m=ag.msgs[i];if(m.role!=="user")continue;
+    if(m.sms||!m.at||now-m.at>30*60e3)break;
+    let a=null;for(let j=i+1;j<before&&ag.msgs[j].role!=="user";j++)if(ag.msgs[j].steps){a=ag.msgs[j];break}
+    if(!a)break;out.unshift({user:m.text.slice(0,1000)},{model:a.text.slice(0,1500)})}
+  return out;
+}
+// is this project the copy of a live room? If this phone hasn't heard about your rooms yet, any could be, so none is sent
+const agRoomCopy=()=>{const unsure=featOn("live")&&lsGet(roomsKey())==null;return id=>unsure||!!roomOf(id)};
+async function agLook(text,prev,used){
+  const M=await agModeJs(),c=agConn(),list=prev?prev.list?prev.list.items.map(x=>x.intent):[prev.intent]:[],small=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!==null));
+  let at=ag.msgs.length-1;while(at>0&&ag.msgs[at].role!=="user")at--;
+  const texts=(prev?prev.list?prev.list.texts:prev.texts:[]).concat([text]);ag.steps=[];
+  const r=await M.run({ask:M.gemini(await agGemini(),c.model),text:A.normNumbers(text).slice(0,2000),history:agModeTalk(at),waiting:list.map(small),entries,isLive:agRoomCopy(),
+    today:today(),texts,apart:apartIds,loansInTotal:loansIn,used,onStep:s=>{ag.steps.push(s);renderAgent()}});
+  ag.status="ready";agKeepIntent(text,{action:"look_up"});
+  // "Check the preview." by itself says nothing the list below doesn't
+  const words=r.items.length&&r.text.length<90&&/preview|confirm/i.test(r.text)&&!/৳/.test(r.text)?"":r.text;
+  if(words)agSay(words,{steps:r.steps,calls:r.calls,basis:r.left?plural(r.left,"entry","entries")+" from live rooms left out: they're never sent.":null});
+  if(!r.items.length)return;   // a question: what was waiting stays
+  agList({items:r.items.map(x=>Object.assign({opId:null,draft:null,on:true},x)),texts,from:ag.msgs.length-1,left:[],fresh:list.length>r.items.length},words?null:r);
+}
+/* several changes from one message: each is planned like a message of its own, and its question asked if it has one.
+   Then they wait together as one list, where any can be left out. A single one is the ordinary preview */
+function agList(L,said){
+  for(let i=0;i<L.items.length;i++){
+    const it=L.items[i];if(it.draft)continue;
+    const r=A.plan(it.intent,agCtx({texts:L.texts,extras:Object.assign({many:true},it.extras)}));
+    if(r.loanId)it.extras.loanId=r.loanId;if(r.extras)Object.assign(it.extras,r.extras);if(r.intent)it.intent=r.intent;
+    if(r.kind==="preview"){it.draft=r.draft;it.opId=it.opId||A.newOperationId();continue}
+    if(r.kind==="ask"){ag.pending={intent:it.intent,texts:L.texts,extras:it.extras,from:L.from,opId:null,stage:"ask",field:r.field,choices:r.choices,draft:null,list:L,at:i};
+      return agSay((L.items.length>1?A.ACTION_WORD(it.intent)+": ":"")+r.question)}
+    L.left.push(A.ACTION_WORD(it.intent)+": "+(r.text||"can't be done."));L.items.splice(i--,1);
+  }
+  const n=L.items.length,extra=said?{steps:said.steps,calls:said.calls}:{},left=(L.fresh?" This takes the place of what was waiting.":"")+(L.left.length?"\nLeft out: "+L.left.join("\n"):"");L.left=[];L.fresh=false;
+  if(!n){ag.pending=null;return agSay("I couldn't prepare that."+left,extra)}
+  if(n===1){const x=L.items[0];ag.pending={intent:x.intent,texts:L.texts,extras:x.extras,from:L.from,opId:x.opId,stage:"preview",draft:x.draft,choices:[]};
+    return agSay((agIsDelete(x.draft)?"Here's what I'll delete.":"Here's what I'll save.")+" Check it, then confirm."+left,extra)}
+  ag.pending={stage:"list",list:L,texts:L.texts,from:L.from};
+  agSay("Here are "+n+" changes. Untick any you don't want, then confirm."+left,extra);
+}
 /* so "Total?" or "ar last month e?" follows the question before it: the user's last 2 questions (from the past 30 minutes),
-   each with the JSON the model returned for it. Never the replies: those are worked out from the ledger, which the model doesn't see */
+   each with the JSON the model returned for it. Never the replies: those are worked out from the ledger, which the model doesn't see here */
 function agEarlier(before){
   const out=[],now=Date.now();
   for(let i=before-1;i>=0&&out.length<4;i--){
     const m=ag.msgs[i];if(m.role!=="user"||m.sms)continue;
     // only questions: a follow-up never turns into a second save of something already saved
-    if(!m.intent||!m.at||now-m.at>30*60e3||!["query","open_page","download"].includes(m.intent.action))break;
+    if(!m.intent||!m.at||now-m.at>30*60e3||!["query","open_page","download"].concat(agMode()?["look_up"]:[]).includes(m.intent.action))break;
     const t=A.normNumbers(m.text).slice(0,1000),j=JSON.stringify(m.intent);
     if(!t.trim()||j.length>1000)break;
     out.unshift({role:"user",content:t},{role:"assistant",content:j});
@@ -5809,18 +5886,23 @@ async function agSend(text,isRetry,spoken){
   ag.retry=null;ag.busy=true;renderAgent();
   try{
     const prev=ag.pending&&ag.pending.stage!=="saving"?ag.pending:null;
-    const body={today:today(),messages:agContext(),pending:prev?prev.intent:null},c=agConn();
+    const c=agConn(),mode=agMode();let used=0;
+    // Agent mode is on and the message is plainly more than one thing: straight to looking things up
+    if(mode&&(await agModeJs()).surely(text)&&!(prev&&prev.stage==="ask"))return await agLook(text,prev,0);
+    const body=Object.assign({today:today(),messages:agContext(),pending:prev?prev.stage==="list"?mode?{list:prev.list.items.map(x=>x.intent)}:null:prev.intent:null},mode?{lookUp:true,onCall:()=>used++}:{});
     const intent=c.engine==="ollama"?(await agFetch("/parse",{body})).intent
       :c.engine==="claude"?(await agFetch("/parse",{claude:true,body:Object.assign({model:c.claudeModel},body)})).intent:await MoTaGemini.parseIntent(await agGemini(),body,c.model);
     ag.status="ready";
+    if(mode&&(intent.action==="look_up"||intent.action==="unsupported"&&["task","bulk"].includes(intent.unsupported_kind)))return await agLook(text,prev,used);
     agKeepIntent(text,intent);
-    agApply(intent,text,prev);
+    const from=ag.msgs.length;agApply(intent,text,prev);
+    if(mode){const m=ag.msgs.slice(from).find(x=>x.role!=="user");if(m)m.calls=used}
   }catch(e){
     if(e.code==="not_paired"){const c=agConn();c.token=null;try{localStorage.setItem(agKey("conn"),JSON.stringify(c))}catch(_){}ag.status="not_paired"}
     else if(["service_offline","ollama_offline","model_missing","ai_not_enabled","quota","overloaded","not_allowed","app_check","timeout","offline"].includes(e.code)||/^claude_|^(not_invited|bad_sign_in|rate_limited)$/.test(e.code))ag.status=e.code;
     if(e.detail)console.warn("Agent error detail:",e.detail);
-    agSay(e.message+" Your message is kept — tap Retry when it's fixed.",{err:true,basis:e.detail?"Details: "+e.detail:null});ag.retry=text;
-  }finally{ag.busy=false;agSave();renderAgent()}
+    agSay((e.calls?(e.code==="quota"?"Gemini's free limit ran out partway, after ":"It stopped partway, after ")+plural(e.calls,"AI call","AI calls")+". Nothing was saved. ":"")+(e.calls&&e.code==="quota"?e.message.replace(/^[^.]*\. /,""):e.message)+" Your message is kept — tap Retry when it's fixed.",{err:true,basis:e.detail?"Details: "+e.detail:null});ag.retry=text;
+  }finally{ag.busy=false;ag.steps=null;agSave();renderAgent()}
 }
 function agApply(intent,text,prev){
   if(intent.action==="cancel"){
@@ -5830,10 +5912,12 @@ function agApply(intent,text,prev){
   // a question, opening a page or keeping an account apart leaves the draft being worked on as it was
   const isQuery=["query","help","open_page","download","set_summary"].includes(intent.action);
   // "1500 ammu" while a list waits: it fills that person's line, and the other lines stay
-  const into=prev&&A.intoList(prev.intent,intent,prev.extras&&prev.extras.askItem);
+  const into=prev&&prev.intent&&A.intoList(prev.intent,intent,prev.extras&&prev.extras.askItem);
   if(into){const X=prev.extras;delete X.askItem;agMoveLine(X,prev.intent.items[into.at],into.intent.items[into.at]);
     return agPlan(Object.assign({},prev,{intent:into.intent,texts:prev.texts.concat([text])}))}
-  const same=prev&&prev.intent.action===intent.action&&!isQuery;
+  const same=prev&&prev.intent&&prev.intent.action===intent.action&&!isQuery;
+  // Agent mode: one more thing to save while others wait joins them
+  if(prev&&prev.list&&!same&&!isQuery&&A.isEntryAction(intent)){const L=prev.list;L.texts=L.texts.concat([text]);L.items.push({intent,extras:{confirmedDates:[]},opId:null,draft:null,on:true});return agList(L)}
   const p=same?Object.assign({},prev,{intent:A.mergeIntent(prev.intent,intent),texts:prev.texts.concat([text])})
     :{intent,texts:[text],extras:{confirmedDates:[]},from:ag.msgs.length-1,opId:null};
   agPlan(p,isQuery||(intent.action==="set_account_total"&&!same)?prev:null);
@@ -5868,8 +5952,13 @@ function agSmsFollow(p,value){
   agPlan({intent,texts:p.texts,extras:{confirmedDates:[],accountId:F.accountId||null,balanceP:F.balanceP},from:ag.msgs.length-1,opId:null});
   if(!ag.pending)agSmsNext();
 }
+const agCtx=p=>Object.assign({entries:featOn("live")?entries.map(e=>e.type==="project"&&roomOf(e.id)?Object.assign({},e,{live:true}):e):entries,today:today(),texts:p.texts,apart:apartIds,loansInTotal:loansIn},p.extras);
 function agPlan(p,keep){
-  const r=A.plan(p.intent,Object.assign({entries:featOn("live")?entries.map(e=>e.type==="project"&&roomOf(e.id)?Object.assign({},e,{live:true}):e):entries,today:today(),texts:p.texts,apart:apartIds,loansInTotal:loansIn},p.extras));
+  // the answer to a question about one of several changes (Agent mode): it goes back to its place in the list, and a day goes to every one without its own
+  if(p.list){const L=p.list,it=L.items[p.at];L.texts=p.texts;if(it){it.intent=p.intent;it.extras=p.extras;
+      if(p.field==="date"&&p.intent.date)L.items.forEach(x=>{if(!x.draft&&!x.intent.date&&x!==it){x.intent=Object.assign({},x.intent,{date:p.intent.date});(x.extras.confirmedDates=x.extras.confirmedDates||[]).push(p.intent.date)}})}
+    ag.pending=null;return agList(L)}
+  const r=A.plan(p.intent,agCtx(p));
   if(r.kind==="cancel"){ag.pending=null;agSay("Cancelled. Nothing was saved.");return}
   if(r.kind==="answer"){ag.pending=keep||null;
     // "rat 9 tay summary dio": a setting on this phone
@@ -5968,8 +6057,36 @@ function agAnswer(p,value,typed){
   else if(["expense_kind","category","person","to_person","account_kind","target_type","recurring_type","paid_by","format","description"].includes(f))set({[f]:value});
   agPlan(p);agSave();renderAgent();
 }
+// one line for each thing saved from a list: "Dinner · ৳480", "Lunch: ৳220 → ৳260", "Deleted 27 Dec · Uber · ৳350"
+function agDid(d){
+  if(agIsDelete(d))return"Deleted "+(d.label||A.doneText(d).replace(/^\w+ ✓ |\.$/g,""));
+  if(d.type==="edit"){const ch=A.describeDraft(d).filter(([,v])=>/→/.test(v));return ch.length?(d.label.split(" · ")[1]||d.label)+": "+ch.map(([k,v])=>(k==="Amount"?"":k+" ")+v).join(", "):"Changed "+d.label}
+  return d.amount!=null&&["earning","micro","macro","loanIn","loanOut","repayment","projectItem","transfer"].includes(d.type)?A.lineOf(d):A.doneText(d).replace(/^(\w+) ✓ |\.$/g,(m,w)=>w&&w!=="Saved"?w+" ":"");
+}
+// Agent mode's list: every ticked one is saved, each as its own write with its own id, so trying again never saves one twice
+async function agConfirmList(p){
+  const on=p.list.items.filter(x=>x.on);if(!on.length)return;
+  if(on.some(x=>x.draft.type==="bulk"&&x.draft.all)&&!p.armed){p.armed=true;agSave();renderAgent();return impact($("#agOk"))}
+  ag.busy=true;p.saving=true;renderAgent();const ok=[],bad=[],gone=[];
+  try{
+    for(const x of on){
+      try{
+        const errs=A.validateDraft(x.draft,{entries});if(errs.length)throw new Error(errs.join(" "));
+        const op=A.draftToOp(x.draft,{uid:store.uid,opId:x.opId,now:Date.now()}),r=await A.commitOp(op,{runTransaction:f=>store.fs.runTransaction(f),doc:id=>store.col.doc(id)});
+        ok.push(agDid(x.draft));p.list.items=p.list.items.filter(y=>y!==x);
+        if(r.status==="saved"){if(agIsDelete(x.draft))gone.push(x.draft);else{ag.saved=op.docId;agOddNote(op,x.intent.action==="repeat_entry")}}
+      }catch(e){bad.push(A.lineOf(x.draft)+": "+(e.code==="unavailable"?"you seem to be offline.":e.message||"something went wrong."));if(e.code==="unavailable")break}
+    }
+  }finally{ag.busy=false;p.saving=false;p.armed=false}
+  if(ok.length)agSay("Saved ✓ "+(ok.length===1?ok[0]+".":ok.length+" changes:\n"+ok.map(t=>"• "+t).join("\n")));
+  if(gone.length)agUndoToast(gone.length===1?gone[0]:{type:"many",list:gone});
+  // what couldn't be saved stays on the screen; what was unticked is dropped
+  if(bad.length){agSay("Not saved: "+bad.join("\n"),{err:true});p.list.items=p.list.items.filter(x=>x.on)}else{ag.pending=null;agSmsNext()}
+  agSave();renderAgent();
+}
 async function agConfirm(){
-  const p=ag.pending;if(!p||p.stage!=="preview"||ag.busy)return;
+  const p=ag.pending;if(!p||!["preview","list"].includes(p.stage)||ag.busy)return;
+  if(p.stage==="list"){hush();ag.talk=true;return agConfirmList(p)}
   hush();ag.talk=true;
   const errs=A.validateDraft(p.draft,{entries});
   if(errs.length){agSay(errs.join(" "),{err:true});return renderAgent()}
@@ -6015,6 +6132,10 @@ function agOddNote(op,again){   // again: "the same again" was asked for, and it
 // a delete from the chat can be undone like one from a list: the entries come back as they were
 function agUndoToast(d){
   const strip=x=>{const c=Object.assign({},x);delete c.id;return c};
+  if(d.type==="many")return toast("Deleted "+d.list.length,{label:"Undo",ms:12000,run:async()=>{
+    if(await safe(async()=>{for(const x of d.list){if(x.idx!=null){const cur=entries.find(y=>y.id===x.targetId);if(cur){const back=(cur.items||[]).slice();back.splice(Math.min(x.idx,back.length),0,x.entry);await store.put(cur.id,Object.assign(strip(cur),{items:back}))}continue}
+      if(x.type==="bulk"){await store.putMany([...x.entries,...(x.also||[])]);continue}
+      for(const y of[Object.assign({},x.entry,{id:x.targetId}),...(x.also||[])])await store.put(y.id,strip(y))}}))toast("Restored")}});
   toast(A.doneText(d).replace(" ✓",""),{label:"Undo",ms:d.type==="bulk"&&d.all?12000:0,run:async()=>{
     if(d.type==="bulk"){if(await safe(()=>store.putMany([...d.entries,...(d.also||[])])))toast(d.targetType==="project_cost"?"Restored "+d.count+" "+(d.count===1?"cost":"costs"):"Restored "+d.count+" "+(d.count===1?"entry":"entries"));return}
     if(d.idx!=null){
@@ -6078,7 +6199,7 @@ function agEdit(){
 }
 // "What I can do": every ability by group, with examples that go into the message box (the list is in agent/core.js)
 function agAbilities(){
-  const AB=window.MoTaAgent.ABILITIES;
+  const AB=!agMode()?A.ABILITIES:A.ABILITIES.map(g=>g.key!=="ask"?g:Object.assign({},g,{items:[{t:"Bigger questions (Agent mode)",d:"Looks through your entries, takes a few steps and answers. Two questions at once, or several changes in one message, are fine.",ex:["ei mashe eto khoroch keno holo?","goto masher shoman basa bhara aj dilam"]}].concat(g.items)}));
   const ICON={add:'<circle class="dt" cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>',change:'<path class="dt" d="M4.5 19.5l1-4.2L15.8 5a2.1 2.1 0 0 1 3 3L8.7 18.3z"/><path d="M13.8 7l3 3"/>',
     accounts:AC_ICON.all,loans:'<path class="df" d="M3.5 19a5.5 5.5 0 0 1 11 0z"/><circle class="dt" cx="9" cy="8.5" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9.5" r="2.4"/><path d="M15.8 14.3a4.3 4.3 0 0 1 4.7 4.2"/>',
     projects:AC_ICON.split,budgets:AC_ICON.emi,ask:'<circle class="dt" cx="12" cy="12" r="8.5"/><path d="M9.7 9.6a2.4 2.4 0 1 1 3.3 2.2c-.6.3-1 .8-1 1.5v.3"/><path d="M12 16.6h.01"/>',
@@ -6127,12 +6248,12 @@ function agConnect(){
       <option value="claude" ${c.engine==="claude"?"selected":""}>Claude (paid, phone + PC)</option>
       <option value="ollama" ${c.engine==="ollama"?"selected":""}>Ollama (this computer only)</option></select></div>
     <div id="gemBox" style="display:flex;flex-direction:column;gap:12px">
-      <p class="muted" style="margin:0;font-size:13.5px">Uses Google's Gemini through your Firebase project's free tier. Only the message you type is sent to Google, never your ledger. Turn on <b>AI Logic</b> in the Firebase console first.</p>
+      <p class="muted" style="margin:0;font-size:13.5px">Uses Google's Gemini through your Firebase project's free tier. ${featOn("agentmode")?"Agent mode is on: besides your message, the names, amounts and notes a question needs are sent to Google, which may use them to improve its products on the free tier. Turn it off in More → Choose features.":"Only the message you type is sent to Google, never your ledger."} Turn on <b>AI Logic</b> in the Firebase console first.</p>
       ${fieldHtml(["model","Gemini model","text",MoTaGemini.DEFAULT_MODEL],c.model)}
       ${appCheckOn()?`<p class="muted" style="margin:0;font-size:12px">Gemini requests are protected by reCAPTCHA; Google's <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Terms of Service</a> apply.</p>`:""}
     </div>
     <div id="clBox" style="display:flex;flex-direction:column;gap:12px">
-      <p class="muted" style="margin:0;font-size:13.5px">Uses Claude through your own small server, which keeps your API key. Only the message you type is sent, never your ledger. Each message uses a little of your Claude API credit. <a href="https://github.com/mish-nayeem/MoTa/blob/main/AGENT.md#setup-claude-paid-works-on-phone" target="_blank" rel="noopener">How to set it up</a></p>
+      <p class="muted" style="margin:0;font-size:13.5px">Uses Claude through your own small server, which keeps your API key. Only the message you type is sent, never your ledger.${featOn("agentmode")?" Agent mode works with Gemini only.":""} Each message uses a little of your Claude API credit. <a href="https://github.com/mish-nayeem/MoTa/blob/main/AGENT.md#setup-claude-paid-works-on-phone" target="_blank" rel="noopener">How to set it up</a></p>
       ${fieldHtml(["claudeUrl","Claude server address","url","https://mota-claude.….workers.dev"],c.claudeUrl)}
       <div class="field"><label for="f-claudeModel">Claude model</label><select id="f-claudeModel" name="claudeModel">${CLAUDE_MODELS.map(([v,l],i)=>`<option value="${v}" ${c.claudeModel===v?"selected":""}>${l}${[" (lowest cost)",""," (highest cost)"][i]||""}</option>`).join("")}</select></div>
     </div>
@@ -6288,6 +6409,7 @@ function paintSpk(){document.querySelectorAll("#agMsgs [data-speak]").forEach(b=
 function agSpeakNew(ix){
   const p=ag.pending,L=ix.map(i=>ag.msgs[i].text);
   if(p&&p.stage==="preview"&&p.draft){L.push(...A.describeDraft(p.draft).filter(([k])=>k&&!["Type","How"].includes(k)).slice(0,4).map(([k,v])=>k+": "+v));L.push(agIsDelete(p.draft)?"Tap Delete to delete it.":"Tap Save to save it.")}
+  if(p&&p.stage==="list")L.push(...p.list.items.slice(0,6).map(x=>agDid(x.draft).replace(/^Deleted/,"Delete")+"."));
   if(p&&p.stage==="ask"&&p.choices&&p.choices.length)L.push("You can tap: "+p.choices.slice(0,4).map(c=>c.label).join(", ")+".");
   speak(L.join("\n"),ix[ix.length-1]);
 }
@@ -6328,10 +6450,22 @@ function agHear(){
 }
 // one line on what the conversation is at
 function agStage(){
-  const p=ag.pending,d=p&&p.draft;if(ag.busy)return["Thinking",ag.model||"Reading your message"];
+  const p=ag.pending,d=p&&p.draft;if(ag.busy)return p&&p.saving?["Saving",""]:["Thinking",ag.model||"Reading your message"];
+  if(p&&p.stage==="list")return[p.list.items.length+" changes","Check them, then save"];
   if(p&&(p.stage==="preview"||p.stage==="saving")){const n=d.type==="batch"&&d.items?d.items.length:1;
     return agIsDelete(d)?["Delete this?","Nothing is deleted yet"]:[n>1?n+" entries":ENTRY_TYPES.includes(d.type)?"One entry":"One change","Check it, then save"]}
   return[p&&p.stage==="ask"?"One question":"Agent",""];
+}
+// Agent mode: what it looked at for this answer, and how many AI calls it took
+const agHow=m=>{const n=plural(m.calls,"AI call","AI calls");return m.steps&&m.steps.length?`<details class="how"><summary><span>${plural(m.steps.length,"step","steps")}, ${n}</span></summary><ol>${m.steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol></details>`:`<span class="basis">${n}</span>`};
+// one of several changes: what it is, its amount, and the lines that matter
+function agItemRow(x,i,busy){
+  let rows=A.describeDraft(x.draft).filter(([k,v])=>v&&k!=="How"),type=rows[0]&&rows[0][0]==="Type"?rows.shift()[1]:A.TYPE_LABEL[x.draft.type]||"Change";
+  const take=f=>{const j=rows.findIndex(f);return j<0?"":rows.splice(j,1)[0][1]},amt=take(([k,v])=>["Amount","Each month","Total"].includes(k)&&/^৳[\d,.]+$/.test(v)),day=take(([k,v])=>k==="Date"&&/^\d{4}-\d\d-\d\d$/.test(v));
+  // an entry goes by what it was for ("Dinner"), a change or a delete by what it does
+  const own=x.draft.type!=="edit"&&!agIsDelete(x.draft),name=own?take(([k])=>k==="Description")||take(([k])=>["Person","Who"].includes(k)):"";
+  const lines=[[name?type:"",day?dayWord(day).replace(/^[TY](?=(?:oday|esterday)$)/,m=>name?m.toLowerCase():m):""].filter(Boolean).join(", ")].concat(rows.slice(0,5).map(([k,v])=>["","Entry","Account","From","To"].includes(k)?v:k+": "+v)).filter(Boolean);
+  return `<label class="plrow${agIsDelete(x.draft)?" del":""}"><input type="checkbox" data-pl="${i}"${x.on?" checked":""}${busy}><span class="t">${esc(name||type)}</span>${amt?`<span class="num">${esc(amt)}</span>`:""}<small>${lines.map(l=>esc(l)).join("<br>")}</small>${(x.draft.warnings||[]).slice(0,2).map(w=>`<span class="note">${esc(w)}</span>`).join("")}</label>`;
 }
 const ENTRY_TYPES=["micro","macro","earning","loanOut","loanIn","repayment","transfer","projectItem"];
 function renderAgent(){
@@ -6371,6 +6505,8 @@ function renderAgent(){
       else if(b.hasAttribute("data-paste"))agPasteSms();
       else if(b.hasAttribute("data-abilities"))agAbilities();
     });
+    $("#agMsgs").addEventListener("change",e=>{const i=e.target.dataset&&e.target.dataset.pl,p=ag.pending;if(i==null||!p||!p.list)return;
+      const x=p.list.items[+i];if(!x)return;x.on=e.target.checked;p.armed=false;agSave();renderAgent();const b=$(`[data-pl="${i}"]`);if(b)b.focus()});
     if(ag.status==="unknown")agCheck();
   }
   const[cls,label]=ag.busy?AG_STATUS.busy:(AG_STATUS[ag.status]||["bad",ag.status]);
@@ -6383,9 +6519,9 @@ function renderAgent(){
   const isOk=m=>m.role!=="user"&&!m.err&&/^(Saved|Deleted|Added|Done)\b[^✓]{0,3}✓/.test(m.text);
   const okText=m=>isOk(m)?esc(m.text).replace("✓",OKC.replace("</svg></span>",'</svg><span class="vh">✓</span></span>')):esc(m.text);
   const lastAg=canSpeak()?ag.msgs.reduce((k,m,i)=>m.role!=="user"?i:k,-1):-1;
-  let html=ag.msgs.map((m,i)=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}${isOk(m)?" ok":""}">${okText(m)}${i===lastAg?`<button type="button" class="msgspk" data-speak="${i}" aria-pressed="false" aria-label="Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dt" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>`:""}${m.copy?`<span class="msgacts"><button class="chip" data-copy="${i}">Copy</button>${navigator.share?`<button class="chip" data-share="${i}">Share</button>`:""}</span>`:""}${m.basis?`<span class="basis">${esc(m.basis)}</span>`:""}</div>`).join("");
+  let html=ag.msgs.map((m,i)=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}${isOk(m)?" ok":""}">${okText(m)}${i===lastAg?`<button type="button" class="msgspk" data-speak="${i}" aria-pressed="false" aria-label="Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dt" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>`:""}${m.copy?`<span class="msgacts"><button class="chip" data-copy="${i}">Copy</button>${navigator.share?`<button class="chip" data-share="${i}">Share</button>`:""}</span>`:""}${m.basis?`<span class="basis">${esc(m.basis)}</span>`:""}${m.calls?agHow(m):""}</div>`).join("");
   if(!ag.msgs.length)html=`<div class="ag-hello"><p class="ag-ask">What happened today?</p><p>Bangla, Banglish or English</p>
-    <div class="examples">${[["aj lunch 250, rickshaw 60","add"],["Rahim ke 500 dilam","loan"],["e mashe khabare koto gelo?","ask"],["Food e mash e 5000 budget","budget"]].map(([x,k])=>`<button type="button" class="sug" data-example="${esc(x)}"><span>${esc(x)}</span><small>${k}</small></button>`).join("")}
+    <div class="examples">${[["aj lunch 250, rickshaw 60","add"],["Rahim ke 500 dilam","loan"],["e mashe khabare koto gelo?","ask"],["Food e mash e 5000 budget","budget"]].concat(agMode()?[["ei mashe eto khoroch keno holo?","look up"]]:[]).map(([x,k])=>`<button type="button" class="sug" data-example="${esc(x)}"><span>${esc(x)}</span><small>${k}</small></button>`).join("")}
     <button type="button" class="sug" data-paste><span>Paste a bKash, Nagad or bank SMS</span><small>SMS</small></button><button type="button" class="sug" data-abilities><span>See everything I can do</span><small aria-hidden="true">›</small></button></div></div>`;
   if(p&&p.stage==="ask"&&p.choices&&p.choices.length)html+=`<div class="chips">${p.choices.map(c=>`<button class="chip" data-choice="${esc(c.value)}">${esc(c.label)}</button>`).join("")}</div>`;
   if(p&&(p.stage==="preview"||p.stage==="saving")){
@@ -6401,7 +6537,13 @@ function renderAgent(){
       ${d.type==="bulk"&&d.all&&p.stage==="preview"?`<button class="btn ghost sm" id="agBackup"><svg viewBox="0 0 24 24" aria-hidden="true">${BK_ICON.download}</svg><span>Download a backup first</span></button>`:""}
       <div class="pv-acts">${editable?`<button class="btn ghost" id="agEditBtn" ${busy}>Change</button>`:""}<button class="btn${del?" danger":""}" id="agOk" data-swap="agOk" ${busy}>${p.stage==="saving"?`<span class="shim">${del?"Deleting…":"Saving…"}</span>`:p.armed?"Tap again to delete":(del?"Delete":"Save")}</button></div></div>`;
   }
-  if(ag.busy&&!(p&&p.stage==="saving"))html+=`<div class="msg agent typing"><span class="shim">Thinking…</span></div>`;
+  if(p&&p.stage==="list"){
+    const L=p.list.items,on=L.filter(x=>x.on).length,del=L.every(x=>agIsDelete(x.draft)),busy=ag.busy?" disabled":"";
+    html+=`<div class="preview plist"><div class="pv-top"><h2>${L.length} changes<span class="vh">, not saved yet</span></h2><button type="button" class="pv-x" id="agNo" aria-label="Cancel" title="Cancel"${busy}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+      ${L.map((x,i)=>agItemRow(x,i,busy)).join("")}
+      <div class="pv-acts"><button class="btn${del?" danger":""}" id="agOk"${busy||(on?"":" disabled")}>${p.saving?`<span class="shim">Saving…</span>`:p.armed?"Tap again to confirm":(del?"Delete ":"Save ")+on}</button></div></div>`;
+  }
+  if(ag.busy&&!(p&&(p.stage==="saving"||p.saving)))html+=`<div class="msg agent typing">${(ag.steps||[]).map(s=>`<span class="agst">${esc(s)}</span>`).join("")}<span class="shim">${ag.steps&&ag.steps.length?"Working it out…":"Thinking…"}</span></div>`;
   if(ag.retry&&!ag.busy)html+=`<div class="chips"><button class="chip" id="agRetry">Retry</button></div>`;
   $("#agMsgs").innerHTML=html;dressNums($("#agMsgs"));
   // only messages that just arrived move: words fade in, an error shakes, your own message pops up

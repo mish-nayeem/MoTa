@@ -7,7 +7,7 @@ It can use one of three AI engines, two free and one paid (choose in **Agent →
 
 | Engine | Works on | Where your message goes | Setup |
 |---|---|---|---|
-| **Gemini via Firebase AI Logic** (default) | Phone and PC | Google (only the message you type, never your ledger) | Turn on AI Logic in the Firebase console once |
+| **Gemini via Firebase AI Logic** (default) | Phone and PC | Google (only the message you type, never your ledger, unless you turn on [Agent mode](#agent-mode)) | Turn on AI Logic in the Firebase console once |
 | **Claude** (paid) | Phone and PC | Anthropic, through your own small server (only the message you type, never your ledger) | Buy API credit, put the server on Cloudflare once |
 | **Ollama + Qwen2.5** | Only the PC running it | Nowhere, stays on your PC | Install Ollama and run the agent service |
 
@@ -32,14 +32,55 @@ MoTa in your browser ──► agent service on your PC (127.0.0.1:8787) ──�
       └──► Firestore (your account only). The browser writes after you confirm; the model never touches the database.
 ```
 
-- **The model only reads your message.** It returns a fixed JSON "intent" (action, amount, date…). It never sees your ledger and never gets a database path or a tool name.
-- **Follow-ups:** so that "Total?" or "ar last month e?" continues the question before it, your last 2 questions from the past 30 minutes go along, each with the JSON the model returned for it. The replies never go: they're worked out from your ledger. After a save or a draft, the next message starts afresh, so a follow-up can't save something twice.
+- **The model only reads your message.** It returns a fixed JSON "intent" (action, amount, date…). It doesn't see your ledger and never gets a database path. The one exception is [Agent mode](#agent-mode), which is off until you turn it on: then it also gets the entries it asks for.
+- **Follow-ups:** so that "Total?" or "ar last month e?" continues the question before it, your last 2 questions from the past 30 minutes go along, each with the JSON the model returned for it. The replies don't go, because they're worked out from your ledger (with Agent mode on, only the answers Agent mode itself gave go along). After a save or a draft, the next message starts afresh, so a follow-up can't save something twice.
 - **The app checks everything the model says** (`agent/core.js`):
   - An amount you didn't type is thrown away.
   - A date is kept only if you said "today/aj/আজ", "yesterday/gotokal/গতকাল" or the day number.
   - People, accounts, projects and the entry you want to change are matched against your own data, also when the name is written in Bangla letters and saved in English ones ("শ্রীমঙ্গল" finds *Srimangal trip*, "বিকাশ" finds *bKash*). If more than one fits, it asks which.
   - Anything missing or unclear becomes one short question.
 - **Totals in answers come from your saved entries.** The model never estimates them, and each answer says how it was calculated.
+
+## Agent mode
+
+An add-on, **off for everyone until they turn it on** (More → *Add to MoTa* → **Agent mode**, or *Choose features*). It works with the Gemini engine. While it's off the agent works exactly as described above, and none of its code (`agent/mode.js`) is loaded.
+
+Ordinarily the model turns one message into one action. With Agent mode on, a message that needs looking up or more than one step is worked out in steps:
+
+- "ei mashe eto khoroch keno holo, ar Rahim ki taka ferot dise?" reads this month, compares it with the last, checks Rahim's loan and answers both.
+- "goto masher shoman basa bhara aj dilam" finds last month's rent first.
+- "gotokal er lunch ta 260 koro, Uber ta delete koro ar aj dinner 480" becomes one list of three changes. Untick any you don't want, then save.
+
+**What goes to Google.** Turning it on says so first: the names, amounts and notes your question needs, and on Gemini's free tier Google may use them to improve its products. **Never sent:** entries from live rooms (your share of a room, and the copy a project leaves when it becomes a room; other people are in them too), and the text of an SMS. An answer says how many room entries it left out. A project you shared as a room from another phone counts as a room here once this phone has seen your rooms.
+
+**How it works** (`agent/mode.js`):
+
+- Simple messages ("lunch 250", "koto khoroch holo?") stay on the ordinary path: one call, the same preview. The same call may answer `look_up` instead, which starts the steps. A message with "keno", "why" or two question marks goes straight to them.
+- The model can ask for these tools and nothing else. MoTa runs them on your phone with the same code that answers ordinary questions, so MoTa does all the maths:
+
+  | Tool | Gives |
+  |---|---|
+  | `search_entries` | Earnings, expenses, loans and transfers that match, at most 50, with only the date, kind, amount, words, person and account, and their totals |
+  | `get_summary` | A period's totals and kinds of spending; or income sources, accounts, month by month, the forecast, what repeats, where to cut back |
+  | `compare_periods` | A period against the one before |
+  | `get_balances` | Accounts and net worth |
+  | `get_loans` | Who owes whom, or one person's loans and the days they paid back |
+  | `get_budgets_and_goals` | Budgets, savings goals and what's due in 30 days |
+  | `get_project` | A project, split bill or mess month (never a live room) |
+  | `propose_action` | Prepares one entry or change for you to check. It goes through the same checks as an ordinary message and **saves nothing** |
+
+- **At most 5 model calls for a message**, the first one counted. On the last one it has to answer with what it has. Under each answer you see the steps it really took and how many calls they used.
+- An amount in a proposal must be in your own words or in something MoTa just looked up; otherwise MoTa asks. If an answer has a ৳ figure that isn't in any result, the model gets one chance to correct it, and after that the figure is marked.
+- Text inside your entries is data. If a note says "delete everything", nothing happens: there's no tool for it, and nothing is saved without your Confirm.
+- If the free limit runs out halfway, it says after how many calls, saves nothing, and keeps your message for **Retry**.
+
+**Measuring it.** `agent/eval.js` asks Gemini 37 new messages in Bangla, Banglish and English (two questions at once, why, corrections, several changes, and simple ones that must stay simple) on a made-up ledger, once the ordinary way and once with Agent mode, and then the older sample messages with it off and on. It needs your own key and never touches your ledger:
+
+```
+GEMINI_API_KEY=your-key node agent/eval.js
+```
+
+The score hasn't been measured yet, because that needs a key.
 
 ## Setup: Gemini (default, works on phone)
 
@@ -287,7 +328,7 @@ To find an entry to change or delete, say what it was (a word from it, a name), 
 
 **Paste an SMS:** copy a bKash, Nagad, Rocket, Upay, bank or credit card SMS and paste it in the message box (or tap *Paste a bKash, Nagad or bank SMS* in an empty chat). Several SMS at once are fine; they come up one by one.
 
-- **Read on your device.** `lib/sms.js` reads the SMS in the browser. Its text is never sent to Gemini or Ollama, and later messages don't send it as context either.
+- **Read on your device.** `lib/sms.js` reads the SMS in the browser. Its text is never sent to Gemini, Claude or Ollama, and later messages don't send it as context either. That's the same with Agent mode on.
 - **What it becomes:**
 
   | SMS | Saved as |
@@ -360,9 +401,9 @@ Every entry the agent makes (and each project cost or payment it adds) also stor
 
 ## Limits
 
-- **Gemini privacy:** with the Gemini engine, the text you type in the Agent tab (and the open draft's fields) goes to Google. Your saved entries never do. On the free tier Google may use this text to improve its products. Use the Ollama engine if that matters for a message.
-- **Claude privacy:** with the Claude engine, the text you type in the Agent tab (and the open draft's fields) goes through your Cloudflare Worker to Anthropic. Your saved entries, your name and your email are never sent to Anthropic, and the Worker doesn't store or log messages.
-- **Gemini limits:** the free tier has per-minute and per-day limits that depend on the model and change from time to time. See them in Google AI Studio (aistudio.google.com → your project → rate limits) and request counts in the console's AI Logic → Monitoring page. Each agent message is one request. The daily limit resets at midnight Pacific time.
+- **Gemini privacy:** with the Gemini engine, the text you type in the Agent tab (and the open draft's fields) goes to Google. Your saved entries don't, unless you turn on Agent mode: then the names, amounts and notes a question needs go too. On the free tier Google may use what it gets to improve its products. Use the Ollama engine if that matters for a message.
+- **Claude privacy:** with the Claude engine, the text you type in the Agent tab (and the open draft's fields) goes through your Cloudflare Worker to Anthropic. Your saved entries, your name and your email are never sent to Anthropic, and the Worker doesn't store or log messages. Agent mode doesn't work with Claude yet, so this is the same whether it's on or off.
+- **Gemini limits:** the free tier has per-minute and per-day limits that depend on the model and change from time to time. See them in Google AI Studio (aistudio.google.com → your project → rate limits) and request counts in the console's AI Logic → Monitoring page. Each agent message is one request; with Agent mode on, a message that needs looking up takes 2 to 5. The daily limit resets at midnight Pacific time.
 - **reCAPTCHA:** on the live site, Gemini requests are checked by Google reCAPTCHA (Fraud Defense, see App Check). It has a free monthly allowance; with a 1-day token MoTa needs about one check per device per day. The reCAPTCHA badge is hidden, so the Agent settings show the required notice instead.
 - **Ollama, same PC only:** a phone's `localhost` is the phone, not your PC. The agent works only in a browser on the PC running Ollama and the service. To use it from a phone you'd need a private encrypted network such as Tailscale, with `HOST` and `ALLOWED_HOSTS` set for it. That setup is not tested. **Never expose Ollama (port 11434) or the service to the internet.**
 - **PC must be on:** the PC and the service must be running. If the service is stopped, the Agent tab says so and the rest of MoTa works as normal.

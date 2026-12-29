@@ -120,6 +120,7 @@ const MULT=/(\d)\s*k\b|hazar|hajar|হাজার|thousand|lakh|lac|লাখ|�
 function numbersIn(text){return (normNumbers(text).replace(/(\d),(\d)/g,"$1$2").match(/\d+(?:\.\d+)?/g)||[]).map(Number)}
 // true when the amount (in poisha) was actually written by the user, directly, in words or as N thousand/lakh/crore
 function amountMentioned(p,texts){
+  if(texts.seen&&texts.seen.has(p))return true;   // Agent mode: MoTa itself just looked this amount up
   const all=texts.join("\n"),nums=numbersIn(all),hasMult=MULT.test(normNumbers(all));
   return nums.some(n=>{
     const c=[n];if(hasMult)c.push(n*1000,n*1e5,n*1e7);
@@ -1387,6 +1388,7 @@ function leftOut(intent,draft,ctx){
     draft.warnings.push("You also wrote "+nameCase(x.word)+" "+fmtTk(x.p)+", which isn't in this preview. If it's a separate entry, save this one, then tell me about that one on its own.")});
 }
 function plan(intent,ctx){
+  if(ctx.seen&&!(ctx.texts||[]).seen)ctx=Object.assign({},ctx,{texts:Object.assign((ctx.texts||[]).slice(),{seen:new Set(ctx.seen)})});
   const own=!ctx.many&&!ctx.sms;
   const m=own&&byPeople(intent,ctx);
   if(m){const r=planMany(m.intent,ctx);if(r.kind==="preview"&&r.draft.type==="batch")r.draft.warnings.unshift(m.note);return Object.assign(r,{intent:m.intent})}
@@ -1472,6 +1474,10 @@ function lineOf(x,withDate){
     :t==="transfer"?x.fromName+" → "+x.toName+(x.fee?" (fee "+fmtTk(x.fee)+")":""):(x.desc||TYPE_LABEL[t]);
   return what+" · "+fmtTk(x.amount)+(t==="transfer"?"":acct)+(withDate&&x.date?" · "+shortDay(x.date):"");
 }
+// something that ends in a preview to confirm, not a question or a setting
+const isEntryAction=i=>!["query","cancel","help","unsupported","open_page","download","set_summary","set_account_total"].includes(i.action);
+// a few words for an action that isn't a draft yet
+const ACTION_WORD=i=>[i.action.replace(/^(add|loan)_/,"").replace(/_/g," "),i.description||i.person||i.target_text||i.category||i.account||"",i.amount!=null?fmtTk(toPoisha(i.amount)):""].filter(Boolean).join(" ");
 const TOTAL_GROUPS=[["Spent",["micro","macro"]],["Earned",["earning"]],["Lent",["loanOut"]],["Borrowed",["loanIn"]],["Paid back",["repayment"]],["Project costs",["projectItem"]],["Moved",["transfer"]]];
 const totalsText=items=>TOTAL_GROUPS.map(([l,ts])=>{const p=items.filter(x=>ts.includes(x.type)).reduce((t,x)=>t+x.amount,0);return p?l+" "+fmtTk(p):""}).filter(Boolean).join(" · ");
 // the operations a single draft becomes, as steps of one write
@@ -2531,7 +2537,7 @@ function personQuery(q,ctx){
   if(proj.length)L.push("Projects:",...proj.slice(0,5).map(({p,r,ok})=>"• "+p.name+(p.split==="meals"?" (mess)":"")+": "+(!ok?"share not worked out yet":r.balP===0?"even":r.balP>0?r.name+" gets back "+fmtTk(r.balP):r.name+" owes "+fmtTk(-r.balP))));
   if(gave.length||took.length){const net=owedP-oweP;L.push(net>0?"In all, "+who+" owes you "+fmtTk(net)+".":net<0?"In all, you owe "+who+" "+fmtTk(-net)+".":"You're even on loans with "+who+".")}
   if(names.length>1)L.push("Names that matched: "+names.join(", ")+".");
-  return{text:L.join("\n"),basis:"Loans and earnings with "+andList(names.length?names:[name])+" as the person, expenses with “"+name+"” in the description, and projects they're in. Loan amounts are what's left after repayments; interest isn't tracked."};
+  return{loans:[...gave,...took],text:L.join("\n"),basis:"Loans and earnings with "+andList(names.length?names:[name])+" as the person, expenses with “"+name+"” in the description, and projects they're in. Loan amounts are what's left after repayments; interest isn't tracked."};
 }
 /* ---------- opening a page ("expense page khulo", "bKash er page dekhao", "last month er history") ---------- */
 const PAGE_NAME={home:"Home",earning:"Earning",expense:"Expense",loan:"Loan",project:"Projects",mess:"Mess",accounts:"Accounts",history:"History"};
@@ -3049,7 +3055,7 @@ function runQuery(q,ctx){
     const diffs=[...new Set([...Object.keys(a.cats),...Object.keys(b.cats)])].map(c=>[c,(a.cats[c]||0)-(b.cats[c]||0)]).filter(([,d])=>d).sort((x,y)=>Math.abs(y[1])-Math.abs(x[1])).slice(0,4);
     if(diffs.length)L.push("Biggest changes:",...diffs.map(([c,d])=>"• "+c+": "+fmtTk(a.cats[c]||0)+" vs "+fmtTk(b.cats[c]||0)+" ("+(d>0?"▲ ":"▼ ")+fmtTk(Math.abs(d))+")"));
     if(R.whole){const w=sums(R.whole);L.push(R.whole[2]+": spent "+fmtTk(w.spent)+", earned "+fmtTk(w.earn)+".")}
-    return{text:L.join("\n"),basis:"Earnings and micro and macro expenses by entry date: "+R.cur[0]+" to "+R.cur[1]+" against "+R.prev[0]+" to "+R.prev[1]+". The kinds come from the words in each description. Loans, transfers and project costs aren't included."};
+    return{ranges:[R.cur,R.prev],text:L.join("\n"),basis:"Earnings and micro and macro expenses by entry date: "+R.cur[0]+" to "+R.cur[1]+" against "+R.prev[0]+" to "+R.prev[1]+". The kinds come from the words in each description. Loans, transfers and project costs aren't included."};
   }
   if(q.query_kind==="budget"){
     const bs=of("budget");
@@ -3139,7 +3145,7 @@ function runQuery(q,ctx){
     const txt=q.target_text?low(q.target_text):"",words=txt.split(" ").filter(x=>x.length>1);
     const hit=e=>{if(!txt)return true;const s=candText({e},entries);return s.includes(txt)||(words.length>0&&words.every(x=>s.includes(x)))};
     const list=entries.filter(e=>types.includes(e.type)&&e.date>=from&&e.date<=to&&(!acc||e.accountId===acc||e.from===acc||e.to===acc)&&hit(e)).sort(byRecent);
-    if(!list.length)return{text:"Nothing "+(txt?"with \u201c"+q.target_text+"\u201d ":"")+label+(acc?" in "+nameOf(entries,acc):"")+"."};
+    if(!list.length)return{list,text:"Nothing "+(txt?"with \u201c"+q.target_text+"\u201d ":"")+label+(acc?" in "+nameOf(entries,acc):"")+"."};
     const L=list.slice(0,15).map(e=>"• "+candLabel({e,date:e.date},entries,today)+(e.type==="micro"||e.type==="macro"?"":" ("+TYPE_LABEL[e.type]+")"));
     if(list.length>15)L.push("…and "+(list.length-15)+" more.");
     const sum=t=>sumPoisha(list.filter(e=>t.includes(e.type)));
@@ -3147,7 +3153,7 @@ function runQuery(q,ctx){
     L.push(tot.join(" · "));
     const open=list.filter(e=>(e.type==="loanIn"||e.type==="loanOut")&&outstandingPoisha(e)>0);
     if(open.length)L.push("Still open: "+open.map(l=>(l.type==="loanOut"?"owed to you ":"you owe ")+fmtTk(outstandingPoisha(l))).join(", "));
-    return{text:L.join("\n"),basis:list.length+" entr"+(list.length===1?"y":"ies")+" by date, "+(from==="0000-01-01"?"all dates":from+" to "+to+" ("+label+")")+(txt?", with \u201c"+q.target_text+"\u201d in the description, person or account":"")+(acc?", in "+nameOf(entries,acc):"")+"."};
+    return{list,text:L.join("\n"),basis:list.length+" entr"+(list.length===1?"y":"ies")+" by date, "+(from==="0000-01-01"?"all dates":from+" to "+to+" ("+label+")")+(txt?", with \u201c"+q.target_text+"\u201d in the description, person or account":"")+(acc?", in "+nameOf(entries,acc):"")+"."};
   }
   const r=periodRange(q.period||"this_month",today,q.period_from,q.period_to);
   if(!r)return{text:"I need a valid start and end date for that period."};
@@ -3163,7 +3169,7 @@ function runQuery(q,ctx){
 
 return{oddSpend,runOut,opSteps,MAX_POISHA,toPoisha,entryPoisha,sumPoisha,parseExprPoisha,fmtTk,normDigits,normNumbers,dateIn,localAnswer,intoList,amountMentioned,validISO,addDays,localToday,resolveDate,
   ACTIONS,FIELDS,INTENT_JSON_SCHEMA,validateIntent,mergeIntent,matchByName,outstandingPoisha,repaidPoisha,projectCats,
-  plan,pairsIn,phonKey,soundsLike,validateDraft,describeDraft,doneText,newOperationId,draftToOp,commitOp,OpError,periodRange,runQuery,TYPE_LABEL,KIND_NAME,guessKind,resolveAccount,
+  plan,lineOf,ACTION_WORD,isEntryAction,pairsIn,phonKey,soundsLike,validateDraft,describeDraft,doneText,newOperationId,draftToOp,commitOp,OpError,periodRange,runQuery,TYPE_LABEL,KIND_NAME,guessKind,resolveAccount,
   blankIntent,smsOpId,fromSms,smsFollowUp,ITEM_FIELDS,ITEM_ACTIONS,hashId,spendCat,budgetName,budgetHits,budgetStatus,budgetWhat,goalStatus,
   recurringDue,recurringNext,recurringDraft,upcomingList,occId,skipOp,ordinal,monthName,itemSig,knownCat,recall,consensus,weekInsight,SPEND_CATS,
   PAGES,QUERY_KINDS,mainOnly,apartOf,monthTotals,loanFlow,ABILITIES,salaryOffer,isSalary};
