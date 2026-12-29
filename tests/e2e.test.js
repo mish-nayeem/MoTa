@@ -2929,7 +2929,7 @@ async function spend(p,cat,what,amount,by,photo){
 }
 
 test("work rooms: the boss gives an advance, costs with a photo wait for the boss, one can ask, refuse and send again; hidden costs stay hidden; one PDF at the end",async()=>{
-  const N=await phone("Nayeem"),R=await phone("Rafi"),J=await phone("Joy");
+  const N=await phone("Nayeem",{as:"job-nayeem"}),R=await phone("Rafi",{as:"job-rafi"}),J=await phone("Joy",{as:"job-joy"});
   await openMore(N,"add:work");await has(N,".toast:has-text('Live rooms is on now too')");await has(N,".sheet h1:has-text('Work rooms')");await N.click(".sheet [data-room=job]");
   await N.fill("#f-name","Sylhet shoot");await N.fill("#f-adv","5000");await N.check("[name=needPhoto]");await N.click("#frm button[type=submit]");
   const code=(await (await has(N,"#lrCode")).innerText()).replace(/\s/g,"");await N.click(".sheet [data-close]");await has(N,"#view .tstrip");assert.deepEqual(await strip(N),["Advance ৳5,000","Approved ৳0","Waiting ৳0"]);
@@ -2970,7 +2970,7 @@ test("work rooms: the boss gives an advance, costs with a photo wait for the bos
 });
 
 test("live mess: everyone counts their own meals; a late one, a new cost and a change need someone else's OK; the next month opens for all",async()=>{
-  const d=new Date(),m=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"),N=await phone("Nayeem"),R=await phone("Rafi");
+  const d=new Date(),m=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"),N=await phone("Nayeem",{as:"mess-nayeem"}),R=await phone("Rafi",{as:"mess-rafi"});
   await myDoc(N,"m1",{type:"project",split:"meals",name:"Our mess",date:m+"-01",createdAt:5,members:["Nayeem","Rafi","Sabbir"].map(name=>({name,meals:2})),items:[{cat:"Bazar",label:"Fish",amount:600,paidBy:"Nayeem",date:m+"-01"},{cat:"Bua",label:"Bua",amount:300,paidBy:"Sabbir",date:m+"-01",even:true}],payments:[]});
   // kept by one person, a mess is as it was
   await openMore(N,"tab:mess");await N.click(".pjc:has-text('Our mess')");await has(N,"h2:has-text('Meals')");assert.equal(await N.locator("[data-room]").count(),0);
@@ -2996,7 +2996,7 @@ test("live mess: everyone counts their own meals; a late one, a new cost and a c
 });
 
 test("live rooms: the owner turns approval on; a delete waits too and can be taken back; a refused one stays; turned off again, what waits is counted by hand",async()=>{
-  const N=await phone("Nayeem"),R=await phone("Rafi");await myDoc(N,"p1",BBQ);await openMore(N,"add:live");await N.click(".chip:has-text('BBQ')");await N.click("#frm button[type=submit]");
+  const N=await phone("Nayeem",{as:"ok-nayeem"}),R=await phone("Rafi",{as:"ok-rafi"});await myDoc(N,"p1",BBQ);await openMore(N,"add:live");await N.click(".chip:has-text('BBQ')");await N.click("#frm button[type=submit]");
   const code=(await (await has(N,"#lrCode")).innerText()).replace(/\s/g,"");await N.click(".sheet [data-close]");await openMore(R,"add:live");await R.click(".sheet [data-close]");await joinBy(R,code);
   await has(N,"[data-room^=allow]");await N.click("[data-room^=allow]");await N.click("#frm .chip:has-text('Rafi')");await save(N);await R.click(".toast.act button:has-text('Open')");await has(R,"#view .lroom");
   const loaded=p=>p.evaluate(()=>!!window.MoTaRoomTypesUI);assert.equal(await loaded(R),false,"an ordinary room doesn't load the rest");
