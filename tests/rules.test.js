@@ -231,3 +231,197 @@ test("a phone's nightly summary setting: only its owner can save, read or remove
   await assertFails(dev.doc("p3").set(Object.assign({},ok,{secret:"x"})),"nothing else");
   await assertSucceeds(dev.doc("p1").delete());
 });
+
+/* ---------- live rooms ---------- */
+const FB=require("firebase/compat/app").default;require("firebase/compat/firestore");
+const R=require("../lib/room.js");
+const stamp=()=>FB.firestore.FieldValue.serverTimestamp(),FV=FB.firestore.FieldValue;
+const soon=d=>new Date(Date.now()+d*864e5),T0=1798500000000;
+let logN=0;
+// a change and its line in the log, saved together (o: what to leave out or get wrong)
+function change(db,r,who,ref,data,kind,o){
+  o=o||{};const b=db.batch(),id=o.logId||"L"+(++logN),on=o.on||(ref.parent.id==="rooms"?r:ref.id);
+  const d=Object.assign({},data,{log:id});o.update?b.update(ref,d):b.set(ref,d);
+  if(!o.noLog){const l={who,kind,on,when:stamp()};if(o.before)l.before=o.before;if(o.after)l.after=o.after;b.set(db.doc("rooms/"+r+"/log/"+id),Object.assign(l,o.line))}
+  (o.also||[]).forEach(f=>f(b));return b.commit();
+}
+const cost=(who,x)=>Object.assign({cat:"Food",what:"Coal",amount:500,paidBy:{[who]:500},date:"2026-12-29",createdBy:who,createdAt:T0},x);
+const addCost=(db,r,who,id,x,o)=>{const d=cost(who,x);return change(db,r,who,db.doc("rooms/"+r+"/entries/"+id),d,"cost_add",Object.assign({after:{what:d.what,amount:d.amount}},o))};
+const pay=(who,x)=>Object.assign({from:"nayeem",to:"rafi",amount:300,status:"sent",date:"2026-12-29",createdBy:who,createdAt:T0},x);
+const addPay=(db,r,who,id,x,o)=>{const d=pay(who,x);return change(db,r,who,db.doc("rooms/"+r+"/payments/"+id),d,d.status==="sent"?"pay_sent":"pay_done",Object.assign({after:{amount:d.amount}},o))};
+// Nayeem's room, made from a bill the way the app does it: the room, its invite, its costs and one line in the log
+function openRoom(db,r,code,x){
+  const m=R.fromProject({id:"p1",name:"BBQ",date:"2026-12-29",members:["Rafi","Nayeem","Sabbir","Joy"].map(name=>({name,pct:null})),
+    items:[["Chicken",1200,"Rafi"],["Spices",400,"Nayeem"],["Coal",500,"Sabbir"],["Stand",700,"Joy"]].map(([label,amount,paidBy])=>({cat:"Food",label,amount,paidBy})),
+    payments:[{from:"Joy",to:"Sabbir",amount:10,date:"2026-12-29",createdAt:1}]},Object.assign({me:"nayeem",meName:"Nayeem",myName:"Nayeem",now:T0,id:r,today:"2026-12-29",newId:(n=>()=>"n"+(++n))(0)},x));
+  const room=Object.assign({},m.room,{code,codeUntil:T0,log:"start"});delete room.id;const b=db.batch();
+  b.set(db.doc("rooms/"+r),room);b.set(db.doc("invites/"+code),{roomId:r,roomName:"BBQ",createdBy:"nayeem",expiresAt:soon(7)});
+  b.set(db.doc("rooms/"+r+"/log/start"),{who:"nayeem",kind:"start",on:r,after:{costs:m.costs.length},when:stamp()});
+  m.costs.forEach((c,i)=>b.set(db.doc("rooms/"+r+"/entries/s"+i),Object.assign({},c,{log:"start"})));
+  m.pays.forEach((c,i)=>b.set(db.doc("rooms/"+r+"/payments/s"+i),Object.assign({},c,{log:"start"})));
+  return{go:()=>b.commit(),room,m};
+}
+const ask=(db,r,uid,x)=>db.doc("rooms/"+r+"/requests/"+uid).set(Object.assign({name:uid,code:"K7P4QX",createdAt:T0},x));
+const letIn=(db,r,uid,o)=>change(db,r,"nayeem",db.doc("rooms/"+r),Object.assign({["people."+uid]:{name:uid,at:T0+50},uids:FV.arrayUnion(uid)},(o||{}).set),"join",{update:true,after:{name:uid},also:[b=>b.delete(db.doc("rooms/"+r+"/requests/"+uid))]});
+// a room with Rafi in it too
+async function roomWithRafi(){
+  const N=dbFor("nayeem"),Ra=dbFor("rafi");await assertSucceeds(openRoom(N,"r1","K7P4QX").go());
+  await assertSucceeds(ask(Ra,"r1","rafi"));await assertSucceeds(letIn(N,"r1","rafi"));return{N,Ra};
+}
+
+test("rooms: made from a bill in one save, with its invite and costs; an invite opens by its exact code and is never listed",async()=>{
+  const N=dbFor("nayeem"),X=dbFor("tania"),anon=env.unauthenticatedContext().firestore(),r=openRoom(N,"r1","K7P4QX");
+  await assertSucceeds(r.go());
+  assert.equal((await N.collection("rooms/r1/entries").get()).size,4);
+  await assertSucceeds(X.doc("invites/K7P4QX").get());await assertSucceeds(X.doc("invites/AAAAAA").get());
+  await assertFails(X.collection("invites").get());await assertFails(X.collection("invites").where("roomId","==","r1").get());
+  await assertFails(N.collection("invites").get());await assertFails(anon.doc("invites/K7P4QX").get());
+  // nobody can make an invite to someone else's room, take a code that is in use, or change one
+  const inv=(db,code,x)=>db.doc("invites/"+code).set(Object.assign({roomId:"r1",roomName:"BBQ",createdBy:"tania",expiresAt:soon(7)},x));
+  await assertFails(inv(X,"BBBBBB"));await assertFails(inv(X,"BBBBBB",{createdBy:"nayeem"}));await assertFails(inv(X,"K7P4QX"));
+  await assertFails(N.doc("invites/K7P4QX").update({expiresAt:soon(20)}));await assertFails(X.doc("invites/K7P4QX").delete());
+  await assertFails(inv(N,"CCCCCC",{createdBy:"nayeem"}),"a room has one code at a time");
+  // a room is made by its owner alone in it, with a code that can be read out, for up to a month, and with its line in the log
+  await assertFails(openRoom(X,"r2","DDDDDD").go(),"in someone else's name");
+  const bad=(x,inviteX,noLog)=>{const o=openRoom(N,"r3","EEEEEE"),b=N.batch();b.set(N.doc("rooms/r3"),Object.assign({},o.room,x));
+    b.set(N.doc("invites/"+(inviteX&&inviteX.code||"EEEEEE")),Object.assign({roomId:"r3",roomName:"BBQ",createdBy:"nayeem",expiresAt:soon(7)},inviteX&&inviteX.set));
+    if(!noLog)b.set(N.doc("rooms/r3/log/start"),{who:"nayeem",kind:"start",on:"r3",when:stamp()});return b.commit()};
+  await assertFails(bad({uids:["nayeem","tania"]}));await assertFails(bad({name:""}));await assertFails(bad({status:"closed"}));await assertFails(bad({secret:1}));
+  await assertFails(bad({code:"EEEEE0"},{code:"EEEEE0"}));await assertFails(bad({},{set:{expiresAt:soon(60)}}));await assertFails(bad({},{set:{expiresAt:soon(-1)}}));await assertFails(bad({},null,true));
+  await assertSucceeds(bad({}));
+});
+
+test("rooms: a big bill (400 costs) goes live in one save",async()=>{
+  const N=dbFor("nayeem"),r=openRoom(N,"r1","K7P4QX"),b=N.batch();
+  b.set(N.doc("rooms/r1"),r.room);b.set(N.doc("rooms/r1/log/start"),{who:"nayeem",kind:"start",on:"r1",when:stamp()});
+  b.set(N.doc("invites/K7P4QX"),{roomId:"r1",roomName:"BBQ",createdBy:"nayeem",expiresAt:soon(7)});
+  for(let i=0;i<400;i++)b.set(N.doc("rooms/r1/entries/c"+i),Object.assign({},r.m.costs[i%4],{log:"start"}));
+  await assertSucceeds(b.commit());
+});
+
+test("rooms: only members read a room; a third account sees nothing and can't write",async()=>{
+  const{N,Ra}=await roomWithRafi(),X=dbFor("tania"),anon=env.unauthenticatedContext().firestore();
+  for(const db of[X,anon]){
+    await assertFails(db.doc("rooms/r1").get());await assertFails(db.collection("rooms").get());
+    for(const c of["entries","payments","log","requests"]){await assertFails(db.collection("rooms/r1/"+c).get());await assertFails(db.doc("rooms/r1/"+c+"/s0").get())}
+  }
+  await assertFails(addCost(X,"r1","tania","x1"));await assertFails(addPay(X,"r1","tania","x1",{from:"tania"}));
+  await assertFails(X.collection("rooms").where("uids","array-contains","rafi").get());
+  for(const[db,u]of[[N,"nayeem"],[Ra,"rafi"]]){
+    assert.equal((await assertSucceeds(db.collection("rooms").where("uids","array-contains",u).get())).size,1);
+    for(const c of["entries","payments","log"])await assertSucceeds(db.collection("rooms/r1/"+c).get());
+  }
+  assert.equal((await assertSucceeds(X.collection("rooms").where("uids","array-contains","tania").limit(1).get())).size,0);
+  // and a room never opens anyone's own entries
+  await assertFails(Ra.collection("users/nayeem/entries").get());
+});
+
+test("rooms: asking to join needs a code that works and is only for yourself; only the owner lets someone in",async()=>{
+  const N=dbFor("nayeem"),S=dbFor("sabbir"),X=dbFor("tania");await openRoom(N,"r1","K7P4QX").go();
+  await assertFails(ask(S,"r1","sabbir",{code:"ZZZZZZ"}));await assertFails(ask(S,"r1","tania"));await assertFails(ask(S,"r9","sabbir"));
+  await assertFails(ask(S,"r1","sabbir",{photo:"https://evil.example/x.png"}));await assertFails(ask(S,"r1","sabbir",{role:"owner"}));
+  await assertSucceeds(ask(S,"r1","sabbir",{photo:"https://lh3.googleusercontent.com/a/x"}));
+  await assertSucceeds(S.doc("rooms/r1/requests/sabbir").get());await assertFails(X.doc("rooms/r1/requests/sabbir").get());await assertFails(S.collection("rooms/r1/requests").get());
+  await assertSucceeds(N.collection("rooms/r1/requests").get());
+  // a code alone lets nobody in
+  await assertFails(S.doc("rooms/r1").get());
+  await assertFails(change(S,"r1","sabbir",S.doc("rooms/r1"),{"people.sabbir":{name:"S",at:1},uids:FV.arrayUnion("sabbir")},"join",{update:true}));
+  // the owner can only let in someone who asked, one at a time
+  await assertFails(letIn(N,"r1","tania"));await ask(X,"r1","tania");
+  await assertFails(letIn(N,"r1","sabbir",{set:{uids:FV.arrayUnion("sabbir","tania"),"people.tania":{name:"T",at:1}}}));
+  await assertSucceeds(letIn(N,"r1","sabbir"));await assertSucceeds(S.doc("rooms/r1").get());
+  await assertFails(ask(S,"r1","sabbir"),"already in");
+  // someone in the room who isn't the owner can't let in, decline or change anything about it
+  const Sab=o=>change(S,"r1","sabbir",S.doc("rooms/r1"),o.set,o.kind||"edit",{update:true});
+  await assertFails(Sab({set:{"people.tania":{name:"T",at:1},uids:FV.arrayUnion("tania")},kind:"join"}));
+  await assertFails(S.doc("rooms/r1/requests/tania").delete());await assertFails(Sab({set:{name:"Mine"}}));await assertFails(Sab({set:{ownerUid:"sabbir"}}));
+  await assertFails(Sab({set:{status:"closed"},kind:"close"}));await assertFails(Sab({set:{"people.nayeem.pct":100}}));
+  await assertSucceeds(N.doc("rooms/r1/requests/tania").delete());   // Decline
+  await assertSucceeds(ask(X,"r1","tania"));await assertSucceeds(X.doc("rooms/r1/requests/tania").delete());
+});
+
+test("rooms: a new code ends the old one, and an old code stops by itself",async()=>{
+  const{N}=await roomWithRafi(),S=dbFor("sabbir");
+  await assertFails(change(N,"r1","nayeem",N.doc("rooms/r1"),{code:"MMMMMM"},"code",{update:true,also:[b=>b.set(N.doc("invites/NNNNNN"),{roomId:"r1",roomName:"BBQ",createdBy:"nayeem",expiresAt:soon(7)})]}),"another code than the room says");
+  await assertSucceeds(change(N,"r1","nayeem",N.doc("rooms/r1"),{code:"MMMMMM",codeUntil:T0},"code",{update:true,also:[
+    b=>b.delete(N.doc("invites/K7P4QX")),b=>b.set(N.doc("invites/MMMMMM"),{roomId:"r1",roomName:"BBQ",createdBy:"nayeem",expiresAt:soon(7)})]}));
+  await assertFails(ask(S,"r1","sabbir"));await assertSucceeds(ask(S,"r1","sabbir",{code:"MMMMMM"}));await S.doc("rooms/r1/requests/sabbir").delete();
+  await env.withSecurityRulesDisabled(c=>c.firestore().doc("invites/MMMMMM").update({expiresAt:new Date(Date.now()-1000)}));
+  await assertFails(ask(S,"r1","sabbir",{code:"MMMMMM"}));
+});
+
+test("rooms: costs are written as yourself and with their line in the log; two at the same moment both stay",async()=>{
+  const{N,Ra}=await roomWithRafi(),joy="n_n3";
+  await Promise.all([assertSucceeds(addCost(Ra,"r1","rafi","a")),assertSucceeds(addCost(N,"r1","nayeem","b"))]);
+  assert.equal((await N.collection("rooms/r1/entries").get()).size,6);
+  await assertSucceeds(addCost(Ra,"r1","rafi","c",{paidBy:{[joy]:500},forWho:[joy,"rafi"]}),"for a name without MoTa");
+  await assertSucceeds(addCost(Ra,"r1","rafi","d",{paidBy:{nayeem:200,rafi:300}}));
+  await assertFails(addCost(Ra,"r1","rafi","e",{createdBy:"nayeem"}));await assertFails(addCost(Ra,"r1","nayeem","e"));
+  await assertFails(addCost(Ra,"r1","rafi","e",null,{noLog:true}));await assertFails(addCost(Ra,"r1","rafi","e",null,{after:{what:"Coal",amount:5}}),"the log must tell the real amount");
+  await assertFails(addCost(Ra,"r1","rafi","e",null,{line:{who:"nayeem"}}));await assertFails(addCost(Ra,"r1","rafi","e",null,{line:{when:new Date(0)}}));
+  await assertFails(addCost(Ra,"r1","rafi","e",null,{logId:"start"}),"an old line can't be used again");
+  for(const x of[{amount:0},{amount:"5"},{paidBy:{zed:500}},{paidBy:{rafi:400}},{forWho:["zed"]},{forWho:[]},{what:""},{what:"x".repeat(201)},{date:"soon"},{gone:true},{role:"x"}])
+    await assertFails(addCost(Ra,"r1","rafi","e",x,{after:{amount:x.amount||500}}),JSON.stringify(x));
+  // changed by its writer or the owner, and only with what it was and what it is now
+  const edit=(db,who,id,set,o)=>change(db,"r1",who,db.doc("rooms/r1/entries/"+id),Object.assign({updatedBy:who,updatedAt:T0},set),"cost_edit",Object.assign({update:true,before:{amount:500},after:{amount:set.amount||500}},o));
+  await assertFails(edit(Ra,"rafi","b",{amount:600,paidBy:{nayeem:600}}),"someone else's");
+  await assertSucceeds(edit(Ra,"rafi","a",{amount:550,paidBy:{rafi:550}}));await assertSucceeds(edit(N,"nayeem","a",{amount:600,paidBy:{rafi:600}},{before:{amount:550}}));
+  await assertFails(edit(N,"nayeem","a",{amount:700,paidBy:{rafi:700}},{before:{amount:500}}));await assertFails(edit(N,"nayeem","a",{createdBy:"nayeem"},{before:{amount:600},after:{amount:600}}));
+  // Delete only marks it, and it can be put back
+  await assertFails(Ra.doc("rooms/r1/entries/a").delete());
+  await assertFails(change(Ra,"r1","rafi",Ra.doc("rooms/r1/entries/a"),{gone:true,updatedBy:"rafi"},"cost_edit",{update:true,before:{amount:600},after:{amount:600}}),"a delete that says it's an edit");
+  await assertSucceeds(change(Ra,"r1","rafi",Ra.doc("rooms/r1/entries/a"),{gone:true,updatedBy:"rafi"},"cost_del",{update:true,before:{amount:600},after:{amount:600}}));
+  await assertSucceeds(change(Ra,"r1","rafi",Ra.doc("rooms/r1/entries/a"),{gone:false,updatedBy:"rafi"},"cost_back",{update:true,before:{amount:600},after:{amount:600}}));
+});
+
+test("rooms: I paid, Got it: nobody confirms for someone else; a name without MoTa is settled by the other side alone",async()=>{
+  const{N,Ra}=await roomWithRafi(),sab="n_n2",joy="n_n3",path=(db,id)=>db.doc("rooms/r1/payments/"+id);
+  await assertFails(addPay(N,"r1","nayeem","a",{status:"done"}),"the payer can't settle it alone");
+  await assertFails(addPay(Ra,"r1","rafi","a"),"nor can someone else say Nayeem paid");
+  await assertFails(addPay(Ra,"r1","rafi","a",{status:"done"}),"the receiver waits for I paid");
+  await assertSucceeds(addPay(N,"r1","nayeem","a"));
+  const got=(db,who,id,o)=>change(db,"r1",who,path(db,id),{status:"done",doneAt:T0,updatedBy:who},"pay_done",Object.assign({update:true,after:{amount:300}},o));
+  await assertFails(got(N,"nayeem","a"));await assertFails(got(Ra,"rafi","a",{after:{amount:3}}));
+  await assertFails(change(Ra,"r1","rafi",path(Ra,"a"),{status:"done",doneAt:T0,updatedBy:"rafi",amount:900},"pay_done",{update:true,after:{amount:300}}),"with another amount");
+  await assertSucceeds(got(Ra,"rafi","a"));
+  const no=(db,who,id,amt)=>change(db,"r1",who,path(db,id),{gone:true,updatedBy:who},"pay_no",{update:true,before:{amount:amt||300}});
+  await assertFails(no(N,"nayeem","a"),"after Got it, only the receiver");await assertSucceeds(no(Ra,"rafi","a"));await assertFails(got(Ra,"rafi","a"),"a payment taken back stays back");
+  await assertSucceeds(addPay(N,"r1","nayeem","b"));await assertSucceeds(no(N,"nayeem","b"));
+  // names only
+  await assertSucceeds(addPay(Ra,"r1","rafi","c",{from:sab,to:"rafi",status:"done"}));await assertSucceeds(addPay(N,"r1","nayeem","d",{from:"nayeem",to:joy,status:"done"}));
+  await assertSucceeds(addPay(Ra,"r1","rafi","e",{from:sab,to:joy,status:"done"}));await assertFails(addPay(Ra,"r1","rafi","f",{from:"nayeem",to:joy,status:"done"}));
+  await assertFails(addPay(Ra,"r1","rafi","f",{from:"rafi",to:"rafi",status:"done"}));await assertFails(addPay(Ra,"r1","rafi","f",{from:"rafi",to:"zed",status:"done"}));
+  await assertFails(Ra.doc("rooms/r1/payments/c").delete());
+  // Joy joins and her name is linked to her: paying the old name instead of her doesn't get around her Got it
+  const J=dbFor("joy");await ask(J,"r1","joy");
+  await assertSucceeds(letIn(N,"r1","joy",{set:{["people."+joy+".same"]:"joy"}}));
+  await assertFails(addPay(N,"r1","nayeem","g",{from:"nayeem",to:joy,status:"done"}));await assertSucceeds(addPay(N,"r1","nayeem","g",{from:"nayeem",to:"joy"}));
+});
+
+test("rooms: the log can't be changed, deleted, or written without a change",async()=>{
+  const{N,Ra}=await roomWithRafi();
+  for(const db of[N,Ra]){await assertFails(db.doc("rooms/r1/log/start").delete());await assertFails(db.doc("rooms/r1/log/start").update({kind:"edit"}))}
+  await assertFails(Ra.doc("rooms/r1/log/zz").set({who:"rafi",kind:"cost_add",on:"s0",after:{amount:1},when:stamp()}));
+  await assertFails(N.doc("rooms/r1/log/zz").set({who:"nayeem",kind:"remove",on:"r1",before:{name:"rafi"},when:stamp()}));
+  await assertFails(N.doc("rooms/r1").update({name:"New name"}),"a change without its line");
+});
+
+test("rooms: leaving is only for yourself, the owner removes and closes; closed is read-only",async()=>{
+  const{N,Ra}=await roomWithRafi(),S=dbFor("sabbir");await ask(S,"r1","sabbir");await letIn(N,"r1","sabbir");
+  const leave=(db,who,whom,x)=>change(db,"r1",who,db.doc("rooms/r1"),Object.assign({uids:FV.arrayRemove(whom),["people."+whom+".leftAt"]:T0},x),"left",{update:true});
+  await assertFails(leave(Ra,"rafi","sabbir"));await assertFails(leave(Ra,"rafi","rafi",{name:"x"}));await assertFails(leave(Ra,"rafi","rafi",{"people.rafi.name":"x"}));await assertFails(leave(N,"nayeem","nayeem"));
+  await assertSucceeds(leave(Ra,"rafi","rafi"));await assertFails(Ra.doc("rooms/r1").get());await assertFails(addCost(Ra,"r1","rafi","z"));
+  // Rafi's costs stay, and Nayeem can now settle with Rafi alone
+  assert.equal((await N.collection("rooms/r1/entries").get()).size,4);await assertSucceeds(addPay(N,"r1","nayeem","p1",{status:"done"}));
+  await assertSucceeds(change(N,"r1","nayeem",N.doc("rooms/r1"),{uids:FV.arrayRemove("sabbir"),"people.sabbir.leftAt":T0},"remove",{update:true}));await assertFails(S.doc("rooms/r1").get());
+  // back in after asking again
+  await assertSucceeds(ask(Ra,"r1","rafi"));await assertSucceeds(letIn(N,"r1","rafi"));
+  await addPay(N,"r1","nayeem","p2");
+  await assertSucceeds(change(N,"r1","nayeem",N.doc("rooms/r1"),{status:"closed",closedAt:T0},"close",{update:true,also:[b=>b.delete(N.doc("invites/K7P4QX"))]}));
+  await assertSucceeds(Ra.collection("rooms/r1/entries").get());
+  await assertFails(addCost(Ra,"r1","rafi","z"));await assertFails(addCost(N,"r1","nayeem","z"));await assertFails(addPay(N,"r1","nayeem","z"));
+  await assertFails(change(Ra,"r1","rafi",Ra.doc("rooms/r1/payments/p2"),{status:"done",doneAt:T0,updatedBy:"rafi"},"pay_done",{update:true,after:{amount:300}}));
+  await assertFails(change(N,"r1","nayeem",N.doc("rooms/r1"),{name:"x"},"edit",{update:true}));await assertFails(change(N,"r1","nayeem",N.doc("rooms/r1"),{status:"open"},"edit",{update:true}));
+  await assertFails(N.doc("rooms/r1").delete());await assertFails(ask(S,"r1","sabbir"));
+  await assertSucceeds(leave(Ra,"rafi","rafi"),"a closed room can still be taken off your list");
+});
