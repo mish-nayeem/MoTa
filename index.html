@@ -99,6 +99,20 @@ header .wrap{display:flex;align-items:center;gap:8px;padding-block:10px;flex-wra
 @media (max-width:374px){.logo{font-size:24px}}
 
 main .wrap{padding-block:18px;display:flex;flex-direction:column;gap:16px}
+/* Home on a computer: two columns side by side, each scrolling on its own under the top bar. A phone (or a narrow window) keeps one */
+.hcols,.hcol{display:contents}
+@media (min-width:1000px) and (min-height:560px){
+  header .wrap{max-width:1180px}
+  body.hsplit{padding-bottom:0}
+  body.hsplit main .wrap{max-width:1180px;height:calc(100dvh - var(--hdr,57px) - env(safe-area-inset-top,0px));padding-block:0}
+  body.hsplit .hcols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+  body.hsplit .hcol{display:flex;flex-direction:column;gap:16px;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-inline:-8px;padding:18px 8px calc(120px + env(safe-area-inset-bottom,0px));
+    scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.16) transparent}
+  body.hsplit .hcol::-webkit-scrollbar{width:8px}
+  body.hsplit .hcol::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
+  body.hsplit .hcol>*{flex:none}
+  body.hsplit main .wrap>.banner{margin-top:14px}
+}
 h1{font-size:25px;font-weight:600;margin:0;letter-spacing:-.01em;text-wrap:balance}
 /* Earning | Expense at the top of both pages: the open one is the title, the other a quieter word to tap */
 /* Money: Earning and Expense as two big buttons; the open one is filled and is the page's title */
@@ -1005,7 +1019,7 @@ input[type=checkbox]:not(.sw):focus-visible{outline:2px solid var(--blue);outlin
   @keyframes dissolve{to{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(.3)}}
   .sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.08),transparent);animation:sk-sweep 1.4s ease-in-out infinite}
   @keyframes sk-sweep{to{transform:translateX(100%)}}
-  #view.reveal>*{animation:rise .65s var(--ease-out) both;animation-delay:calc(min(var(--n,0),8)*55ms)}
+  #view.reveal>:not(.hcols),#view.reveal .hcol>*{animation:rise .65s var(--ease-out) both;animation-delay:calc(min(var(--n,0),8)*55ms)}
   @keyframes rise{from{opacity:0;transform:translateY(14px)}}
   .msg.agent.fresh .w{display:inline-block;animation:w-in .5s var(--ease-out) both;animation-delay:calc(min(var(--i),45)*16ms)}
   @keyframes w-in{from{opacity:0;transform:translateY(5px)}}
@@ -1654,7 +1668,10 @@ function syncSegs(root){root.querySelectorAll(".seg").forEach(s=>{
   if(i<0)return;const from=k in segMem?segMem[k]:i;segMem[k]=i;
   s.style.setProperty("--n",bs.length);s.style.setProperty("--i",i);s.style.setProperty("--from",from);s.classList.add("ind");s.classList.toggle("moved",from!==i)})}
 let hdrTick=false;
-window.addEventListener("scroll",()=>{if(hdrTick)return;hdrTick=true;requestAnimationFrame(()=>{hdrTick=false;$("header").classList.toggle("scrolled",window.scrollY>4)})},{passive:true});
+const hdrShade=()=>$("header").classList.toggle("scrolled",window.scrollY>4||[...document.querySelectorAll("body.hsplit .hcol")].some(c=>c.scrollTop>4));
+window.addEventListener("scroll",()=>{if(hdrTick)return;hdrTick=true;requestAnimationFrame(()=>{hdrTick=false;hdrShade()})},{passive:true});
+// Home's columns on a computer fill the window under the top bar
+if(window.ResizeObserver)new ResizeObserver(()=>document.documentElement.style.setProperty("--hdr",$("header").offsetHeight+"px")).observe($("header"));
 
 /* ---------- craft motion (the CSS of the same name has the looks). Everything still works with motion off. ---------- */
 const SVGNS="http://www.w3.org/2000/svg";
@@ -1835,8 +1852,19 @@ function dissolve(inp,text){
 const SKELETON=`<div class="skel" aria-busy="true"><div class="lbl"><span class="shim">Opening your ledger…</span></div><div class="sk hero-s"></div>
   <div class="sk card"></div><div class="sk card"></div>
   <div class="sk line" style="width:62%"></div><div class="sk line" style="width:86%"></div></div>`;
+// the page's blocks in reading order. Home on a computer has two columns that scroll on their own: each is a line of its own, so both rise in together
+function viewLines(v){
+  const lines=[[]];
+  for(const c of v.children){
+    if(!c.classList.contains("hcols")){lines[lines.length-1].push(c);continue}
+    const cols=[...c.children].map(x=>[...x.children]);
+    if(getComputedStyle(c).display==="contents")lines[0].push(...cols.flat());
+    else{const head=lines.pop();cols.forEach(k=>lines.push(head.concat(k)))}
+  }
+  return lines;
+}
 function revealView(v){
-  if(motionOff())return;[...v.children].forEach((c,i)=>c.style.setProperty("--n",i));
+  if(motionOff())return;viewLines(v).forEach(l=>l.forEach((c,i)=>c.style.setProperty("--n",i)));
   v.classList.add("reveal");setTimeout(()=>v.classList.remove("reveal"),1400);
 }
 // hero cards lean toward the pointer (or where the finger presses); a glare follows it
@@ -1887,8 +1915,9 @@ function tabTrail(w,from,to,n){
 // a new month: the cards rise in from below (the next month) or come down from above (an earlier one), one after another
 function flipIn(v,dir){
   if(motionOff())return;
-  [...v.children].filter(c=>c.offsetHeight).slice(0,5).forEach((c,i)=>c.animate([{transform:`translate3d(0,${dir>0?22:-22}px,0)`,opacity:0},{transform:"none",opacity:1}],
-    {duration:560,delay:i*45,easing:EASE.out,fill:"backwards"}));
+  const done=new Set();
+  viewLines(v).forEach(l=>l.filter(c=>c.offsetHeight).slice(0,5).forEach((c,i)=>{if(done.has(c))return;done.add(c);
+    c.animate([{transform:`translate3d(0,${dir>0?22:-22}px,0)`,opacity:0},{transform:"none",opacity:1}],{duration:560,delay:i*45,easing:EASE.out,fill:"backwards"})}));
 }
 // overshoot: things that arrive go a little past their place and settle back
 function overshoot(els,step){if(motionOff())return;els.forEach((el,i)=>el.animate([{transform:"translateY(10px) scale(.88)",opacity:0},{transform:"none",opacity:1}],
@@ -2414,7 +2443,7 @@ function vHome(){
   const change=(cur,prev)=>prev>0?`${cur>=prev?"▲":"▼"} ${Math.round(Math.abs(cur-prev)/prev*100)}% vs ${prevM}`:"";
   const mName=MONTHS_L[+st.month.slice(5)-1];
   const fv=st.readOnly?[]:favs();
-  return `${banner()}${greeting()}
+  return `${banner()}<div class="hcols"><div class="hcol" role="region" aria-label="This month">${greeting()}
   <section class="card hero">
     <h2>${st.month===today().slice(0,7)?"Left this month":"Left in "+mName}</h2>
     <div class="hgrid"><div style="min-width:0"><div class="big num ${left<0?"neg":""}${tk(left).length>10?" long":""}">${tkBig(left)}</div>
@@ -2438,12 +2467,13 @@ function vHome(){
   ${anyAcct()?acs.rows.length?"":`<button class="histlink" data-page="accounts"><svg viewBox="0 0 24 24">${AC_ICON.all}</svg><span><b>Accounts</b><small>Your balances and net worth</small></span><span class="go" aria-hidden="true">›</span></button>`
     :featOn("emi")?`<button class="histlink" data-page="accounts"><svg viewBox="0 0 24 24">${AC_ICON.emi}</svg><span><b>EMI</b><small>Installments: what's paid and what's left</small></span><span class="go" aria-hidden="true">›</span></button>`:""}
   ${!anyAcct()&&!featPref.seen&&!st.readOnly?`<button class="histlink" data-feats><svg viewBox="0 0 24 24">${AC_ICON.features}</svg><span><b>Add what you use</b><small>bKash, bank, cards, EMI or a mess. MoTa starts simple; turn on only what you need</small></span><span class="go" aria-hidden="true">›</span></button>`:""}
+  </div><div class="hcol" role="region" aria-label="Plans and recent">
   ${homePlans()}
   ${bills.length?`<section class="panel"><div class="row spread"><h2>Card bills coming up</h2></div><div class="list">${bills.map(acctRow).join("")}</div></section>`:""}
   ${due.length?`<section class="panel"><div class="row spread"><h2>Loan returns coming up</h2></div><div class="list">${due.map(loanRow).join("")}</div></section>`:""}
   <section class="panel"><div class="row spread"><h2>Recent this month</h2><button class="link" data-hist="month">See all ›</button></div>
   ${recent.length?`${EDIT_HINT}<div class="list">${recent.map(simpleRow).join("")}</div>`:emptyBox("Nothing written yet","Add your first earning or expense for "+mName+".","")}
-  </section>`;
+  </section></div></div>`;
 }
 const EDIT_HINT=`<p class="listhint">Tap an entry to edit or delete it</p>`;
 // the hero ring: how much of the earning is spent; it turns warm past all of it
@@ -3672,6 +3702,10 @@ function navInit(){
   navStack[0]={tab:"home",project:null,account:null};navStack[navN]=navKey();navReady=true;
 }
 window.addEventListener("scroll",()=>{if(!navPopping&&navStack[navN])navStack[navN].y=window.scrollY},{passive:true});
+// a column of Home scrolled (scroll doesn't bubble, so this listens on the way down): kept for Back, and the top bar's shadow follows
+document.addEventListener("scroll",e=>{const c=e.target;if(!c.classList||!c.classList.contains("hcol"))return;
+  if(!navPopping&&navStack[navN])navStack[navN].cols=[...c.parentNode.children].map(x=>x.scrollTop);
+  if(hdrTick)return;hdrTick=true;requestAnimationFrame(()=>{hdrTick=false;hdrShade()})},{capture:true,passive:true});
 // render() calls this: a new page is a new step (the spot on the one we're leaving is kept with it)
 function navSync(via){
   if(navPopping||!navReady)return;const k=navKey(),cur=navStack[navN];
@@ -3700,7 +3734,9 @@ function navGo(s){
   go(a);navPopping=true;
   st.tab=to.tab;st.project=to.project;st.account=to.account;
   render();window.scrollTo(0,y);
-  navStack[navN]=Object.assign(navKey(),{y,via:landing&&landing.via||null});   // what the page shows may have changed (a project deleted)
+  const cols=landing&&samePage(landing,to)?landing.cols:null;
+  if(cols)$("#view").querySelectorAll(".hcol").forEach((c,i)=>c.scrollTop=cols[i]||0);
+  navStack[navN]=Object.assign(navKey(),{y,cols,via:landing&&landing.via||null});   // what the page shows may have changed (a project deleted)
   navPopping=false;
 }
 window.addEventListener("popstate",e=>{
@@ -3729,14 +3765,17 @@ function render(){
   if($("#monthBox").hidden)closeMonthMenu();
   if(st.tab!=="home")closeDial(true);
   const v=$("#view");
-  if(!st.ready){v.innerHTML=SKELETON;st.skel=true;$("#fab").hidden=true;return}
+  if(!st.ready){document.body.classList.remove("hsplit");v.innerHTML=SKELETON;st.skel=true;$("#fab").hidden=true;return}
   const first=st.skel;st.skel=false;if(!first)v.classList.remove("reveal");   // the rise-in is only for the first page after loading
   if({agent:!featOn("agent"),mess:!featOn("mess"),accounts:!anyAcct()&&!featOn("emi")}[st.tab]){st.tab="home";st.project=null;st.account=null;renderTabs()}
-  navSync(slide);apartLive();
+  navSync(slide);apartLive();document.body.classList.toggle("hsplit",st.tab==="home");
   $("#hdAg").hidden=!(st.tab==="agent"&&agentReady());
   if(st.tab==="agent"){$("#fab").hidden=true;renderAgent();if(first)revealView(v);if(slide||first)kinetic(v.querySelector("h1"));return slideIn(v,slide)}
   voiceStop(true);hush();
+  const keep=st.tab==="home"?[...v.querySelectorAll(".hcol")].map(c=>c.scrollTop):[];   // Home drawn again (a save, a new month): each column stays where it was
   v.innerHTML={home:vHome,earning:vEarning,expense:vExpense,loan:vLoan,project:vProjects,mess:vMess,tasks:vTasks,history:vHistory,accounts:vAccounts}[st.tab]();
+  if(keep.length)v.querySelectorAll(".hcol").forEach((c,i)=>c.scrollTop=keep[i]||0);
+  hdrShade();
   dressNums(v);syncSegs(v);slideIn(v,slide);if(first)revealView(v);if(flip)flipIn(v,flip);
   popNumbers(v,st.tab+"|"+(st.project||"")+"|"+(st.account||""));ringMove(v,slide||first);swapTexts(v);bindTilt(v);
   if(slide||first)kinetic(v.querySelector("h1"));
