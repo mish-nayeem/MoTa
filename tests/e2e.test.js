@@ -1059,7 +1059,7 @@ test("features: a new user starts with the basics; Choose features adds or remov
   assert.equal(await p.locator("[data-page=accounts]").count(),0);
   assert.deepEqual(await more(),["Your money","With others","Look back","This app","Add to MoTa"]);
   assert.deepEqual(await tiles("Your money"),["Budgets","Goals"]);assert.deepEqual(await tiles("With others"),["Projects"]);
-  assert.deepEqual(await tiles("Add to MoTa"),["Cash","Mobile banking","Bank","Credit card","Savings & FDR","EMI","Mess & meals","Live rooms","Live mess","Work rooms"]);
+  assert.deepEqual(await tiles("Add to MoTa"),["Cash","Mobile banking","Bank","Credit card","Savings & FDR","EMI","Mess & meals","Live rooms","Live mess","Work rooms","Tuition"]);
   assert.equal(await p.getAttribute("[data-more='add:mfs']","aria-label"),"Add Mobile banking");
   // a project can't be split by meals until Mess & meals is on
   await goTab(p,"project");await add(p,"project");await p.waitForSelector("#f-members");
@@ -3012,4 +3012,41 @@ test("live rooms: the owner turns approval on; a delete waits too and can be tak
   await spend(R,"Food","Salad",100);await save(R);await has(R,".wl:has-text('Salad')");await N.click(".pjed:has-text('Edit')");await N.click("[data-ok=none]");await save(N);
   await R.waitForFunction(()=>/Tap to count it/.test(document.querySelector("#view").innerText));await R.click(".wl:has-text('Salad')");await R.click("[data-c=count]");await N.waitForFunction(()=>/2,500/.test(document.querySelector(".rtot").textContent));
   for(const p of[N,R]){assert.deepEqual(p.errs,[]);await p.context().close()}
+});
+
+/* ---------- extras: Tuition, Office claims, Online business ---------- */
+// today and its parts, as the phone sees them
+const isoOf=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const extraFiles=p=>p.evaluate(()=>[...document.querySelectorAll("script[src]")].map(s=>s.getAttribute("src")).filter(s=>/^lib\/(tuition|claims|shop)/.test(s)));
+const myDocs=p=>p.evaluate(()=>firebase.firestore().collection("users/"+firebase.auth().currentUser.uid+"/entries").get().then(q=>q.docs.map(d=>Object.assign({id:d.id},d.data()))));
+
+test("tuition: Student ticks a set that can be changed before saving; classes by a tap, a fee becomes an earning, a late one gets a reminder",async()=>{
+  const p=await phone("Tutor",{as:"tutor1"}),d=new Date(),T=isoOf(d),m=T.slice(0,7),pm=isoOf(new Date(d.getFullYear(),d.getMonth()-1,1)).slice(0,7),on=k=>p.isChecked(`[data-feat=${k}]`);
+  // off: only its row, none of its code, and nothing on Home
+  await tab(p,"more");assert.equal(await p.locator("[data-more='add:tuition']").count(),1);assert.deepEqual(await extraFiles(p),[]);
+  await p.click("[data-more='feat:']");await has(p,".sheet.feats");assert.equal(await p.locator(".fsave").isVisible(),false);
+  await p.click("[data-fset=student]");assert.deepEqual([await on("mess"),await on("live"),await on("livemess"),await on("tuition"),await on("cash")],[true,true,true,true,false]);
+  await p.click("[data-fs=no]");assert.equal(await on("tuition"),false,"Cancel puts it back");assert.equal(await p.locator(".fsave").isVisible(),false);
+  await p.click("[data-fset=student]");await p.click("label:has([data-feat=livemess])");await p.click("label:has([data-feat=live])");await p.click("label:has([data-feat=mess])");
+  assert.match(await p.innerText("#fsN"),/^1 change$/);await p.click("[data-fs=ok]");await p.waitForSelector(".overlay",{state:"detached"});
+  assert.deepEqual(await p.evaluate(()=>{const f=JSON.parse(localStorage.getItem("mota-features"));return[!!f.tuition,!!f.live,!!f.mess]}),[true,false,false]);
+  // a student, two classes, one taken off again
+  await openMore(p,"tab:tuition");await p.click("[data-x^='tuition:new']");await p.fill("#f-name","Rafi");await p.fill("#f-amount","5000");await p.click(`[data-wd='${d.getDay()}']`);await p.click("#frm button[type=submit]");
+  await has(p,".tcal");await p.click(".tcal .now");await has(p,".tcal .now.on");assert.match(await p.locator(".tcal").locator("xpath=..").innerText(),/^1 class of/);
+  await p.click(".tcal .now");await p.waitForSelector(".tcal .now:not(.on)");await p.click(".tcal .now");await has(p,".tcal .now.on");
+  // the fee: an ordinary earning, prefilled, that names the student and the month
+  await p.click(".tfee .paidbtn");assert.equal(await p.inputValue("#f-amount"),"5000");await p.fill("#f-amount","3000");await p.click("#frm button[type=submit]");await has(p,".tfee:has-text('3,000 received')");
+  await p.click(".tfee .paidbtn");assert.equal(await p.inputValue("#f-amount"),"2000","what's left");await p.click("#frm button[type=submit]");await has(p,".tfee .pstamp");
+  const fees=(await myDocs(p)).filter(e=>e.type==="earning");assert.equal(fees.length,2);for(const e of fees)assert.deepEqual([e.forMonth,e.party],[m,"Rafi"]);
+  // editing the earning keeps what it's for
+  await p.click("section:has(h2:has-text('Fees received')) .item >> nth=0");await p.click("#frm button[type=submit]");await p.waitForSelector(".overlay",{state:"detached"});assert.ok((await myDocs(p)).filter(e=>e.type==="earning").every(e=>e.studentId&&e.forMonth===m));
+  // someone late: on the card, on Home and in the message
+  await myDoc(p,"s2",{type:"student",name:"Joy",amount:4000,date:pm+"-01",days:[],classes:[pm+"-03"],createdAt:2});await p.click("[data-back]");await has(p,".pjc:has-text(\"isn't paid\")");
+  await p.click(".pjc:has-text('Joy')");await p.click("[data-x^='tuition:remind']");assert.match(await p.inputValue("#rmTxt"),/^Assalamu alaikum\. Joy er \w+ masher tuition fee ৳4,000 ekhono baki ache\. \w+ e 1 ta class hoyeche\./);await p.click(".sheet [data-close]");
+  await p.waitForSelector(".overlay",{state:"detached"});await tab(p,"home");await has(p,"#tuition");assert.match(await p.innerText("#tuition"),/৳5,000 of ৳9,000 received[\s\S]*Joy is late[\s\S]*Rafi/);
+  await p.click("#tuition .took");await has(p,"#tuition .took[aria-pressed=false]");
+  // in use: it stays on, and its row says why; a student that's deleted leaves the earnings
+  await tab(p,"more");await p.click("[data-more='feat:']");assert.equal(await p.isDisabled("[data-feat=tuition]"),true);assert.match(await p.innerText(".feat:has([data-feat=tuition])"),/In use: 2 students/);await p.click(".sheet [data-close]");await p.waitForSelector(".overlay",{state:"detached"});
+  await openMore(p,"tab:tuition");await p.click(".pjc:has-text('Rafi')");await p.click("[data-x^='tuition:edit']");await p.click("#delBtn");await p.click("#delBtn");await p.waitForSelector(".pjc:has-text('Rafi')",{state:"detached"});
+  assert.equal((await myDocs(p)).filter(e=>e.type==="earning").length,2);assert.deepEqual(p.errs,[]);await p.context().close();
 });

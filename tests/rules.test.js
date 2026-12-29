@@ -232,6 +232,22 @@ test("a phone's nightly summary setting: only its owner can save, read or remove
   await assertSucceeds(dev.doc("p1").delete());
 });
 
+test("tuition: a student and a fee received are saved; anything else with their fields is refused",async()=>{
+  const c=col(dbFor("tutor"),"tutor"),s={type:"student",name:"Rafi",amount:5000,date:"2026-10-01",days:[6,1,3],classes:["2026-12-05"],createdAt:1};
+  await assertSucceeds(c.doc("s1").set(s));
+  await assertSucceeds(c.doc("s1").set(Object.assign({},s,{amount:6000,was:[{until:"2026-11",amount:5000}],skip:["2026-03"],till:"2026-12-31"})));
+  await assertSucceeds(c.doc("f1").set({type:"earning",amount:5000,date:"2026-12-02",desc:"Tuition fee",party:"Rafi",studentId:"s1",forMonth:"2026-12",createdAt:1}));
+  await assertFails(c.doc("s2").set(Object.assign({},s,{name:""})),"a student needs a name");
+  await assertFails(c.doc("s2").set(Object.assign({},s,{amount:0})),"and a fee");
+  await assertFails(c.doc("s2").set(Object.assign({},s,{date:""})),"and a first day");
+  await assertFails(c.doc("s2").set(Object.assign({},s,{classes:"many"})));
+  await assertFails(c.doc("f2").set({type:"earning",amount:5000,date:"2026-12-02",studentId:"s1"}),"which month is it for");
+  await assertFails(c.doc("f2").set({type:"earning",amount:5000,date:"2026-12-02",studentId:"s1",forMonth:"December"}));
+  await assertFails(c.doc("e1").set({type:"macro",amount:50,date:"2026-12-02",studentId:"s1",forMonth:"2026-12"}));
+  await assertFails(c.doc("e1").set({type:"macro",amount:50,date:"2026-12-02",classes:[]}));
+  await assertFails(dbFor("bob").doc("users/tutor/entries/s1").get(),"nobody else sees it");
+});
+
 /* ---------- live rooms ---------- */
 const FB=require("firebase/compat/app").default;require("firebase/compat/firestore");
 const R=require("../lib/room.js");

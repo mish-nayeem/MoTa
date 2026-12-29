@@ -8,10 +8,11 @@ A personal money management app. Single file, no build step.
 MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus History and Backup, are always there. Everything else is an add-on, so someone without a bank account or a credit card never sees them:
 - **Turn on what you use** in More → **Choose features**, or tap a tile under **Add to MoTa** (it turns on and opens). The add-ons are:
   - Cash, Mobile banking, Bank, Credit card, Savings & FDR: each one separately, so you only see the ones you have.
-  - EMI, Mess & meals, Live rooms, Live mess, Work rooms and the Agent & voice. The agent is on to begin with. Live mess and Work rooms turn on what they need, and say so.
+  - EMI, Mess & meals, Live rooms, Live mess, Work rooms, Tuition and the Agent & voice. The agent is on to begin with. Live mess and Work rooms turn on what they need, and say so.
 - **When an add-on is on**, it appears everywhere it belongs: More, the Home *Accounts* cards with net worth, *Received in / Paid from* on forms, *Cash out* or *Pay card bill*, and *By meals* on a project.
 - **An add-on with saved entries stays on**, so nothing you saved is ever hidden. For example, a bKash account keeps Mobile banking on; delete the account to turn it off.
 - **A credit card brings EMI with it.**
+- **Student** at the top of Choose features ticks what people like you usually use. Change anything, then **Save**; nothing is turned on before that, and *Cancel* puts it back.
 - **The choice is remembered on that device**, like the theme. On another device, add-ons with saved entries are on by themselves.
 - **New users see an *Add what you use* link on Home** until they open Choose features once.
 
@@ -88,6 +89,11 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
   2. Workers write what they spend: bus, food, tickets or anything else, paid from the team's money or their own. The boss can make a photo required for every cost, and approves them.
   3. Everyone sees the advance, what's approved, what waits, and the cash left or owed. The boss can choose that workers don't see each other's costs; then the database doesn't give them out either.
   4. **Job PDF** has the totals, each person, every approved cost and its photo.
+- **Tuition** (add-on; More → *Tuition*) – for students who teach. Add each student with the monthly fee, the day you started and the class days:
+  1. **One tap for a class**, on the page, on the month's calendar or on Home's Tuition card. A second tap takes it off.
+  2. **Got it** on the fee opens an earning that's already filled in; choose the account and save. It's an ordinary earning, so nothing is counted twice, and deleting it makes the month unpaid again. A part of the fee works too.
+  3. A month before this one that isn't paid shows as late, with **Send a reminder**: a polite message to change, copy or share. MoTa sends nothing by itself.
+  4. A new fee counts from this month; earlier months keep the old one. **No fee this month** is for a break, and *Not teaching now* (under Edit) ends the fees but keeps what's still owed.
 - **Mess** (add-on; More → *Mess and meals*) – a meal manager for a mess or shared flat, one entry per month:
   1. **Start a mess**: its name and everyone living there. Meals start at 0.
   2. **Count meals every day**: on the month's page, tap **+ / −** next to each person for today, or pick another day to fill in one you missed. A guest's meal counts for whoever brought them. Each person's month total adds up by itself. **Meal chart** shows every day in a table.

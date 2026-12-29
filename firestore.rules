@@ -60,6 +60,21 @@ service cloud.firestore {
         // an expense's kind of spending (Food, Shopping…), when the user named it or the agent remembered it
         && (!('cat' in d) || (d.type in ['micro', 'macro'] && d.cat is string && d.cat.size() > 0 && d.cat.size() <= 40));
     }
+    function isMonth(v) {
+      return v is string && v.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+    // Tuition: a student (name, monthly fee, class days, the dates taught), and a fee received: an earning that names
+    // the student and the month
+    function validTuition(d) {
+      return (d.type != 'student' || (d.name is string && d.name.size() > 0 && d.name.size() <= 60 && d.date is string && d.date.size() == 10))
+        && (!d.keys().hasAny(['days', 'classes', 'was', 'skip', 'till']) || (d.type == 'student'
+            && (!('days' in d) || (d.days is list && d.days.size() <= 7))
+            && (!('classes' in d) || (d.classes is list && d.classes.size() <= 4000))
+            && (!('was' in d) || (d.was is list && d.was.size() <= 100))
+            && (!('skip' in d) || (d.skip is list && d.skip.size() <= 400))
+            && (!('till' in d) || isDate(d.till))))
+        && (!d.keys().hasAny(['studentId', 'forMonth']) || (d.type == 'earning' && isId(d.studentId) && isMonth(d.forMonth)));
+    }
     // entries written by the agent carry an audit stamp that must name the writer
     function validAudit(d, uid) {
       return !('source' in d) || (d.source == 'ai_agent' && d.createdBy == uid
@@ -69,8 +84,9 @@ service cloud.firestore {
       return d.keys().hasOnly(['type', 'createdAt', 'date', 'amount', 'desc', 'party', 'expr', 'returnDate',
           'settled', 'name', 'members', 'items', 'projectId', 'repayments', 'source', 'operationId', 'createdBy',
           'accountId', 'kind', 'opening', 'limit', 'billDay', 'dueDay', 'maturity', 'from', 'to', 'transferId', 'cardId', 'months',
-          'split', 'payments', 'day', 'entryType', 'done', 'auto', 'cat', 'deposits'])
-        && d.type in ['earning', 'micro', 'macro', 'loanIn', 'loanOut', 'project', 'account', 'transfer', 'emi', 'budget', 'recurring', 'goal']
+          'split', 'payments', 'day', 'entryType', 'done', 'auto', 'cat', 'deposits',
+          'days', 'classes', 'was', 'skip', 'till', 'studentId', 'forMonth'])
+        && d.type in ['earning', 'micro', 'macro', 'loanIn', 'loanOut', 'project', 'account', 'transfer', 'emi', 'budget', 'recurring', 'goal', 'student']
         && (d.type in ['project', 'account'] || isAmount(d.amount))
         && (!('date' in d) || isDate(d.date))
         && (!('returnDate' in d) || isDate(d.returnDate))
@@ -86,6 +102,7 @@ service cloud.firestore {
         && (!('payments' in d) || (d.type == 'project' && d.payments is list && d.payments.size() <= 1000))
         && validMoneyParts(d)
         && validPlans(d)
+        && validTuition(d)
         && validAudit(d, uid);
     }
 
