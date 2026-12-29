@@ -105,6 +105,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .fcard b .cur,.stat b .cur,.acard .ab .cur,.tot .cur{font-size:.7em;vertical-align:.2em}
 .wrap{max-width:720px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 header{transition:box-shadow .25s ease}
+#frm a{color:var(--blue)}
 header.scrolled{box-shadow:0 10px 26px -18px rgba(0,0,0,.9)}
 header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:rgba(56,64,57,.72);-webkit-backdrop-filter:saturate(1.2) blur(16px);backdrop-filter:saturate(1.2) blur(16px);border-bottom:1px solid var(--line)}
 header .wrap{display:flex;align-items:center;gap:8px;padding-block:10px;flex-wrap:wrap}
@@ -4480,7 +4481,7 @@ function closeSheet(){
 function fieldHtml([k,l,type,ph],val){
   const id="f-"+k;
   if(type==="date")return `<div class="field"><label for="${id}">${l}</label><input id="${id}" name="${k}" type="date" value="${esc(val)}"></div>`;
-  const im=type==="amt"||type==="amtexpr"?'inputmode="decimal" autocomplete="off"':'';
+  const im=type==="amt"||type==="amtexpr"?'inputmode="decimal" autocomplete="off"':type==="url"?'inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"':'';
   return `<div class="field"><label for="${id}">${l}</label><input id="${id}" name="${k}" type="text" ${im} placeholder="${esc(ph||"")}" value="${esc(val)}">${type==="amtexpr"?`<div class="hint" id="exprTotal">Total ৳0</div>`:type==="amt"?`<div class="hint">You can type a sum like 1500+200</div>`:""}</div>`;
 }
 const TRASH=`<svg viewBox="0 0 24 24" aria-hidden="true"><path class="df" d="M6 7h12l-1 13H7z"/><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>`;
@@ -4740,13 +4741,15 @@ async function loadExample(){
 /* ---------- finance agent ---------- */
 const A=window.MoTaAgent;
 const AG_DEFAULT_URL="http://127.0.0.1:8787";
+const CLAUDE_MODELS=window.MoTaPrompt?MoTaPrompt.CLAUDE_MODELS:[["",""]];
 const AI_SDK="https://www.gstatic.com/firebasejs/13.4.0/"; // Firebase AI Logic (Gemini); loaded only when the agent is used
 const ag={msgs:[],pending:null,busy:false,status:"unknown",model:"",retry:null,input:"",smsQ:[],saved:null};
 const agKey=k=>"mota-agent-"+k+"-"+store.uid;
 function agLoad(k,d){try{const v=JSON.parse(localStorage.getItem(agKey(k))||"null");return v??d}catch(e){return d}}
 function agSave(){try{localStorage.setItem(agKey("chat"),JSON.stringify(ag.msgs.slice(-40)));localStorage.setItem(agKey("draft"),JSON.stringify(ag.pending));localStorage.setItem(agKey("smsq"),JSON.stringify(ag.smsQ))}catch(e){}}
-// engine "gemini" works anywhere (phones too); "ollama" needs the local agent service on this computer
-function agConn(){return Object.assign({engine:"gemini",model:window.MoTaGemini?MoTaGemini.DEFAULT_MODEL:"",url:AG_DEFAULT_URL,token:null},agLoad("conn",{}))}
+// engine "gemini" works anywhere (phones too), and so does "claude", through the owner's own small server that keeps the API key
+// (claude-service); "ollama" needs the local agent service on this computer
+function agConn(){return Object.assign({engine:"gemini",model:window.MoTaGemini?MoTaGemini.DEFAULT_MODEL:"",url:AG_DEFAULT_URL,token:null,claudeUrl:"",claudeModel:CLAUDE_MODELS[0][0]},agLoad("conn",{}))}
 function agSetConn(patch){try{localStorage.setItem(agKey("conn"),JSON.stringify(Object.assign(agConn(),patch)))}catch(_){}}
 // App Check (invisible, score-based reCAPTCHA from Google Cloud Fraud Defense, formerly reCAPTCHA Enterprise) proves Gemini
 // requests come from this site, so nobody else can spend the free quota.
@@ -4789,18 +4792,26 @@ function agSay(text,extra){ag.msgs.push(Object.assign({role:"agent",text},extra|
 function agentReady(){return !!(A&&store.fs&&store.col&&store.uid)}
 
 async function agFetch(path,opts={}){
-  const c=agConn(),headers={"Content-Type":"application/json"};
-  if(opts.auth!==false){headers.Authorization="Bearer "+await store.user.getIdToken();if(c.token)headers["X-MoTa-Session"]=c.token}
+  const c=agConn(),claude=opts.claude,base=claude?c.claudeUrl:c.url,headers={"Content-Type":"application/json"};
+  if(opts.auth!==false){headers.Authorization="Bearer "+await store.user.getIdToken();if(c.token&&!claude)headers["X-MoTa-Session"]=c.token}
   let r;
-  try{r=await fetch(c.url.replace(/\/$/,"")+path,{method:opts.body?"POST":"GET",headers,body:opts.body?JSON.stringify(opts.body):undefined})}
-  catch(e){const err=new Error("Can't reach the agent service at "+c.url+". Start it on this computer (see Settings).");err.code="service_offline";throw err}
+  const go=()=>fetch(base.replace(/\/$/,"")+path,{method:opts.body?"POST":"GET",headers,body:opts.body?JSON.stringify(opts.body):undefined});
+  // a Claude server that was asleep can fail its first request; nothing is saved by asking twice, so ask again by itself
+  try{r=await go().catch(e=>{if(claude&&navigator.onLine!==false)return go();throw e})}
+  catch(e){
+    if(claude)throw Object.assign(new Error(navigator.onLine===false?"You're offline.":"Can't reach your Claude server. Check your internet, and its address in Settings."),{code:navigator.onLine===false?"offline":"claude_offline"});
+    const err=new Error("Can't reach the agent service at "+c.url+". Start it on this computer (see Settings).");err.code="service_offline";throw err}
   const data=await r.json().catch(()=>({}));
-  if(!r.ok){const err=new Error(data.message||"The agent service returned an error ("+r.status+").");err.code=data.error||"error";throw err}
+  if(!r.ok||(claude&&!data.service&&!data.intent)){const err=new Error(data.message||(claude?"That address isn't a MoTa Claude server.":"The agent service returned an error ("+r.status+")."));err.code=data.error||(claude?"claude_offline":"error");err.detail=data.detail;throw err}
   return data;
 }
 async function agCheck(){
   const c=agConn();
   if(c.engine==="gemini"){ag.status=window.MoTaGemini?"ready":"offline";ag.model="Gemini "+c.model;if(st.tab==="agent")renderAgent();return}
+  if(c.engine==="claude"){
+    ag.model="Claude "+(CLAUDE_MODELS.find(m=>m[0]===c.claudeModel)||CLAUDE_MODELS[0])[1];
+    try{ag.status=(await agFetch("/health?model="+c.claudeModel,{claude:true})).status}catch(e){ag.status=AG_STATUS[e.code]?e.code:"claude_offline"}
+    if(st.tab==="agent")renderAgent();return}
   try{const h=await agFetch("/health",{auth:false});ag.status=h.status;ag.model=h.model||""}
   catch(e){ag.status="service_offline"}
   if(ag.status==="ready"&&!agConn().token)ag.status="not_paired";
@@ -4810,9 +4821,11 @@ const AG_STATUS={unknown:["","Checking the agent…"],ready:["ok","Ready"],not_p
   service_offline:["bad","Agent service isn't running on this computer"],ollama_offline:["bad","Ollama isn't running"],
   model_missing:["bad","Model not available — check Settings"],busy:["warn","Thinking…"],
   ai_not_enabled:["bad","Gemini isn't turned on in Firebase yet"],quota:["warn","Free Gemini limit reached for now"],
-  overloaded:["warn","Gemini is busy right now"],
+  claude_offline:["bad","Can't reach your Claude server"],claude_setup:["bad","The Claude server isn't finished"],claude_key:["bad","Claude didn't accept the API key"],
+  claude_credit:["bad","Claude API credit used up"],not_invited:["bad","This account isn't on the Claude server's list"],bad_sign_in:["bad","Sign-in couldn't be checked"],rate_limited:["warn","Too many messages, wait a minute"],
+  overloaded:["warn","The AI is busy right now"],
   not_allowed:["bad","Gemini access is blocked for this site"],app_check:["bad","Security check (App Check) failed"],
-  timeout:["warn","Gemini didn't answer in time"],offline:["bad","Offline"]};
+  timeout:["warn","The AI didn't answer in time"],offline:["bad","Offline"]};
 
 function agContext(){
   // the messages of the draft being worked on go to the model
@@ -4856,13 +4869,14 @@ async function agSend(text,isRetry,spoken){
   try{
     const prev=ag.pending&&ag.pending.stage!=="saving"?ag.pending:null;
     const body={today:today(),messages:agContext(),pending:prev?prev.intent:null},c=agConn();
-    const intent=c.engine==="ollama"?(await agFetch("/parse",{body})).intent:await MoTaGemini.parseIntent(await agGemini(),body,c.model);
+    const intent=c.engine==="ollama"?(await agFetch("/parse",{body})).intent
+      :c.engine==="claude"?(await agFetch("/parse",{claude:true,body:Object.assign({model:c.claudeModel},body)})).intent:await MoTaGemini.parseIntent(await agGemini(),body,c.model);
     ag.status="ready";
     agKeepIntent(text,intent);
     agApply(intent,text,prev);
   }catch(e){
     if(e.code==="not_paired"){const c=agConn();c.token=null;try{localStorage.setItem(agKey("conn"),JSON.stringify(c))}catch(_){}ag.status="not_paired"}
-    else if(["service_offline","ollama_offline","model_missing","ai_not_enabled","quota","overloaded","not_allowed","app_check","timeout","offline"].includes(e.code))ag.status=e.code;
+    else if(["service_offline","ollama_offline","model_missing","ai_not_enabled","quota","overloaded","not_allowed","app_check","timeout","offline"].includes(e.code)||/^claude_|^(not_invited|bad_sign_in|rate_limited)$/.test(e.code))ag.status=e.code;
     if(e.detail)console.warn("Agent error detail:",e.detail);
     agSay(e.message+" Your message is kept — tap Retry when it's fixed.",{err:true,basis:e.detail?"Details: "+e.detail:null});ag.retry=text;
   }finally{ag.busy=false;agSave();renderAgent()}
@@ -5167,12 +5181,18 @@ function agConnect(){
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
     <div class="row spread"><h1 style="font-size:19px">Agent settings</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <div class="field"><label for="f-engine">AI engine</label><select id="f-engine" name="engine">
-      <option value="gemini" ${c.engine==="gemini"?"selected":""}>Gemini (online, phone + PC)</option>
+      <option value="gemini" ${c.engine==="gemini"?"selected":""}>Gemini (free, phone + PC)</option>
+      <option value="claude" ${c.engine==="claude"?"selected":""}>Claude (paid, phone + PC)</option>
       <option value="ollama" ${c.engine==="ollama"?"selected":""}>Ollama (this computer only)</option></select></div>
     <div id="gemBox" style="display:flex;flex-direction:column;gap:12px">
       <p class="muted" style="margin:0;font-size:13.5px">Uses Google's Gemini through your Firebase project's free tier. Only the message you type is sent to Google, never your ledger. Turn on <b>AI Logic</b> in the Firebase console first.</p>
       ${fieldHtml(["model","Gemini model","text",MoTaGemini.DEFAULT_MODEL],c.model)}
       ${appCheckOn()?`<p class="muted" style="margin:0;font-size:12px">Gemini requests are protected by reCAPTCHA; Google's <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Terms of Service</a> apply.</p>`:""}
+    </div>
+    <div id="clBox" style="display:flex;flex-direction:column;gap:12px">
+      <p class="muted" style="margin:0;font-size:13.5px">Uses Claude through your own small server, which keeps your API key. Only the message you type is sent, never your ledger. Each message uses a little of your Claude API credit. <a href="https://github.com/mish-nayeem/MoTa/blob/main/AGENT.md#setup-claude-paid-works-on-phone" target="_blank" rel="noopener">How to set it up</a></p>
+      ${fieldHtml(["claudeUrl","Claude server address","url","https://mota-claude.….workers.dev"],c.claudeUrl)}
+      <div class="field"><label for="f-claudeModel">Claude model</label><select id="f-claudeModel" name="claudeModel">${CLAUDE_MODELS.map(([v,l],i)=>`<option value="${v}" ${c.claudeModel===v?"selected":""}>${l}${[" (lowest cost)",""," (highest cost)"][i]||""}</option>`).join("")}</select></div>
     </div>
     <div id="olBox" style="display:flex;flex-direction:column;gap:12px">
       <p class="muted" style="margin:0;font-size:13.5px">Start the agent service on this computer (<span class="num">npm start</span> in the agent-service folder), then type the pairing code it shows.</p>
@@ -5184,7 +5204,7 @@ function agConnect(){
     <div class="muted" style="font-size:13px">Status: ${esc(AG_STATUS[ag.status]?AG_STATUS[ag.status][1]:ag.status)}${ag.model?" · "+esc(ag.model):""}</div>
     <div class="err" id="ferr"></div>
     <div class="row spread"><button type="button" class="btn danger" id="clrBtn">Clear chat history</button><button class="btn" type="submit">Save</button></div></form>`,sh=>{
-    const eng=sh.querySelector("#f-engine"),show=()=>{sh.querySelector("#gemBox").hidden=eng.value!=="gemini";sh.querySelector("#olBox").hidden=eng.value!=="ollama"};
+    const eng=sh.querySelector("#f-engine"),show=()=>{for(const[id,v]of[["gemBox","gemini"],["clBox","claude"],["olBox","ollama"]])sh.querySelector("#"+id).hidden=eng.value!==v};
     eng.onchange=show;show();
     const spk=sh.querySelector("#f-speak");if(spk)spk.onchange=()=>{try{localStorage.setItem(SPEAK_KEY,spk.value)}catch(e){}if(spk.value==="off")hush()};
     sh.querySelector("#clrBtn").onclick=()=>{ag.msgs=[];ag.pending=null;ag.retry=null;agSave();closeSheet();renderAgent();toast("Chat history cleared")};
@@ -5194,6 +5214,17 @@ function agConnect(){
         const model=fd.model.trim()||MoTaGemini.DEFAULT_MODEL;
         if(!/^[a-z0-9][a-z0-9.\-]{1,60}$/i.test(model))return err.textContent="Enter a model name like "+MoTaGemini.DEFAULT_MODEL;
         agSetConn({engine:"gemini",model});closeSheet();toast("Using Gemini");return agCheck();
+      }
+      if(fd.engine==="claude"){
+        let u=null,a=fd.claudeUrl.trim();try{u=new URL(/^https?:\/\//i.test(a)?a:"https://"+a)}catch(_){}
+        if(!a||!u||!u.hostname.includes(".")||(u.protocol!=="https:"&&u.hostname!=="127.0.0.1"))return err.textContent="Enter the address of your Claude server, like https://mota-claude.yourname.workers.dev";
+        const before=agConn(),btn=e.target.querySelector("button[type=submit]");
+        agSetConn({claudeUrl:u.origin,claudeModel:fd.claudeModel});err.textContent="";btn.disabled=true;
+        // switch over only once the server answers for this account; until then the old engine keeps working
+        try{await agFetch("/health?model="+fd.claudeModel,{claude:true})}
+        catch(e2){agSetConn({claudeUrl:before.claudeUrl,claudeModel:before.claudeModel});err.textContent=e2.message;return}
+        finally{btn.disabled=false}
+        agSetConn({engine:"claude"});closeSheet();toast("Using Claude");return agCheck();
       }
       const url=fd.url.trim()||AG_DEFAULT_URL;
       if(!/^https?:\/\/[^\s/]+$/.test(url.replace(/\/$/,"")))return err.textContent="Enter an address like http://127.0.0.1:8787";

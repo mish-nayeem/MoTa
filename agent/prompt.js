@@ -188,5 +188,18 @@ function gemObj(fields,allRequired){
 }
 const GEMINI_SCHEMA=gemObj(FIELDS,true);
 
-return{systemPrompt,EXAMPLES,buildMessages,buildGemini,GEMINI_SCHEMA};
+// Claude (through claude-service) format. The part that is the same for every message comes first and is marked for caching,
+// so messages sent within five minutes of each other cost less and answer faster. The answer's shape is given as text:
+// it is too big for Claude's own schema check, and the app validates the result anyway.
+const CLAUDE_MODELS=[["claude-haiku-5-5","Haiku 5.5"],["claude-sonnet-5-6","Sonnet 5.6"],["claude-opus-5-6","Opus 5.6"]];
+function buildClaude({today,messages,pending}){
+  const out=[];
+  EXAMPLES.forEach(([u,a],i)=>out.push({role:"user",content:u},
+    {role:"assistant",content:i<EXAMPLES.length-1?a:[{type:"text",text:a,cache_control:{type:"ephemeral"}}]}));
+  for(const m of messages)out.push({role:m.role,content:m.content});
+  if(pending)out.push({role:"system",content:pendingNote(pending)});
+  return{system:systemPrompt(today)+"\n\nThe object's JSON Schema. Fields that would be null can be left out. Start with { and end with }, with no code fence and no words around it.\n"+JSON.stringify(GEMINI_SCHEMA),messages:out};
+}
+
+return{systemPrompt,EXAMPLES,buildMessages,buildGemini,GEMINI_SCHEMA,buildClaude,CLAUDE_MODELS};
 });

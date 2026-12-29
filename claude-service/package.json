@@ -1,0 +1,16 @@
+{
+  "name": "mota-claude",
+  "private": true,
+  "type": "module",
+  "description": "MoTa's Claude server: a Cloudflare Worker that keeps the Claude API key",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "eval": "node eval.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

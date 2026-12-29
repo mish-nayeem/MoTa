@@ -2408,6 +2408,50 @@ test("landing: signed out shows it first; without an account goes on to Home and
   await p.waitForSelector("#landing h1");
   await ctx.close();
 });
+test("claude: a wrong address or an account that isn't invited changes nothing; then a message goes through the server to a preview and is saved",async()=>{
+  const{createHandler}=await import("../claude-service/handler.js"),{createVerifier}=require("../agent-service/firebase-auth.js");
+  const seen=[];let trouble=null;
+  const ai=http.createServer((req,res)=>{let b="";req.on("data",c=>b+=c);req.on("end",()=>{
+    if(req.method==="GET"){res.writeHead(200,{"Content-Type":"application/json"});return res.end(JSON.stringify({type:"model",id:"x"}))} // the check when Settings are saved or the page opens
+    seen.push(JSON.parse(b));
+    res.writeHead(trouble?402:200,{"Content-Type":"application/json"});
+    res.end(JSON.stringify(trouble||{id:"m",type:"message",role:"assistant",model:"x",stop_reason:"end_turn",usage:{input_tokens:1,output_tokens:1},content:[{type:"text",text:'{"action":"add_expense","amount":340,"date":"today","description":"Biryani","expense_kind":"micro"}'}]}))})});
+  await new Promise(r=>ai.listen(0,"127.0.0.1",r));
+  const env={ALLOWED_ORIGINS:origin,ALLOWED_EMAILS:"someone@example.com",ANTHROPIC_API_KEY:"key-1",ANTHROPIC_BASE_URL:"http://127.0.0.1:"+ai.address().port};
+  const handle=createHandler({verify:createVerifier({projectId:PID,emulator:true})}),log=console.error;console.error=()=>{};
+  const srv=http.createServer((req,res)=>{const c=[];req.on("data",x=>c.push(x));req.on("end",async()=>{
+    const r=await handle(new Request("http://x"+req.url,{method:req.method,headers:req.headers,body:c.length?Buffer.concat(c):undefined}),env);
+    res.writeHead(r.status,Object.fromEntries(r.headers));res.end(Buffer.from(await r.arrayBuffer()))})});
+  await new Promise(r=>srv.listen(0,"127.0.0.1",r));
+  const ctx=await browser.newContext({viewport:{width:390,height:844}}),p=await ctx.newPage();
+  try{
+    await routeGoogle(p);await p.goto(origin+"/?emulators");await signIn(p,"clara");
+    const uid=await p.evaluate(()=>firebase.auth().currentUser.uid),conn=()=>p.evaluate(u=>JSON.parse(localStorage.getItem("mota-agent-conn-"+u)||"{}"),uid);
+    await p.click("nav button[data-tab=agent]");await p.click("#agConnect");
+    assert.equal(await p.locator("#clBox").isVisible(),false,"Gemini is still what's chosen");
+    await p.selectOption("#f-engine","claude");assert.equal(await p.locator("#gemBox").isVisible(),false);
+    const save=async(url,want)=>{await p.fill("#f-claudeUrl",url);await p.click("#frm button[type=submit]");await p.waitForFunction(t=>document.querySelector("#ferr").textContent.includes(t),want);assert.notEqual((await conn()).engine,"claude")};
+    await save("","Enter the address");await save("http://example.com","Enter the address");
+    await save("http://127.0.0.1:1","Can't reach your Claude server");
+    const url="http://127.0.0.1:"+srv.address().port;
+    await save(url,"doesn't know the Google account");
+    if(process.env.MOTA_SHOTS)await p.screenshot({path:path.join(process.env.MOTA_SHOTS,"claude-settings.png")});
+    env.ALLOWED_EMAILS="clara@example.com";
+    await p.click("#frm button[type=submit]");await p.waitForSelector("#agStatus:has-text('Ready · Claude Haiku 5.5')");
+    await p.waitForSelector("#modal .overlay",{state:"detached"});
+    await p.route(url+"/parse",r=>r.abort(),{times:1}); // the first request gets no answer: the app asks again by itself
+    await p.fill("#agInput","aj biryani 340");await p.click("#agSendBtn");await p.waitForSelector("#agOk");
+    assert.match(await p.locator(".preview").innerText(),/৳340/);assert.equal((await firestoreDocs(uid)).length,0,"nothing is saved before confirming");
+    await p.click("#agOk");await p.waitForFunction(()=>[...document.querySelectorAll(".msg.agent")].some(m=>m.textContent.startsWith("Saved ✓")));
+    assert.equal((await firestoreDocs(uid)).length,1);
+    assert.deepEqual(seen[0].messages.at(-1),{role:"user",content:"aj biryani 340"});assert.doesNotMatch(JSON.stringify(seen),new RegExp(uid+"|clara@|ag_[0-9a-f]{24}"),"no ledger, no account");
+    // the credit runs out: it says so and keeps the message
+    trouble={type:"error",error:{type:"billing_error",message:"no credit left"}};
+    await p.fill("#agInput","aj cha 20");await p.click("#agSendBtn");await p.waitForSelector(".msg.agent.err");
+    assert.match(await p.locator(".msg.agent.err").last().getAttribute("data-text"),/credit or spend limit is used up/);assert.match(await p.locator("#agStatus").innerText(),/Claude API credit used up/);
+    await p.reload();await p.waitForSelector("#agStatus:has-text('Ready · Claude Haiku 5.5')").catch(async()=>{await p.click("nav button[data-tab=agent]");await p.waitForSelector("#agStatus:has-text('Ready · Claude Haiku 5.5')")});
+  }finally{console.error=log;await ctx.close();srv.closeAllConnections();srv.close();ai.closeAllConnections();ai.close()}
+});
 test("signed out: agent is disabled",async()=>{
   await tapMe(page,"#acct");
   await page.waitForSelector("[data-lp=local]");   // signing out shows the landing first
