@@ -56,7 +56,7 @@ const ollama=http.createServer((req,res)=>{
     res.writeHead(200,{"Content-Type":"application/json"});res.end(JSON.stringify({message:{content:JSON.stringify(reply)}}));
   });
 });
-const TYPES={".html":"text/html",".js":"text/javascript",".png":"image/png",".webmanifest":"application/manifest+json"};
+const TYPES={".html":"text/html",".js":"text/javascript",".png":"image/png",".webp":"image/webp",".woff2":"font/woff2",".webmanifest":"application/manifest+json"};
 const web=http.createServer((req,res)=>{
   const p=new URL(req.url,"http://x").pathname,f=path.join(ROOT,p==="/"?"index.html":p);
   if(!f.startsWith(ROOT)||!fs.existsSync(f)){res.writeHead(404);return res.end()}
@@ -150,7 +150,7 @@ test("expense: chat → preview → confirm → saved in Firestore and shown on 
   assert.equal(docs[0].f.type.stringValue,"micro");assert.equal(Number(docs[0].f.amount.integerValue??docs[0].f.amount.doubleValue),250);
   assert.equal(docs[0].f.source.stringValue,"ai_agent");assert.equal(docs[0].f.createdBy.stringValue,uid);assert.equal(docs[0].f.operationId.stringValue,docs[0].id);
   await page.click("nav button[data-tab=home]");
-  assert.match(await page.locator(".hero").innerText(),/Spent ৳250/);
+  assert.match(await page.locator(".hero").innerText(),/Spent so far\s*৳250/);
   await page.click("nav button[data-tab=agent]");
 });
 test("clarification: missing amount and date are asked for, then edit and cancel write nothing",async()=>{
@@ -360,12 +360,13 @@ test("loan with a repayment shows what's left, and editing it keeps the repaymen
   await page.evaluate(()=>firebase.firestore().collection("users/"+firebase.auth().currentUser.uid+"/entries").doc("loan1").set(
     {type:"loanOut",createdAt:1,date:"2026-12-01",amount:2000,desc:"",party:"Rahim",returnDate:"",settled:false,repayments:[{date:"2026-12-05",amount:500}]}));
   await page.click("nav button[data-tab=loan]");
-  await page.click(".seg button[data-lseg=loanOut]");
-  await page.waitForSelector(".item:has-text('To Rahim')");
-  assert.match(await page.locator(".item:has-text('To Rahim')").innerText(),/৳1,500 left of ৳2,000 · 25% back/);
-  assert.equal(await page.getAttribute(".item:has-text('To Rahim') .lbar","aria-label"),"25% paid back, ৳1,500 left");
-  assert.equal(await page.locator(".item:has-text('To Rahim') .lbar i").evaluate(i=>i.style.width),"25%");
-  await page.click(".item:has-text('To Rahim')");
+  // under "You will get": what's left on the right, and a small dial with the part that's back
+  const rahim=page.locator("#loan-out .item:has-text('Rahim')");await rahim.waitFor();
+  assert.match(await rahim.innerText(),/৳500 of ৳2,000 back[\s\S]*৳1,500/);
+  assert.equal(await rahim.locator(".pdial").getAttribute("aria-label"),"25% paid back");
+  assert.equal(await rahim.locator(".pdial").evaluate(i=>i.style.getPropertyValue("--p")),"25");
+  assert.match(await page.locator("#loan-out .tot").textContent(),/৳1,500/);
+  await rahim.click();
   assert.equal(await page.getAttribute("#r-bar","aria-label"),"25% paid back");
   assert.match(await page.textContent("#r-sum"),/Paid back ৳500 \(25%\) · ৳1,500 left/);
   await page.fill("#f-desc","For books");
@@ -427,9 +428,9 @@ test("home: a greeting, no quick-action row (the bottom bar has them), + Add ope
   await page.click("nav button[data-tab=home]");await page.waitForSelector("#view .hero");
   assert.equal(await page.locator("#view .quick").count(),0,"Earning / Expense / Loan / History buttons are gone from Home");
   assert.match(await page.locator("#view .greet .gh").innerText(),/^Good (morning|afternoon|evening)/);
-  assert.match(await page.getAttribute(".hero .ring","aria-label"),/^Spent \d+% of earning$|^Spent with nothing earned yet$|^Nothing spent yet$/);
-  const font=await page.evaluate(()=>[getComputedStyle(document.querySelector(".logo")).fontFamily,getComputedStyle(document.querySelector(".greet .gh")).fontFamily]);
-  assert.ok(font.every(f=>/^"?Fraunces/.test(f)),"the display font is Fraunces, not the old handwriting: "+font);
+  assert.match(await page.getAttribute(".hero .watch svg","aria-label"),/^(Spent \d+% of earning|Spent with nothing earned yet|Nothing spent yet), on day \d+ of \d+$/);
+  const font=await page.evaluate(async()=>{await document.fonts.ready;const b=document.querySelector(".hero .big");return[getComputedStyle(b).fontFamily,document.fonts.check("16px 'Mona Sans'"),performance.getEntriesByType("resource").some(r=>/fonts\.(googleapis|gstatic)/.test(r.name))]});
+  assert.match(font[0],/^"MoTa Taka", "Mona Sans", "Noto Sans Bengali"/);assert.deepEqual(font.slice(1),[true,false],"the font comes with the app, not from Google");
   await page.click("#fab");await page.click(".dial [data-pick=earning]");await page.waitForSelector("#frm");
   assert.match(await page.locator("#frm h1").innerText(),/New earning/);await page.click("[data-close]");
   await page.waitForFunction(()=>document.querySelector("#modal").children.length===0);
@@ -442,61 +443,56 @@ test("home: a greeting, no quick-action row (the bottom bar has them), + Add ope
   assert.match(labels[1],/^Spent, last 6 months:/);
   assert.equal(await page.getAttribute("link[rel=manifest]","href"),"manifest.webmanifest");
 });
-test("theme: switches between Olive and Plum and is remembered after reload; a saved Glass opens as Plum",async()=>{
-  const look=()=>page.evaluate(()=>({theme:document.documentElement.getAttribute("data-theme"),meta:document.querySelector("meta[name=theme-color]").content,
-    scheme:getComputedStyle(document.documentElement).colorScheme,bg:getComputedStyle(document.querySelector("#fab")).backgroundImage,
-    label:document.querySelector("#themeBtn").getAttribute("aria-label")}));
+test("theme: Olive, Plum and Orange; the small dials on Home and in the You menu switch, and it's remembered; a saved Glass opens as Plum",async()=>{
+  const look=()=>page.evaluate(()=>{const cs=getComputedStyle(document.documentElement);return{theme:document.documentElement.getAttribute("data-theme"),meta:document.querySelector("meta[name=theme-color]").content,
+    scheme:cs.colorScheme,dial:/dial-(\w+)\.webp/.exec(getComputedStyle(document.querySelector(".watch"),"::after").backgroundImage)[1]}});
+  const on=box=>page.locator(box+" [data-theme-to]").evaluateAll(b=>b.map(x=>x.dataset.themeTo+":"+x.getAttribute("aria-pressed")));
+  const settled=t=>page.waitForFunction(t=>(document.documentElement.getAttribute("data-theme")||"olive")===t&&!document.documentElement.classList.contains("theming"),t);
+  await page.click("nav button[data-tab=home]");await page.waitForSelector(".watch");
   const olive=await look();
-  assert.equal(olive.theme,null);assert.equal(olive.scheme,"dark");assert.equal(olive.label,"Theme: Olive. Switch to Plum");
-  await tapMe(page,"#themeBtn");
-  await page.waitForSelector(".toast:has-text('Plum theme')");
-  assert.equal(await page.locator("#meMenu").isHidden(),true,"the menu closes once the theme is picked");
-  const plum=await look();
-  assert.deepEqual([plum.theme,plum.meta,plum.scheme,plum.label],["plum","#2D1E2F","dark","Theme: Plum. Switch to Olive"]);
-  assert.match(plum.bg,/linear-gradient/);
-  const paint=await page.evaluate(()=>[getComputedStyle(document.querySelector(".hero")).backgroundImage,getComputedStyle(document.body).color]);
-  assert.match(paint[0],/rgb\(78, 42, 79\)/,"the balance card is plum #4E2A4F");assert.equal(paint[1],"rgb(255, 255, 255)","text is white");
-  await page.reload();await page.waitForSelector(".hero");
-  assert.equal((await look()).theme,"plum");
-  await page.evaluate(()=>localStorage.setItem("mota-theme","glass"));
-  await page.reload();await page.waitForSelector(".hero");
-  assert.equal((await look()).theme,"plum","the old Glass theme opens as Plum");
-  await tapMe(page,"#themeBtn");
-  await page.waitForFunction(()=>!document.documentElement.hasAttribute("data-theme"));
-  assert.deepEqual(await look(),olive);
-  await page.reload();await page.waitForSelector(".hero");
-  assert.equal((await look()).theme,null);
-  // the switch on Home: a swatch for each theme, the one in use shows its name; tap the other to switch
-  const pill=()=>page.locator(".thsw [data-theme-to]").evaluateAll(b=>b.map(x=>x.dataset.themeTo+":"+x.getAttribute("aria-pressed")+":"+(x.querySelector(".tl").getBoundingClientRect().width>10)));
+  assert.deepEqual(olive,{theme:null,meta:"#12150F",scheme:"dark",dial:"olive"});
   assert.equal(await page.getAttribute(".thsw","aria-label"),"Theme");
-  assert.deepEqual(await pill(),["olive:true:true","plum:false:false"]);
-  await page.click(".thsw [data-theme-to=plum]");
-  await page.waitForSelector(".toast:has-text('Plum theme')");
-  assert.equal((await look()).theme,"plum");
-  await page.waitForTimeout(600);
-  assert.deepEqual(await pill(),["olive:false:false","plum:true:true"]);
-  assert.equal((await look()).label,"Theme: Plum. Switch to Olive","the You menu follows");
-  await page.click(".thsw [data-theme-to=plum]");await page.waitForTimeout(400);
+  assert.deepEqual(await on(".thsw"),["olive:true","plum:false","orange:false"]);
+  // every dial really is there
+  for(const f of["dial","mini","card"])for(const t of["olive","plum","orange"])assert.equal(await page.evaluate(u=>fetch(u).then(r=>r.status),`metal/${f}-${t}.webp`),200);
+  // on Home: a light page with orange metal
+  await page.click(".thsw [data-theme-to=orange]");
+  await page.waitForSelector(".toast:has-text('Orange theme')");await settled("orange");
+  const orange=await look();
+  assert.deepEqual(orange,{theme:"orange",meta:"#F8F7F5",scheme:"light",dial:"orange"});
+  assert.deepEqual(await on(".thsw"),["olive:false","plum:false","orange:true"]);
+  await page.reload();await page.waitForSelector(".watch");
+  assert.deepEqual(await look(),orange,"remembered");
+  // in the You menu
+  await tapMe(page,"#meMenu [data-theme-to=plum]");await settled("plum");
+  assert.deepEqual(await look(),{theme:"plum",meta:"#171017",scheme:"dark",dial:"plum"});
+  assert.deepEqual(await on("#meMenu"),["olive:false","plum:true","orange:false"]);
+  if(await page.locator("#meMenu").isVisible())await page.keyboard.press("Escape");
+  await page.evaluate(()=>localStorage.setItem("mota-theme","glass"));
+  await page.reload();await page.waitForSelector(".watch");
+  assert.equal((await look()).theme,"plum","the old Glass theme opens as Plum");
+  await page.click(".thsw [data-theme-to=plum]");await page.waitForTimeout(300);
   assert.equal((await look()).theme,"plum","tapping the one in use changes nothing");
-  await page.click(".thsw [data-theme-to=olive]");
-  await page.waitForFunction(()=>!document.documentElement.hasAttribute("data-theme"));
-  await page.waitForFunction(()=>document.querySelector(".thsw [data-theme-to=olive]").getAttribute("aria-pressed")==="true");
+  await page.click(".thsw [data-theme-to=olive]");await settled("olive");
   assert.deepEqual(await look(),olive);
+  await page.reload();await page.waitForSelector(".watch");
+  assert.equal((await look()).theme,null);
 });
 test("motion: pages slide by direction, tab and segment pills slide, sheets sink then go away",async()=>{
   const pill=()=>page.evaluate(()=>getComputedStyle(document.querySelector("#tabs")).getPropertyValue("--i"));
   await page.click("nav button[data-tab=home]");
   await page.click("nav button[data-tab=loan]");
-  assert.equal(await page.getAttribute("#view","class"),"wrap in-next");
+  assert.match(await page.getAttribute("#view","class"),/\bin-next\b/);
   assert.equal(await pill(),"2");
   await goTab(page,"earning");
-  assert.equal(await page.getAttribute("#view","class"),"wrap in-prev");
-  await page.click("nav button[data-tab=loan]");
+  assert.match(await page.getAttribute("#view","class"),/\bin-prev\b/);
+  await goTab(page,"expense");
   const seg=await page.locator(".seg").evaluate(s=>[s.className,s.style.getPropertyValue("--i"),s.style.getPropertyValue("--n")]);
   const was=seg[1];
   await page.click(`.seg button[aria-pressed=false]`);
   const now=await page.locator(".seg").evaluate(s=>[s.style.getPropertyValue("--i"),s.style.getPropertyValue("--from")]);
   assert.deepEqual([seg[0],seg[2],now[1]],["seg ind","2",was]);assert.notEqual(now[0],was);
+  await page.click("[data-seg=micro]");
   await page.click("#fab");await page.waitForSelector("#frm");await page.click("[data-close]");
   assert.equal(await page.locator(".overlay.closing").count(),1);
   await page.waitForFunction(()=>document.querySelector("#modal").children.length===0);
@@ -506,7 +502,7 @@ test("motion: pages slide by direction, tab and segment pills slide, sheets sink
   await page.waitForFunction(()=>window.scrollY===0);
 });
 test("smooth sheets and the chat box: the tapped row stays lit, no blur behind the sheet, frosted once it stops; the chat box sits on the bottom bar",async()=>{
-  await goTab(page,"expense");
+  await goTab(page,"expense");if(await page.getAttribute("[data-seg=micro]","aria-pressed")!=="true")await page.click("[data-seg=micro]");
   const row=page.locator(".item[data-edit]").first();await row.click();await page.waitForSelector("#frm");
   assert.equal(await row.evaluate(r=>r.classList.contains("lit")),true,"the row you tapped stays lit while its sheet is open");
   assert.equal(await page.locator(".overlay").evaluate(o=>getComputedStyle(o).backdropFilter),"none","nothing blurs the whole page every frame");
@@ -519,16 +515,16 @@ test("smooth sheets and the chat box: the tapped row stays lit, no blur behind t
   assert.ok(m.gap>=4&&m.gap<=16,"the chat box rests just above the bottom bar, gap "+m.gap);
   assert.equal(m.fits,true,"the hint fits on one line");
 });
-test("more motion: typed hints, kinetic titles, a tab trail, a liquid pill, Add grows into its form, delete impact, zoom through, count-up",async()=>{
+test("more motion: typed hints, kinetic titles, a liquid pill, Add grows into its form, delete impact, zoom through, count-up",async()=>{
   // the empty agent box types out things you can say
   await page.evaluate(()=>document.activeElement&&document.activeElement.blur());
   const ph=await page.getAttribute("#agInput","placeholder");await page.waitForTimeout(800);
   assert.notEqual(await page.getAttribute("#agInput","placeholder"),ph,"the hint types itself");
-  // a new page: its title's letters spring in (the text stays the same) and the tab pill leaves a trail
+  // a new page: its title's letters spring in (the text stays the same)
   await goTab(page,"expense");
-  const k=await page.evaluate(()=>({kt:document.querySelectorAll("#view h1 .kt").length,text:document.querySelector("#view h1").textContent,trail:document.querySelectorAll("nav .trail").length}));
-  assert.ok(k.kt>0);assert.equal(k.text,"Expense");assert.equal(k.trail,3);
-  await page.waitForFunction(()=>!document.querySelector("nav .trail")&&!document.querySelector("#view h1 .kt"));
+  const k=await page.evaluate(()=>({kt:document.querySelectorAll("#view h1 .kt").length,text:document.querySelector("#view h1").textContent}));
+  assert.ok(k.kt>0);assert.equal(k.text,"Expense");
+  await page.waitForFunction(()=>!document.querySelector("#view h1 .kt"));
   // the segment pill stretches on its way
   await page.click(".seg button[aria-pressed=false]");
   assert.match(await page.getAttribute(".seg","class"),/moved/);
@@ -594,8 +590,8 @@ test("craft motion: gooey Add menu, month menu, favourites, error shake, success
   await page.waitForSelector(".mmenu",{state:"detached"});   // it shrinks back into the pill, then goes
   await page.click("#monthLbl");await page.click(`.mmenu [data-m="${cur}"]`);
   await page.waitForFunction(l=>document.querySelector("#monthLbl").textContent===l,label);
-  // the hero card has its drifting light
-  assert.equal(await page.locator(".hero .sheen").count(),1);
+  // the dial has its light
+  assert.equal(await page.locator(".hero .watch .sheen").count(),1);
 });
 test("projects: guide, split preview, tap-to-fill costs, settle up, linked income and profit",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
@@ -765,8 +761,8 @@ test("edit and delete: rows show a pencil, delete can be undone, loan repayments
   assert.equal(back.f.desc.stringValue,"Freelance");assert.equal(Number(back.f.amount.integerValue??back.f.amount.doubleValue),1600);
   await page.waitForSelector(".item:has-text('Freelance')");
   // a loan: repayments are listed and can be removed or added; "Returned in full" follows them
-  await page.click("nav button[data-tab=loan]");await page.click(".seg button[data-lseg=loanOut]");
-  await page.click(".item:has-text('To Rahim')");await page.waitForSelector("#reps .rep");
+  await page.click("nav button[data-tab=loan]");
+  await page.click("#loan-out .item:has-text('Rahim')");await page.waitForSelector("#reps .rep");
   assert.match(await page.locator("#reps").innerText(),/05\.12\.2026[\s\S]*৳500/);
   await page.click("[data-rmrep='0']");
   assert.match(await page.textContent("#reps"),/No repayments yet/);
@@ -834,7 +830,7 @@ test("more: menu sheet; accounts, card spending, cash out with a fee, EMI, card 
   await page.fill("#f-name","Phone");await page.fill("#f-amount","1000");await page.click("[data-v='3']");
   assert.match(await page.textContent("#emiPrev"),/Total ৳3,000 .* 1 paid so far, ৳2,000 left/);
   await page.click("#frm button[type=submit]");await page.waitForSelector(".item[data-emi]:has-text('Phone')");
-  await page.click(".item[data-acct]:has-text('City Visa')");
+  await page.click(".item[data-acct]:has-text('City Visa')",{position:{x:60,y:24}});
   assert.equal(await page.locator(".stat:has-text('Due now') b").innerText(),"৳1,300");
   assert.equal(await page.locator(".stat:has-text('Available') b").innerText(),"৳46,700");
   // Home reminds about the card bill in its last 7 days
@@ -1625,9 +1621,9 @@ test("agent: What I can do lists every ability by group, finds one by a word, an
   assert.ok(await page.evaluate(()=>document.activeElement&&document.activeElement.id==="agInput"));
   await page.fill("#agInput","");
   if(shots){   // the other theme too
-    await tapMe(page,"#themeBtn");await page.waitForTimeout(500);await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await page.waitForTimeout(300);await shot("agent-scrolled-theme2");
+    await tapMe(page,"#meMenu [data-theme-to=orange]");await page.waitForTimeout(1500);await page.keyboard.press("Escape");await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await page.waitForTimeout(300);await shot("agent-scrolled-theme2");
     await page.click("#agCan");await page.waitForSelector("#modal .overlay.still");await page.waitForTimeout(700);await shot("abilities-theme2");
-    await page.click("#modal [data-close]");await page.waitForFunction(()=>!document.querySelector("#modal .overlay"));await tapMe(page,"#themeBtn");await page.waitForTimeout(300)}
+    await page.click("#modal [data-close]");await page.waitForFunction(()=>!document.querySelector("#modal .overlay"));await tapMe(page,"#meMenu [data-theme-to=olive]");await page.waitForTimeout(1500);await page.keyboard.press("Escape")}
 });
 test("projects: one cost paid by several people; tap the names, write each part, the hint adds them up, and who pays whom follows",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
@@ -1803,13 +1799,13 @@ test("plans: a budget set in the app with a heads-up at 80% and over the limit; 
   await page.click("nav button[data-tab=home]");
   const row=page.locator("#budgets .item.bud:has-text('Health')");
   await row.waitFor();
-  assert.match(await row.innerText(),/৳1,050 of ৳1,000 · over by ৳50[\s\S]*Over the limit[\s\S]*105%/);
+  assert.match(await row.innerText(),/৳50 over[\s\S]*৳1,050 of ৳1,000 · Over the limit[\s\S]*105%/);
   await row.click();await page.waitForSelector("#frm #f-amount");
   assert.equal(await page.inputValue("#f-amount"),"1000");
   await page.fill("#f-amount","1500");await page.click("#frm button[type=submit]");await closed();
   await page.waitForSelector("#budgets .item.bud:has-text('Health'):has-text('of ৳1,500')");
   assert.match(await row.innerText(),/৳450 left[\s\S]*70%/);
-  assert.equal(await row.locator(".lim").count(),0,"under 80%: no warning line");
+  assert.doesNotMatch(await row.innerText(),/limit/,"under 80%: no warning");
   await row.click();await page.waitForSelector("#delBtn");
   await page.click("#delBtn");await page.click("#delBtn");await closed();
   await page.waitForSelector(".toast.act:has-text('Budget deleted')");
@@ -1836,7 +1832,7 @@ test("plans: a budget set in the app with a heads-up at 80% and over the limit; 
   await page.click("nav button[data-tab=home]");
   const goal=page.locator("#goals .item.goal:has-text('Laptop')");await goal.waitFor();
   assert.equal(await goal.locator(".gring").getAttribute("aria-label"),"25% saved");
-  assert.match(await goal.innerText(),/৳3,000 of ৳12,000 · ৳3,000 a month to reach it by[\s\S]*৳9,000/);
+  assert.match(await goal.innerText(),/৳3,000\s*of ৳12,000[\s\S]*৳3,000 a month to reach it by[\s\S]*25%/);
   // the rest put aside: reached, with confetti
   await goal.click();await page.waitForSelector("#frm #d-amt");
   await page.fill("#d-amt","9000");
@@ -2197,9 +2193,10 @@ test("heads-ups and Wrapped: written twice with Delete, a day far above usual, t
   await p.fill("#f-desc","Lunch");await p.fill("#f-expr","900");await p.click("#frm button[type=submit]");await closed();
   await p.waitForSelector(".toast:has-text('Food today: ৳920, about 3 times a usual Food day (৳300).')");
   // the spending calendar: a cell for each day of December from a Saturday start, the darkest the biggest, days ahead can't be tapped
-  await p.waitForSelector(".heat");
+  assert.equal(await p.locator(".db[data-hday]").count(),31,"bars first: one for each day");assert.equal(await p.locator(".db[data-hday='2026-12-23']").isDisabled(),true);
+  await p.click("[data-days=cal]");await p.waitForSelector(".heat");
   assert.equal(await p.locator(".heat .hc[data-hday]").count(),31);
-  assert.match(await p.textContent(".heat"),/Most: 2 Dec · ৳12,300/);
+  assert.match(await p.textContent(".heat"),/most on 2 Dec, ৳12,300/);
   assert.match(await p.getAttribute(".hc[data-hday='2026-12-02']","class"),/\bl4\b/);
   assert.equal(await p.locator(".hc[data-hday='2026-12-23']").isDisabled(),true);
   assert.match(await p.getAttribute(".hc[data-hday='2026-12-10']","aria-label"),/10 December: ৳10,800 spent/);
@@ -2243,6 +2240,61 @@ test("heads-ups and Wrapped: written twice with Delete, a day far above usual, t
     await p.screenshot({path:path.join(process.env.MOTA_SHOTS,"e2e-wrapped.png")})}
   await ctx.close();
 });
+test("day scale and day PDF: a tap or a swipe on the scale shows that day; its PDF has spending, income and loans; Money by kind; a reminder",async()=>{
+  const ctx=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true}),p=await ctx.newPage();
+  p.on("pageerror",e=>{throw e});
+  await p.clock.setFixedTime(new Date("2026-12-22T12:00:00"));
+  await routeGoogle(p);
+  const E=[{id:"cash",type:"account",kind:"cash",name:"Cash",opening:5000,createdAt:1}];let n=1;const add=o=>E.push(Object.assign({id:"d"+(n++),createdAt:n+1},o));
+  add({type:"earning",date:"2026-12-01",amount:30000,desc:"Salary"});add({type:"macro",date:"2026-12-02",amount:9000,desc:"House rent"});
+  add({type:"micro",date:"2026-12-12",amount:220,desc:"Lunch",accountId:"cash"});add({type:"micro",date:"2026-12-12",amount:60,desc:"Rickshaw"});add({type:"micro",date:"2026-12-12",amount:30,desc:"দুধ চা"});
+  add({type:"earning",date:"2026-12-12",amount:4000,desc:"Logo design"});add({type:"micro",date:"2026-12-22",amount:150,desc:"Dinner"});
+  add({type:"loanOut",date:"2026-10-05",amount:7000,party:"Jisan",returnDate:"2026-12-20",repayments:[{date:"2026-12-12",amount:2800}]});
+  await p.addInitScript(e=>{if(!localStorage.getItem("hisab-local-v1")){localStorage.setItem("hisab-local-v1",JSON.stringify(e));localStorage.setItem("mota-lp-skip","1")}},E);
+  await p.goto(origin+"/?emulators");await p.waitForSelector("#view .hero");
+  const closed=()=>p.waitForSelector("#modal .overlay",{state:"detached"});
+  const day=()=>p.evaluate(()=>({head:document.querySelector(".sc-day").textContent,tot:document.querySelector(".sc-tot").textContent,on:document.querySelector(".sd.on").dataset.sday}));
+  // today first, with a mark for every day of the month
+  assert.equal(await p.locator("#scRoll .sd").count(),31);
+  assert.deepEqual(await day(),{head:"Today",tot:"৳150",on:"2026-12-22"});
+  // a tap on the 12th: its total, what came in, the loan paid back, and its entries
+  await p.locator("[data-sday='2026-12-12']").scrollIntoViewIfNeeded();
+  await p.click("[data-sday='2026-12-12']");await p.waitForSelector(".sc-day:has-text('12 December')");
+  assert.deepEqual(await day(),{head:"Saturday, 12 December",tot:"৳310",on:"2026-12-12"});
+  const box=(await p.locator(".scale").innerText()).replace(/\s+/g," ");
+  assert.match(box,/Spent ৳310 Earned \+?৳4,000 Loans, in \+৳2,800/);assert.match(box,/Lunch.*৳220/);assert.match(box,/দুধ চা.*৳30/);assert.match(box,/Repayment from Jisan/);
+  assert.equal(await p.locator(".watch .pick").count(),1,"the dial marks the day too");
+  // a swipe: the day under the needle is the one shown; the arrow keys go day by day
+  await p.waitForTimeout(800);
+  await p.evaluate(()=>{const r=document.querySelector("#scRoll");r.scrollLeft-=document.querySelector(".sd").offsetWidth*10});
+  await p.waitForFunction(()=>document.querySelector(".sd.on").dataset.sday==="2026-12-02"&&document.querySelector(".sc-tot").textContent==="৳9,000");
+  await p.focus(".sd.on");await p.keyboard.press("ArrowRight");await p.waitForFunction(()=>document.querySelector(".sd.on").dataset.sday==="2026-12-03"&&document.querySelector(".sc-tot").textContent==="৳0");
+  // the PDF of a day: a picture of the page first, then the file
+  await p.waitForTimeout(800);await p.click("[data-sday='2026-12-12']");await p.waitForSelector(".sc-day:has-text('12 December')");
+  await p.click(".scale [data-daypdf]");await p.waitForSelector("#pdfPrev img");
+  const [dl]=await Promise.all([p.waitForEvent("download"),p.click("[data-pdf=save]")]);
+  assert.match(dl.suggestedFilename(),/^MoTa.*12.*\.pdf$/i);
+  const raw=fs.readFileSync(await dl.path()),pdf=raw.toString("latin1");
+  assert.ok(pdf.startsWith("%PDF-1.4"));assert.ok(raw.length>40000&&raw.length<1.5e6,"a size to send anywhere: "+raw.length);
+  for(const w of["12 December","Lunch","Rickshaw","Logo design","Repayment from Jisan"])assert.ok(pdf.includes(w),w+" can be searched");
+  if(process.env.MOTA_SHOTS)fs.writeFileSync(path.join(process.env.MOTA_SHOTS,"day.pdf"),raw);
+  await p.click("#modal [data-close]");await closed();
+  // Money: a kind of spending opens its entries
+  await goTab(p,"expense");
+  assert.match((await p.locator(".catr").first().innerText()).replace(/\s+/g," "),/^Rent ৳9,000/);
+  await p.click(".catr[data-cat='Food']");await p.waitForSelector(".sheet .item:has-text('Lunch')");
+  assert.match(await p.locator(".sheet").innerText(),/৳400 in December · 3 entries/);
+  await p.click("#modal [data-close]");await closed();
+  // Loans: late, so it offers a reminder; nothing is sent from here
+  await p.click("nav button[data-tab=loan]");
+  assert.match(await p.locator("#loan-out .item").innerText(),/2 days overdue[\s\S]*৳4,200/);
+  await p.click("[data-remind='Jisan']");await p.waitForSelector("#rmTxt");
+  assert.match(await p.inputValue("#rmTxt"),/Jisan[\s\S]*৳4,200/);
+  await p.click("#modal [data-close]");await closed();
+  // the bar above the tabs goes to the agent with the words ready to type
+  await p.click("nav button[data-tab=home]");await p.click("#sayGo");await p.waitForSelector("#agentRoot,#view h1:has-text('Agent')");
+  await ctx.close();
+});
 test("back: goes to the page you came from at the same spot; closes a sheet first; the page's own ‹ button doesn't grow the history; on Home it asks once",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:700}}),p=await ctx.newPage();
   p.on("pageerror",e=>{throw e});
@@ -2255,7 +2307,7 @@ test("back: goes to the page you came from at the same spot; closes a sheet firs
   const back=async()=>{await p.goBack();await p.waitForTimeout(150)};
   await goTab(p,"expense");await p.waitForSelector("#view h1:text-is('Expense')");
   await p.evaluate(()=>scrollTo(0,400));await p.waitForTimeout(100);
-  await p.click("nav button[data-tab=loan]");await p.waitForSelector("#view h1:text-is('Loan')");
+  await p.click("nav button[data-tab=loan]");await p.waitForSelector("#view h1:text-is('Loans')");
   await back();
   let w=await at();assert.equal(w.h1,"Expense");assert.equal(w.y,400,"back at the same spot");
   // an open sheet closes first, and the page stays
@@ -2325,8 +2377,8 @@ test("landing: signed out shows it first; without an account goes on to Home and
   assert.match(await p.locator("#landing").innerText(),/Take control of your finances[\s\S]*Get started[\s\S]*Try without an account[\s\S]*Powerful features[\s\S]*About MoTa[\s\S]*FAQ/i);
   assert.equal(await p.locator("header").isVisible(),false,"the app is hidden behind it");assert.equal(await p.locator("nav").isVisible(),false);
   assert.equal(await p.locator("#landing [data-lp=google]").count(),3,"Sign in, Get started, and Get started at the end");
-  // the picture draws itself: the arrow ends fully drawn and shown
-  await p.waitForFunction(()=>{const a=getComputedStyle(document.querySelector(".lp-art .arrow"));return parseFloat(a.strokeDashoffset)===0&&a.opacity==="1"},null,{timeout:8000});
+  assert.equal(await p.locator(".lp-art .watch").count(),1,"the dial beside the headline");
+  assert.equal(await p.locator("#say").isVisible(),false,"the app's message bar stays with the app");
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390,"no sideways scroll");
   const b=await p.locator("[data-lp=local]").boundingBox();assert.ok(b.y+b.height<=844,"both buttons are on the first screen");
   // cards rise in as they scroll into view; a FAQ answer opens
