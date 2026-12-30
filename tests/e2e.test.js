@@ -2798,6 +2798,21 @@ test("live rooms: off by default, with nothing of it on any page and none of its
   assert.deepEqual(p.errs,[]);await p.context().close();
 });
 
+test("live rooms: refused until the new rules are published, then they open by themselves, without a reload",async()=>{
+  const rules=fs.readFileSync(path.join(__dirname,"..","firestore.rules"),"utf8"),publish=async t=>assert.equal((await fetch(`http://127.0.0.1:8080/emulator/v1/projects/${PID}:securityRules`,{method:"PUT",body:JSON.stringify({rules:{files:[{name:"firestore.rules",content:t}]}})})).status,200);
+  const back=p=>p.evaluate(()=>document.dispatchEvent(new Event("visibilitychange"))),old=rules.replace("match /rooms/{r} {\n      allow read: if ","match /rooms/{r} {\n      allow read: if false && ");assert.notEqual(old,rules);
+  const p=await phone("Nayeem");
+  try{
+    await publish(old);await openMore(p,"add:live");await has(p,"h1:has-text('Live rooms')");await p.keyboard.press("Escape");await goTab(p,"project");
+    await has(p,".lreq:has-text(\"Live rooms can't open\")");await p.click("[data-room='again:']");await has(p,".toast:has-text('Still refused')");assert.equal(await p.locator(".lreq").count(),1);
+    await publish(rules);await back(p);await p.waitForSelector(".lreq",{state:"detached"});
+    // and with the button, when it's still open in front of you
+    await publish(old);await p.reload();await p.waitForSelector("#me.in",{state:"attached"});await goTab(p,"project");await has(p,"[data-room='again:']");
+    await publish(rules);await p.click("[data-room='again:']");await p.waitForSelector(".lreq",{state:"detached"});
+  }finally{await publish(rules)}
+  assert.deepEqual(p.errs,[]);await p.context().close();
+});
+
 test("live rooms: a bill goes live; two phones join after Allow, add at the same time, settle with I paid and Got it, close; a stranger gets nothing",async()=>{
   const N=await phone("Nayeem"),R=await phone("Rafi"),X=await phone("Tania");await myDoc(N,"p1",BBQ);
   // turning it on opens it
