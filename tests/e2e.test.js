@@ -3214,6 +3214,22 @@ test("business partners: percents, who paid each cost, who gives whom how much; 
   await openMore(p,"feat:");assert.equal(await p.isDisabled("[data-feat=shop]"),true);await p.click(".sheet [data-close]");await out();await tab(p,"home");await p.waitForSelector(".hero");assert.doesNotMatch(await txt("#view"),/4,000|5,500/);
   assert.deepEqual(p.errs,[]);await p.context().close();
 });
+test("admin: made one in the console while MoTa is open, or with the rules published late, the row still comes without a reload",async()=>{
+  const rules=fs.readFileSync(path.join(__dirname,"..","firestore.rules"),"utf8"),publish=async t=>assert.equal((await fetch(`http://127.0.0.1:8080/emulator/v1/projects/${PID}:securityRules`,{method:"PUT",body:JSON.stringify({rules:{files:[{name:"firestore.rules",content:t}]}})})).status,200);
+  const old=rules.replace("match /admins/{email} {\n      allow get: if ","match /admins/{email} {\n      allow get: if false && ");assert.notEqual(old,rules);
+  const row="[data-more='tab:admin']:visible",back=p=>p.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  // More is open; the document is made in the console now
+  const A=await phone("Late",{as:"late1"});await tab(A,"more");await has(A,"[data-more='tab:settings']");await A.waitForTimeout(600);assert.equal(await A.locator(row).count(),0);
+  await makeAdmin("late1");await has(A,row);
+  // the old rules refuse the question; once they're published, coming back to MoTa asks again
+  const B=await phone("Later",{as:"late2"});
+  try{
+    await publish(old);await makeAdmin("late2");await B.reload();await B.waitForSelector("#me.in",{state:"attached"});await tab(B,"more");await B.waitForTimeout(800);assert.equal(await B.locator(row).count(),0);
+    await publish(rules);await back(B);await has(B,row);
+  }finally{await publish(rules)}
+  assert.deepEqual([A.errs,B.errs],[[],[]]);await A.context().close();await B.context().close();
+});
+
 test("settings and admin: what's chosen once is on one page; only the admin has Admin, and what they change is there on another phone at once",async()=>{
   await appSettings(null);await makeAdmin("owner1");
   const U=await phone("Nayeem",{as:"rima9"}),A=await phone("Owner",{as:"owner1"}),rows=(p,h)=>moreRows(p,h),set=p=>p.locator("#view .mgrp .mt:visible > span:not(.v)").allInnerTexts(),said=t=>has(A,`.toast:has-text('${t}')`),gone=(p,q)=>p.waitForSelector(q,{state:"detached"});

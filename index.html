@@ -2219,7 +2219,7 @@ const lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(
    offline. The admin is whoever has a document of their own under admins/ (made by hand in the Firebase console, so nobody can
    become one from the app); firestore.rules check it again on every change ---------- */
 const AS=window.MoTaAppSet;
-let appCfg=AS.clean((()=>{try{return JSON.parse(lsGet("mota-app")||"{}")}catch(e){return null}})()),adminOn=false,appOff=null;
+let appCfg=AS.clean((()=>{try{return JSON.parse(lsGet("mota-app")||"{}")}catch(e){return null}})()),adminOn=false,appOff=[];
 const appShows=k=>AS.shown(appCfg,k,adminOn),appLook=(k,mine,first)=>AS.look(appCfg,k,mine,first);
 const appText=c=>JSON.stringify([c.feat,c.show,c.open,c.theme,c.glow,c.light,c.model].map(x=>x&&typeof x==="object"?Object.entries(x).sort():x));
 function appTake(raw){
@@ -2230,15 +2230,19 @@ function appPaint(){
   lightStart();lightOn($("#view"));if(LR)roomsSync();if(st.ready)render();
 }
 function setAdmin(on){if(on===adminOn)return;adminOn=on;if(st.ready)render()}
-async function appSettings(u,fs){
-  if(appOff){appOff();appOff=null}
+function appSettings(u,fs){
+  appOff.forEach(w=>w.off());appOff=[];
   const k=u&&"mota-admin-"+u.uid;setAdmin(!!k&&lsGet(k)==="1");if(!u)return;
-  // refused (the rules aren't published yet) or offline: what the phone has, or everything as it came
-  appOff=fs.doc("app/settings").onSnapshot(s=>{if(s.exists||!s.metadata.fromCache)appTake(s.exists?s.data():{})},()=>{});
-  if(!u.email)return;
-  try{const s=await fs.collection("admins").doc(u.email).get({source:"server"});if(store.uid===u.uid){lsSet(k,s.exists?"1":null);setAdmin(s.exists)}}
-  catch(e){if(e&&e.code==="permission-denied"&&store.uid===u.uid){lsSet(k,null);setAdmin(false)}}
+  // listens, so a slow start or a change made in the console still gets here. A refusal (the rules aren't published yet) ends
+  // the listening; appAgain() asks once more. Until there's an answer: what the phone has, or everything as it came
+  const watch=(ref,take,no)=>{let end=null;const w={go(){if(!end)end=ref.onSnapshot({includeMetadataChanges:true},s=>{if(s.exists||!s.metadata.fromCache)take(s)},e=>{end=null;if(no&&e&&e.code==="permission-denied")no()})},
+    off(){if(end)end();end=null}};w.go();return w};
+  const admin=on=>{if(store.uid!==u.uid)return;lsSet(k,on?"1":null);setAdmin(on)};
+  appOff.push(watch(fs.doc("app/settings"),s=>appTake(s.exists?s.data():{})));
+  if(u.email)appOff.push(watch(fs.collection("admins").doc(u.email),s=>admin(s.exists),()=>admin(false)));
 }
+const appAgain=()=>appOff.forEach(w=>w.go());
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)appAgain()});
 const dbNo=()=>"The database refused this. "+(adminOn?"Publish the new Firestore rules (see README), then try again.":"Try again later. If it keeps happening, tell MoTa's owner.");
 // signed in here last time? Then wait for Firebase rather than flash the landing (older versions only left the migrated mark)
 function likelySignedIn(){const h=lsGet(LP_IN);if(h!=null)return h==="1";
@@ -3194,7 +3198,7 @@ function paintMe(u){
   b.setAttribute("aria-label",u?"More, and your account: "+(u.displayName||u.email||"signed in"):"More, and sign in");repaintMore();
 }
 const repaintMore=()=>{if(st.ready&&(st.tab==="settings"||st.tab==="more"&&!($("#mq")&&$("#mq").value)))render()};
-$("#me").onclick=()=>{zoomFrom($("#me"));st.tab="more";st.project=null;st.account=null;window.scrollTo(0,0);render()};
+$("#me").onclick=()=>{appAgain();zoomFrom($("#me"));st.tab="more";st.project=null;st.account=null;window.scrollTo(0,0);render()};
 $("#moreQ").onclick=()=>{const s=$("#mfind");if(!s)return;s.hidden=!s.hidden;$("#moreQ").setAttribute("aria-expanded",String(!s.hidden));
   if(s.hidden){$("#mq").value="";moreFind()}else $("#mq").focus({preventScroll:true})};
 paintMe(null);
