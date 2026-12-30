@@ -43,3 +43,34 @@ test("business: what Other was for comes back as a choice, the most used first",
   const c=(id,cat,desc)=>({id,type:"shopcost",cat,desc,amount:10,date:T});
   assert.deepEqual(S.others([c("a","Other","Shop rent"),c("b","Other","Tailor"),c("c","Other"," tailor "),c("d","Ads","Eid boost"),c("e","Other",""),c("f","Other","a very long note about something that happened once")]),["Tailor","Shop rent"]);
 });
+
+const TEAM=(o)=>Object.assign({id:"t",type:"shopteam",date:T,createdAt:1,members:[{name:"Nayeem",pct:60},{name:"Rafi",pct:40}],payments:[]},o),cost=(id,cat,amount,paidBy)=>Object.assign({id,type:"shopcost",cat,amount,date:T,desc:"",createdAt:1},paidBy?{paidBy}:{});
+test("business partners: what each paid against their percent, and who gives whom how much",()=>{
+  assert.equal(S.partners([cost("a","Ads",100,"Rafi")]),null,"no partners, nothing to say");
+  const l=[TEAM(),cost("a","Ads",1000,"Nayeem"),cost("b","Goods",4000,"Rafi"),cost("c","Packing",500,"Nayeem 300, Rafi"),cost("d","Other",700),cost("e","Start",9000)],p=S.partners(l);
+  assert.equal(p.totalP,550000);assert.deepEqual(p.rows.map(r=>[r.name,r.paidP,r.shareP,r.balP]),[["Nayeem",130000,330000,-200000],["Rafi",420000,220000,200000]]);
+  assert.deepEqual(p.due,[{from:"Nayeem",to:"Rafi",amountP:200000,amount:2000}]);
+  // a part of it given, then all of it
+  const paid=a=>S.partners([TEAM({payments:[{from:"Nayeem",to:"Rafi",amount:a,date:T}]}),...l.slice(1)]).due;assert.deepEqual(paid(1500).map(d=>d.amountP),[50000]);assert.deepEqual(paid(2000),[]);
+  // three partners, thirds: not one poisha lost
+  const q=S.partners([TEAM({members:[{name:"A",pct:null},{name:"B",pct:null},{name:"C",pct:null}]}),cost("a","Ads",100,"A")]);assert.equal(q.rows.reduce((t,r)=>t+r.shareP,0),10000);assert.equal(q.rows.reduce((t,r)=>t+r.balP,0),0);
+  // somebody who isn't a partner any more gets back all they paid
+  const x=S.partners([TEAM(),cost("a","Ads",1000,"Joy")]);assert.deepEqual(x.due.map(d=>[d.from,d.to,d.amountP]),[["Nayeem","Joy",60000],["Rafi","Joy",40000]]);
+});
+test("business partners: a cost from a partner's pocket comes out of the profit, not out of the business's money",()=>{
+  const base=[sale("a",{repayments:[{date:T,amount:1500}]}),TEAM()],own=[...base,cost("k","Ads",300)],his=[...base,cost("k","Ads",300,"Rafi")];
+  assert.equal(S.totals(own,T,T).profitP,S.totals(his,T,T).profitP);assert.equal(S.money(base).leftP-S.money(own).leftP,30000);assert.equal(S.money(his).leftP,S.money(base).leftP);
+  const none=A.monthTotals([],"2026-12"),with_=A.monthTotals(his.slice(1),"2026-12");assert.deepEqual([with_.earnedP,with_.spentP,with_.leftP],[none.earnedP,none.spentP,none.leftP]);
+});
+test("business partners: the form's rows are checked, and a new name follows into the costs and payments",()=>{
+  const t=(...r)=>S.readTeam(r.map(([name,pct])=>({name,pct})));
+  assert.deepEqual(t(["Nayeem","60"],[" Rafi  Khan ",""]).members,[{name:"Nayeem",pct:60},{name:"Rafi Khan",pct:null}]);assert.match(t(["Nayeem","60"],["Rafi",""]).text,/Nayeem 60% . Rafi 40%/);assert.deepEqual(t(["A","৩০"],["B","70%"],["",""]).members.map(m=>m.pct),[30,70]);
+  for(const [l,re] of [[[["A","60"],["B","50"]],/110%/],[[["A","60"],["B","30"]],/90%/],[[["A","60"]],/at least two/],[[["A","50"],["a","50"]],/twice/],[[["A, B","50"],["C","50"]],/comma/],[[["Rafi 2","50"],["C","50"]],/number/],[[["A","half"],["C","50"]],/like 40/],[[["","50"],["C","50"]],/Write a name/]])assert.match(t(...l).error,re);
+  const l=[TEAM({payments:[{from:"Nayeem",to:"Rafi",amount:5,date:T}]}),cost("a","Ads",1000,"Rafi"),cost("b","Ads",500,"Nayeem 300, Rafi"),cost("c","Ads",9,"Nayeem"),cost("d","Ads",9)],m=[{name:"Nayeem",pct:60},{name:"Rafiul",pct:40}];
+  const r=S.renamed(l,m,{rafi:"Rafiul"});assert.deepEqual(r.map(([id])=>id),["a","b","t"]);assert.deepEqual([r[0][1].paidBy,r[1][1].paidBy],["Rafiul","Nayeem 300, Rafiul 200"]);assert.deepEqual([r[2][1].members,r[2][1].payments[0].to],[m,"Rafiul"]);
+  const after=S.partners(l.map(e=>{const x=r.find(([id])=>id===e.id);return x?Object.assign({id:e.id},x[1]):e}));assert.deepEqual(after.due.map(d=>[d.from,d.to,d.amountP]),S.partners(l).due.map(d=>[d.from,"Rafiul",d.amountP]));assert.deepEqual(S.renamed(l,m,{}),[]);
+});
+test("business partners: a backup keeps them, and who paid each cost",()=>{
+  const B=require("../lib/backup.js"),l=[TEAM({payments:[{from:"Nayeem",to:"Rafi",amount:5,date:T,createdAt:2}]}),cost("a","Ads",500,"Nayeem 300, Rafi"),cost("b","Goods",40)];
+  const r=B.parseBackup(JSON.stringify(B.makeBackup(l)));assert.equal(r.ok,true);assert.equal(r.skipped,0);assert.deepEqual(r.entries,l);
+});

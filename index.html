@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MoTa">
 <script>/* pick the saved theme before the first paint: olive (default), plum or orange. Glass was retired: it opens as plum */
-(function(){var t;try{t=localStorage.getItem("mota-theme")}catch(e){}if(t==="glass")t="plum";var c={plum:"#171017",orange:"#0E0D0D"}[t];if(!c)return;
+(function(){var t;try{t=localStorage.getItem("mota-theme-now")||localStorage.getItem("mota-theme")}catch(e){}if(t==="glass")t="plum";var c={plum:"#171017",orange:"#0E0D0D"}[t];if(!c)return;
 document.documentElement.setAttribute("data-theme",t);var m=function(n,v){document.querySelector('meta[name="'+n+'"]').content=v};m("theme-color",c)})();
 (function(){try{if(localStorage.getItem("mota-lock"))document.documentElement.classList.add("locked")}catch(e){}})();</script>
 <link rel="manifest" href="manifest.webmanifest">
@@ -2178,6 +2178,7 @@ button.stat small,button.stat b{display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="lib/appset.js"></script>
 <script src="agent/core.js"></script>
 <script src="lib/history.js"></script>
 <script src="lib/project.js"></script>
@@ -2213,6 +2214,32 @@ let entries=[];
 const LP_SKIP="mota-lp-skip",LP_IN="mota-signed-in";
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+/* ---------- MoTa's settings for everyone (lib/appset.js): what people see, which add-ons they can have, how it looks. One
+   document, app/settings, that only the admin can change; the last one read is kept on the phone, so it opens with it at once and
+   offline. The admin is whoever has a document of their own under admins/ (made by hand in the Firebase console, so nobody can
+   become one from the app); firestore.rules check it again on every change ---------- */
+const AS=window.MoTaAppSet;
+let appCfg=AS.clean((()=>{try{return JSON.parse(lsGet("mota-app")||"{}")}catch(e){return null}})()),adminOn=false,appOff=null;
+const appShows=k=>AS.shown(appCfg,k,adminOn),appLook=(k,mine,first)=>AS.look(appCfg,k,mine,first);
+const appText=c=>JSON.stringify([c.feat,c.show,c.open,c.theme,c.glow,c.light,c.model].map(x=>x&&typeof x==="object"?Object.entries(x).sort():x));
+function appTake(raw){
+  const c=AS.clean(raw),same=appText(c)===appText(appCfg);appCfg=c;lsSet("mota-app",AS.isEmpty(c)?null:JSON.stringify(c));if(!same)appPaint();
+}
+function appPaint(){
+  const t=appLook("theme",ownTheme(),"olive");if(t!==curTheme())setTheme(t,true);
+  lightStart();lightOn($("#view"));if(LR)roomsSync();if(st.ready)render();
+}
+function setAdmin(on){if(on===adminOn)return;adminOn=on;if(st.ready)render()}
+async function appSettings(u,fs){
+  if(appOff){appOff();appOff=null}
+  const k=u&&"mota-admin-"+u.uid;setAdmin(!!k&&lsGet(k)==="1");if(!u)return;
+  // refused (the rules aren't published yet) or offline: what the phone has, or everything as it came
+  appOff=fs.doc("app/settings").onSnapshot(s=>{if(s.exists||!s.metadata.fromCache)appTake(s.exists?s.data():{})},()=>{});
+  if(!u.email)return;
+  try{const s=await fs.collection("admins").doc(u.email).get({source:"server"});if(store.uid===u.uid){lsSet(k,s.exists?"1":null);setAdmin(s.exists)}}
+  catch(e){if(e&&e.code==="permission-denied"&&store.uid===u.uid){lsSet(k,null);setAdmin(false)}}
+}
+const dbNo=()=>"The database refused this. "+(adminOn?"Publish the new Firestore rules (see README), then try again.":"Try again later. If it keeps happening, tell MoTa's owner.");
 // signed in here last time? Then wait for Firebase rather than flash the landing (older versions only left the migrated mark)
 function likelySignedIn(){const h=lsGet(LP_IN);if(h!=null)return h==="1";
   try{for(let i=0;i<localStorage.length;i++)if(/^hisab-migrated-/.test(localStorage.key(i)))return true}catch(e){}return false}
@@ -2341,7 +2368,7 @@ const store={col:null,unsub:null,auth:null,user:null,fs:null,uid:null,
   async useUser(u,fs){
     if(this.unsub){this.unsub();this.unsub=null}
     this.user=u;this.col=null;this.fs=u?fs:null;this.uid=u?u.uid:null;agentReset();
-    paintMe(u);
+    paintMe(u);appSettings(u,fs);
     lsSet(LP_IN,u?"1":"0");landing(!u&&lsGet(LP_SKIP)!=="1");
     if(!u){this.useLocal();if(featOn("live"))roomsSync();return}
     st.local=false;st.ready=false;render();
@@ -2410,7 +2437,7 @@ async function safe(fn){
     const E={err:true};
     if(e&&e.code==="invalid_argument")toast("This couldn't be saved. Ask the owner for Contributor access.",E);
     else if(e&&e.code==="quota_exceeded")toast("Storage is full. Delete some old entries first.",E);
-    else if(e&&e.code==="permission-denied")toast("The database refused this. Publish the new Firestore rules (see README), then try again.",E);
+    else if(e&&e.code==="permission-denied")toast(dbNo(),E);
     else toast("Couldn't save. Check your connection and try again.",E);
     return false}
 }
@@ -2458,7 +2485,7 @@ const RM=window.matchMedia?matchMedia("(prefers-reduced-motion: reduce)"):{match
 // the same four curves as the CSS (--ease-out, --ease-in, --ease-spring, --ease-sheet)
 const EASE={out:"cubic-bezier(.16,1,.3,1)",in:"cubic-bezier(.4,0,1,1)",spring:"cubic-bezier(.34,1.32,.64,1)",sheet:"cubic-bezier(.32,.72,0,1)"};
 const motionOff=()=>RM.matches;
-const PAGE_ORDER=["home","history","earning","expense","loan","more","about","project","mess","tuition","claims","shop","accounts","tasks","agent"];
+const PAGE_ORDER=["home","history","earning","expense","loan","more","settings","admin","about","project","mess","tuition","claims","shop","accounts","tasks","agent"];
 const go=dir=>{st.slide=dir};   // the next render() slides the page in from this side
 function slideIn(el,dir){if(!dir||motionOff())return;el.classList.remove("in-next","in-prev","zoom-in","zoom-out");
   if(dir==="in"||dir==="out"){const r=el.getBoundingClientRect(),at=st.zoomAt;st.zoomAt=null;
@@ -2774,7 +2801,9 @@ function bindTilt(root){root.querySelectorAll(".watch,.card.hero:not(.home),.cfr
 const lamp={x:0,y:0,tx:0,ty:0,g:null,b:null,els:[],raf:0,seen:0,on:false};
 // only an iPhone or iPad asks first (Chrome has the same function now, but gives the tilt without it)
 const IOS_ASK=typeof DeviceOrientationEvent!=="undefined"&&typeof DeviceOrientationEvent.requestPermission==="function"&&(/iP(hone|ad|od)/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1);
-const lightMode=()=>lsGet("mota-light")||(IOS_ASK?"off":"on"),lightWord=()=>lightMode()==="on"?"On":"Off";
+// may people choose this one themselves? (an iPhone has to be asked on the phone itself, so there the row stays)
+const canLook=k=>AS.open(appCfg,k)||(k==="light"&&IOS_ASK&&appCfg.light!=="off");
+const lightMode=()=>{const m=lsGet("mota-light"),w=appLook("light",m,IOS_ASK?"off":"on");return IOS_ASK&&m!=="on"?"off":w},lightWord=()=>lightMode()==="on"?"On":"Off";
 function lightOn(root){
   if(motionOff()||lightMode()!=="on")return;
   root.querySelectorAll(".acard,.wallet .item,.cfront,.pjc,.pcard.big").forEach(c=>{if(!c.querySelector(":scope>.shn"))c.insertAdjacentHTML("beforeend",'<i class="shn" aria-hidden="true"></i>')});
@@ -2807,7 +2836,7 @@ function lightStart(){
 }
 // an iPhone asks before it gives its tilt, and only from a tap: once from the setting, and quietly again on the first tap of a later visit
 async function lightAsk(){if(!IOS_ASK)return true;try{return await DeviceOrientationEvent.requestPermission()==="granted"}catch(e){return false}}
-async function lightSet(on){if(on&&!await lightAsk())return toast("Allow motion for MoTa to let the light move");lsSet("mota-light",on===!IOS_ASK?null:on?"on":"off");lightStart();lightOn($("#view"));const v=$("[data-more='light:'] .v");if(v)v.textContent=lightWord()}
+async function lightSet(on){if(on&&!await lightAsk())return toast("Allow motion for MoTa to let the light move");const w=on?"on":"off";lsSet("mota-light",w===(IOS_ASK?"off":appCfg.light||"on")?null:w);lightStart();lightOn($("#view"));const v=$("[data-more='light:'] .v");if(v)v.textContent=lightWord()}
 if(IOS_ASK&&lightMode()==="on")document.addEventListener("click",()=>lightAsk(),{once:true});
 RM.addEventListener&&RM.addEventListener("change",lightStart);lightStart();
 /* ---------- more motion (the CSS of the same name has the looks) ---------- */
@@ -2937,7 +2966,7 @@ const DOCS="https://github.com/mish-nayeem/MoTa/blob/main/";
 const moreLink=(href,label)=>`<a class="more-link" href="${href}" target="_blank" rel="noopener">${label}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5"/></svg></a>`;
 
 /* ---------- features: the basics (earning, expense, loan, projects, split bill, history, backup) are always on;
-   the rest is added from More → Choose features and remembered on this device ---------- */
+   the rest is added from More → Settings → Choose features and remembered on this device ---------- */
 // [key, label, what it adds, icon]
 const FEATS=[
   ["cash","Cash","Money in hand, with a balance that follows what you spend and earn","cash"],
@@ -2975,11 +3004,14 @@ function featLock(k){
   if(k==="work"){const n=roomsSeen().work;return n?"In use: "+plural(n,"job","jobs"):""}
   if(k==="tuition"){const n=ofType("student").length;return n?"In use: "+plural(n,"student","students"):""}
   if(k==="claims"){const n=ofType("loanOut").filter(l=>l.claim).length;return n?"In use: "+plural(n,"claim","claims"):""}
-  if(k==="shop"){const n=ofType("sale").length;return n?"In use: "+plural(n,"sale","sales"):ofType("shopcost").length?"In use: business costs":""}
+  if(k==="shop"){const n=ofType("sale").length;return n?"In use: "+plural(n,"sale","sales"):ofType("shopcost").length?"In use: business costs":ofType("shopteam").length?"In use: business partners":""}
   const by=Object.keys(FEAT_NEEDS).find(x=>FEAT_NEEDS[x].includes(k)&&featOn(x));if(by)return"Comes with "+FEATS.find(f=>f[0]===by)[1];
   return "";
 }
-function featOn(k){return !!featLock(k)||(k in featPref?!!featPref[k]:k==="agent")}   // the agent starts on; the rest start off
+// may this person have it? The admin can keep an add-on to themselves; whoever uses one, is in a room or was invited to one, keeps it
+const inRoom=k=>({live:"n",livemess:"mess",work:"work"})[k],appHas=k=>AS.offered(appCfg,k,adminOn,FEAT_NEEDS)||featPref[k]==="invite"||!!inRoom(k)&&roomsSeen()[inRoom(k)]>0;
+function featOn(k){return !!featLock(k)||((k in featPref?!!featPref[k]:AS.starts(appCfg,k))&&appHas(k))}   // the agent starts on; the rest start off, unless the admin says so
+const appHasAny=k=>k==="acct"?ACCT_KINDS.some(appHas):appHas(k);
 const anyAcct=()=>ACCT_KINDS.some(featOn);
 function setFeat(k,on){featPref[k]=on;try{localStorage.setItem("mota-features",JSON.stringify(featPref))}catch(e){}if(k==="live"||(FEAT_NEEDS[k]||[]).includes("live"))roomsSync()}
 // what came along with a feature that was just turned on, in words
@@ -2990,7 +3022,7 @@ const featsOn=()=>new Set(FEATS.map(f=>f[0]).filter(featOn));
    are called what they're called in FEATS; these are the rest ---------- */
 const INFO={home:"The dial",scale:"Day by day",week:"This week",runout:"Money running out",due:"Due and coming up",earning:"Earning",expense:"Expense",loan:"Loans",budget:"Budgets",goal:"Savings goals",
   accounts:"Accounts",transfer:"Transfer",cashout:"Cash out",paybill:"Pay card bill",project:"Projects",history:"Full history",backup:"Backup and export",wrapped:"MoTa Wrapped",lock:"App lock",notify:"Nightly summary",
-  theme:"Theme",glow:"Night glow",light:"Moving light",sms:"Paste an SMS",features:"Choose features"};
+  theme:"Theme",glow:"Night glow",light:"Moving light",sms:"Paste an SMS",settings:"Settings",features:"Choose features"};
 const infoFeat=k=>FEATS.find(f=>f[0]===k),infoName=k=>INFO[k]||infoFeat(k)[1];
 const infoBtn=k=>`<button type="button" class="ibtn" data-info="${k}" aria-label="${esc(infoName(k))}: how it works" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11.200v5M12 7.700h.01"/></svg></button>`;
 // a heading with its "i" after it
@@ -3018,7 +3050,7 @@ function roomsSync(){
   if(!featOn("live")){if(LR)LR.user(null);return Promise.resolve(null)}
   if(!rmLoad)rmLoad=(window.MoTaRoom?Promise.resolve():loadScript("lib/room.js")).then(()=>loadScript("lib/room-ui.js")).then(()=>{
     LR=MoTaRoomUI({infoBtn,esc,tk,shortD,today,st,store,toast,showSheet,closeSheet,formHead,go,goPage,render,plural,openForm,vProject,steelCoin,pjIcon,PJ_BACK,figSize,tk2,confetti,lsGet,lsSet,
-      roomsSeen,setRoomsSeen,roomOf,entries:()=>entries,IOS,G_LOGO,JOIN_KEY,featOn,loadScript,openItem,parseAmt,roomAct,openPdf,pdfFile,stamp})})
+      roomsSeen,setRoomsSeen,roomOf,entries:()=>entries,IOS,G_LOGO,JOIN_KEY,featOn,isAdmin:()=>adminOn,loadScript,openItem,parseAmt,roomAct,openPdf,pdfFile,stamp})})
     .catch(()=>{rmLoad=null;toast("Couldn't load Live rooms. Check your internet connection.",{err:true})});
   return rmLoad.then(()=>{if(LR)LR.user(featOn("live")?store.user:null,store.fs);return LR});
 }
@@ -3044,10 +3076,20 @@ let AB=null,abLoad=null;
 function vAbout(){
   if(AB)return AB.page();
   if(!abLoad)abLoad=infoJs().then(()=>{if(!window.MoTaInfo)throw new Error("load");return loadScript("lib/about.js")}).then(()=>loadScript("lib/about-ui.js")).then(()=>{
-    AB=MoTaAboutUI({esc,st,render,featOn,anyAcct,motionOff,syncSegs,openFeatures,icons:Object.assign({},AC_ICON,{expense:ADD_IC.expense,earning:ADD_IC.earning,loan:ADD_IC.loan}),how:()=>MoTaInfo.HOW,
+    AB=MoTaAboutUI({esc,st,render,featOn,gone:k=>{const f=MoTaAbout.N[k].feat,r={glow:"glow:",light:"light:",theme:"theme:",lock:"lock:",notify:"notify:",sms:"sms:",wrapped:"wrap:"}[k];return f==="acct"?!anyAcct()&&!appHasAny("acct"):f?!featOn(f)&&!appHas(f):!!r&&!rowHere(r)},anyAcct,motionOff,syncSegs,openFeatures,icons:Object.assign({},AC_ICON,{expense:ADD_IC.expense,earning:ADD_IC.earning,loan:ADD_IC.loan}),how:()=>MoTaInfo.HOW,
       now(){const m=today().slice(0,7),s=monthSums(m),lf=loanFlowOf(m);return{left:tk(s.earn-s.spent+(lf?lf.netP/100:0)),net:moreNet()}}});if(st.tab==="about")render()})
     .catch(()=>{abLoad=null;toast("Couldn't open About the app. Check your internet connection.",{err:true})});
   return`<h1>About the app</h1><p class="muted">Opening…</p>`;
+}
+/* ---------- Admin: what everyone sees, and how MoTa looks for everyone (lib/admin-ui.js). Loaded only for the admin ---------- */
+let AD=null,adLoad=null;
+function vAdmin(){
+  if(AD)return AD.page();
+  if(!adLoad)adLoad=loadScript("lib/admin-ui.js").then(()=>{
+    AD=MoTaAdminUI({esc,toast,impact,infoBtn,FEATS,NEEDS:FEAT_NEEDS,THEMES,AC_ICON,GLOW_WORD,cfg:()=>appCfg,agConnect,agentReady,model:()=>window.MoTaGemini?MoTaGemini.DEFAULT_MODEL:"",
+      save:c=>safe(()=>store.sent(store.fs.doc("app/settings").set(AS.clean(c))))});if(st.tab==="admin")render()})
+    .catch(()=>{adLoad=null;toast("Couldn't open Admin. Check your internet connection.",{err:true})});
+  return`<h1>Admin</h1><p class="muted">Opening…</p>`;
 }
 const roomAct=(a,el)=>roomsSync().then(m=>{if(m)m.act(a,el)});
 /* An invite link (…/MoTa/?join=K7P4QX) turns Live rooms on by itself. The code is kept on this phone through the Google
@@ -3057,7 +3099,7 @@ function takeInvite(){
   const u=new URL(location.href),c=u.searchParams.get("join");if(c==null)return;
   u.searchParams.delete("join");try{history.replaceState(history.state,"",u.pathname+u.search+u.hash)}catch(e){}
   if(!/^[a-z0-9]{6}$/i.test(c))return;
-  lsSet(JOIN_KEY,c.toUpperCase()+"@"+Date.now());featPref.live=true;lsSet("mota-features",JSON.stringify(featPref));
+  lsSet(JOIN_KEY,c.toUpperCase()+"@"+Date.now());featPref.live="invite";lsSet("mota-features",JSON.stringify(featPref));
 }
 /* The add-ons you chose are kept on the phone, not in the account. So on a phone where Live rooms was never chosen, look once
    whether this account is in a room, and turn it on if it is */
@@ -3065,7 +3107,7 @@ async function roomsOnNewPhone(uid,fs){
   const k="mota-live-look-"+uid;if("live" in featPref||lsGet(k))return;
   try{const s=await fs.collection("rooms").where("uids","array-contains",uid).limit(1).get({source:"server"});
     if(store.uid!==uid)return;lsSet(k,"1");
-    if(!s.empty){setFeat("live",true);render();toast("Live rooms is on: you're in a room")}}catch(e){}
+    if(!s.empty){setFeat("live","invite");render();toast("Live rooms is on: you're in a room")}}catch(e){}
 }
 /* accounts kept apart from the main total ("bKash alada rakho"): their earnings and expenses don't count in Earned, Spent,
    Left or budgets. Balances, the account's page and History still show everything. On this device only, like features. */
@@ -3108,16 +3150,18 @@ function shiftMonth(n){let[y,m]=st.month.split("-").map(Number);m+=n;if(m<1){m=1
 $("#prevM").onclick=()=>shiftMonth(-1);$("#nextM").onclick=()=>shiftMonth(1);
 $("#agCan").onclick=()=>agAbilities();$("#agConnect").onclick=()=>agConnect();
 
-/* ---------- theme: olive (default), plum, or orange on glossy black; remembered on this device ---------- */
+/* ---------- theme: olive (default), plum, or orange on glossy black; remembered on this device. "mota-theme" is what this person
+   chose; "mota-theme-now" is only there while the admin's choice for everyone is another one ---------- */
 const THEMES={olive:{label:"Olive",meta:"#12150F",scheme:"dark",bar:"black-translucent"},plum:{label:"Plum",meta:"#171017",scheme:"dark",bar:"black-translucent"},orange:{label:"Orange",meta:"#0E0D0D",scheme:"dark",bar:"black-translucent"}};
 const curTheme=()=>{const t=document.documentElement.getAttribute("data-theme");return THEMES[t]?t:"olive"};
 const themeImg=kind=>"metal/"+kind+"-"+curTheme()+".webp";
 const paintThemes=()=>document.querySelectorAll("[data-theme-to]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.themeTo===curTheme())));
-function setTheme(t){
+const ownTheme=()=>{const t=lsGet("mota-theme");return t==="glass"?"plum":t};
+function setTheme(t,all){
   const T=THEMES[t],m=n=>document.querySelector(`meta[name="${n}"]`);
   if(t==="olive")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",t);
   m("theme-color").content=T.meta;m("color-scheme").content=T.scheme;m("apple-mobile-web-app-status-bar-style").content=T.bar;
-  try{localStorage.setItem("mota-theme",t)}catch(e){}
+  if(!all)lsSet("mota-theme",t);lsSet("mota-theme-now",all&&t!==(ownTheme()||"olive")?t:null);
   paintThemes();
 }
 // a picture that's ready to draw, or null when it can't be had (offline and never seen)
@@ -3149,7 +3193,7 @@ function paintMe(u){
   const b=$("#me");b.innerHTML=meFace(u);b.classList.toggle("in",!!u);
   b.setAttribute("aria-label",u?"More, and your account: "+(u.displayName||u.email||"signed in"):"More, and sign in");repaintMore();
 }
-const repaintMore=()=>{if(st.ready&&st.tab==="more"&&!($("#mq")&&$("#mq").value))render()};
+const repaintMore=()=>{if(st.ready&&(st.tab==="settings"||st.tab==="more"&&!($("#mq")&&$("#mq").value)))render()};
 $("#me").onclick=()=>{zoomFrom($("#me"));st.tab="more";st.project=null;st.account=null;window.scrollTo(0,0);render()};
 $("#moreQ").onclick=()=>{const s=$("#mfind");if(!s)return;s.hidden=!s.hidden;$("#moreQ").setAttribute("aria-expanded",String(!s.hidden));
   if(s.hidden){$("#mq").value="";moreFind()}else $("#mq").focus({preventScroll:true})};
@@ -3330,7 +3374,7 @@ async function pushPreview(){
 function pushErr(e){
   return e&&e.code==="blocked"?"Notifications are blocked for MoTa. Allow them in this browser's site settings (the icon next to the address), then try again."
     :e&&e.code==="dismissed"?"Tap Allow when your browser asks, to get the summary."
-    :e&&e.code==="permission-denied"?"The database refused this. Publish the new Firestore rules (see README), then try again."
+    :e&&e.code==="permission-denied"?dbNo()
     :"Couldn't turn it on. Check your connection and try again.";
 }
 function openNotify(){
@@ -3417,7 +3461,7 @@ function sparkline(vals,months,label){
 function greeting(){
   const h=new Date().getHours(),part=h>=5&&h<12?"Good morning":h>=12&&h<17?"Good afternoon":h>=17&&h<21?"Good evening":"Good night";
   const nm=store.user&&store.user.displayName?store.user.displayName.trim().split(/\s+/)[0]:"";
-  return `<div class="greet">${withInfo(`<span class="gh">${part}${nm?`, <em>${esc(nm)}</em>`:""}</span>`,"home")}${themeSwitch()}</div>`;
+  return `<div class="greet">${withInfo(`<span class="gh">${part}${nm?`, <em>${esc(nm)}</em>`:""}</span>`,"home")}${canLook("theme")?themeSwitch():""}</div>`;
 }
 const themeSwitch=()=>`<div class="thsw" role="group" aria-label="Theme">${Object.keys(THEMES).map(t=>`<button type="button" class="tho" data-theme-to="${t}" aria-pressed="${t===curTheme()}" aria-label="${THEMES[t].label} theme" title="${THEMES[t].label} theme"><span class="tsw ${t}" aria-hidden="true"></span></button>`).join("")}</div>`;
 const QA_ICONS={doc:'<rect class="dt" x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>'};
@@ -3521,7 +3565,7 @@ function sunset(d){
   const N=Math.floor((d-new Date(d.getFullYear(),0,0))/864e5),dec=23.44*Math.sin(2*Math.PI*(284+N)/365)*Math.PI/180,B=2*Math.PI*(N-81)/364,eot=9.87*Math.sin(2*B)-7.53*Math.cos(B)-1.5*Math.sin(B);
   const H=Math.acos(Math.max(-1,Math.min(1,-Math.tan(23.8*Math.PI/180)*Math.tan(dec))))*12/Math.PI;return{rise:12-H-eot/60,set:12+H-eot/60};
 }
-const GLOW=["auto","on","off"],glowMode=()=>{const g=lsGet("mota-glow");return GLOW.includes(g)?g:"auto"},glowWord=()=>({auto:"After sunset",on:"Always",off:"Off"})[glowMode()];
+const GLOW=["auto","on","off"],glowMode=()=>appLook("glow",lsGet("mota-glow"),"auto"),GLOW_WORD={auto:"After sunset",on:"Always",off:"Off"},glowWord=()=>GLOW_WORD[glowMode()];
 function isNight(d=new Date()){const g=glowMode();if(g!=="auto")return g==="on";const s=sunset(d),h=d.getHours()+d.getMinutes()/60;return h>=s.set+.25||h<s.rise-.25}
 const paintNight=()=>document.body.classList.toggle("night",isNight());
 setInterval(paintNight,60e3);document.addEventListener("visibilitychange",()=>{if(!document.hidden)paintNight()});
@@ -3890,7 +3934,7 @@ function openWrapPick(){
 }
 // on Home near a month's end (and the year's): its Wrapped, until it's opened or hidden
 function homeWrapped(){
-  const W=window.MoTaWrapped,t=today();if(!W||st.month!==t.slice(0,7))return"";
+  const W=window.MoTaWrapped,t=today();if(!W||!appShows("wrapped")||st.month!==t.slice(0,7))return"";
   const p=W.offer(t);if(!p||lsGet("mota-wrap-seen-"+p)==="1")return"";
   const w=wrapStats(p);if(!w||!w.enough)return"";
   return `<div class="wcard"><button type="button" class="wcard-go" data-wrap="${p}"><span class="wspark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M11 2.5Q12 10 19.5 11Q12 12 11 19.5Q10 12 2.5 11Q10 10 11 2.5Z"/></svg></span><span class="wct"><b>Your ${esc(w.year?w.label:w.short)}, wrapped</b><small>${w.year?"The year":"The month"} in a few fun numbers · tap to play</small></span><span class="go" aria-hidden="true">›</span></button><button type="button" class="wcard-x" data-wrapx="${p}" aria-label="Hide this">✕</button></div>`;
@@ -4224,7 +4268,7 @@ function projGuide(open){
     <div class="know"><h2>Good to know</h2><ul>
       <li><b>Percentages:</b> “Nayeem 10, Noman 25, Jinan” gives Nayeem 10%, Noman 25% and Jinan the rest (65%). No numbers means everyone pays the same.</li>
       <li><b>Someone outside the split paid?</b> Pick them under “Paid by” anyway. They get all of it back.</li>
-      <li><b>Mess or shared flat?</b> ${featOn("mess")?"Choose “By meals”: bazar is shared by how many meals each person had (the meal rate), and rent, gas or a maid can be shared equally.":"Turn on <b>Mess & meals</b> in More → Choose features: count meals every day and share bazar by the meal rate."}</li>
+      ${featOn("mess")||appHas("mess")?`<li><b>Mess or shared flat?</b> ${featOn("mess")?"Choose “By meals”: bazar is shared by how many meals each person had (the meal rate), and rent, gas or a maid can be shared equally.":"Turn on <b>Mess & meals</b> in More → Settings → Choose features: count meals every day and share bazar by the meal rate."}</li>`:""}
       <li><b>Paid someone back?</b> Tap “Mark paid” under Settle up. MoTa keeps the payment and works out what's still owed.</li>
       <li><b>Your monthly totals stay clean:</b> project costs aren't counted in “Spent”. Add your own share as an expense if you want it there.</li>
     </ul></div>
@@ -4548,6 +4592,8 @@ const AC_ICON={
   mess:'<path class="dt" d="M4 13h16a8 8 0 0 1-16 0z"/><path d="M8.5 9.5c0-1.2 1-1.4 1-2.6M12 9.5c0-1.2 1-1.4 1-2.6M15.5 9.5c0-1.2 1-1.4 1-2.6"/>',
   backup:'<path class="dt" d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.5 9.6 4.5 4.5 0 0 0 7 18.5z"/><path d="M12 16v-5.5M9.7 12.6 12 10.3l2.3 2.3"/>',
   features:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle class="dt" cx="15" cy="7" r="2.2"/><circle class="dt" cx="9" cy="17" r="2.2"/>',
+  gear:'<path class="dt" d="M10.5 5.6L10.6 3.0L13.4 3.0L13.5 5.6L15.4 6.4L17.3 4.6L19.4 6.7L17.6 8.6L18.4 10.5L21.0 10.6L21.0 13.4L18.4 13.5L17.6 15.4L19.4 17.3L17.3 19.4L15.4 17.6L13.5 18.4L13.4 21.0L10.6 21.0L10.5 18.4L8.6 17.6L6.7 19.4L4.6 17.3L6.4 15.4L5.6 13.5L3.0 13.4L3.0 10.6L5.6 10.5L6.4 8.6L4.6 6.7L6.7 4.6L8.6 6.4z"/><circle cx="12" cy="12" r="2.7"/>',
+  admin:'<path class="dt" d="M12 3.200l7 2.500v5.300c0 4.500-2.900 7.900-7 9.800-4.100-1.900-7-5.300-7-9.800V5.700z"/><path d="M8.800 12.100l2.200 2.200 4.300-4.500"/>',
   theme:'<circle class="dt" cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/>'};
 ICONS.more='<rect class="dt" x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect class="dt" x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>';
 const acctIcon=k=>`<span class="ai" aria-hidden="true"><svg viewBox="0 0 24 24">${AC_ICON[k]||AC_ICON.all}</svg></span>`;
@@ -4567,9 +4613,22 @@ const MORE=()=>[
   ["With others",[["project","Projects","tab:project","shoot trip event split",0,()=>{const n=ofType("project").length;return n?plural(n,"project","projects"):"None yet"}],["mess","Mess and meals","tab:mess",FEAT_KW.mess,"mess",()=>{const n=ofType("project").filter(p=>p.split==="meals").length;return n?plural(n,"mess","messes"):"None yet"}],["live","Join a room","room:join",FEAT_KW.live,"live",()=>{const n=roomsSeen().n;return n?plural(n,"room","rooms"):""}],["livemess","Invite the mess","room:messhome",FEAT_KW.livemess,"livemess",()=>{const n=roomsSeen().mess;return n?plural(n,"live mess","live messes"):""}],["work","New job","room:job",FEAT_KW.work,"work",()=>{const n=roomsSeen().work;return n?plural(n,"job","jobs"):""}],
     ["tuition","Tuition","tab:tuition",FEAT_KW.tuition,"tuition",()=>{const n=ofType("student").filter(s=>!s.till||s.till>=today()).length;return n?plural(n,"student","students"):"None yet"}],["claims","Office claims","tab:claims",FEAT_KW.claims,"claims",()=>{const l=ofType("loanOut").filter(x=>x.claim&&!x.settled);return l.length?tk(sumOpen(l))+" to come":"Nothing waits"}],["shop","Online business","tab:shop",FEAT_KW.shop,"shop",()=>{const n=ofType("sale").length;return n?plural(n,"sale","sales"):"None yet"}]]],
   ["Look back",[["wrapped","Wrapped","wrap:","wrapped story recap review year month spotify share fun cha tea",0,()=>{const p=window.MoTaWrapped&&MoTaWrapped.offer(today());return p&&lsGet("mota-wrap-seen-"+p)!=="1"?"New":""}],["history","Full history","hist:","statement pdf download history",0,()=>"PDF"]]],
-  ["This app",[["about","About the app","about:","about flow chart map help guide how it works explain connect total difference confused feature",0,()=>"Flow chart"],["theme","Theme","theme:","olive plum orange purple black white dark light colour color",0,themeSwitch],["moon","Night glow","glow:","night dark lume watch evening sunset dial green",0,glowWord],["light","Moving light","light:","light shine metal tilt phone motion move gyroscope sensor 3d",0,lightWord],["lock","App lock","lock:","pin fingerprint face lock password security privacy",0,lockWord],["bell","Nightly summary","notify:","notification notify summary reminder night daily 10 pm alert push",0,notifyWord],
-    ["backup","Backup and export","bk:","backup export excel csv sheet drive google cloud restore download json"],["sms","Paste an SMS","sms:","sms message bkash bank paste","agent"],["agent","Ask the agent","tab:agent",FEAT_KW.agent,"agent",0,1],
-    ["features","Choose features","feat:","add remove turn on off features settings customize simple basic accounts bkash bank card emi mess agent",0,()=>FEATS.filter(f=>featOn(f[0])).length+" on"],["tasks","Tasks","tab:tasks","todo team",0,()=>"Soon"]]]];
+  ["This app",[["about","About the app","about:","about flow chart map help guide how it works explain connect total difference confused feature",0,()=>"Flow chart"],
+    ["gear","Settings","tab:settings","settings setting option preferences customize change"],["admin","Admin","tab:admin","admin everyone people theme night glow moving light model engine hide show",0,()=>"Only you"],
+    ["sms","Paste an SMS","sms:","sms message bkash bank paste","agent"],["agent","Ask the agent","tab:agent",FEAT_KW.agent,"agent",0,1],
+    ...SETTINGS().flatMap(([,l])=>l).map(t=>[t[0],t[1],t[2],t[3],t[4],t[5],1]),["tasks","Tasks","tab:tasks","todo team",0,()=>"Soon"]]]];
+/* Settings: what's chosen once and then left alone. In More they only show in a search */
+const SETTINGS=()=>[
+  ["How it looks",[["theme","Theme","theme:","olive plum orange purple black white dark light colour color",0,themeSwitch],["moon","Night glow","glow:","night dark lume watch evening sunset dial green",0,glowWord],["light","Moving light","light:","light shine metal tilt phone motion move gyroscope sensor 3d",0,lightWord]]],
+  ["How it works",[["features","Choose features","feat:","add remove turn on off features settings customize simple basic accounts bkash bank card emi mess agent",0,()=>FEATS.filter(f=>featOn(f[0])).length+" on"],["bell","Nightly summary","notify:","notification notify summary reminder night daily 10 pm alert push",0,notifyWord],
+    ["agent","Agent settings","agset:","agent settings voice speak read aloud chat history clear ai","agent"]]],
+  ["Safety",[["lock","App lock","lock:","pin fingerprint face lock password security privacy",0,lockWord],["backup","Backup and export","bk:","backup export excel csv sheet drive google cloud restore download json"]]]];
+// is this row here for this person? What someone already uses stays, so nobody is locked in or out of something they set up
+function rowHere(act){
+  const i=act.indexOf(":"),k=act.slice(0,i);
+  return k==="theme"||k==="glow"||k==="light"?canLook(k):k==="lock"?!!lockCfg||appShows("lock"):k==="notify"?pushOn()||appShows("notify"):k==="about"||k==="sms"?appShows(k):k==="wrap"?appShows("wrapped")
+    :act==="tab:tasks"?appShows("tasks"):act==="tab:admin"?adminOn:k==="agset"?agentReady():true;
+}
 const moreNet=()=>tk(acctSum().netP/100+sumOpen(ofType("loanOut"))-sumOpen(ofType("loanIn")));
 function moreBudget(){const l=ofType("budget").map(b=>A.budgetStatus(b,mainEntries(),today())).sort((a,b)=>b.pct-a.pct),b=l[0];
   return !b?"Not set":b.leftP<0?[esc(b.name)+" is over",1]:b.pct>=80?[esc(b.name)+", "+b.pct+"%",1]:l.length+" set"}
@@ -4578,24 +4637,26 @@ function moreGoal(){const g=ofType("goal").map(g=>A.goalStatus(g,today())).sort(
 const MORE_TOP=[["transfer","Transfer","tr:","acct"],["cashout","Cash out","tr:cashout","mfs"],["split","Split bill","split:"],["live","Join a room","room:join","live"],["budget","Budgets","bud:"],["goal","Goals","goal:"],["history","History","hist:"]];
 function moreSections(){
   const on=f=>!f||(f==="acct"?anyAcct():featOn(f));
-  const out=MORE().map(([h,items])=>[h,items.filter(t=>on(t[4]))]).filter(([,items])=>items.length);
-  const off=FEATS.filter(([k])=>!featOn(k));
+  const out=MORE().map(([h,items])=>[h,items.filter(t=>on(t[4])&&rowHere(t[2]))]).filter(([,items])=>items.length);
+  const off=FEATS.filter(([k])=>!featOn(k)&&appHas(k));
   if(off.length)out.push(["Add to MoTa",off.map(([k,l,d,ic])=>[ic,l,"add:"+k,FEAT_KW[k]+" "+d.toLowerCase()])]);
   return out;
 }
+const moreRow=([ic,l,act,kw,,val,q])=>{let v=val?val():"",w=false;if(Array.isArray(v)){v=v[0];w=true}const add=act.startsWith("add:"),tag=act==="theme:"?"div":"button",info=add?infoBtn(act.slice(4)):["theme:","glow:","light:","sms:"].includes(act)?infoBtn(act.slice(0,-1)):"";
+  // the "i" isn't inside the row's own button: it lies over it, before what the row says at its end. The other rows open
+  // something that has its own "i"
+  return `${info?`<div class="mtw${val?" val":""}">`:""}<${tag} class="mt${add?" add":""}"${tag==="button"?` type="button"`:""} data-more="${act}" data-kw="${esc((l+" "+kw).toLowerCase())}"${q?" data-q hidden":""}${add?` aria-label="Add ${esc(l)}"`:""}><svg viewBox="0 0 24 24" aria-hidden="true">${AC_ICON[ic]}</svg><span>${l}</span><span class="v${w?" warn":""}">${v}</span></${tag}>${info?`${info}</div>`:""}`};
+const moreGrp=([h,items])=>`<section class="grp mgrp"><h2>${h}</h2>${items.map(moreRow).join("")}</section>`;
 function vMore(){
   const u=store.user,on=f=>!f||(f==="acct"?anyAcct():featOn(f)),top=MORE_TOP.filter(t=>on(t[3])).slice(0,4);
-  const row=([ic,l,act,kw,,val,q])=>{let v=val?val():"",w=false;if(Array.isArray(v)){v=v[0];w=true}const add=act.startsWith("add:"),tag=act==="theme:"?"div":"button",info=add?infoBtn(act.slice(4)):["theme:","glow:","light:","sms:"].includes(act)?infoBtn(act.slice(0,-1)):"";
-    // the "i" isn't inside the row's own button: it lies over it, before what the row says at its end. The other rows open
-    // something that has its own "i"
-    return `${info?`<div class="mtw${val?" val":""}">`:""}<${tag} class="mt${add?" add":""}"${tag==="button"?` type="button"`:""} data-more="${act}" data-kw="${esc((l+" "+kw).toLowerCase())}"${q?" data-q hidden":""}${add?` aria-label="Add ${esc(l)}"`:""}><svg viewBox="0 0 24 24" aria-hidden="true">${AC_ICON[ic]}</svg><span>${l}</span><span class="v${w?" warn":""}">${v}</span></${tag}>${info?`${info}</div>`:""}`};
   return `${banner()}<h1>More</h1>
   <label class="msearch" id="mfind" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input type="search" id="mq" placeholder="Search, like bKash or EMI" aria-label="Search in More" autocomplete="off"></label>
   <section class="mwho" id="mwho" aria-label="You"><span class="mface${u?" in":""}">${meFace(u)}</span><div><b>${u?esc(u.displayName||u.email||"Signed in"):st.cloud?"Not signed in":"On this phone"}</b><small>${u?esc(u.displayName&&u.email?u.email:"Synced to your Google account"):st.cloud?"Sign in to keep it on every device":"Entries stay on this phone"}</small></div>${st.cloud?`<button type="button" class="btn${u?" ghost":""} sm" id="acct">${u?"Sign out":"Sign in"}</button>`:""}</section>
   <div class="mshort" id="mshort" role="group" aria-label="Shortcuts">${top.map(([ic,l,act])=>`<button type="button" data-more="${act}"><b><svg viewBox="0 0 24 24" aria-hidden="true">${AC_ICON[ic]}</svg></b>${l}</button>`).join("")}</div>
-  ${moreSections().map(([h,items])=>`<section class="grp mgrp"><h2>${h}</h2>${items.map(row).join("")}</section>`).join("")}
+  ${moreSections().map(moreGrp).join("")}
   <p class="muted mnone" hidden>Nothing matches. Try “bKash”, “card” or “EMI”.</p>`;
 }
+const vSettings=()=>`${banner()}${withInfo("<h1>Settings</h1>","settings")}${SETTINGS().map(([h,l])=>[h,l.filter(t=>(!t[4]||featOn(t[4]))&&rowHere(t[2]))]).filter(([,l])=>l.length).map(moreGrp).join("")}`;
 function moreFind(){
   const v=$("#view"),s=$("#mq").value.trim().toLowerCase();let any=false;
   $("#mwho").hidden=$("#mshort").hidden=!!s;
@@ -4614,30 +4675,31 @@ function moreGo(act){
   else if(k==="bud"){if(ofType("budget").length)goPage("home","budgets");else if(!st.readOnly)openBudget(null)}
   else if(k==="goal"){if(ofType("goal").length)goPage("home","goals");else if(!st.readOnly)openGoal(null)}
   else if(k==="lock")openLock();
-  else if(k==="glow"){const g=GLOW[(GLOW.indexOf(glowMode())+1)%GLOW.length];lsSet("mota-glow",g==="auto"?null:g);paintNight();const v=$("[data-more='glow:'] .v");if(v)v.textContent=glowWord()}
+  else if(k==="glow"){const g=GLOW[(GLOW.indexOf(glowMode())+1)%GLOW.length];lsSet("mota-glow",g===(appCfg.glow||"auto")?null:g);paintNight();const v=$("[data-more='glow:'] .v");if(v)v.textContent=glowWord()}
   else if(k==="light")lightSet(lightMode()!=="on");
   else if(k==="wrap")openWrapPick();
   else if(k==="notify")openNotify();
+  else if(k==="agset")agConnect();
   else if(k==="split"){goPage("project");if(!st.readOnly)openForm("project",null,v?{split:v}:null)}
   else if(k==="add"&&v==="agentmode")askAgentMode(()=>{setFeat(v,true);goPage("agent");toast("Agent mode is on",{ok:true})});
-  else if(k==="add"){const was=featsOn(),sheet=FEAT_GO[v].startsWith("room:");setFeat(v,true);render();const came=featCame(v,was);if(!sheet||came)toast(FEATS.find(f=>f[0]===v)[1]+" added. "+(came||"Change it in More → Choose features"),{up:sheet});moreGo(FEAT_GO[v])}   // rooms open a sheet that says what they are
+  else if(k==="add"){const was=featsOn(),sheet=FEAT_GO[v].startsWith("room:");setFeat(v,true);render();const came=featCame(v,was);if(!sheet||came)toast(FEATS.find(f=>f[0]===v)[1]+" added. "+(came||"Change it in More → Settings → Choose features"),{up:sheet});moreGo(FEAT_GO[v])}   // rooms open a sheet that says what they are
   else if(k==="room"){if(v==="home"||v==="workhome")goPage("project");if(v==="messhome")goPage("mess");roomAct(v)}
   else if(k==="feat")openFeatures();
   else if(k==="about"){if(st.about)st.about.on="";goPage("about")}
   else if(k==="sms"){goPage("agent");if(agentReady())agPasteSms()}
 }
-// More → Choose features: a switch for each feature beyond the basics
+// More → Settings → Choose features: a switch for each feature beyond the basics
 function openFeatures(){
   if(!featPref.seen){setFeat("seen",true);render()}
   const row=([k,l,d,ic])=>`<label class="item feat" for="ft-${k}"><span class="ai" aria-hidden="true"><svg viewBox="0 0 24 24">${AC_ICON[ic]}</svg></span>
     <span class="main"><span class="t">${l}${infoBtn(k)}</span><span class="s">${d}<b class="use"></b></span></span>
     <input type="checkbox" class="sw" role="switch" id="ft-${k}" data-feat="${k}" aria-label="${esc(l)}"></label>`;
-  const grp=(h,p,list)=>`<section class="fgrp"><h2>${h}</h2>${p?`<p class="phelp">${p}</p>`:""}<div class="list">${list.map(row).join("")}</div></section>`;
+  const grp=(h,p,list)=>`<section class="fgrp"><h2>${h}</h2>${p?`<p class="phelp">${p}</p>`:""}<div class="list">${list.map(row).join("")}</div></section>`,mine=FEATS.filter(([k])=>appHas(k)||featOn(k)),banks=mine.filter(f=>ACCT_KINDS.includes(f[0])),tools=mine.filter(f=>!ACCT_KINDS.includes(f[0])),sets=FEAT_SETS.map(([k,l,x])=>[k,l,x.filter(appHas)]).filter(x=>x[2].length);
   showSheet(`<div class="more-h">${withInfo("<h1>Choose features</h1>","features")}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
-    <p class="phelp">Always here: <b>Earning, Expense, Loan, Projects and Split bill</b>, plus History and Backup. Turn on only what you use; you can change it any time. <button type="button" class="more-link" id="ftAbout">What each feature does${LP_ARROW}</button></p>
-    <div class="fsets" role="group" aria-label="Tick what people like you use">${FEAT_SETS.map(([k,l])=>`<button type="button" class="chip sel" data-fset="${k}" aria-pressed="false">${l}</button>`).join("")}</div>
-    ${grp("Where your money is","Keep a balance for each and see your net worth. Turn on only the ones you have.",FEATS.filter(f=>ACCT_KINDS.includes(f[0])))}
-    ${grp("More tools","",FEATS.filter(f=>!ACCT_KINDS.includes(f[0])))}
+    <p class="phelp">Always here: <b>Earning, Expense, Loan, Projects and Split bill</b>, plus History and Backup. Turn on only what you use; you can change it any time. ${appShows("about")?`<button type="button" class="more-link" id="ftAbout">What each feature does${LP_ARROW}</button>`:""}</p>
+    ${sets.length?`<div class="fsets" role="group" aria-label="Tick what people like you use">${sets.map(([k,l])=>`<button type="button" class="chip sel" data-fset="${k}" aria-pressed="false">${l}</button>`).join("")}</div>`:""}
+    ${banks.length?grp("Where your money is","Keep a balance for each and see your net worth. Turn on only the ones you have.",banks):""}
+    ${tools.length?grp("More tools","",tools):""}
     <p class="phelp">A feature with saved entries stays on. Delete those entries to turn it off.</p>
     <div class="fsave" hidden><span id="fsN" aria-live="polite"></span><button type="button" class="btn ghost sm" data-fs="no">Cancel</button><button type="button" class="btn sm" data-fs="ok">Save</button></div>`,sh=>{
     sh.classList.add("feats");
@@ -4648,9 +4710,9 @@ function openFeatures(){
         x.checked=want?want.has(k):featOn(k);x.disabled=!!note;x.closest(".feat").querySelector(".use").textContent=note;x.closest(".feat").classList.toggle("new",!!want&&want.has(k)!==featOn(k))});
       sh.querySelectorAll("[data-fset]").forEach(b=>b.setAttribute("aria-pressed",String(!!want&&b.dataset.fset===which)));
       const bar=sh.querySelector(".fsave"),n=want?FEATS.filter(f=>want.has(f[0])!==featOn(f[0])).length:0;bar.hidden=!want;sh.querySelector("#fsN").textContent=n?plural(n,"change","changes"):"Already on"};
-    sh.querySelector("#ftAbout").onclick=()=>{closeSheet();st.about=Object.assign(st.about||{view:"all",on:"",g:"write",open:"",how:"",q:"",w:-1},{v:"all"});goPage("about")};
+    const ab=sh.querySelector("#ftAbout");if(ab)ab.onclick=()=>{closeSheet();st.about=Object.assign(st.about||{view:"all",on:"",g:"write",open:"",how:"",q:"",w:-1},{v:"all"});goPage("about")};
     sh.addEventListener("click",e=>{const b=e.target.closest("[data-fset]"),s=e.target.closest("[data-fs]");
-      if(b){if(want&&which===b.dataset.fset){want=null;which=""}else{which=b.dataset.fset;want=needs(featsOn());FEAT_SETS.find(x=>x[0]===which)[2].forEach(k=>want.add(k));needs(want)}
+      if(b){if(want&&which===b.dataset.fset){want=null;which=""}else{which=b.dataset.fset;want=needs(featsOn());sets.find(x=>x[0]===which)[2].forEach(k=>want.add(k));needs(want)}
         paint();const f=want&&sh.querySelector(".feat.new");if(f)f.scrollIntoView({block:"nearest",behavior:motionOff()?"auto":"smooth"})}
       else if(s){if(s.dataset.fs==="ok"&&want){const on=want,ch=FEATS.map(f=>f[0]).filter(k=>on.has(k)!==featOn(k)),am=ch.includes("agentmode")&&on.has("agentmode");ch.filter(k=>!(am&&k==="agentmode")).forEach(k=>setFeat(k,on.has(k)));want=null;closeSheet();render();if(am)return askAgentMode(()=>{setFeat("agentmode",true);render();toast("Agent mode is on",{ok:true})});if(ch.length)toast("Saved. They're in More",{ok:true})}else{want=null;which="";paint()}}});
     sh.addEventListener("change",e=>{const x=e.target.closest("[data-feat]");if(!x)return;const k=x.dataset.feat;
@@ -4668,7 +4730,7 @@ function askAgentMode(yes){
     <dl class="amode"><dt>Goes to Google</dt><dd>The names, amounts and notes your question needs. On Gemini's free tier, Google may use them to improve its products.</dd>
       <dt>Never goes</dt><dd>Entries from live rooms, and the text of an SMS.</dd>
       <dt>Stays the same</dt><dd>A simple message like "lunch 250". And nothing is saved until you confirm.</dd></dl>
-    <p class="phelp" style="margin:0">It works with the Gemini engine. You can turn it off any time in More → Choose features.</p>
+    <p class="phelp" style="margin:0">It works with the Gemini engine. You can turn it off any time in More → Settings → Choose features.</p>
     <div class="row sheet-acts" style="gap:10px;flex-wrap:nowrap"><button type="button" class="btn ghost" style="flex:1" data-close>Not now</button><button type="button" class="btn" style="flex:1" id="amYes">Turn on</button></div>`,sh=>{
     sh.querySelector("#amYes").onclick=()=>{closeSheet();yes()}},{noFocus:true});
 }
@@ -5284,7 +5346,7 @@ function render(){
   const v=$("#view");
   if(!st.ready){document.body.classList.remove("hsplit");v.innerHTML=SKELETON;st.skel=true;showFab(null);if(!motionOff())document.body.classList.add("waking");return}
   const first=st.skel;st.skel=false;document.body.classList.remove("waking");const opens=first&&st.tab==="home"&&!motionOff()&&!!v.querySelector(".watch.dark");if(!first)v.classList.remove("reveal");   // the rise-in is only for the first page after loading
-  if({agent:!featOn("agent"),mess:!featOn("mess"),tuition:!featOn("tuition"),claims:!featOn("claims"),shop:!featOn("shop"),accounts:!anyAcct()&&!featOn("emi")}[st.tab]){st.tab="home";st.project=null;st.account=null;renderTabs()}
+  if({agent:!featOn("agent"),mess:!featOn("mess"),tuition:!featOn("tuition"),claims:!featOn("claims"),shop:!featOn("shop"),accounts:!anyAcct()&&!featOn("emi"),admin:!adminOn,about:!appShows("about"),tasks:!appShows("tasks")}[st.tab]){st.tab="home";st.project=null;st.account=null;renderTabs()}
   navSync(slide);apartLive();document.body.classList.toggle("hsplit",st.tab==="home");
   $("#hdAg").hidden=!(st.tab==="agent"&&agentReady());
   const agOn=st.tab==="agent"&&agentReady();document.body.classList.toggle("ag-on",agOn);
@@ -5292,9 +5354,9 @@ function render(){
   if(st.tab==="agent"){showFab(null);renderAgent();if(first)revealView(v);if(slide||first)kinetic(v.querySelector(".ag-ask"));return slideIn(v,slide)}
   voiceStop(true);hush();
   const keep=st.tab==="home"?[...v.querySelectorAll(".hcol")].map(c=>c.scrollTop):[];   // Home drawn again (a save, a new month): each column stays where it was
-  v.innerHTML={home:vHome,earning:vEarning,expense:vExpense,loan:vLoan,project:vProjects,mess:vMess,tasks:vTasks,history:vHistory,accounts:vAccounts,more:vMore,about:vAbout,tuition:()=>vExtra("tuition"),claims:()=>vExtra("claims"),shop:()=>vExtra("shop")}[st.tab]();
+  v.innerHTML={home:vHome,earning:vEarning,expense:vExpense,loan:vLoan,project:vProjects,mess:vMess,tasks:vTasks,history:vHistory,accounts:vAccounts,more:vMore,settings:vSettings,admin:vAdmin,about:vAbout,tuition:()=>vExtra("tuition"),claims:()=>vExtra("claims"),shop:()=>vExtra("shop")}[st.tab]();
   if(keep.length)v.querySelectorAll(".hcol").forEach((c,i)=>c.scrollTop=keep[i]||0);
-  headTitle(v);hdrShade();if(st.tab==="about"&&AB)AB.bind(v);
+  headTitle(v);hdrShade();if(st.tab==="about"&&AB)AB.bind(v);if(st.tab==="admin"&&AD)AD.bind(v);
   dressNums(v);syncSegs(v);bindScale(v);slideIn(v,slide);if((slide||first||flip)&&!motionOff()){growIn(v);drawLines(v,120)}if(first)revealView(v);v.classList.toggle("opens",opens);if(flip)flipIn(v,flip);
   const cw=coinNext?COIN_MS:flip?160:0;popNumbers(v,st.tab+"|"+(st.project||"")+"|"+(st.account||""),cw);if(st.cardAt){cardIn(v,st.cardAt);st.cardAt=null}
   if(opens)dialOpen(v);else dialMove(v,slide||first,flip,cw);pjMove(v,!!(slide||first));lightOn(v);swapTexts(v);bindTilt(v);bindDial(v);
@@ -5303,7 +5365,7 @@ function render(){
     const fc=v.querySelector(".fcards"),h=v.querySelector(".watch");if(fc)fc.classList.add("drawing");if(h&&!opens)h.classList.add("sweeping");
   }
   tryPopRow();
-  const pick=!st.project&&!st.account&&!["accounts","mess","project","about"].includes(st.tab)&&!EXTRAS[st.tab];
+  const pick=!st.project&&!st.account&&!["accounts","mess","project","about","settings","admin"].includes(st.tab)&&!EXTRAS[st.tab];
   const lock=["project","mess"].includes(st.tab)&&(isRoom(st.project)?!LR||!LR.canAdd():!!st.project&&featOn("live")&&!!roomOf(st.project));   // a closed room, or the copy a room left
   if(EXTRAS[st.tab])showFab(exUI[st.tab]&&exUI[st.tab].addWord()?"extra":null);
   else showFab(lock?null:pick?"pick":{project:st.project?"item":"project",mess:st.project?"item":"mess",accounts:st.account?null:anyAcct()?"account":"emi"}[st.tab]);
@@ -5351,6 +5413,7 @@ function sayIt(text,mic){closeAdd(true);go("next");st.tab="agent";st.project=nul
 const curProject=()=>isRoom(st.project)?LR&&LR.project():entries.find(x=>x.id===st.project);
 $("#view").addEventListener("click",e=>{
   if(st.tab==="about"&&AB&&AB.click(e,$("#view")))return;
+  if(st.tab==="admin"&&AD&&AD.click(e))return;
   const t=e.target.closest("button");if(!t)return;
   if(t.dataset.room)return void roomAct(t.dataset.room,t);
   if(t.dataset.x){const[k,a,...v]=t.dataset.x.split(":"),U=extra(k);return void(U&&U.act(a,v.join(":"),t))}
@@ -5794,8 +5857,9 @@ function agLoad(k,d){try{const v=JSON.parse(localStorage.getItem(agKey(k))||"nul
 function agSave(){try{localStorage.setItem(agKey("chat"),JSON.stringify(ag.msgs.slice(-40)));localStorage.setItem(agKey("draft"),JSON.stringify(ag.pending));localStorage.setItem(agKey("smsq"),JSON.stringify(ag.smsQ))}catch(e){}}
 // engine "gemini" works anywhere (phones too), and so does "claude", through the owner's own small server that keeps the API key
 // (claude-service); "ollama" needs the local agent service on this computer
-function agConn(){return Object.assign({engine:"gemini",model:window.MoTaGemini?MoTaGemini.DEFAULT_MODEL:"",url:AG_DEFAULT_URL,token:null,claudeUrl:"",claudeModel:CLAUDE_MODELS[0][0]},agLoad("conn",{}))}
-function agSetConn(patch){try{localStorage.setItem(agKey("conn"),JSON.stringify(Object.assign(agConn(),patch)))}catch(_){}}
+const agOwn=()=>Object.assign({engine:"gemini",model:window.MoTaGemini?MoTaGemini.DEFAULT_MODEL:"",url:AG_DEFAULT_URL,token:null,claudeUrl:"",claudeModel:CLAUDE_MODELS[0][0]},agLoad("conn",{}));
+const agConn=()=>Object.assign(agOwn(),appCfg.model?{model:appCfg.model}:{});   // the admin's Gemini model, when there is one, is everyone's
+function agSetConn(patch){try{localStorage.setItem(agKey("conn"),JSON.stringify(Object.assign(agOwn(),patch)))}catch(_){}}
 // App Check (invisible, score-based reCAPTCHA from Google Cloud Fraud Defense, formerly reCAPTCHA Enterprise) proves Gemini
 // requests come from this site, so nobody else can spend the free quota.
 // The key is registered for the live site only; "?appcheck" turns it on elsewhere for testing.
@@ -5865,7 +5929,7 @@ async function agCheck(){
 const AG_STATUS={unknown:["","Checking the agent…"],ready:["ok","Ready"],not_paired:["warn","Not connected — open Settings"],
   service_offline:["bad","Agent service isn't running on this computer"],ollama_offline:["bad","Ollama isn't running"],
   model_missing:["bad","Model not available — check Settings"],busy:["warn","Thinking…"],
-  ai_not_enabled:["bad","Gemini isn't turned on in Firebase yet"],quota:["warn","Free Gemini limit reached for now"],
+  ai_not_enabled:["bad","The agent isn't turned on yet"],quota:["warn","Free Gemini limit reached for now"],
   claude_offline:["bad","Can't reach your Claude server"],claude_setup:["bad","The Claude server isn't finished"],claude_key:["bad","Claude didn't accept the API key"],
   claude_credit:["bad","Claude API credit used up"],not_invited:["bad","This account isn't on the Claude server's list"],bad_sign_in:["bad","Sign-in couldn't be checked"],rate_limited:["warn","Too many messages, wait a minute"],
   overloaded:["warn","The AI is busy right now"],
@@ -5979,7 +6043,8 @@ async function agSend(text,isRetry,spoken){
     if(e.code==="not_paired"){const c=agConn();c.token=null;try{localStorage.setItem(agKey("conn"),JSON.stringify(c))}catch(_){}ag.status="not_paired"}
     else if(["service_offline","ollama_offline","model_missing","ai_not_enabled","quota","overloaded","not_allowed","app_check","timeout","offline"].includes(e.code)||/^claude_|^(not_invited|bad_sign_in|rate_limited)$/.test(e.code))ag.status=e.code;
     if(e.detail)console.warn("Agent error detail:",e.detail);
-    agSay((e.calls?(e.code==="quota"?"Gemini's free limit ran out partway, after ":"It stopped partway, after ")+plural(e.calls,"AI call","AI calls")+". Nothing was saved. ":"")+(e.calls&&e.code==="quota"?e.message.replace(/^[^.]*\. /,""):e.message)+" Your message is kept — tap Retry when it's fixed.",{err:true,basis:e.detail?"Details: "+e.detail:null});ag.retry=text;
+    const msg=e.code==="ai_not_enabled"&&!adminOn?"The agent isn't turned on in MoTa yet.":e.message;
+    agSay((e.calls?(e.code==="quota"?"Gemini's free limit ran out partway, after ":"It stopped partway, after ")+plural(e.calls,"AI call","AI calls")+". Nothing was saved. ":"")+(e.calls&&e.code==="quota"?e.message.replace(/^[^.]*\. /,""):msg)+" Your message is kept — tap Retry when it's fixed.",{err:true,basis:e.detail?"Details: "+e.detail:null});ag.retry=text;
   }finally{ag.busy=false;ag.steps=null;agSave();renderAgent()}
 }
 function agApply(intent,text,prev){
@@ -6065,8 +6130,8 @@ async function agCopy(m){
 }
 // "expense page khulo": a page the agent opens, unless that feature is turned off
 function agNavOff(n){
-  const off=n.tab==="mess"&&!featOn("mess")?"Mess":n.tab==="accounts"&&!anyAcct()&&!featOn("emi")?"Accounts":"";
-  return off?off+" is turned off. Turn it on in More → Choose features, and I'll open it.":"";
+  const off=n.tab==="mess"&&!featOn("mess")?["Mess",appHas("mess")]:n.tab==="accounts"&&!anyAcct()&&!featOn("emi")?["Accounts",appHasAny("acct")||appHas("emi")]:null;
+  return !off?"":off[1]?off[0]+" is turned off. Turn it on in More → Settings → Choose features, and I'll open it.":off[0]+" isn't in MoTa right now.";
 }
 function agOpen(n){
   // the reply shows first; then the page opens, and Back comes back here
@@ -6281,7 +6346,7 @@ function agEdit(){
 }
 // "What I can do": every ability by group, with examples that go into the message box (the list is in agent/core.js)
 function agAbilities(){
-  const AB=!agMode()?A.ABILITIES:A.ABILITIES.map(g=>g.key!=="ask"?g:Object.assign({},g,{items:[{t:"Bigger questions (Agent mode)",info:"agentmode",d:"Looks through your entries, takes a few steps and answers. Two questions at once, or several changes in one message, are fine.",ex:["ei mashe eto khoroch keno holo?","goto masher shoman basa bhara aj dilam"]}].concat(g.items)}));
+  const all=appShows("sms")?A.ABILITIES:A.ABILITIES.map(g=>Object.assign({},g,{items:g.items.filter(x=>!x.paste)})),AB=!agMode()?all:all.map(g=>g.key!=="ask"?g:Object.assign({},g,{items:[{t:"Bigger questions (Agent mode)",info:"agentmode",d:"Looks through your entries, takes a few steps and answers. Two questions at once, or several changes in one message, are fine.",ex:["ei mashe eto khoroch keno holo?","goto masher shoman basa bhara aj dilam"]}].concat(g.items)}));
   const ICON={add:'<circle class="dt" cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>',change:'<path class="dt" d="M4.5 19.5l1-4.2L15.8 5a2.1 2.1 0 0 1 3 3L8.7 18.3z"/><path d="M13.8 7l3 3"/>',
     accounts:AC_ICON.all,loans:'<path class="df" d="M3.5 19a5.5 5.5 0 0 1 11 0z"/><circle class="dt" cx="9" cy="8.5" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9.5" r="2.4"/><path d="M15.8 14.3a4.3 4.3 0 0 1 4.7 4.2"/>',
     projects:AC_ICON.split,budgets:AC_ICON.emi,ask:'<circle class="dt" cx="12" cy="12" r="8.5"/><path d="M9.7 9.6a2.4 2.4 0 1 1 3.3 2.2c-.6.3-1 .8-1 1.5v.3"/><path d="M12 16.6h.01"/>',
@@ -6290,7 +6355,7 @@ function agAbilities(){
   const isOff=f=>f==="acct"?!anyAcct():f?!featOn(f):false;
   const item=(it,g,i)=>{const f=it.feat||g.feat,off=isOff(f);
     return `<div class="abi${i?"":" first"}" data-kw="${esc([g.group,it.t,it.d].concat(it.ex).join(" ").toLowerCase())}"><div class="t">${esc(it.t)}${it.info?infoBtn(it.info):""}</div><div class="s">${esc(it.d)}</div>
-      ${off?`<div class="off">Turn on ${esc(NEEDS[f][0])} in More → Choose features first.</div>`:""}
+      ${off?`<div class="off">${appHasAny(f)?`Turn on ${esc(NEEDS[f][0])} in More → Settings → Choose features first.`:"This isn't in MoTa right now."}</div>`:""}
       ${it.ex.length||it.paste?`<div class="qchips">${it.ex.map(x=>`<button type="button" class="chip" data-try="${esc(x)}">${esc(x)}</button>`).join("")}${it.paste?`<button type="button" class="chip" data-paste>Paste an SMS</button>`:""}</div>`:""}</div>`};
   showSheet(`<div class="more-h">${withInfo("<h1>What I can do</h1>","agent")}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <p class="phelp">${getSR()?"Write or say it":"Write it"} in Bangla, Banglish or English; nothing is saved until you confirm. Tap an example to try it.</p>
@@ -6322,19 +6387,19 @@ function agAbilities(){
   },{noFocus:true});
 }
 function agConnect(){
-  const c=agConn();
+  const c=agConn(),full=adminOn||c.engine!=="gemini",set=agOwn();
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
     <div class="row spread">${withInfo(`<h1 style="font-size:19px">Agent settings</h1>`,"agent")}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
-    <div class="field"><label for="f-engine">AI engine</label><select id="f-engine" name="engine">
+    ${full?`<div class="field"><label for="f-engine">AI engine</label><select id="f-engine" name="engine">
       <option value="gemini" ${c.engine==="gemini"?"selected":""}>Gemini (free, phone + PC)</option>
       <option value="claude" ${c.engine==="claude"?"selected":""}>Claude (paid, phone + PC)</option>
-      <option value="ollama" ${c.engine==="ollama"?"selected":""}>Ollama (this computer only)</option></select></div>
+      <option value="ollama" ${c.engine==="ollama"?"selected":""}>Ollama (this computer only)</option></select></div>`:""}
     <div id="gemBox" style="display:flex;flex-direction:column;gap:12px">
-      <p class="muted" style="margin:0;font-size:13.5px">Uses Google's Gemini through your Firebase project's free tier. ${featOn("agentmode")?"Agent mode is on: besides your message, the names, amounts and notes a question needs are sent to Google, which may use them to improve its products on the free tier. Turn it off in More → Choose features.":"Only the message you type is sent to Google, never your ledger."} Turn on <b>AI Logic</b> in the Firebase console first.</p>
-      ${fieldHtml(["model","Gemini model","text",MoTaGemini.DEFAULT_MODEL],c.model)}
+      <p class="muted" style="margin:0;font-size:13.5px">${full?"Uses Google's Gemini through your Firebase project's free tier.":"The agent uses Google's Gemini."} ${featOn("agentmode")?"Agent mode is on: besides your message, the names, amounts and notes a question needs are sent to Google, which may use them to improve its products on the free tier. Turn it off in More → Settings → Choose features.":"Only the message you type is sent to Google, never your ledger."}${full?" Turn on <b>AI Logic</b> in the Firebase console first.":""}</p>
+      ${!full?"":appCfg.model?`<p class="muted" style="margin:0;font-size:13.5px">Gemini model: ${esc(appCfg.model)}, chosen in Admin for everyone.</p>`:fieldHtml(["model","Gemini model","text",MoTaGemini.DEFAULT_MODEL],set.model)}
       ${appCheckOn()?`<p class="muted" style="margin:0;font-size:12px">Gemini requests are protected by reCAPTCHA; Google's <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Terms of Service</a> apply.</p>`:""}
     </div>
-    <div id="clBox" style="display:flex;flex-direction:column;gap:12px">
+    ${full?`<div id="clBox" style="display:flex;flex-direction:column;gap:12px">
       <p class="muted" style="margin:0;font-size:13.5px">Uses Claude through your own small server, which keeps your API key. Only the message you type is sent, never your ledger.${featOn("agentmode")?" Agent mode works with Gemini only.":""} Each message uses a little of your Claude API credit. <a href="https://github.com/mish-nayeem/MoTa/blob/main/AGENT.md#setup-claude-paid-works-on-phone" target="_blank" rel="noopener">How to set it up</a></p>
       ${fieldHtml(["claudeUrl","Claude server address","url","https://mota-claude.….workers.dev"],c.claudeUrl)}
       <div class="field"><label for="f-claudeModel">Claude model</label><select id="f-claudeModel" name="claudeModel">${CLAUDE_MODELS.map(([v,l],i)=>`<option value="${v}" ${c.claudeModel===v?"selected":""}>${l}${[" (lowest cost)",""," (highest cost)"][i]||""}</option>`).join("")}</select></div>
@@ -6343,20 +6408,20 @@ function agConnect(){
       <p class="muted" style="margin:0;font-size:13.5px">Start the agent service on this computer (<span class="num">npm start</span> in the agent-service folder), then type the pairing code it shows.</p>
       ${fieldHtml(["url","Agent service address","text"],c.url)}
       ${fieldHtml(["code","Pairing code","text","e.g. K7Q2MX9A"],"")}
-    </div>
+    </div>`:""}
     ${canSpeak()?`<div class="field"><label for="f-speak">Read replies aloud</label><select id="f-speak">${[["voice","When I use the mic"],["always","Always"],["off","Never"]].map(([v,l])=>`<option value="${v}" ${speakMode()===v?"selected":""}>${l}</option>`).join("")}</select>
       <div class="hint">In English, the language of the replies. Tap the speaker on a reply to hear it again.</div></div>`:""}
     <div class="muted" style="font-size:13px">Status: ${esc(AG_STATUS[ag.status]?AG_STATUS[ag.status][1]:ag.status)}${ag.model?" · "+esc(ag.model):""}</div>
     <div class="err" id="ferr"></div>
-    <div class="row spread"><button type="button" class="btn danger" id="clrBtn">Clear chat history</button><button class="btn" type="submit">Save</button></div></form>`,sh=>{
+    <div class="row spread"><button type="button" class="btn danger" id="clrBtn">Clear chat history</button><button class="btn" type="submit">${full?"Save":"Done"}</button></div></form>`,sh=>{
     const eng=sh.querySelector("#f-engine"),show=()=>{for(const[id,v]of[["gemBox","gemini"],["clBox","claude"],["olBox","ollama"]])sh.querySelector("#"+id).hidden=eng.value!==v};
-    eng.onchange=show;show();
+    if(eng){eng.onchange=show;show()}
     const spk=sh.querySelector("#f-speak");if(spk)spk.onchange=()=>{try{localStorage.setItem(SPEAK_KEY,spk.value)}catch(e){}if(spk.value==="off")hush()};
-    sh.querySelector("#clrBtn").onclick=()=>{ag.msgs=[];ag.pending=null;ag.retry=null;agSave();closeSheet();renderAgent();toast("Chat history cleared")};
+    sh.querySelector("#clrBtn").onclick=()=>{ag.msgs=[];ag.pending=null;ag.retry=null;agSave();closeSheet();if(st.tab==="agent")renderAgent();toast("Chat history cleared")};
     sh.querySelector("#frm").onsubmit=async e=>{
-      e.preventDefault();const fd=Object.fromEntries(new FormData(e.target)),err=sh.querySelector("#ferr");
+      e.preventDefault();if(!full)return closeSheet();const fd=Object.fromEntries(new FormData(e.target)),err=sh.querySelector("#ferr");
       if(fd.engine==="gemini"){
-        const model=fd.model.trim()||MoTaGemini.DEFAULT_MODEL;
+        const model=(fd.model==null?set.model:fd.model.trim())||MoTaGemini.DEFAULT_MODEL;
         if(!/^[a-z0-9][a-z0-9.\-]{1,60}$/i.test(model))return err.textContent="Enter a model name like "+MoTaGemini.DEFAULT_MODEL;
         agSetConn({engine:"gemini",model});closeSheet();toast("Using Gemini");return agCheck();
       }
@@ -6604,7 +6669,7 @@ function renderAgent(){
   let html=ag.msgs.map((m,i)=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}${isOk(m)?" ok":""}">${okText(m)}${i===lastAg?`<button type="button" class="msgspk" data-speak="${i}" aria-pressed="false" aria-label="Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dt" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>`:""}${m.copy?`<span class="msgacts"><button class="chip" data-copy="${i}">Copy</button>${navigator.share?`<button class="chip" data-share="${i}">Share</button>`:""}</span>`:""}${m.basis?`<span class="basis">${esc(m.basis)}</span>`:""}${m.calls?agHow(m):""}</div>`).join("");
   if(!ag.msgs.length)html=`<div class="ag-hello"><p class="ag-ask">What happened today?</p><p class="ag-mo">Bangla, Banglish or English${infoBtn("agent")}</p>${agMode()?`<p class="ag-mo">Agent mode is on${infoBtn("agentmode")}</p>`:""}
     <div class="examples">${[["aj lunch 250, rickshaw 60","add"],["Rahim ke 500 dilam","loan"],["e mashe khabare koto gelo?","ask"],["Food e mash e 5000 budget","budget"]].concat(agMode()?[["ei mashe eto khoroch keno holo?","look up"]]:[]).map(([x,k])=>`<button type="button" class="sug" data-example="${esc(x)}"><span>${esc(x)}</span><small>${k}</small></button>`).join("")}
-    <button type="button" class="sug" data-paste><span>Paste a bKash, Nagad or bank SMS</span><small>SMS</small></button><button type="button" class="sug" data-abilities><span>See everything I can do</span><small aria-hidden="true">›</small></button></div></div>`;
+    ${appShows("sms")?`<button type="button" class="sug" data-paste><span>Paste a bKash, Nagad or bank SMS</span><small>SMS</small></button>`:""}<button type="button" class="sug" data-abilities><span>See everything I can do</span><small aria-hidden="true">›</small></button></div></div>`;
   if(p&&p.stage==="ask"&&p.choices&&p.choices.length)html+=`<div class="chips">${p.choices.map(c=>`<button class="chip" data-choice="${esc(c.value)}">${esc(c.label)}</button>`).join("")}</div>`;
   if(p&&(p.stage==="preview"||p.stage==="saving")){
     const d=p.draft,del=agIsDelete(d),editable=AG_EDITABLE.includes(d.type);
