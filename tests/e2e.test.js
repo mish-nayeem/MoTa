@@ -3266,6 +3266,40 @@ test("every page and form has its i, beside its name, and it's about what the fo
   await p.click("[data-more='hist:']");await p.waitForSelector("#view [data-info=history]");
   assert.deepEqual(p.errs,[]);await ctx.close();
 });
+test("About the app: the flow chart, every feature in detail, and which one to use",async()=>{
+  const ctx=await browser.newContext({viewport:{width:360,height:780}}),p=await ctx.newPage();p.errs=[];p.on("pageerror",e=>p.errs.push(e.message));
+  await routeGoogle(p);await p.goto(origin+"/?emulators");await signIn(p,"abida");
+  await p.evaluate(()=>{const c=firebase.firestore().collection("users").doc(firebase.auth().currentUser.uid).collection("entries"),d=new Date(),day=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+    return Promise.all(Object.entries({bk:{type:"account",kind:"bank",name:"City Bank",opening:42000},e1:{type:"earning",date:day,amount:30000,desc:"Salary",accountId:"bk"},m1:{type:"micro",date:day,amount:420,expr:"420",desc:"Lunch",accountId:"bk"}}).map(([id,x])=>c.doc(id).set(Object.assign({createdAt:5},x))))});
+  await tab(p,"more");await p.click("[data-more='about:']");await p.waitForSelector("#abMap .fl .base path");const wide=()=>p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
+  assert.equal(await p.locator("#fab:visible").count(),0,"nothing to add here");
+  // your own two totals are on it, and a tap lights up what one is connected to
+  await p.waitForFunction(()=>/29,580/.test(document.querySelector("[data-n=left]").textContent)&&/71,580/.test(document.querySelector("[data-n=net]").textContent));
+  const lit=()=>p.locator(".fn.on").evaluateAll(b=>b.map(x=>x.dataset.n));
+  await p.click("[data-n=expense]");await p.waitForTimeout(700);const card=await p.locator(".abcard").boundingBox(),me=await p.locator("[data-n=expense]").boundingBox();
+  assert.ok(card.y>100&&card.y+card.height<=780-80,"the card is on the screen, over the bar, with motion on too");assert.ok(me.y>50&&me.y+me.height<=card.y,"and what was tapped is in sight above it");
+  await p.emulateMedia({reducedMotion:"reduce"});
+  await p.click("[data-n=tuition]");assert.deepEqual(await lit(),["tuition","earning"]);assert.match(await p.innerText(".abcard"),/goes up when you take a fee/);await p.click("[data-ax]");assert.equal(await p.locator(".abcard").count(),0);assert.deepEqual(await lit(),[]);
+  await p.click("[data-av=net]");assert.ok((await lit()).includes("loan")&&!(await lit()).includes("budget"));await p.click("[data-av=all]");
+  // at a phone's width and at a computer's, whatever is tapped: no line lies on a tile, and no name is cut
+  for(const w of [360,1280]){await p.setViewportSize({width:w,height:800});await p.waitForTimeout(200);assert.ok(await wide());
+    const bad=await p.evaluate(()=>{const out=[],map=document.querySelector("#abMap"),T=[...map.querySelectorAll(".fn")].map(b=>[b.dataset.n,b.offsetLeft,b.offsetTop,b.offsetLeft+b.offsetWidth,b.offsetTop+b.offsetHeight]);
+      map.querySelectorAll(".fn span:not(.vh)").forEach(s=>{const b=s.closest(".fn");if(s.scrollWidth>b.clientWidth||s.offsetHeight>50)out.push("name "+s.textContent)});
+      const look=(cls,on)=>map.querySelectorAll(".fl ."+cls+" path.h").forEach(l=>{const n=l.getTotalLength();for(let d=2;d<n-2;d+=5){const q=l.getPointAtLength(d);if(q.x<0||q.x>map.offsetWidth)out.push(on+": out of the map "+l.dataset.e);for(const [k,x0,y0,x1,y1] of T)if(q.x>x0+1&&q.x<x1-1&&q.y>y0+2&&q.y<y1-2){out.push(on+": "+l.dataset.e+" over "+k);d=n;break}}});
+      look("base","all");for(const [k] of T){map.querySelector(`[data-n=${k}]`).click();look("sel",k)}map.querySelector(".fn.sel1").click();return[...new Set(out)]});
+    assert.deepEqual(bad,[],w+"px")}
+  await p.setViewportSize({width:360,height:780});
+  // Read more opens it among the others; what it's connected to leads on, and back to the chart
+  await p.click("[data-n=expense]");await p.click("[data-aread=expense]");await p.waitForSelector("#ab-expense .mini");assert.equal(await p.getAttribute("[data-ag=entry]","aria-pressed"),"true");assert.ok(await wide());
+  assert.match(await p.innerText("#ab-expense"),/Goes to[\s\S]*Left this month: Every expense comes off what's left/);await p.click("#ab-expense [data-ahow='1']");assert.match(await p.innerText("#ab-expense"),/Micro, day to day/);await p.click("#ab-expense [data-ahow='']");
+  await p.click("#ab-expense .arel [data-jump=budget]");await p.waitForSelector("#ab-budget .abd");assert.equal(await p.locator(".abd").count(),1);
+  await p.fill("#abQ","fee");assert.ok(await p.locator("#ab-cashout").count());assert.equal(await p.locator("#ab-theme").count(),0);await p.fill("#abQ","zzz");assert.match(await p.innerText("#abList"),/Nothing matches/);
+  await p.click("[data-ag=entry]");await p.click("[data-aopen=cashout]");await p.click("[data-amap=transfer]");await p.waitForSelector(".fn.sel1[data-n=transfer]");await p.keyboard.press("Escape");assert.equal(await p.locator(".abcard").count(),0);
+  await p.click("[data-apage=which]");await p.click("[data-aw='1']");assert.match(await p.innerText("#abBody"),/Both accounts are yours/);assert.ok(await wide());
+  // Back goes to More; Choose features leads to the details, not out of the app
+  await p.goBack();await p.waitForSelector("[data-more='feat:']");await p.click("[data-more='feat:']");await p.click("#ftAbout");await p.waitForSelector("#abQ");
+  assert.deepEqual(p.errs,[]);await ctx.close();
+});
 test("the i without internet says so, and works once it's back",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:844}}),p=await ctx.newPage();
   await routeGoogle(p);await p.goto(origin+"/?emulators");await signIn(p,"ivan");await tab(p,"more");

@@ -869,7 +869,7 @@ button{touch-action:manipulation}
 .favs .chip{flex:none;display:inline-flex;align-items:center;gap:6px}
 .favs .chip svg{width:14px;height:14px;fill:#F08A7A;stroke:none}
 /* learn more: the arrow slides, a line draws under it */
-.more-link{display:inline-flex;align-items:center;gap:5px;color:var(--blue);font-weight:600;font-size:13.5px;text-decoration:none;position:relative;padding:2px 0}
+.more-link{border:0;background:none;font-family:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:5px;color:var(--blue);font-weight:600;font-size:13.5px;text-decoration:none;position:relative;padding:2px 0}
 .more-link::after{content:"";position:absolute;left:0;right:21px;bottom:-1px;height:1.5px;border-radius:1px;background:currentColor;transform:scaleX(0);transform-origin:left}
 .more-link svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
 .more-link:hover::after,.more-link:focus-visible::after,.more-link:active::after{transform:scaleX(1)}
@@ -2450,7 +2450,7 @@ const RM=window.matchMedia?matchMedia("(prefers-reduced-motion: reduce)"):{match
 // the same four curves as the CSS (--ease-out, --ease-in, --ease-spring, --ease-sheet)
 const EASE={out:"cubic-bezier(.16,1,.3,1)",in:"cubic-bezier(.4,0,1,1)",spring:"cubic-bezier(.34,1.32,.64,1)",sheet:"cubic-bezier(.32,.72,0,1)"};
 const motionOff=()=>RM.matches;
-const PAGE_ORDER=["home","history","earning","expense","loan","more","project","mess","tuition","claims","shop","accounts","tasks","agent"];
+const PAGE_ORDER=["home","history","earning","expense","loan","more","about","project","mess","tuition","claims","shop","accounts","tasks","agent"];
 const go=dir=>{st.slide=dir};   // the next render() slides the page in from this side
 function slideIn(el,dir){if(!dir||motionOff())return;el.classList.remove("in-next","in-prev","zoom-in","zoom-out");
   if(dir==="in"||dir==="out"){const r=el.getBoundingClientRect(),at=st.zoomAt;st.zoomAt=null;
@@ -3031,6 +3031,16 @@ const exRun=(k,fn)=>{const U=extra(k);if(U)fn(U);else if(exLoad[k])exLoad[k].the
 const EX=()=>({infoBtn,esc,tk,tk2,shortD,today,st,store,toast,showSheet,closeSheet,formHead,delBtnHtml,armed,safe,go,goPage,navUp,render,plural,openForm,openEntry,openMessage,deleteWithUndo,steelCoin,pjRing,pjMetal,PJ_BACK,figSize,parseAmt,ofType,entries:()=>entries,banner,emptyBox,acctNameOr,impact,featOn,loadScript,catOf:e=>A?A.spendCat(Object.assign({},e,{type:"micro"})):"",claimIc:e=>kindIc(A?A.spendCat(Object.assign({},e,{type:"micro"})):"Other")});
 const vExtra=k=>{const U=extra(k);return U?U.page():`${banner()}<p class="muted">Opening…</p>`};
 const exHome=()=>Object.keys(EXTRAS).map(k=>{const U=extra(k);return U?U.home():""}).join("");
+/* ---------- About the app: the flow chart and every feature in detail (lib/about.js, lib/about-ui.js), loaded when it's opened ---------- */
+let AB=null,abLoad=null;
+function vAbout(){
+  if(AB)return AB.page();
+  if(!abLoad)abLoad=infoJs().then(()=>{if(!window.MoTaInfo)throw new Error("load");return loadScript("lib/about.js")}).then(()=>loadScript("lib/about-ui.js")).then(()=>{
+    AB=MoTaAboutUI({esc,st,render,featOn,anyAcct,motionOff,syncSegs,openFeatures,icons:Object.assign({},AC_ICON,{expense:ADD_IC.expense,earning:ADD_IC.earning,loan:ADD_IC.loan}),how:()=>MoTaInfo.HOW,
+      now(){const m=today().slice(0,7),s=monthSums(m),lf=loanFlowOf(m);return{left:tk(s.earn-s.spent+(lf?lf.netP/100:0)),net:moreNet()}}});if(st.tab==="about")render()})
+    .catch(()=>{abLoad=null;toast("Couldn't open About the app. Check your internet connection.",{err:true})});
+  return`<h1>About the app</h1><p class="muted">Opening…</p>`;
+}
 const roomAct=(a,el)=>roomsSync().then(m=>{if(m)m.act(a,el)});
 /* An invite link (…/MoTa/?join=K7P4QX) turns Live rooms on by itself. The code is kept on this phone through the Google
    sign-in, which can reload the page, and taken off the address so a reload doesn't ask again */
@@ -4481,6 +4491,7 @@ function vTasks(){
 /* ---------- accounts: cash, mobile banking, bank, credit cards, savings; transfers and EMIs (maths in lib/accounts.js) ---------- */
 const AC=window.MoTaAccounts;
 const AC_ICON={
+  about:'<rect class="dt" x="8.5" y="3" width="7" height="5.5" rx="1.6"/><rect class="dt" x="3" y="15.5" width="7" height="5.5" rx="1.6"/><rect class="dt" x="14" y="15.5" width="7" height="5.5" rx="1.6"/><path d="M12 8.5V12M6.5 15.500V12h11v3.500"/>',
   wrapped:'<path class="dt" d="M11 3.5l2.1 5.4 5.4 2.1-5.4 2.1L11 18.5l-2.1-5.4L3.5 11l5.4-2.1z"/><path d="M18.5 3v4M16.5 5h4M18 15.5v3M16.5 17h3"/>',
   budget:'<circle class="dt" cx="12" cy="12" r="8.5"/><path d="M12 3.5V12l6 6"/><path d="M12 12h8.5"/>',
   goal:'<circle class="dt" cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6.5-6.5M16 5.5h2.5V8"/>',
@@ -4530,7 +4541,7 @@ const MORE=()=>[
   ["With others",[["project","Projects","tab:project","shoot trip event split",0,()=>{const n=ofType("project").length;return n?plural(n,"project","projects"):"None yet"}],["mess","Mess and meals","tab:mess",FEAT_KW.mess,"mess",()=>{const n=ofType("project").filter(p=>p.split==="meals").length;return n?plural(n,"mess","messes"):"None yet"}],["live","Join a room","room:join",FEAT_KW.live,"live",()=>{const n=roomsSeen().n;return n?plural(n,"room","rooms"):""}],["livemess","Invite the mess","room:messhome",FEAT_KW.livemess,"livemess",()=>{const n=roomsSeen().mess;return n?plural(n,"live mess","live messes"):""}],["work","New job","room:job",FEAT_KW.work,"work",()=>{const n=roomsSeen().work;return n?plural(n,"job","jobs"):""}],
     ["tuition","Tuition","tab:tuition",FEAT_KW.tuition,"tuition",()=>{const n=ofType("student").filter(s=>!s.till||s.till>=today()).length;return n?plural(n,"student","students"):"None yet"}],["claims","Office claims","tab:claims",FEAT_KW.claims,"claims",()=>{const l=ofType("loanOut").filter(x=>x.claim&&!x.settled);return l.length?tk(sumOpen(l))+" to come":"Nothing waits"}],["shop","Online business","tab:shop",FEAT_KW.shop,"shop",()=>{const n=ofType("sale").length;return n?plural(n,"sale","sales"):"None yet"}]]],
   ["Look back",[["wrapped","Wrapped","wrap:","wrapped story recap review year month spotify share fun cha tea",0,()=>{const p=window.MoTaWrapped&&MoTaWrapped.offer(today());return p&&lsGet("mota-wrap-seen-"+p)!=="1"?"New":""}],["history","Full history","hist:","statement pdf download history",0,()=>"PDF"]]],
-  ["This app",[["theme","Theme","theme:","olive plum orange purple black white dark light colour color",0,themeSwitch],["moon","Night glow","glow:","night dark lume watch evening sunset dial green",0,glowWord],["light","Moving light","light:","light shine metal tilt phone motion move gyroscope sensor 3d",0,lightWord],["lock","App lock","lock:","pin fingerprint face lock password security privacy",0,lockWord],["bell","Nightly summary","notify:","notification notify summary reminder night daily 10 pm alert push",0,notifyWord],
+  ["This app",[["about","About the app","about:","about flow chart map help guide how it works explain connect total difference confused feature",0,()=>"Flow chart"],["theme","Theme","theme:","olive plum orange purple black white dark light colour color",0,themeSwitch],["moon","Night glow","glow:","night dark lume watch evening sunset dial green",0,glowWord],["light","Moving light","light:","light shine metal tilt phone motion move gyroscope sensor 3d",0,lightWord],["lock","App lock","lock:","pin fingerprint face lock password security privacy",0,lockWord],["bell","Nightly summary","notify:","notification notify summary reminder night daily 10 pm alert push",0,notifyWord],
     ["backup","Backup and export","bk:","backup export excel csv sheet drive google cloud restore download json"],["sms","Paste an SMS","sms:","sms message bkash bank paste","agent"],["agent","Ask the agent","tab:agent",FEAT_KW.agent,"agent",0,1],
     ["features","Choose features","feat:","add remove turn on off features settings customize simple basic accounts bkash bank card emi mess agent",0,()=>FEATS.filter(f=>featOn(f[0])).length+" on"],["tasks","Tasks","tab:tasks","todo team",0,()=>"Soon"]]]];
 const moreNet=()=>tk(acctSum().netP/100+sumOpen(ofType("loanOut"))-sumOpen(ofType("loanIn")));
@@ -4586,6 +4597,7 @@ function moreGo(act){
   else if(k==="add"){const was=featsOn(),sheet=FEAT_GO[v].startsWith("room:");setFeat(v,true);render();const came=featCame(v,was);if(!sheet||came)toast(FEATS.find(f=>f[0]===v)[1]+" added. "+(came||"Change it in More → Choose features"),{up:sheet});moreGo(FEAT_GO[v])}   // rooms open a sheet that says what they are
   else if(k==="room"){if(v==="home"||v==="workhome")goPage("project");if(v==="messhome")goPage("mess");roomAct(v)}
   else if(k==="feat")openFeatures();
+  else if(k==="about"){if(st.about)st.about.on="";goPage("about")}
   else if(k==="sms"){goPage("agent");if(agentReady())agPasteSms()}
 }
 // More → Choose features: a switch for each feature beyond the basics
@@ -4596,7 +4608,7 @@ function openFeatures(){
     <input type="checkbox" class="sw" role="switch" id="ft-${k}" data-feat="${k}" aria-label="${esc(l)}"></label>`;
   const grp=(h,p,list)=>`<section class="fgrp"><h2>${h}</h2>${p?`<p class="phelp">${p}</p>`:""}<div class="list">${list.map(row).join("")}</div></section>`;
   showSheet(`<div class="more-h">${withInfo("<h1>Choose features</h1>","features")}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
-    <p class="phelp">Always here: <b>Earning, Expense, Loan, Projects and Split bill</b>, plus History and Backup. Turn on only what you use; you can change it any time. ${moreLink(DOCS+"README.md","What each feature does")}</p>
+    <p class="phelp">Always here: <b>Earning, Expense, Loan, Projects and Split bill</b>, plus History and Backup. Turn on only what you use; you can change it any time. <button type="button" class="more-link" id="ftAbout">What each feature does${LP_ARROW}</button></p>
     <div class="fsets" role="group" aria-label="Tick what people like you use">${FEAT_SETS.map(([k,l])=>`<button type="button" class="chip sel" data-fset="${k}" aria-pressed="false">${l}</button>`).join("")}</div>
     ${grp("Where your money is","Keep a balance for each and see your net worth. Turn on only the ones you have.",FEATS.filter(f=>ACCT_KINDS.includes(f[0])))}
     ${grp("More tools","",FEATS.filter(f=>!ACCT_KINDS.includes(f[0])))}
@@ -4610,6 +4622,7 @@ function openFeatures(){
         x.checked=want?want.has(k):featOn(k);x.disabled=!!note;x.closest(".feat").querySelector(".use").textContent=note;x.closest(".feat").classList.toggle("new",!!want&&want.has(k)!==featOn(k))});
       sh.querySelectorAll("[data-fset]").forEach(b=>b.setAttribute("aria-pressed",String(!!want&&b.dataset.fset===which)));
       const bar=sh.querySelector(".fsave"),n=want?FEATS.filter(f=>want.has(f[0])!==featOn(f[0])).length:0;bar.hidden=!want;sh.querySelector("#fsN").textContent=n?plural(n,"change","changes"):"Already on"};
+    sh.querySelector("#ftAbout").onclick=()=>{closeSheet();st.about=Object.assign(st.about||{view:"all",on:"",g:"write",open:"",how:"",q:"",w:-1},{v:"all"});goPage("about")};
     sh.addEventListener("click",e=>{const b=e.target.closest("[data-fset]"),s=e.target.closest("[data-fs]");
       if(b){if(want&&which===b.dataset.fset){want=null;which=""}else{which=b.dataset.fset;want=needs(featsOn());FEAT_SETS.find(x=>x[0]===which)[2].forEach(k=>want.add(k));needs(want)}
         paint();const f=want&&sh.querySelector(".feat.new");if(f)f.scrollIntoView({block:"nearest",behavior:motionOff()?"auto":"smooth"})}
@@ -5253,9 +5266,9 @@ function render(){
   if(st.tab==="agent"){showFab(null);renderAgent();if(first)revealView(v);if(slide||first)kinetic(v.querySelector(".ag-ask"));return slideIn(v,slide)}
   voiceStop(true);hush();
   const keep=st.tab==="home"?[...v.querySelectorAll(".hcol")].map(c=>c.scrollTop):[];   // Home drawn again (a save, a new month): each column stays where it was
-  v.innerHTML={home:vHome,earning:vEarning,expense:vExpense,loan:vLoan,project:vProjects,mess:vMess,tasks:vTasks,history:vHistory,accounts:vAccounts,more:vMore,tuition:()=>vExtra("tuition"),claims:()=>vExtra("claims"),shop:()=>vExtra("shop")}[st.tab]();
+  v.innerHTML={home:vHome,earning:vEarning,expense:vExpense,loan:vLoan,project:vProjects,mess:vMess,tasks:vTasks,history:vHistory,accounts:vAccounts,more:vMore,about:vAbout,tuition:()=>vExtra("tuition"),claims:()=>vExtra("claims"),shop:()=>vExtra("shop")}[st.tab]();
   if(keep.length)v.querySelectorAll(".hcol").forEach((c,i)=>c.scrollTop=keep[i]||0);
-  headTitle(v);hdrShade();
+  headTitle(v);hdrShade();if(st.tab==="about"&&AB)AB.bind(v);
   dressNums(v);syncSegs(v);bindScale(v);slideIn(v,slide);if((slide||first||flip)&&!motionOff()){growIn(v);drawLines(v,120)}if(first)revealView(v);v.classList.toggle("opens",opens);if(flip)flipIn(v,flip);
   const cw=coinNext?COIN_MS:flip?160:0;popNumbers(v,st.tab+"|"+(st.project||"")+"|"+(st.account||""),cw);if(st.cardAt){cardIn(v,st.cardAt);st.cardAt=null}
   if(opens)dialOpen(v);else dialMove(v,slide||first,flip,cw);pjMove(v,!!(slide||first));lightOn(v);swapTexts(v);bindTilt(v);bindDial(v);
@@ -5264,7 +5277,7 @@ function render(){
     const fc=v.querySelector(".fcards"),h=v.querySelector(".watch");if(fc)fc.classList.add("drawing");if(h&&!opens)h.classList.add("sweeping");
   }
   tryPopRow();
-  const pick=!st.project&&!st.account&&!["accounts","mess","project"].includes(st.tab)&&!EXTRAS[st.tab];
+  const pick=!st.project&&!st.account&&!["accounts","mess","project","about"].includes(st.tab)&&!EXTRAS[st.tab];
   const lock=["project","mess"].includes(st.tab)&&(isRoom(st.project)?!LR||!LR.canAdd():!!st.project&&featOn("live")&&!!roomOf(st.project));   // a closed room, or the copy a room left
   if(EXTRAS[st.tab])showFab(exUI[st.tab]&&exUI[st.tab].addWord()?"extra":null);
   else showFab(lock?null:pick?"pick":{project:st.project?"item":"project",mess:st.project?"item":"mess",accounts:st.account?null:anyAcct()?"account":"emi"}[st.tab]);
@@ -5311,6 +5324,7 @@ function sayIt(text,mic){closeAdd(true);go("next");st.tab="agent";st.project=nul
 // the project, or live room, that's open
 const curProject=()=>isRoom(st.project)?LR&&LR.project():entries.find(x=>x.id===st.project);
 $("#view").addEventListener("click",e=>{
+  if(st.tab==="about"&&AB&&AB.click(e,$("#view")))return;
   const t=e.target.closest("button");if(!t)return;
   if(t.dataset.room)return void roomAct(t.dataset.room,t);
   if(t.dataset.x){const[k,a,...v]=t.dataset.x.split(":"),U=extra(k);return void(U&&U.act(a,v.join(":"),t))}
