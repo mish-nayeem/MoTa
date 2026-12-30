@@ -39,3 +39,7 @@ test("business: things sold lately come back with their latest price",()=>{
   const l=[sale("a",{createdAt:1}),sale("b",{name:"cotton saree",amount:1600,createdAt:5}),sale("c",{name:"Hijab",createdAt:3})];
   assert.deepEqual(S.usual(l).map(x=>[x.name,x.amount]),[["cotton saree",1600],["Hijab",1500]]);assert.deepEqual(S.viaOf([sale("x",{via:"Sundarban"})]),["Pathao","Steadfast","RedX","Sundarban"]);
 });
+test("business: what Other was for comes back as a choice, the most used first",()=>{
+  const c=(id,cat,desc)=>({id,type:"shopcost",cat,desc,amount:10,date:T});
+  assert.deepEqual(S.others([c("a","Other","Shop rent"),c("b","Other","Tailor"),c("c","Other"," tailor "),c("d","Ads","Eid boost"),c("e","Other",""),c("f","Other","a very long note about something that happened once")]),["Tailor","Shop rent"]);
+});

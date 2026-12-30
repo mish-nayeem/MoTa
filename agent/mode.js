@@ -19,7 +19,7 @@ const obj=(properties,required)=>Object.assign({type:"object",properties},requir
 const TOOLS=[
   {name:"search_entries",description:"Saved earnings, expenses, loans and transfers, newest first, with their totals. For what was bought, when, from whom, the biggest one.",parameters:obj(Object.assign({
     text:str("Words to find in the description, person or account, like Uber or lunch"),type:str("One kind only",{enum:["earning","expense","loan","transfer"]}),
-    category:str("Kind of spending, for expenses",{enum:A.SPEND_CATS.map(c=>c[0]).concat("Other")}),account:str("Account name, like bKash"),
+    category:str("Kind of spending, for expenses: "+A.SPEND_CATS.map(c=>c[0]).join(", ")+", or one of the user's own, exactly as they said it"),account:str("Account name, like bKash"),
     sort:str("newest (usual) or largest first",{enum:["newest","largest"]}),limit:{type:"number",description:"How many, at most "+MAX_ENTRIES+" (usual 20)"}},PERIOD))},
   {name:"get_summary",description:"Earned, spent and left in a period, with the spending by kind. Other views: income (who it came from), accounts (by account), trend (month by month, for a category or all), forecast (how this month ends at this pace), regulars (what repeats every month), tips (where to cut back).",parameters:obj(Object.assign({
     view:str("Leave out for the totals",{enum:["totals","income","accounts","trend","forecast","regulars","tips"]}),category:str("For the trend view: one kind of spending")},PERIOD))},
