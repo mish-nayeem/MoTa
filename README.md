@@ -245,7 +245,7 @@ To become the admin, once:
 1. Publish [`firestore.rules`](firestore.rules) (see [Firebase setup](#firebase-setup-project-money-ledger-fdda7)).
 2. Open https://console.firebase.google.com/project/money-ledger-fdda7/firestore/data and tap **Start collection**. Collection ID: `admins`. Tap **Next**.
 3. **Document ID:** the Google address you sign in to MoTa with, exactly as More shows it under your name. Add one field, like `note` (string) `owner`, and tap **Save**.
-4. Close MoTa and open it again. **Admin** is in More.
+4. In MoTa tap your picture at the top right (More) and scroll to *This app*: **Admin** is under Settings. If MoTa was open, it comes by itself in a moment.
 
 A second admin is a second document. To take it away, delete the document. No address is written in this repository: the app asks the database only whether its own address is there, and the rules let nobody read another's or add one from the app. The settings are in `app/settings`; the rules let every signed-in phone read it and only an admin change it (`lib/appset.js` has what it can hold, `lib/admin-ui.js` is the page).
 
