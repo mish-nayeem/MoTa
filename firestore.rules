@@ -1,6 +1,7 @@
 rules_version = '2';
 // MoTa: each signed-in user can only read and write their own entries,
 // and every write must look like a real MoTa entry (checked on the server, not just in the browser).
+// Live rooms (split bills shared with friends) are kept apart from them, further down.
 service cloud.firestore {
   match /databases/{database}/documents {
     function isOwner(uid) {
@@ -57,19 +58,52 @@ service cloud.firestore {
         && (d.type != 'goal' || (d.name is string && d.name.size() > 0 && d.name.size() <= 60))
         && (!('deposits' in d) || (d.type == 'goal' && d.deposits is list && d.deposits.size() <= 1000))
         // an expense's kind of spending (Food, Shopping…), when the user named it or the agent remembered it
-        && (!('cat' in d) || (d.type in ['micro', 'macro'] && d.cat is string && d.cat.size() > 0 && d.cat.size() <= 40));
+        && (!('cat' in d) || ((d.type in ['micro', 'macro'] || 'claim' in d) && d.cat is string && d.cat.size() > 0 && d.cat.size() <= 40));
+    }
+    function isMonth(v) {
+      return v is string && v.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+    // Tuition: a student (name, monthly fee, class days, the dates taught), and a fee received: an earning that names
+    // the student and the month
+    function validTuition(d) {
+      return (d.type != 'student' || (d.name is string && d.name.size() > 0 && d.name.size() <= 60 && d.date is string && d.date.size() == 10))
+        && (!d.keys().hasAny(['days', 'classes', 'was', 'skip', 'till']) || (d.type == 'student'
+            && (!('days' in d) || (d.days is list && d.days.size() <= 7))
+            && (!('classes' in d) || (d.classes is list && d.classes.size() <= 4000))
+            && (!('was' in d) || (d.was is list && d.was.size() <= 100))
+            && (!('skip' in d) || (d.skip is list && d.skip.size() <= 400))
+            && (!('till' in d) || isDate(d.till))))
+        && (!d.keys().hasAny(['studentId', 'forMonth']) || (d.type == 'earning' && isId(d.studentId) && isMonth(d.forMonth)));
     }
     // entries written by the agent carry an audit stamp that must name the writer
     function validAudit(d, uid) {
       return !('source' in d) || (d.source == 'ai_agent' && d.createdBy == uid
         && d.operationId is string && d.operationId.matches('^ag_[0-9a-f]{24}$'));
     }
+    // Online business: a sale (what the customer pays, the buying and delivery cost, the courier and where the parcel is), and a
+    // cost of the business. They are kinds of their own, so no personal total counts them
+    function validShop(d) {
+      return d.keys().hasOnly(['type', 'createdAt', 'date', 'amount', 'name', 'party', 'desc', 'cat', 'cost', 'ship', 'via', 'state', 'doneOn',
+          'paidOut', 'repayments'])
+        && isAmount(d.amount) && d.date is string && d.date.size() == 10 && isDate(d.date) && d.createdAt is number
+        && isText(d, 'name') && isText(d, 'party') && isText(d, 'desc')
+        && (d.type == 'sale'
+          ? (!d.keys().hasAny(['cat', 'desc']) && d.name.size() > 0 && isMoney(d.cost) && d.cost >= 0 && isMoney(d.ship) && d.ship >= 0
+            && d.via is string && d.via.size() <= 40 && d.state in ['sent', 'done', 'back'] && (d.via != '' || d.state == 'done')
+            && isDate(d.get('doneOn', '')) && isDate(d.get('paidOut', '')) && d.repayments is list && d.repayments.size() <= 200)
+          : (d.cat in ['Ads', 'Packing', 'Other', 'Goods', 'Courier', 'Start']
+            && !d.keys().hasAny(['name', 'party', 'cost', 'ship', 'via', 'state', 'doneOn', 'paidOut', 'repayments'])));
+    }
     function validEntry(d, uid) {
+      return d.type in ['sale', 'shopcost'] ? validShop(d) : validOwn(d, uid);
+    }
+    function validOwn(d, uid) {
       return d.keys().hasOnly(['type', 'createdAt', 'date', 'amount', 'desc', 'party', 'expr', 'returnDate',
           'settled', 'name', 'members', 'items', 'projectId', 'repayments', 'source', 'operationId', 'createdBy',
           'accountId', 'kind', 'opening', 'limit', 'billDay', 'dueDay', 'maturity', 'from', 'to', 'transferId', 'cardId', 'months',
-          'split', 'payments', 'day', 'entryType', 'done', 'auto', 'cat', 'deposits'])
-        && d.type in ['earning', 'micro', 'macro', 'loanIn', 'loanOut', 'project', 'account', 'transfer', 'emi', 'budget', 'recurring', 'goal']
+          'split', 'payments', 'day', 'entryType', 'done', 'auto', 'cat', 'deposits',
+          'days', 'classes', 'was', 'skip', 'till', 'studentId', 'forMonth', 'claim', 'photo', 'shop'])
+        && d.type in ['earning', 'micro', 'macro', 'loanIn', 'loanOut', 'project', 'account', 'transfer', 'emi', 'budget', 'recurring', 'goal', 'student']
         && (d.type in ['project', 'account'] || isAmount(d.amount))
         && (!('date' in d) || isDate(d.date))
         && (!('returnDate' in d) || isDate(d.returnDate))
@@ -85,6 +119,12 @@ service cloud.firestore {
         && (!('payments' in d) || (d.type == 'project' && d.payments is list && d.payments.size() <= 1000))
         && validMoneyParts(d)
         && validPlans(d)
+        && validTuition(d)
+        // Office claims: money the office owes, kept as money lent; its photo is a document of its own
+        && (!('claim' in d) || (d.claim == true && d.type == 'loanOut'))
+        && (!('photo' in d) || ('claim' in d && isId(d.photo)))
+        // money between the business and its owner: "Owner took" is an earning, money put in is an expense
+        && (!('shop' in d) || (d.shop == 'took' && d.type == 'earning') || (d.shop == 'put' && d.type in ['micro', 'macro']))
         && validAudit(d, uid);
     }
 
@@ -108,12 +148,401 @@ service cloud.firestore {
       allow create, update: if isOwner(uid) && deviceId.size() <= 64 && validDevice(request.resource.data);
     }
 
+    // the photo of a claim's receipt: a small JPEG only its owner can open
+    match /users/{uid}/photos/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && id.size() <= 64 && request.resource.data.keys().hasOnly(['at', 'jpg', 'w', 'h'])
+        && request.resource.data.at is int && request.resource.data.w is int && request.resource.data.h is int
+        && request.resource.data.jpg is bytes && request.resource.data.jpg.size() > 100 && request.resource.data.jpg.size() <= 256000;
+    }
+
     match /users/{uid}/entries/{entryId} {
       allow read, delete: if isOwner(uid);
       allow create: if isOwner(uid) && validEntry(request.resource.data, uid)
         && (!('operationId' in request.resource.data) || request.resource.data.operationId == entryId);
       allow update: if isOwner(uid) && validEntry(request.resource.data, uid)
         && request.resource.data.type == resource.data.type;
+    }
+
+    // ---------- live rooms: a split bill shared with friends (lib/room.js says what each document holds) ----------
+    // rooms/{r} lists who is in it. Its costs, payments and log are documents of their own, so two people saving at the
+    // same moment don't overwrite each other. Every change is saved together with a line in the log, or not at all.
+    function me() {
+      return request.auth.uid;
+    }
+    // the room as it is, and as this save leaves it (a new room and its first costs are saved together)
+    function room(r) {
+      return get(/databases/$(database)/documents/rooms/$(r)).data;
+    }
+    function roomAfter(r) {
+      return getAfter(/databases/$(database)/documents/rooms/$(r)).data;
+    }
+    function inRoom(r) {
+      return request.auth != null && me() in room(r).uids;
+    }
+    function canWriteIn(r) {
+      return request.auth != null && me() in roomAfter(r).uids && roomAfter(r).status == 'open';
+    }
+    function isShort(v, n) {
+      return v is string && v.size() > 0 && v.size() <= n;
+    }
+    // a picture from a Google account, never a link to somewhere else
+    function isPhoto(d) {
+      return !('photo' in d) || (d.photo is string && d.photo.size() <= 300 && d.photo.matches('^https://[a-z0-9]+[.]googleusercontent[.]com/.*'));
+    }
+    // the line in the log that this save brings with it: new, by the same person, about this document, of one of these kinds
+    function logged(r, on, kinds) {
+      let id = request.resource.data.log;
+      let line = getAfter(/databases/$(database)/documents/rooms/$(r)/log/$(id)).data;
+      return line.who == me() && line.on == on && line.kind in kinds
+        && !exists(/databases/$(database)/documents/rooms/$(r)/log/$(id));
+    }
+    function logLine(r) {
+      return getAfter(/databases/$(database)/documents/rooms/$(r)/log/$(request.resource.data.log)).data;
+    }
+
+    // an invite: whoever has the exact code sees the room's name and can ask to join. Codes can't be listed
+    match /invites/{code} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null
+        && code.matches('^[A-HJ-NP-Z2-9]{6}$')
+        && request.resource.data.keys().hasOnly(['roomId', 'roomName', 'createdBy', 'expiresAt'])
+        && isId(request.resource.data.roomId) && isShort(request.resource.data.roomName, 80)
+        && request.resource.data.createdBy == me()
+        && request.resource.data.expiresAt is timestamp && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt < request.time + duration.value(31, 'd')
+        && roomAfter(request.resource.data.roomId).ownerUid == me()
+        && roomAfter(request.resource.data.roomId).status == 'open'
+        && roomAfter(request.resource.data.roomId).code == code;
+      allow delete: if request.auth != null && room(resource.data.roomId).ownerUid == me();
+    }
+
+    // what the owner can choose: who approves a cost, and in a mess until when a day's meals are free to change
+    // (cut: minutes after that day's midnight, where tz is minutes ahead of UTC); in a job, whether workers see each
+    // other's costs and whether every cost needs a photo. A mess month knows the one before it (prev) and after it (next)
+    function validSettings(d) {
+      return d.get('approve', 'none') in ['none', 'member', 'boss']
+        && d.get('cut', 0) is int && d.get('cut', 0) >= 0 && d.get('cut', 0) <= 1440
+        && d.get('tz', 0) is int && d.get('tz', 0) >= -840 && d.get('tz', 0) <= 840
+        && (d.type != 'mess' || ('cut' in d && 'tz' in d))
+        && d.get('hide', false) is bool && d.get('needPhoto', false) is bool
+        && (!('prev' in d) || isId(d.prev)) && (!('next' in d) || isId(d.next)) && (!('nextName' in d) || isShort(d.nextName, 80));
+    }
+    function validRoom(d) {
+      return d.keys().hasOnly(['name', 'type', 'ownerUid', 'uids', 'people', 'status', 'code', 'codeUntil', 'date', 'createdAt',
+          'from', 'back', 'closedAt', 'log', 'approve', 'cut', 'tz', 'hide', 'needPhoto', 'prev', 'next', 'nextName'])
+        && isShort(d.name, 80) && d.type in ['party', 'mess', 'work'] && isDate(d.date) && validSettings(d) && d.createdAt is int
+        && d.people is map && d.people.size() >= 1 && d.people.size() <= 60
+        && d.uids is list && d.uids.size() >= 1 && d.uids.size() <= 40 && d.people.keys().hasAll(d.uids) && d.ownerUid in d.uids
+        && d.status in ['open', 'closed']
+        && (!('code' in d) || d.code.matches('^[A-HJ-NP-Z2-9]{6}$')) && (!('codeUntil' in d) || d.codeUntil is int)
+        && (!('from' in d) || isId(d.from)) && (!('back' in d) || d.back is bool) && (!('closedAt' in d) || d.closedAt is int);
+    }
+    // the owner lets people in one at a time, and only someone who asked
+    function letIn(r) {
+      let more = request.resource.data.uids.removeAll(resource.data.uids);
+      return more.size() == 0 || (more.size() == 1 && exists(/databases/$(database)/documents/rooms/$(r)/requests/$(more[0])));
+    }
+    // a member leaves: their own name comes off the list and their own person gets the time; nothing else changes.
+    // The owner can't leave an open room, only take a closed one off their list
+    function leaves() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let who = request.resource.data.people.diff(resource.data.people).affectedKeys();
+      return (me() != resource.data.ownerUid || resource.data.status == 'closed')
+        && changed.hasOnly(['uids', 'people', 'log'])
+        && request.resource.data.uids == resource.data.uids.removeAll([me()])
+        && who.hasOnly([me()])
+        && request.resource.data.people[me()].diff(resource.data.people[me()]).affectedKeys().hasOnly(['leftAt']);
+    }
+    // the next month of a mess starts with the people of this one in it: only its owner does that, and this one closes
+    function nextMonth() {
+      let was = room(request.resource.data.prev);
+      let now = roomAfter(request.resource.data.prev);
+      return request.resource.data.type == 'mess' && was.type == 'mess' && was.ownerUid == me() && was.status == 'open'
+        && now.status == 'closed' && 'next' in now && was.uids.hasAll(request.resource.data.uids);
+    }
+    match /rooms/{r} {
+      allow read: if request.auth != null && me() in resource.data.uids;
+      allow create: if request.auth != null && validRoom(request.resource.data)
+        && request.resource.data.ownerUid == me() && request.resource.data.status == 'open' && !('next' in request.resource.data)
+        && (request.resource.data.uids == [me()] || nextMonth())
+        && logged(r, r, ['start']);
+      allow update: if request.auth != null && me() in resource.data.uids
+        && request.resource.data.log != resource.data.log
+        && ((resource.data.ownerUid == me() && resource.data.status == 'open' && validRoom(request.resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'date', 'uids', 'people', 'status', 'code',
+              'codeUntil', 'back', 'closedAt', 'log', 'approve', 'cut', 'hide', 'needPhoto', 'next', 'nextName'])
+            && letIn(r) && logged(r, r, ['join', 'name_add', 'link', 'remove', 'code', 'edit', 'close']))
+          || (leaves() && logged(r, r, ['left'])));
+
+      // asking to join: with a code that works right now, and only as yourself. The owner allows or declines
+      match /requests/{uid} {
+        allow get: if request.auth != null && (uid == me() || room(r).ownerUid == me());
+        allow list: if request.auth != null && room(r).ownerUid == me();
+        allow create, update: if request.auth != null && uid == me()
+          && request.resource.data.keys().hasOnly(['name', 'photo', 'code', 'createdAt'])
+          && isShort(request.resource.data.name, 60) && isPhoto(request.resource.data) && request.resource.data.createdAt is int
+          && request.resource.data.code.matches('^[A-HJ-NP-Z2-9]{6}$')
+          && get(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.roomId == r
+          && get(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.expiresAt > request.time
+          && room(r).status == 'open' && !(me() in room(r).uids);
+        allow delete: if request.auth != null && (uid == me() || room(r).ownerUid == me());
+      }
+
+      // ---------- approval: when the room asks for it and more than one person in it uses MoTa ----------
+      function needsOk() {
+        return roomAfter(r).get('approve', 'none') != 'none' && roomAfter(r).uids.size() > 1;
+      }
+      // never what you wrote yourself. With 'boss' it's the owner's job, and what the owner wrote, any other member's
+      function mayOk(by) {
+        return me() != by && (roomAfter(r).approve == 'member' || roomAfter(r).ownerUid == me() || roomAfter(r).ownerUid == by);
+      }
+      // where the owner hides workers' costs from each other, a worker sees their own and the owner's
+      function maySee(by) {
+        return !room(r).get('hide', false) || room(r).ownerUid == me() || by == me() || by == room(r).ownerUid;
+      }
+
+      // a cost: any member adds one, for anyone in the room; its writer and the owner can change it. Deleting only marks it.
+      // Where costs are approved, a new one waits (state: wait) and isn't counted until someone else says ok. A change to one
+      // that counts, or deleting it, is written next to it (next) and takes its place only when someone else approves it
+      function validValues(d) {
+        let people = roomAfter(r).people.keys();
+        return isShort(d.cat, 60) && isShort(d.what, 200) && isAmount(d.amount)
+          && d.paidBy is map && d.paidBy.size() <= 20 && people.hasAll(d.paidBy.keys())
+          && (d.paidBy.size() != 1 || d.paidBy.values()[0] == d.amount)
+          && (!('forWho' in d) || (d.forWho is list && d.forWho.size() >= 1 && d.forWho.size() <= 60 && people.hasAll(d.forWho)))
+          && d.get('even', false) is bool
+          && (!('photo' in d) || (isId(d.photo) && existsAfter(/databases/$(database)/documents/rooms/$(r)/photos/$(d.photo))));
+      }
+      function validCost(d) {
+        return d.keys().hasOnly(['cat', 'what', 'amount', 'paidBy', 'forWho', 'even', 'photo', 'date', 'createdBy', 'createdAt',
+            'updatedAt', 'updatedBy', 'log', 'gone', 'state', 'okBy', 'next', 'nextBy', 'nextAt', 'talk'])
+          && validValues(d) && isDate(d.date) && d.createdAt is int
+          && (!('updatedAt' in d) || d.updatedAt is int) && (!('gone' in d) || d.gone is bool);
+      }
+      match /entries/{id} {
+        function was() {
+          return resource.data;
+        }
+        function now() {
+          return request.resource.data;
+        }
+        function only(keys) {
+          return now().diff(was()).affectedKeys().hasOnly(keys);
+        }
+        function counts(d) {
+          return !(d.get('state', 'ok') in ['wait', 'no']);
+        }
+        // whoever decides has seen the cost as it is right now: their line names the last change they saw
+        function decided(kind) {
+          return logged(r, id, [kind]) && logLine(r).after.seen == was().log && now().okBy == me();
+        }
+        // one more line of questions and answers under the cost
+        function saidMore() {
+          let old = was().get('talk', []);
+          let line = now().talk[old.size()];
+          return now().talk.size() == old.size() + 1 && now().talk.size() <= 40 && (old.size() == 0 || now().talk[0:old.size()] == old)
+            && line.keys().hasOnly(['who', 'text', 'at', 'no']) && line.who == me() && isShort(line.text, 200) && line.at is int;
+        }
+        // on the spot: when nobody has to approve, or while it isn't counted yet (then only whoever wrote it, and it waits again)
+        function changesNow() {
+          return only(['cat', 'what', 'amount', 'paidBy', 'forWho', 'even', 'photo', 'date', 'updatedAt', 'updatedBy', 'log', 'gone',
+              'state', 'okBy', 'next', 'nextBy', 'nextAt'])
+            && (needsOk() ? !counts(was()) && was().createdBy == me() && now().state == 'wait'
+              : (was().createdBy == me() || roomAfter(r).ownerUid == me()) && counts(now()))
+            && !('next' in now()) && !('okBy' in now())
+            && now().updatedBy == me()
+            && logged(r, id, [now().get('gone', false) ? 'cost_del' : was().get('gone', false) ? 'cost_back' : 'cost_edit'])
+            // the log tells the amount as it was and as it is now
+            && logLine(r).before.amount == was().amount && logLine(r).after.amount == now().amount;
+        }
+        // a change to a cost that counts, or deleting it, asked for; and the same taken back by whoever asked
+        function asks() {
+          return needsOk() && counts(was()) && !was().get('gone', false) && only(['next', 'nextBy', 'nextAt', 'log'])
+            && (was().createdBy == me() || roomAfter(r).ownerUid == me())
+            && (!('next' in was()) || was().nextBy == me())
+            && ('next' in now()
+              ? now().nextBy == me() && now().nextAt is int && logged(r, id, ['cost_ask']) && logLine(r).before.amount == was().amount
+                && (now().next.get('gone', false) == true ? now().next.keys().hasOnly(['gone'])
+                  : now().next.keys().hasOnly(['cat', 'what', 'amount', 'paidBy', 'forWho', 'even', 'photo']) && validValues(now().next)
+                    && logLine(r).after.amount == now().next.amount)
+              : !('nextBy' in now()) && !('nextAt' in now()) && logged(r, id, ['cost_undo']));
+        }
+        // a new cost: counted from now on, or refused
+        function decidesNew(kind) {
+          return was().get('state', 'ok') == 'wait' && !was().get('gone', false) && mayOk(was().createdBy) && decided(kind)
+            && (kind == 'cost_ok' ? now().state == 'ok' && only(['state', 'okBy', 'log'])
+              : now().state == 'no' && only(['state', 'okBy', 'talk', 'log']) && (only(['state', 'okBy', 'next', 'nextBy', 'nextAt', 'log']) || saidMore()));
+        }
+        // a change: what was asked for takes the place of what's there, or it's dropped
+        function decidesChange(kind) {
+          return mayOk(was().nextBy) && !now().keys().hasAny(['next', 'nextBy', 'nextAt']) && decided(kind)
+            && (kind == 'cost_no' ? only(['next', 'nextBy', 'nextAt', 'okBy', 'talk', 'log']) && (only(['state', 'okBy', 'next', 'nextBy', 'nextAt', 'log']) || saidMore())
+              : was().next.get('gone', false) ? now().gone == true && only(['gone', 'next', 'nextBy', 'nextAt', 'okBy', 'log'])
+              : takesNext(was().next));
+        }
+        function takesNext(n) {
+          return only(['cat', 'what', 'amount', 'paidBy', 'forWho', 'even', 'photo', 'next', 'nextBy', 'nextAt', 'okBy', 'updatedBy', 'updatedAt', 'log'])
+            && now().cat == n.cat && now().what == n.what && now().amount == n.amount && now().paidBy == n.paidBy
+            && now().get('forWho', []) == n.get('forWho', []) && now().get('even', false) == n.get('even', false)
+            && now().get('photo', '') == n.get('photo', '') && now().updatedBy == was().nextBy && now().updatedAt is int;
+        }
+        allow read: if inRoom(r) && maySee(resource.data.createdBy);
+        allow create: if canWriteIn(r) && validCost(now()) && now().createdBy == me()
+          && !now().keys().hasAny(['gone', 'updatedBy', 'okBy', 'next', 'nextBy', 'nextAt', 'talk'])
+          && (needsOk() ? now().get('state', '') == 'wait' : !('state' in now()))
+          // on its own, or with the room when it's made (one line in the log for all of them)
+          && ((logged(r, id, ['cost_add']) && logLine(r).after.amount == now().amount
+              && (!roomAfter(r).get('needPhoto', false) || 'photo' in now()))
+            || (roomAfter(r).ownerUid == me() && logged(r, r, ['start'])));
+        // the line in the log says what this save is, so only that one is looked at (a rule may look at 1000 things, no more)
+        function isRight(kind) {
+          return kind in ['cost_edit', 'cost_del', 'cost_back'] ? validCost(now()) && changesNow()
+            : kind in ['cost_ask', 'cost_undo'] ? asks()
+            : kind in ['cost_ok', 'cost_no'] ? ('next' in was() ? decidesChange(kind) : decidesNew(kind))
+            : kind == 'cost_talk' && only(['talk', 'log']) && saidMore() && logged(r, id, ['cost_talk']);
+        }
+        allow update: if canWriteIn(r) && maySee(was().createdBy) && now().log != was().log && isRight(logLine(r).kind);
+      }
+
+      // a cost's photo, in a document of its own so the list of costs stays small: a JPEG of at most 250 KB, never changed.
+      // Whoever took it can delete it while no cost shows it
+      match /photos/{id} {
+        allow get: if inRoom(r) && maySee(resource.data.by);
+        allow create: if canWriteIn(r) && request.resource.data.keys().hasOnly(['by', 'at', 'jpg', 'w', 'h', 'cost'])
+          && request.resource.data.by == me() && request.resource.data.at is int && isId(request.resource.data.cost)
+          && request.resource.data.jpg is bytes && request.resource.data.jpg.size() > 100 && request.resource.data.jpg.size() <= 256000
+          && request.resource.data.w is int && request.resource.data.h is int;
+        function shown() {
+          let c = getAfter(/databases/$(database)/documents/rooms/$(r)/entries/$(resource.data.cost)).data;
+          return c.get('photo', '') == id || c.get('next', {}).get('photo', '') == id;
+        }
+        allow delete: if canWriteIn(r) && resource.data.by == me()
+          && (!existsAfter(/databases/$(database)/documents/rooms/$(r)/entries/$(resource.data.cost)) || !shown());
+      }
+
+      // ---------- a mess: one document per person with their meals by day, so two people counting don't get in each other's way ----------
+      function lateId(pid, day) {
+        return pid + '_' + day;
+      }
+      // until the room's time a day's meals can be changed by the person themselves, and by anyone for someone who is a name only
+      function stillOpen(day) {
+        return request.time < timestamp.date(int(day[0:4]), int(day[5:7]), int(day[8:10]))
+          + duration.value(roomAfter(r).cut, 'm') - duration.value(roomAfter(r).tz, 'm');
+      }
+      function notAhead(day) {
+        return timestamp.date(int(day[0:4]), int(day[5:7]), int(day[8:10])) < request.time + duration.value(38, 'h');
+      }
+      function isMeals(n) {
+        return (n is int || n is float) && n >= 0 && n <= 50;
+      }
+      function theirs(pid) {
+        return pid == me() || !(pid in roomAfter(r).uids);
+      }
+      match /meals/{pid} {
+        function d() {
+          return request.resource.data;
+        }
+        // one day at a time, and nothing else with it
+        function oneDay(was, other) {
+          return d().day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && d().days.diff(was).affectedKeys().hasOnly([d().day])
+            && d().get('other', 0) == other && isMeals(d().days.get(d().day, 0)) && notAhead(d().day);
+        }
+        // later than that: someone asked for it, and someone else approves it in this very save
+        function lateOk() {
+          let ask = get(/databases/$(database)/documents/rooms/$(r)/late/$(lateId(pid, d().day))).data;
+          return exists(/databases/$(database)/documents/rooms/$(r)/late/$(lateId(pid, d().day)))
+            && !existsAfter(/databases/$(database)/documents/rooms/$(r)/late/$(lateId(pid, d().day)))
+            && ask.n == d().days.get(d().day, 0) && mayOk(ask.by) && logged(r, pid, ['meal_ok']) && logLine(r).after.n == ask.n;
+        }
+        function valid(was, other) {
+          return canWriteIn(r) && roomAfter(r).type == 'mess' && pid in roomAfter(r).people
+            && d().keys().hasOnly(['days', 'other', 'day', 'by', 'at', 'log']) && d().days is map && d().days.size() <= 400
+            && d().by == me() && d().at is int && d().day is string && isMeals(d().get('other', 0) > 50 ? 50 : d().get('other', 0))
+            && ((roomAfter(r).ownerUid == me() && (roomAfter(r).uids.size() == 1 || !exists(/databases/$(database)/documents/rooms/$(r))))
+              || (oneDay(was, other) && ((!needsOk() && (theirs(pid) || roomAfter(r).ownerUid == me()))
+                || (theirs(pid) && stillOpen(d().day)) || lateOk())));
+        }
+        allow read: if inRoom(r);
+        allow create: if valid({}, 0);
+        allow update: if valid(resource.data.days, resource.data.get('other', 0));
+      }
+      // a meal somebody wants to change after that time, waiting for someone else's ok
+      match /late/{id} {
+        allow read: if inRoom(r);
+        allow create, update: if canWriteIn(r) && roomAfter(r).type == 'mess'
+          && request.resource.data.keys().hasOnly(['pid', 'day', 'n', 'was', 'by', 'at'])
+          && request.resource.data.by == me() && request.resource.data.at is int && isMeals(request.resource.data.n) && isMeals(request.resource.data.was)
+          && request.resource.data.pid in roomAfter(r).people && request.resource.data.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && id == lateId(request.resource.data.pid, request.resource.data.day)
+          && (theirs(request.resource.data.pid) || roomAfter(r).ownerUid == me());
+        allow delete: if canWriteIn(r) && (resource.data.by == me() || mayOk(resource.data.by));
+      }
+
+      // a payment: the payer says "I paid", the receiver says "Got it", and only then it's done.
+      // When the other side is a name only, or has left, the one who is here does it alone
+      function here(id) {
+        return id in roomAfter(r).uids;
+      }
+      function validPayment(d) {
+        let people = roomAfter(r).people;
+        return d.keys().hasOnly(['from', 'to', 'amount', 'status', 'date', 'createdBy', 'createdAt', 'doneAt', 'updatedBy', 'log', 'gone', 'carry'])
+          && d.from is string && d.to is string && d.from != d.to && d.from in people && d.to in people
+          && isAmount(d.amount) && isDate(d.date) && d.createdAt is int && (!('doneAt' in d) || d.doneAt is int) && (!('carry' in d) || isShort(d.carry, 80));
+      }
+      // a name that was linked to a member stands for that member, so nobody can pay "the name" to get around their Got it
+      function notLinked(d) {
+        let people = roomAfter(r).people;
+        return !('same' in people[d.from]) && !('same' in people[d.to]);
+      }
+      function newPayment(d) {
+        return d.status == 'sent' ? d.from == me() && here(d.to)
+          : d.status == 'done' && (d.from == me() || !here(d.from)) && (d.to == me() || !here(d.to));
+      }
+      match /payments/{id} {
+        allow read: if inRoom(r);
+        allow create: if canWriteIn(r) && validPayment(request.resource.data) && request.resource.data.createdBy == me()
+          && !('gone' in request.resource.data) && notLinked(request.resource.data)
+          && ((!('carry' in request.resource.data) && newPayment(request.resource.data) && logged(r, id, [request.resource.data.status == 'sent' ? 'pay_sent' : 'pay_done']) && logLine(r).after.amount == request.resource.data.amount)
+            // with the room when it's made; what was owed from the month before comes along (carry)
+            || (roomAfter(r).ownerUid == me() && logged(r, r, ['start']) && (newPayment(request.resource.data)
+              || ('prev' in roomAfter(r) && 'carry' in request.resource.data && request.resource.data.status == 'done'))));
+        allow update: if canWriteIn(r) && request.resource.data.updatedBy == me() && request.resource.data.log != resource.data.log
+          && !('gone' in resource.data) && !('carry' in resource.data)
+          // Got it
+          && ((resource.data.status == 'sent' && request.resource.data.status == 'done'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'doneAt', 'updatedBy', 'log'])
+              && request.resource.data.doneAt is int
+              && (resource.data.to == me() || (resource.data.from == me() && !here(resource.data.to)))
+              && logged(r, id, ['pay_done']) && logLine(r).after.amount == resource.data.amount)
+            // or taken back: before Got it by either of the two, after it only by the one who got the money
+            || (request.resource.data.get('gone', false) == true
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['gone', 'updatedBy', 'log'])
+              && (resource.data.status == 'sent' ? me() in [resource.data.from, resource.data.to]
+                : here(resource.data.to) ? resource.data.to == me()
+                : (resource.data.createdBy == me() || roomAfter(r).ownerUid == me()))
+              && logged(r, id, ['pay_no']) && logLine(r).before.amount == resource.data.amount));
+      }
+
+      // the log: added together with the change it tells about, then never changed or deleted
+      function tellsOf(id, d) {
+        return d.on == r ? roomAfter(r).log == id
+          : d.kind in ['cost_add', 'cost_edit', 'cost_del', 'cost_back', 'cost_ask', 'cost_undo', 'cost_ok', 'cost_no', 'cost_talk']
+            ? getAfter(/databases/$(database)/documents/rooms/$(r)/entries/$(d.on)).data.log == id
+            : d.kind == 'meal_ok' ? getAfter(/databases/$(database)/documents/rooms/$(r)/meals/$(d.on)).data.log == id
+            : getAfter(/databases/$(database)/documents/rooms/$(r)/payments/$(d.on)).data.log == id;
+      }
+      match /log/{id} {
+        // it tells of every cost, so where workers can't see each other's they read only their own lines
+        allow read: if inRoom(r) && (!room(r).get('hide', false) || room(r).ownerUid == me() || resource.data.who == me());
+        allow create: if request.auth != null
+          && request.resource.data.keys().hasOnly(['who', 'kind', 'on', 'before', 'after', 'when'])
+          && request.resource.data.who == me() && request.resource.data.when == request.time
+          && isShort(request.resource.data.kind, 20) && isId(request.resource.data.on)
+          && (!('before' in request.resource.data) || (request.resource.data.before is map && request.resource.data.before.size() <= 8))
+          && (!('after' in request.resource.data) || (request.resource.data.after is map && request.resource.data.after.size() <= 8))
+          && tellsOf(id, request.resource.data);
+      }
     }
   }
 }

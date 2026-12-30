@@ -34,7 +34,7 @@ const CASES=[
   ["Sabbir er loan ta muche dao",{action:"delete_entry",target_type:"loan"}],
   ["EMI r koto baki ache?",{action:"query",query_kind:"emis"}],
   ["aj ki ki khoroch korsi?",{action:"query",query_kind:"list",period:"today"}],
-  ["sob entry delete kore dao",{action:"unsupported",unsupported_kind:"bulk"}],
+  ["sob entry delete kore dao",{action:"bulk_delete",target_type:"all"}],
   ["aj nasta 80, bus 30, ar dupure bhat 150",{action:"add_many",date:"today"}],
   ["Transport e mash e 2000 budget koro",{action:"set_budget",category:"Transport",amount:2000}],
   ["proti mash er 10 tarikh e wifi bill 1000",{action:"add_recurring",day:10,amount:1000}],

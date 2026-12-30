@@ -46,32 +46,42 @@ function withTimeout(promise,ms){
 }
 // waits before asking again while Google's servers are overloaded (they usually clear within seconds)
 const BUSY_WAITS=[1500,4000,8000];
-// getModel(params) -> GenerativeModel from firebase/ai; returns a validated intent or throws GeminiError
-async function parseIntent(getModel,{today,messages,pending},modelName,timeoutMs=60000,waits=BUSY_WAITS){
-  const model=modelName||DEFAULT_MODEL;
-  const req=prompt.buildGemini({today,messages,pending});
-  let schema=true,bad=0,busy=0;
-  for(;;){
-    let raw;
-    try{
-      const m=getModel({model,systemInstruction:req.systemInstruction,
-        generationConfig:Object.assign({responseMimeType:"application/json",temperature:0},schema?{responseJsonSchema:prompt.GEMINI_SCHEMA}:{})});
-      raw=(await withTimeout(m.generateContent({contents:req.contents}),timeoutMs)).response.text();
-    }catch(e){
-      const status=e&&e.customErrorData&&e.customErrorData.status;
-      // a model that rejects the schema still gets the JSON-only instruction; the app validates the result either way
-      if(schema&&status===400){schema=false;continue}
-      const x=explain(e,model);
+// one request, asked again by itself while Google's servers are busy. getModel(params) -> GenerativeModel from firebase/ai
+async function send(getModel,params,req,timeoutMs=60000,waits=BUSY_WAITS){
+  for(let busy=0;;){
+    try{return(await withTimeout(getModel(params).generateContent(req),timeoutMs)).response}
+    catch(e){
+      const x=explain(e,params.model);x.status=e&&e.customErrorData&&e.customErrorData.status;
       if(x.code==="overloaded"&&busy<waits.length){await new Promise(r=>setTimeout(r,waits[busy++]));continue}
       throw x;
     }
+  }
+}
+/* returns a validated intent or throws GeminiError. lookUp (Agent mode is on): the model may also say {action:"look_up"}, for a
+   message one action can't do. onCall is told of each answered call */
+async function parseIntent(getModel,{today,messages,pending,lookUp,onCall},modelName,timeoutMs,waits){
+  const model=modelName||DEFAULT_MODEL;
+  const req=prompt.buildGemini({today,messages,pending,lookUp});
+  let schema=true,bad=0;
+  for(;;){
+    let raw;
+    try{
+      const r=await send(getModel,{model,systemInstruction:req.systemInstruction,
+        generationConfig:Object.assign({responseMimeType:"application/json",temperature:0},schema?{responseJsonSchema:lookUp?prompt.LOOKUP_SCHEMA:prompt.GEMINI_SCHEMA}:{})},{contents:req.contents},timeoutMs,waits);
+      if(onCall)onCall();raw=r.text();
+    }catch(e){
+      // a model that rejects the schema still gets the JSON-only instruction; the app validates the result either way
+      if(schema&&e.status===400){schema=false;continue}
+      throw explain(e,model);
+    }
     let parsed=null;
     try{parsed=JSON.parse(String(raw).replace(/^\s*```(?:json)?\s*|\s*```\s*$/g,""))}catch(e){}
+    if(lookUp&&parsed&&parsed.action==="look_up")return{action:"look_up"};
     const v=core.validateIntent(parsed);
     if(v.ok)return v.intent;
     if(++bad>=2)break; // one retry for malformed output
   }
   throw new GeminiError("invalid_model_output","The model's answer didn't make sense. Try saying it another way.");
 }
-return{DEFAULT_MODEL,BUSY_WAITS,parseIntent,explain,GeminiError};
+return{DEFAULT_MODEL,BUSY_WAITS,parseIntent,send,explain,GeminiError};
 });
