@@ -2372,7 +2372,7 @@ const store={col:null,unsub:null,auth:null,user:null,fs:null,uid:null,
   async useUser(u,fs){
     if(this.unsub){this.unsub();this.unsub=null}
     this.user=u;this.col=null;this.fs=u?fs:null;this.uid=u?u.uid:null;agentReset();
-    paintMe(u);appSettings(u,fs);
+    paintMe(u);appSettings(u,fs);adminCheck(u,fs);
     lsSet(LP_IN,u?"1":"0");landing(!u&&lsGet(LP_SKIP)!=="1");
     if(!u){this.useLocal();if(featOn("live"))roomsSync();return}
     st.local=false;st.ready=false;render();
@@ -3094,6 +3094,17 @@ function vAdmin(){
       save:c=>safe(()=>store.sent(store.fs.doc("app/settings").set(AS.clean(c))))});if(st.tab==="admin")render()})
     .catch(()=>{adLoad=null;toast("Couldn't open Admin. Check your internet connection.",{err:true})});
   return`<h1>Admin</h1><p class="muted">Opening…</p>`;
+}
+/* …/MoTa/?admin says why Admin is or isn't there for the account signed in here (lib/admin-check.js) */
+let adAsk=false;
+function takeAdminAsk(){
+  const x=new URL(location.href);if(!x.searchParams.has("admin"))return;
+  x.searchParams.delete("admin");try{history.replaceState(history.state,"",x.pathname+x.search+x.hash)}catch(e){}adAsk=true;
+}
+function adminCheck(u,fs){
+  if(!adAsk)return;if(!u){toast("Sign in with Google first. Then MoTa checks Admin.");return}
+  adAsk=false;loadScript("lib/admin-check.js").then(()=>MoTaAdminCheck({u,fs,esc,toast,showSheet,closeSheet,formHead,open(){setAdmin(true);goPage("admin")}}))
+    .catch(()=>toast("Couldn't open the check. Check your internet connection.",{err:true}));
 }
 const roomAct=(a,el)=>roomsSync().then(m=>{if(m)m.act(a,el)});
 /* An invite link (…/MoTa/?join=K7P4QX) turns Live rooms on by itself. The code is kept on this phone through the Google
@@ -6714,7 +6725,7 @@ function renderAgent(){
   if(ag.msgs.length)window.scrollTo({top:document.body.scrollHeight,behavior:fresh||motionOff()?"auto":"smooth"});
 }
 
-takeInvite();navInit();render();store.init();
+takeInvite();takeAdminAsk();navInit();render();store.init();
 })();
 </script>
 
