@@ -2,8 +2,8 @@
 
 The Agent tab lets you add entries and ask questions in Bangla, Banglish or English, for example
 "aj lunch e 250 taka khoroch", "Rahim ke 2000 dhar dilam" or "ei mashe koto khoroch holo?".
-The agent is on to begin with. To hide it, turn off **Agent & voice** in **More → Choose features**; the Agent tab then leaves the dock.
-It can use one of three AI engines, two free and one paid (choose in **Agent → Settings**: the sliders button in the top bar on the Agent page):
+The agent is on to begin with. To hide it, turn off **Agent & voice** in **More → Settings → Choose features**; the Agent tab then leaves the dock.
+It can use one of three AI engines, two free and one paid. The [admin](README.md#admin-what-everyone-gets) chooses in **Agent → Settings** (the sliders button in the top bar on the Agent page, or More → Settings → *Agent settings*); everyone else has Gemini, and their settings show only what is sent, reading aloud and clearing the chat. A phone that already used another engine keeps its choice.
 
 | Engine | Works on | Where your message goes | Setup |
 |---|---|---|---|
@@ -89,7 +89,7 @@ The score hasn't been measured yet, because that needs a key.
 3. Open MoTa, sign in, go to **Agent**. The status should say **Ready · Gemini gemini-3.5-flash-lite**. Type a message.
 
 - **Busy servers:** when Google says Gemini is overloaded (a 429 or 503 that isn't your quota), MoTa waits and asks again up to three times (about 14 seconds in all) before saying "Gemini is busy right now". Your free limit isn't touched by those tries failing; tap **Retry** a minute later.
-- **Model:** the default is `gemini-3.5-flash-lite`. Change it in **Agent → Settings** if Google retires it or you want another one. The console's AI Logic page lists the available models and their free limits.
+- **Model:** the default is `gemini-3.5-flash-lite`. If Google retires it or you want another one, change it for everyone in **More → Admin** (*Gemini model for everyone*), or on one phone in **Agent → Settings**. The console's AI Logic page lists the available models and their free limits.
 - **If it says "Gemini isn't turned on"**, step 2 isn't finished. **"Free Gemini limit reached"** means wait a minute (per-minute limit) or until tomorrow (daily limit).
 - **If it says "Security check (App Check) failed"**, see App Check below.
 
@@ -115,7 +115,7 @@ Claude costs money for every message, so it runs through a small server of your 
 3. **Two secrets.** Open the new Worker → **Settings** → **Variables and Secrets** → **Add**, type **Secret** for both:
    - `ANTHROPIC_API_KEY`: the key from step 1
    - `ALLOWED_EMAILS`: the Google email you use in MoTa. More than one: separate them with commas. Everyone on it uses your credit.
-4. **MoTa.** Copy the Worker's address (`https://mota-claude.….workers.dev`). In MoTa go to **Agent → Settings**, choose **Claude**, paste the address, pick a model and press **Save**. MoTa checks the server, the key and the model first (this is free) and switches only if they work. Do this once on each device.
+4. **MoTa.** Copy the Worker's address (`https://mota-claude.….workers.dev`). In MoTa, signed in as the admin, go to **Agent → Settings**, choose **Claude**, paste the address, pick a model and press **Save**. MoTa checks the server, the key and the model first (this is free) and switches only if they work. Do this once on each device.
 
 - **Models:** Haiku 5.5 costs the least and is the default; a message costs up to about 20 times as much on Sonnet 5.6 and up to about 40 times on Opus 5.6. For Opus 5.6, Anthropic keeps requests for 30 days.
 - **Limits:** 20 messages a minute for each person (`claude-service/wrangler.jsonc`).
@@ -197,7 +197,7 @@ Keep this window open while you use the agent.
 3. Leave the address as `http://127.0.0.1:8787`, type the pairing code, then press **Connect**.
 4. The status changes to **Ready · qwen2.5:3b**.
 
-(Before step 2 choose **Ollama** as the AI engine in **Agent → Settings**; that's where the address and pairing code fields are.)
+(Before step 2 choose **Ollama** as the AI engine in **Agent → Settings**, signed in as the admin; that's where the address and pairing code fields are.)
 
 Chrome or Edge may ask to let the site "access other apps and services on this device". Allow it, because that's the agent service. Safari may block a secure site from calling a local address, so use Chrome, Edge or Firefox.
 

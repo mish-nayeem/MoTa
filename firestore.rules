@@ -81,21 +81,28 @@ service cloud.firestore {
         && d.operationId is string && d.operationId.matches('^ag_[0-9a-f]{24}$'));
     }
     // Online business: a sale (what the customer pays, the buying and delivery cost, the courier and where the parcel is), and a
-    // cost of the business. They are kinds of their own, so no personal total counts them
+    // cost of the business, with the partner who paid it from their own pocket ("Nayeem 500, Rafi 300"). They are kinds of their
+    // own, so no personal total counts them
     function validShop(d) {
       return d.keys().hasOnly(['type', 'createdAt', 'date', 'amount', 'name', 'party', 'desc', 'cat', 'cost', 'ship', 'via', 'state', 'doneOn',
-          'paidOut', 'repayments'])
+          'paidOut', 'repayments', 'paidBy'])
         && isAmount(d.amount) && d.date is string && d.date.size() == 10 && isDate(d.date) && d.createdAt is number
         && isText(d, 'name') && isText(d, 'party') && isText(d, 'desc')
         && (d.type == 'sale'
-          ? (!d.keys().hasAny(['cat', 'desc']) && d.name.size() > 0 && isMoney(d.cost) && d.cost >= 0 && isMoney(d.ship) && d.ship >= 0
+          ? (!d.keys().hasAny(['cat', 'desc', 'paidBy']) && d.name.size() > 0 && isMoney(d.cost) && d.cost >= 0 && isMoney(d.ship) && d.ship >= 0
             && d.via is string && d.via.size() <= 40 && d.state in ['sent', 'done', 'back'] && (d.via != '' || d.state == 'done')
             && isDate(d.get('doneOn', '')) && isDate(d.get('paidOut', '')) && d.repayments is list && d.repayments.size() <= 200)
           : (d.cat in ['Ads', 'Packing', 'Other', 'Goods', 'Courier', 'Start']
+            && (!('paidBy' in d) || (d.cat != 'Start' && d.paidBy is string && d.paidBy.size() > 0 && d.paidBy.size() <= 300))
             && !d.keys().hasAny(['name', 'party', 'cost', 'ship', 'via', 'state', 'doneOn', 'paidOut', 'repayments'])));
     }
+    // the partners of the business: their names and percentages, and what one already paid another
+    function validTeam(d) {
+      return d.keys().hasOnly(['type', 'createdAt', 'date', 'members', 'payments']) && d.createdAt is number && isDate(d.date) && d.date != ''
+        && d.members is list && d.members.size() >= 2 && d.members.size() <= 20 && d.payments is list && d.payments.size() <= 1000;
+    }
     function validEntry(d, uid) {
-      return d.type in ['sale', 'shopcost'] ? validShop(d) : validOwn(d, uid);
+      return d.type == 'shopteam' ? validTeam(d) : d.type in ['sale', 'shopcost'] ? validShop(d) : validOwn(d, uid);
     }
     function validOwn(d, uid) {
       return d.keys().hasOnly(['type', 'createdAt', 'date', 'amount', 'desc', 'party', 'expr', 'returnDate',
@@ -126,6 +133,29 @@ service cloud.firestore {
         // money between the business and its owner: "Owner took" is an earning, money put in is an expense
         && (!('shop' in d) || (d.shop == 'took' && d.type == 'earning') || (d.shop == 'put' && d.type in ['micro', 'macro']))
         && validAudit(d, uid);
+    }
+
+    // The admin: whoever signs in with a Google address that has a document of its own here (the address is its id). It can only be
+    // made by hand in the Firebase console, so nobody can make themselves one; the app only asks whether its own is there
+    function isAdmin() {
+      return request.auth != null && request.auth.token.get('email_verified', false) == true && request.auth.token.get('email', '') != ''
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email));
+    }
+    match /admins/{email} {
+      allow get: if request.auth != null && request.auth.token.get('email_verified', false) == true && request.auth.token.get('email', '') == email;
+    }
+    // MoTa's settings for everyone (lib/appset.js): every signed-in phone reads them, only the admin changes them. Nothing private
+    function validApp(d) {
+      return d.keys().hasOnly(['feat', 'show', 'open', 'theme', 'glow', 'light', 'model'])
+        && d.feat is map && d.feat.size() <= 40 && d.feat.values().hasOnly(['on', 'add', 'me'])
+        && d.show is map && d.show.size() <= 40 && d.show.values().hasOnly([true, false])
+        && d.open is map && d.open.size() <= 10 && d.open.values().hasOnly([true, false])
+        && d.get('theme', 'olive') in ['olive', 'plum', 'orange'] && d.get('glow', 'auto') in ['auto', 'on', 'off'] && d.get('light', 'on') in ['on', 'off']
+        && (!('model' in d) || (d.model is string && d.model.size() <= 61));
+    }
+    match /app/settings {
+      allow get: if request.auth != null;
+      allow create, update: if isAdmin() && validApp(request.resource.data);
     }
 
     // a phone that gets the nightly summary: its Cloud Messaging token, the hour, its time zone and what to show.

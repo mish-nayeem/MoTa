@@ -260,6 +260,31 @@ test("online business: sales and business costs have a shape of their own; money
   await assertFails(dbFor("bob").doc("users/seller/entries/s1").get());
 });
 
+test("business partners: their names and percentages, and who paid a cost",async()=>{
+  const c=col(dbFor("seller"),"seller"),t={type:"shopteam",date:"2026-12-16",createdAt:1,members:[{name:"Nayeem",pct:60},{name:"Rafi",pct:null}],payments:[]},k={type:"shopcost",cat:"Ads",amount:300,date:"2026-12-16",desc:"",createdAt:1},bad=(d,why)=>assertFails(c.doc("bad").set(d),why);
+  await assertSucceeds(c.doc("t").set(t));await assertSucceeds(c.doc("t").set(Object.assign({},t,{payments:[{from:"Nayeem",to:"Rafi",amount:500,date:"2026-12-17",createdAt:2}]})));
+  for(const x of[{members:[]},{members:[{name:"Nayeem",pct:100}]},{members:"two"},{payments:"none"},{amount:5},{date:""},{paidBy:"Rafi"}])await bad(Object.assign({},t,x),JSON.stringify(x));
+  await assertSucceeds(c.doc("k").set(k));await assertSucceeds(c.doc("k").set(Object.assign({},k,{paidBy:"Nayeem 200, Rafi"})));
+  await bad(Object.assign({},k,{paidBy:""}));await bad(Object.assign({},k,{paidBy:5}));await bad(Object.assign({},k,{paidBy:"x".repeat(301)}));await bad(Object.assign({},k,{cat:"Start",paidBy:"Rafi"}),"what it had before MoTa isn't a cost");
+  await bad({type:"sale",date:"2026-12-16",name:"Saree",amount:10,cost:1,ship:0,via:"",state:"done",createdAt:1,paidBy:"Rafi"});await bad({type:"macro",amount:5,date:"2026-12-16",paidBy:"Rafi"});
+  await assertFails(dbFor("bob").doc("users/seller/entries/t").get());
+});
+
+test("admin: only an address with a document of its own changes MoTa for everyone; nobody can give themselves one",async()=>{
+  const as=(uid,email,ok=true)=>env.authenticatedContext(uid,{email,email_verified:ok}).firestore();
+  await env.withSecurityRulesDisabled(async c=>{await c.firestore().doc("admins/owner@example.com").set({note:"owner"})});
+  const own=as("own","owner@example.com"),rima=as("rima","rima@example.com"),fake=as("fake","owner@example.com",false),S={feat:{shop:"me",agent:"add"},show:{tasks:true},open:{glow:true},theme:"plum",glow:"off",light:"on",model:"gemini-3.5-flash-lite"},doc=d=>d.doc("app/settings");
+  // is my own address there? Anyone else's, or a list, no
+  assert.equal((await own.doc("admins/owner@example.com").get()).exists,true);assert.equal((await rima.doc("admins/rima@example.com").get()).exists,false);
+  await assertFails(rima.doc("admins/owner@example.com").get());await assertFails(fake.doc("admins/owner@example.com").get());await assertFails(own.collection("admins").get());
+  for(const d of[own,rima])for(const id of["rima@example.com","owner@example.com"])await assertFails(d.doc("admins/"+id).set({note:"me"}));await assertFails(own.doc("admins/owner@example.com").delete());
+  // the settings
+  await assertSucceeds(doc(own).set({feat:{},show:{},open:{}}));await assertSucceeds(doc(own).set(S));
+  for(const d of[rima,fake,dbFor("plain")]){await assertSucceeds(doc(d).get());await assertFails(doc(d).set(S));await assertFails(doc(d).update({theme:"olive"}))}
+  await assertFails(doc(env.unauthenticatedContext().firestore()).get());await assertFails(doc(own).delete());await assertFails(own.doc("app/other").set(S));
+  for(const x of[{feat:{shop:"gone"}},{feat:"all"},{show:{lock:"no"}},{open:{theme:1}},{theme:"pink"},{glow:"yes"},{light:"auto"},{model:5},{model:"x".repeat(62)},{note:"hello"}])await assertFails(doc(own).set(Object.assign({},S,x)),JSON.stringify(x));
+});
+
 test("tuition: a student and a fee received are saved; anything else with their fields is refused",async()=>{
   const c=col(dbFor("tutor"),"tutor"),s={type:"student",name:"Rafi",amount:5000,date:"2026-10-01",days:[6,1,3],classes:["2026-12-05"],createdAt:1};
   await assertSucceeds(c.doc("s1").set(s));

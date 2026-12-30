@@ -95,7 +95,7 @@ async function signIn(p,sub){
 // The dock has Home, Money, Loan and Agent (Project when the agent is off); the round button at the top opens More.
 // On the agent page the writing line is where the dock was, with a way Home; reading down draws the dock in.
 async function tab(p,k){
-  if(k==="more"){await p.waitForSelector("#me:visible,#moreQ:visible");if(await p.locator("#me").isVisible())await p.click("#me");return p.waitForSelector(".mgrp")}
+  if(k==="more"){await p.waitForSelector("#me:visible,#moreQ:visible");if(await p.locator("#me").isVisible())await p.click("#me");return p.waitForSelector("#mwho~.mgrp")}
   if(await p.evaluate(()=>document.body.classList.contains("ag-on"))){if(k==="agent"){await p.click("#agHome")}else{await p.click("#agHome");if(k==="home")return}}
   // the bar at the bottom can fold just before the tap (the page is still scrolling): open it and tap again
   for(let i=0;;i++){
@@ -129,8 +129,14 @@ const entry=(p,text)=>p.locator(`.ent:has(.eline:has-text('${text}'))`).first();
 async function editEntry(p,row){if(typeof row==="string")row=entry(p,row);if(await row.locator(".eline").getAttribute("aria-expanded")!=="true")await row.locator(".eline").click();await row.locator("[data-edit]").click();await p.waitForSelector("#frm")}
 const signOut=async p=>{await tab(p,"more");await p.click("#acct:has-text('Sign out')")};
 // a row of More and what it says at its right
-const moreVal=async(p,k)=>{await tab(p,"more");return p.locator(`[data-more='${k}'] .v`).innerText()};
-const openMore=async(p,k)=>{await tab(p,"more");await p.click(`[data-more='${k}']`)};
+const settings=async p=>{await tab(p,"more");await p.click("[data-more='tab:settings']");await p.waitForSelector(".mgrp:has-text('Choose features')")};
+const rowPage=(p,k)=>["feat:","notify:","agset:","lock:","bk:","theme:","glow:","light:"].includes(k)?settings(p):tab(p,"more");
+const moreVal=async(p,k)=>{await rowPage(p,k);return p.locator(`[data-more='${k}'] .v`).innerText()};
+const openMore=async(p,k)=>{await rowPage(p,k);await p.click(`[data-more='${k}']`)};
+// the admin: a document with their address, which only the console (here: the emulator's owner) can make. The app asks for it when it opens
+const makeAdmin=async sub=>{const r=await fetch(`http://127.0.0.1:8080/v1/projects/${PID}/databases/(default)/documents/admins/${sub}@example.com`,{method:"PATCH",headers:{Authorization:"Bearer owner","Content-Type":"application/json"},body:JSON.stringify({fields:{note:{stringValue:"owner"}}})});assert.equal(r.status,200)};
+const appSettings=async d=>{const v=x=>typeof x==="boolean"?{booleanValue:x}:typeof x==="string"?{stringValue:x}:{mapValue:{fields:Object.fromEntries(Object.entries(x).map(([k,y])=>[k,v(y)]))}};
+  const r=await fetch(`http://127.0.0.1:8080/v1/projects/${PID}/databases/(default)/documents/app/settings`,{method:d?"PATCH":"DELETE",headers:{Authorization:"Bearer owner","Content-Type":"application/json"},body:d?JSON.stringify(v(d).mapValue):undefined});assert.equal(r.status,200)};
 const moreRows=(p,h)=>p.locator(`.mgrp:has(h2:text-is('${h}')) .mt:visible > span:not(.v)`).allInnerTexts();
 const moreHeads=p=>p.locator(".mgrp:visible h2").allInnerTexts();
 // every page: a list call can stop early and hand back a nextPageToken
@@ -156,8 +162,11 @@ test.before(async()=>{
   page.on("pageerror",e=>{throw e});
   await routeGoogle(page);
   await page.route("https://www.google.com/recaptcha/**",r=>{recaptchaHits++;r.abort()});
+  // the engine of the agent is the admin's to choose, and these tests use the local one
+  await makeAdmin("alice");
   await page.goto(origin+"/?emulators");
   await signIn(page,"alice");
+  await page.waitForFunction(()=>Object.keys(localStorage).some(k=>k.startsWith("mota-admin-")));
 });
 test.after(async()=>{await browser?.close();agent?.server.close();ollama.close();web.close()});
 
@@ -279,7 +288,7 @@ test("gemini: not turned on or out of quota shows a clear status and keeps the m
   await page.waitForSelector("#agRetry");
   assert.match(await lastAgentMsg(),/Gemini isn't turned on/);
   assert.match(await lastAgentMsg(),/Details: 403 SERVICE_DISABLED/);
-  assert.match(await page.locator("#agStatus").innerText(),/isn't turned on in Firebase/);
+  assert.match(await page.locator("#agStatus").innerText(),/isn't turned on yet/);
   gemini.mode="quota";
   await page.click("#agRetry");
   await page.waitForFunction(()=>document.querySelector("#agStatus").innerText.includes("limit"));
@@ -518,7 +527,7 @@ test("theme: Olive, Plum and Orange; the small dials on Home and in More switch,
   await page.reload();await page.waitForSelector(".watch");
   assert.deepEqual(await look(),orange,"remembered");
   // in More
-  await tab(page,"more");await page.click(".mgrp [data-theme-to=plum]");await settled("plum");
+  await settings(page);await page.click(".mgrp [data-theme-to=plum]");await settled("plum");
   assert.deepEqual(await on(".mgrp"),["olive:false","plum:true","orange:false"]);
   await tab(page,"home");await page.waitForSelector(".watch");
   assert.deepEqual(await look(),{theme:"plum",meta:"#171017",scheme:"dark",dial:"plum"});
@@ -1107,7 +1116,7 @@ test("features: a new user starts with the basics; Choose features adds or remov
   await p.waitForSelector(".toast:has-text('Credit card added')");
   await close();
   // a feature with saved entries stays on
-  await more();await p.click("[data-more='feat:']");await p.waitForSelector(".sheet.feats");
+  await openMore(p,"feat:");await p.waitForSelector(".sheet.feats");
   assert.equal(await p.isChecked("[data-feat=mfs]"),true);assert.equal(await p.isDisabled("[data-feat=mfs]"),true);
   assert.equal(await p.locator("label:has([data-feat=mfs]) .use").innerText(),"In use: 1 account");
   assert.equal(await p.isDisabled("[data-feat=emi]"),true);
@@ -1693,9 +1702,9 @@ test("agent: What I can do lists every ability by group, finds one by a word, an
   assert.ok(await page.evaluate(()=>document.activeElement&&document.activeElement.id==="agInput"));
   await page.fill("#agInput","");
   if(shots){   // the other theme too
-    await tab(page,"more");await page.click(".mgrp [data-theme-to=orange]");await page.waitForTimeout(1500);await tab(page,"agent");await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await page.waitForTimeout(300);await shot("agent-scrolled-theme2");
+    await settings(page);await page.click(".mgrp [data-theme-to=orange]");await page.waitForTimeout(1500);await tab(page,"agent");await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await page.waitForTimeout(300);await shot("agent-scrolled-theme2");
     await page.click("#agCan");await page.waitForSelector("#modal .overlay.still");await page.waitForTimeout(700);await shot("abilities-theme2");
-    await page.click("#modal [data-close]");await page.waitForFunction(()=>!document.querySelector("#modal .overlay"));await tab(page,"more");await page.click(".mgrp [data-theme-to=olive]");await page.waitForTimeout(1500);await tab(page,"agent")}
+    await page.click("#modal [data-close]");await page.waitForFunction(()=>!document.querySelector("#modal .overlay"));await settings(page);await page.click(".mgrp [data-theme-to=olive]");await page.waitForTimeout(1500);await tab(page,"agent")}
 });
 test("projects: one cost paid by several people; tap the names, write each part, the hint adds them up, and who pays whom follows",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
@@ -1780,7 +1789,7 @@ test("every card opens out of what was tapped, like the floating Add: Add cost u
   await tab(page,"agent");await page.waitForSelector("#hdAg:not([hidden])");
   // the top bar sits above where any sheet ends up, so the sheet starts moved up over the button
   assert.ok((await opensFrom("#agCan")).dy<0);assert.ok((await opensFrom("#agConnect")).dy<0);
-  await tab(page,"more");await opensFrom("[data-more='feat:']");
+  await settings(page);await opensFrom("[data-more='feat:']");
 });
 test("agent: delete all of one kind or everything, after a question when \"all\" wasn't said; two taps, a backup first, and Undo brings it all back",async()=>{
   const uid=await page.evaluate(()=>firebase.auth().currentUser.uid);
@@ -2060,7 +2069,7 @@ test("nightly summary: turned on from More saves this phone's token and choices;
   await openMore(p,"notify:");await p.waitForSelector("#nt-on");
   await p.uncheck("#nt-on");await p.waitForSelector(".toast:has-text('Nightly summary off')");
   await until(d=>d.length===0,"removed");
-  assert.equal(await moreVal(p,"notify:"),"Off");
+  assert.equal(await p.locator("[data-more='notify:'] .v").innerText(),"Off","the row under the sheet says so too");
   // on again, then sign out: this phone stops getting that account's summary
   await p.check("#nt-on");await until(d=>d.length===1,"on again");
   await p.click("[data-close]");await closed();
@@ -2376,7 +2385,7 @@ test("signature: a statement entry opens in place, repeats and deletes; the dial
   add_({type:"earning",date:"2026-12-01",amount:30000,desc:"Salary",accountId:"bk"});add_({type:"micro",date:"2026-12-12",amount:220,desc:"Lunch",accountId:"cash"});
   add_({type:"micro",date:"2026-12-12",amount:60,expr:"30+30",desc:"Rickshaw"});add_({type:"micro",date:"2026-12-22",amount:150,desc:"Dinner"});
   add_({type:"loanOut",date:"2026-10-05",amount:7000,party:"Jisan",repayments:[{date:"2026-12-12",amount:2800}]});
-  await p.addInitScript(e=>{if(!localStorage.getItem("hisab-local-v1")){localStorage.setItem("hisab-local-v1",JSON.stringify(e));localStorage.setItem("mota-lp-skip","1")}},E);
+  await p.addInitScript(e=>{if(!localStorage.getItem("hisab-local-v1")){localStorage.setItem("hisab-local-v1",JSON.stringify(e));localStorage.setItem("mota-lp-skip","1");localStorage.setItem("mota-app",'{"open":{"glow":true}}')}},E);
   await p.goto(origin+"/?emulators");await p.waitForSelector("#view .hero");
   const saved=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("hisab-local-v1"))),closed=()=>p.waitForSelector("#modal .overlay",{state:"detached"});
   // the dial: a finger from the hand round to the 12th; the middle says that day, and the scale follows and stays there
@@ -2440,7 +2449,7 @@ test("motion and graphics: a line drawing for each kind, which draws itself; a s
     {id:"a3",type:"micro",date:d,amount:300,desc:"Rickshaw",createdAt:3},{id:"cash",type:"account",kind:"cash",name:"Cash",opening:9000,createdAt:4}];
   const ctx=await browser.newContext({viewport:{width:390,height:844},timezoneId:"Asia/Dhaka"}),p=await ctx.newPage(),errs=[];p.on("pageerror",e=>errs.push(e.message));
   await p.clock.setFixedTime(new Date("2026-12-22T12:00:00+06:00"));await routeGoogle(p);
-  await p.addInitScript(e=>{if(!localStorage.getItem("hisab-local-v1")){localStorage.setItem("hisab-local-v1",JSON.stringify(e));localStorage.setItem("mota-lp-skip","1")}},E);
+  await p.addInitScript(e=>{if(!localStorage.getItem("hisab-local-v1")){localStorage.setItem("hisab-local-v1",JSON.stringify(e));localStorage.setItem("mota-lp-skip","1");localStorage.setItem("mota-app",'{"open":{"light":true}}')}},E);
   await p.goto(origin+"/");await p.waitForSelector(".hero .watch");
   const total=()=>p.locator(".hero .big").textContent(),closed=()=>p.waitForSelector("#modal .overlay",{state:"detached"});
   const kind=l=>l.locator("svg.mi").evaluate(i=>[i.dataset.k,i.getAttribute("aria-hidden"),i.querySelectorAll("path").length]),drawn=()=>p.evaluate(()=>[...document.querySelectorAll("#view .mi path")].filter(x=>x.getAnimations().length).length);
@@ -2464,10 +2473,10 @@ test("motion and graphics: a line drawing for each kind, which draws itself; a s
   const turn=await p.evaluate(()=>{const a=document.querySelector(".watch .hand").getAnimations().find(x=>x.effect.getKeyframes().length===2&&!x.transitionProperty);return a.effect.getKeyframes().map(k=>+k.transform.match(/-?[\d.]+/)[0])});
   assert.ok(turn[0]-turn[1]>=240&&turn[0]-turn[1]<=720,"backwards, once round: "+turn);
   await p.click("#nextM");await p.waitForFunction(()=>!document.querySelector(".hero .big .od"));
-  // tilt: the glint on the dial's edge moves, and the setting in More turns it off
+  // tilt: the glint on the dial's edge moves, and its setting turns it off
   const tilt=g=>p.evaluate(async g=>{for(let i=0;i<12;i++){dispatchEvent(new DeviceOrientationEvent("deviceorientation",{alpha:0,beta:40,gamma:i?g:0}));await new Promise(r=>setTimeout(r,16))}const x=document.querySelector(".watch>.rim");return x?parseFloat(x.style.rotate)||0:null},g);
   assert.ok(await tilt(15)>10);
-  const set=async want=>{await p.click("#me");await p.click("[data-more='light:']");await p.waitForSelector("[data-more='light:'] .v:has-text('"+want+"')");await tab(p,"home")};
+  const set=async want=>{await openMore(p,"light:");await p.waitForSelector("[data-more='light:'] .v:has-text('"+want+"')");await tab(p,"home")};
   await set("Off");assert.equal(await tilt(-15),null);assert.equal(await p.locator(".shn").count(),0);
   await set("On");assert.ok(await tilt(-15)<-10);
   // Reduce motion: the entry is saved and shown, nothing flies, rolls or moves
@@ -2608,7 +2617,7 @@ test("claude: a wrong address or an account that isn't invited changes nothing; 
   await new Promise(r=>srv.listen(0,"127.0.0.1",r));
   const ctx=await browser.newContext({viewport:{width:390,height:844}}),p=await ctx.newPage();
   try{
-    await routeGoogle(p);await p.goto(origin+"/?emulators");await signIn(p,"clara");
+    await makeAdmin("clara");await routeGoogle(p);await p.goto(origin+"/?emulators");await signIn(p,"clara");await p.waitForFunction(()=>Object.keys(localStorage).some(k=>k.startsWith("mota-admin-")));
     const uid=await p.evaluate(()=>firebase.auth().currentUser.uid),conn=()=>p.evaluate(u=>JSON.parse(localStorage.getItem("mota-agent-conn-"+u)||"{}"),uid);
     await tab(p,"agent");await p.click("#agConnect");
     assert.equal(await p.locator("#clBox").isVisible(),false,"Gemini is still what's chosen");
@@ -2940,7 +2949,7 @@ test("live rooms: someone removed sees nothing more and their costs stay; they c
   await joinBy(J,code);await has(N,"[data-room^=allow]");await N.click("[data-room^=allow]");await N.click("[data-who='']");await save(N);await has(J,":is(.pjc,.item):has(.pill.live)");await J.click(":is(.pjc,.item):has(.pill.live)");await has(J,"#view .lroom");
   assert.equal(await N.locator(".pp").count(),4);await J.click("[data-room=leave]");await has(J,".sheet .banner:has-text('You still owe')");await save(J);await has(J,"h1:has-text('Projects')");await has(N,".pp:has-text('Joy Das'):has-text('left')");
   // in a room: the add-on stays on. Closed and off the list: the old bill is an ordinary one again, and it can be turned off
-  const feat=async()=>{await tab(N,"more");await N.click("[data-more='feat:']");await N.waitForSelector(".sheet.feats")};
+  const feat=async()=>{await openMore(N,"feat:");await N.waitForSelector(".sheet.feats")};
   await feat();assert.equal(await N.isDisabled("[data-feat=live]"),true);assert.match(await N.locator("label:has([data-feat=live]) .use").innerText(),/^In use: 1 /);await N.click(".sheet [data-close]");
   await goTab(N,"project");await N.click(":is(.pjc,.item):has(.pill.live)");await N.click("[data-room=close]");await has(N,".sheet .banner:has-text('Not everything is settled')");await save(N);await has(N,"[data-room=leave]");await N.click("[data-room=leave]");await save(N);await has(N,"h1:has-text('Projects')");
   await N.click(":is(.pjc,.item):has-text('Picnic')");await has(N,"[data-addcost]");await feat();await N.click("label:has([data-feat=live])");await N.click(".sheet [data-close]");
@@ -3054,7 +3063,7 @@ test("tuition: Student ticks a set that can be changed before saving; classes by
   const p=await phone("Tutor",{as:"tutor1"}),d=new Date(),T=isoOf(d),m=T.slice(0,7),pm=isoOf(new Date(d.getFullYear(),d.getMonth()-1,1)).slice(0,7),on=k=>p.isChecked(`[data-feat=${k}]`);
   // off: only its row, none of its code, and nothing on Home
   await tab(p,"more");assert.equal(await p.locator("[data-more='add:tuition']").count(),1);assert.deepEqual(await extraFiles(p),[]);
-  await p.click("[data-more='feat:']");await has(p,".sheet.feats");assert.equal(await p.locator(".fsave").isVisible(),false);
+  await openMore(p,"feat:");await has(p,".sheet.feats");assert.equal(await p.locator(".fsave").isVisible(),false);
   await p.click("[data-fset=student]");assert.deepEqual([await on("mess"),await on("live"),await on("livemess"),await on("tuition"),await on("cash")],[true,true,true,true,false]);
   await p.click("[data-fs=no]");assert.equal(await on("tuition"),false,"Cancel puts it back");assert.equal(await p.locator(".fsave").isVisible(),false);
   await p.click("[data-fset=student]");await p.click("label:has([data-feat=livemess])");await p.click("label:has([data-feat=live])");await p.click("label:has([data-feat=mess])");
@@ -3076,7 +3085,7 @@ test("tuition: Student ticks a set that can be changed before saving; classes by
   await p.waitForSelector(".overlay",{state:"detached"});await tab(p,"home");await has(p,"#tuition");assert.match(await p.innerText("#tuition"),/৳5,000 of ৳9,000 received[\s\S]*Joy is late[\s\S]*Rafi/);
   await p.click("#tuition .took");await has(p,"#tuition .took[aria-pressed=false]");
   // in use: it stays on, and its row says why; a student that's deleted leaves the earnings
-  await tab(p,"more");await p.click("[data-more='feat:']");assert.equal(await p.isDisabled("[data-feat=tuition]"),true);assert.match(await p.innerText(".feat:has([data-feat=tuition])"),/In use: 2 students/);await p.click(".sheet [data-close]");await p.waitForSelector(".overlay",{state:"detached"});
+  await openMore(p,"feat:");assert.equal(await p.isDisabled("[data-feat=tuition]"),true);assert.match(await p.innerText(".feat:has([data-feat=tuition])"),/In use: 2 students/);await p.click(".sheet [data-close]");await p.waitForSelector(".overlay",{state:"detached"});
   await openMore(p,"tab:tuition");await p.click(".pjc:has-text('Rafi')");await p.click("[data-x^='tuition:edit']");await p.click("#delBtn");await p.click("#delBtn");await p.waitForSelector(".pjc:has-text('Rafi')",{state:"detached"});
   assert.equal((await myDocs(p)).filter(e=>e.type==="earning").length,2);assert.deepEqual(p.errs,[]);await p.context().close();
 });
@@ -3113,7 +3122,7 @@ test("office claims: an expense the office pays back isn't your spending; its ph
   await p.click(".xlist .item:has-text('Taxi')");await p.click("#delBtn");await p.click("#delBtn");await out();await p.waitForSelector(".xlist .item:has-text('Taxi')",{state:"detached"});assert.equal(await ph(),1,"still there for Undo");
   for(let i=0;i<50&&await ph();i++)await p.waitForTimeout(400);assert.equal(await ph(),0);
   // in use, so it stays on
-  await tab(p,"more");await p.click("[data-more='feat:']");assert.equal(await p.isDisabled("[data-feat=claims]"),true);assert.match(await p.innerText(".feat:has([data-feat=claims])"),/In use: 1 claim/);await p.click(".sheet [data-close]");await out();
+  await openMore(p,"feat:");assert.equal(await p.isDisabled("[data-feat=claims]"),true);assert.match(await p.innerText(".feat:has([data-feat=claims])"),/In use: 1 claim/);await p.click(".sheet [data-close]");await out();
   assert.deepEqual(p.errs,[]);await p.context().close();
 });
 
@@ -3149,7 +3158,7 @@ test("your own kinds: Other takes any word in a budget, an expense and a busines
 test("online business: a sale's real profit, parcels and what the courier owes, a customer who owes, and Owner took; your own totals don't move",async()=>{
   const p=await phone("Seller",{as:"seller1"}),d=new Date(),ago=n=>isoOf(new Date(d.getFullYear(),d.getMonth(),d.getDate()-n)),T=ago(0),out=()=>p.waitForSelector(".overlay",{state:"detached"}),docs=async t=>(await myDocs(p)).filter(e=>e.type===t),txt=q=>p.locator(q).innerText();
   await tab(p,"more");assert.equal(await p.locator("[data-more='add:shop']").count(),1);assert.deepEqual(await extraFiles(p),[]);
-  await p.click("[data-more='feat:']");await p.click("[data-fset=business]");assert.deepEqual([await p.isChecked("[data-feat=mfs]"),await p.isChecked("[data-feat=shop]"),await p.isChecked("[data-feat=claims]")],[true,true,false]);await p.click("[data-fs=ok]");await out();
+  await openMore(p,"feat:");await p.click("[data-fset=business]");assert.deepEqual([await p.isChecked("[data-feat=mfs]"),await p.isChecked("[data-feat=shop]"),await p.isChecked("[data-feat=claims]")],[true,true,false]);await p.click("[data-fs=ok]");await out();
   await openMore(p,"tab:shop");await p.click("[data-x^='shop:new']");
   // the form works the profit out while you type; by hand, someone who doesn't pay needs a name
   await p.fill("#f-name","Hijab set");await p.fill("#f-amount","850");await p.fill("#f-cost","480");await p.click("[data-via='']");await p.click("[data-paid=no]");assert.match(await txt(".shprof"),/Profit\s*৳370/);await p.click("#shGo");assert.match(await txt("#ferr"),/who owes/);
@@ -3176,8 +3185,78 @@ test("online business: a sale's real profit, parcels and what the courier owes, 
   await has(p,"#shMoney:has-text('−৳650'):has-text('You took')");assert.deepEqual((await docs("earning")).map(e=>[e.amount,e.shop]),[[300,"took"]]);
   // the month, and in use so it stays on
   await p.click("[data-x='shop:mode:month']");await has(p,".shcard:has-text('Profit in')");
-  await tab(p,"more");await p.click("[data-more='feat:']");assert.match(await p.innerText(".feat:has([data-feat=shop])"),/In use: 4 sales/);await p.click(".sheet [data-close]");await out();
+  await openMore(p,"feat:");assert.match(await p.innerText(".feat:has([data-feat=shop])"),/In use: 4 sales/);await p.click(".sheet [data-close]");await out();
   assert.deepEqual(p.errs,[]);await p.context().close();
+});
+test("business partners: percents, who paid each cost, who gives whom how much; a payment, another name, and undo",async()=>{
+  const p=await phone("Nayeem Khan",{as:"partner1"}),out=()=>p.waitForSelector(".overlay",{state:"detached"}),docs=async t=>(await myDocs(p)).filter(e=>e.type===t),txt=async q=>(await p.locator(q).innerText()).replace(/\s+/g," "),bad=async re=>{await p.click("#shGo");await p.waitForFunction(r=>new RegExp(r).test(document.querySelector("#frm .err").textContent),re)};
+  await openMore(p,"add:shop");await has(p,"#shTeam, [data-x='shop:cost:']");
+  // a cost before there are partners has no question about who paid it, and is saved as it always was
+  await p.click("[data-x='shop:cost:']");await p.click("[data-kc=Ads]");assert.equal(await p.locator("[data-pb]").count(),0);await p.fill("#f-amount","100");await p.click("#shGo");await out();assert.ok(!("paidBy" in (await docs("shopcost"))[0]));
+  await p.click("[data-x='shop:team:']");assert.equal(await p.inputValue("#shTm [name=tn] >> nth=0"),"Nayeem");await p.fill("#shTm [name=tp] >> nth=0","60");await p.fill("#shTm [name=tn] >> nth=1","Rafi");await p.fill("#shTm [name=tp] >> nth=1","50");await has(p,"#shTh.bad:has-text('110%')");await bad("110%");
+  await p.fill("#shTm [name=tp] >> nth=1","");await has(p,"#shTh:has-text('Rafi 40%')");await p.click("#shGo");await out();assert.deepEqual((await docs("shopteam"))[0].members,[{name:"Nayeem",pct:60},{name:"Rafi",pct:null}]);
+  await has(p,"#shTeam:has-text('No partner has paid a cost yet')");
+  const cost=async(cat,a,by,part)=>{await p.click("[data-x='shop:cost:']");await p.click(`[data-kc=${cat}]`);assert.equal(await p.getAttribute("[data-pb='']","aria-pressed"),"true");await p.fill("#f-amount",String(a));for(const n of by)await p.click(`[data-pb='${n}']`);if(part!=null){await p.fill("[data-pa=Nayeem]",String(part))}};
+  await cost("Goods",4000,["Rafi"]);await p.click("#shGo");await out();await cost("Ads",1000,["Nayeem"]);await p.click("#shGo");await out();
+  await cost("Packing",500,["Nayeem","Rafi"],700);await bad("more than|700");await p.fill("[data-pa=Nayeem]","300");await has(p,"#pbH:has-text('Nayeem ৳300, Rafi ৳200')");await p.click("#shGo");await out();
+  assert.deepEqual((await docs("shopcost")).map(c=>c.paidBy||"").sort(),["","Nayeem","Nayeem 300, Rafi","Rafi"]);
+  // 5,500 in all: 60% is 3,300, paid 1,300. What partners paid didn't come out of the business's money
+  await has(p,"#shTeam .shpay:has-text('Nayeem gives Rafi'):has-text('2,000')");assert.match(await txt("#shMoney"),/−৳100/);assert.match(await txt("#shTeam"),/60%, paid ৳1,300 −৳2,000 Rafi 40%, paid ৳4,200 \+৳2,000/);
+  await p.click("[data-x='shop:partner:0']");assert.match(await txt(".sheet"),/Has to give ৳2,000 All that partners paid ৳5,500 60% of it is Nayeem's part ৳3,300 Nayeem paid ৳1,300/);await p.click(".sheet [data-close]");await out();
+  // a part of it is given: Undo, then again, then the rest
+  await p.click("[data-x='shop:settle:0']");await p.fill("#f-amount","5000");await bad("Only ৳2,000");await p.fill("#f-amount","1500");await p.click("#shGo");await out();await has(p,"#shTeam .shpay:has-text('500')");
+  await p.click(".toast button:has-text('Undo')");await has(p,"#shTeam .shpay:has-text('2,000')");await p.click("[data-x='shop:settle:0']");await p.click("#shGo");await out();await has(p,"#shTeam:has-text('Everyone is even')");
+  await p.click("[data-x='shop:partner:1']");await has(p,".sheet:has-text('Got from Nayeem')");await p.click("[data-rm='0']");await has(p,"#shTeam .shpay:has-text('2,000')");await out();
+  // another name goes into the costs too; new percents count for all of them
+  await p.click("[data-x='shop:team:']");await p.fill("#shTm [name=tn] >> nth=1","Rafiul");await p.fill("#shTm [name=tp] >> nth=0","50");await p.click("#shGo");await out();await has(p,"#shTeam .shpay:has-text('Nayeem gives Rafiul'):has-text('1,450')");
+  assert.deepEqual((await docs("shopcost")).map(c=>c.paidBy||"").sort(),["","Nayeem","Nayeem 300, Rafiul 200","Rafiul"]);assert.equal(await p.locator("#shTeam").innerText().then(t=>/Rafi\b/.test(t)),false);
+  // the business stays on while it has partners, and nothing of it is in your own totals
+  await openMore(p,"feat:");assert.equal(await p.isDisabled("[data-feat=shop]"),true);await p.click(".sheet [data-close]");await out();await tab(p,"home");await p.waitForSelector(".hero");assert.doesNotMatch(await txt("#view"),/4,000|5,500/);
+  assert.deepEqual(p.errs,[]);await p.context().close();
+});
+test("settings and admin: what's chosen once is on one page; only the admin has Admin, and what they change is there on another phone at once",async()=>{
+  await appSettings(null);await makeAdmin("owner1");
+  const U=await phone("Nayeem",{as:"rima9"}),A=await phone("Owner",{as:"owner1"}),rows=(p,h)=>moreRows(p,h),set=p=>p.locator("#view .mgrp .mt:visible > span:not(.v)").allInnerTexts(),said=t=>has(A,`.toast:has-text('${t}')`),gone=(p,q)=>p.waitForSelector(q,{state:"detached"});
+  try{
+    // an ordinary person: Settings with what's theirs, and no Admin anywhere
+    await myDoc(U,"s1",{type:"sale",date:isoOf(new Date()),name:"Saree",party:"",amount:900,cost:500,ship:0,via:"",state:"done",repayments:[],createdAt:1});
+    await tab(U,"more");assert.deepEqual(await rows(U,"This app"),["About the app","Settings","Paste an SMS"]);await has(U,"[data-more='tab:shop']");assert.equal(await U.locator("[data-more='add:claims']").count(),1);
+    await U.click("#moreQ");await U.fill("#mq","admin");await has(U,".mnone");await U.fill("#mq","lock");assert.deepEqual(await set(U),["App lock"]);await U.fill("#mq","");
+    await settings(U);assert.deepEqual(await moreHeads(U),["How it looks","How it works","Safety"]);assert.deepEqual(await set(U),["Theme","Choose features","Nightly summary","Agent settings","App lock","Backup and export"]);assert.equal(await U.locator("#fab:visible").count(),0);
+    await U.click("[data-more='agset:']");await has(U,"#frm");assert.equal(await U.locator("#f-engine,#f-model,#f-claudeUrl").count(),0);await U.click(".sheet [data-close]");await gone(U,".overlay");
+    assert.equal(await U.evaluate(()=>!!window.MoTaAdminUI),false);
+    // the admin: one more row, one more page
+    await tab(A,"more");await has(A,"[data-more='tab:admin']");await A.click("[data-more='tab:admin']");await has(A,"#ad-shop");assert.equal(await A.locator("select[data-ad]").count(),15);
+    // this person is in a live room
+    await myDoc(U,"p1",BBQ);await openMore(U,"add:live");await U.click(".chip:has-text('BBQ')");await has(U,"h1:has-text('Invite friends')");await U.click("#frm button[type=submit]");await has(U,"#lrCode");await U.click(".sheet [data-close]");await has(U,"#view .lroom");
+    // only me: gone from their More at once, but not what they have entries in
+    await tab(U,"more");await A.selectOption("#ad-claims","me");await said("Office claims: only you see it now");await gone(U,"[data-more='add:claims']");
+    await A.selectOption("#ad-shop","me");await said("Online business: only you");await U.waitForFunction(()=>(JSON.parse(localStorage.getItem("mota-app")||"{}").feat||{}).shop==="me");assert.equal(await U.locator("[data-more='tab:shop']").count(),1);
+    await openMore(U,"feat:");assert.deepEqual([await U.locator("[data-feat=claims]").count(),await U.locator("[data-feat=shop]").count()],[0,1]);await U.click(".sheet [data-close]");await gone(U,".overlay");
+    // what needs live rooms goes with it, and the page says why; whoever is in a room stays in it
+    await A.selectOption("#ad-live","me");await has(A,".adrow:has(#ad-work):has-text('Hidden too: it needs Live rooms')");await tab(U,"more");await gone(U,"[data-more='add:work']");await has(U,"[data-more='room:join']:visible");await goTab(U,"project");await U.click(":is(.pjc,.item):has(.pill.live)");await has(U,"#view .lroom");
+    await openMore(U,"about:");await U.click("[data-apage=all]");await U.click("[data-ag=shared]");await has(U,"#ab-shop");assert.deepEqual([await U.locator("#ab-live").count(),await U.locator("#ab-work").count(),await U.locator("#ab-claims").count()],[1,0,0]);await tab(U,"more");
+    // rows
+    await A.click("label[for=as-tasks]");await has(U,"[data-more='tab:tasks']:visible");await A.click("label[for=as-lock]");await said("App lock: only you");await settings(U);assert.ok(!(await set(U)).includes("App lock"));
+    // the look: Plum for everyone, then their own again; the way back is Undo
+    const theme=p=>p.evaluate(()=>document.documentElement.dataset.theme||"olive");assert.notEqual(await theme(U),"plum");
+    await A.click("#ac-theme-plum");await said("Changed for everyone");await U.waitForFunction(()=>document.documentElement.dataset.theme==="plum");assert.ok((await set(U)).includes("Theme"),"still their own to change");
+    await A.click("label[for=ao-theme]");await U.waitForFunction(()=>![...document.querySelectorAll("#view [data-more='theme:']")].length);await tab(U,"home");await has(U,".watch");assert.equal(await U.locator(".thsw").count(),0);
+    await A.click(".toast button:has-text('Undo')");await has(U,".thsw");await U.click(".thsw [data-theme-to=orange]");await U.waitForFunction(()=>document.documentElement.dataset.theme==="orange");
+    await A.click("label[for=ao-glow]");await settings(U);await has(U,"[data-more='glow:']");
+    // the agent's model
+    await A.fill("#ad-model","not a model");await A.click("#adModel [type=submit]");await has(A,"#adMh:has-text('Write a model name')");await A.fill("#ad-model","gemini-9-test");await A.click("#adModel [type=submit]");await said("Changed for everyone");await tab(U,"agent");await has(U,"#agStatus:has-text('gemini-9-test')");
+    // a new person starts with what's on from the start
+    await A.selectOption("#ad-mfs","on");await said("Mobile banking: on from the start");const N=await phone("Newcomer",{as:"new9"});await tab(N,"more");await has(N,"[data-more='acct:']");assert.equal(await N.locator("[data-more='add:mfs']").count(),0);assert.deepEqual(N.errs,[]);await N.context().close();
+    // someone without the page can't open it, and the database refuses them
+    await U.evaluate(()=>{location.hash="admin"});assert.equal(await U.locator("#ad-shop").count(),0);assert.equal(await U.evaluate(()=>firebase.firestore().doc("app/settings").set({feat:{},show:{},open:{}}).then(()=>"saved",e=>e.code)),"permission-denied");
+    // everything back: twice, so it isn't by accident
+    await A.click("#adBack");assert.equal(await A.locator("#adBack").innerText(),"Tap again to put everything back");await A.click("#adBack");await said("Everything is as MoTa came");await gone(A,"#adBack");
+    await tab(U,"more");await has(U,"[data-more='add:claims']");assert.equal(await U.locator("[data-more='tab:tasks']:visible").count(),0);await settings(U);await has(U,"[data-more='lock:']");
+    // the admin's page is still there after opening the app again
+    await A.reload();await has(A,"#ad-shop");
+    U.errs=U.errs.filter(x=>!/permission/i.test(x));assert.deepEqual([U.errs,A.errs],[[],[]]);
+  }finally{await appSettings(null);await U.context().close();await A.context().close()}
 });
 
 /* ---------- Agent mode ---------- */
@@ -3198,7 +3277,7 @@ test("agent mode: off changes nothing; it says what goes to Google first; real s
   await openMore(p,"add:agentmode");await has(p,"#amYes");for(const re of[/names, amounts and notes your question needs/,/Google may use them to improve its products/,/Entries from live rooms, and the text of an\s+SMS/,/nothing is saved until you confirm/])assert.match((await txt(".sheet")).replace(/\s+/g," "),re);
   await p.click(".sheet-acts [data-close]");await out();assert.equal(await p.locator("[data-more='add:agentmode']").count(),1);
   // the same from Choose features: the switch asks first
-  await p.click("[data-more='feat:']");await p.click("label:has([data-feat=agentmode])");await p.click("#amYes");await out();await openMore(p,"feat:");assert.equal(await p.isChecked("[data-feat=agentmode]"),true);await p.click(".sheet [data-close]");await out();
+  await openMore(p,"feat:");await p.click("label:has([data-feat=agentmode])");await p.click("#amYes");await out();await openMore(p,"feat:");assert.equal(await p.isChecked("[data-feat=agentmode]"),true);await p.click(".sheet [data-close]");await out();
   // a question with two parts: straight to the steps, every one of them real, and the answer without markdown
   await tab(p,"agent");await p.waitForSelector("#agInput");let c0=gemini.calls;await send("ei mashe eto khoroch keno, ar Rahim ki taka dise?");await has(p,".msg .how");
   assert.match(await txt(".msg.agent"),/Laptop took ৳55,000\. Rahim paid back ৳1,000\./);assert.equal(gemini.calls-c0,3);assert.match(await txt(".how summary"),/4 steps, 3 AI calls/);await p.click(".how summary");
@@ -3250,7 +3329,7 @@ test("the i on a new add-on: says how it works without turning it on, and goes b
   await tab(p,"more");
   // one on each add-on that's off, and on the rows that are a setting by themselves; nothing loaded for it yet
   const keys=["agentmode","live","livemess","work","tuition","claims","shop"],had=await p.locator("#view [data-info]").evaluateAll(b=>b.map(x=>x.dataset.info));
-  assert.deepEqual(had.filter(k=>keys.includes(k)),keys);for(const k of ["theme","glow","light"])assert.ok(had.includes(k),k);assert.equal(got.length,0);
+  assert.deepEqual(had.filter(k=>keys.includes(k)),keys);assert.ok(had.includes("theme"));for(const k of["glow","light"])assert.ok(!had.includes(k),k+" is the admin's");assert.equal(got.length,0);
   // More: it opens, on How it works, then Manage it; a tap outside puts it back, and Tuition is still off
   const i=p.locator("#view [data-info=tuition]");assert.equal(await i.getAttribute("aria-label"),"Tuition: how it works");
   await i.tap();await p.waitForSelector(".ipop[role=dialog]");assert.equal(got.length,1);
@@ -3266,7 +3345,7 @@ test("the i on a new add-on: says how it works without turning it on, and goes b
   assert.deepEqual(await p.locator("#view [data-info]").evaluateAll(b=>b.filter(x=>x.offsetWidth).map(x=>x.dataset.info)),["tuition"]);
   await p.fill("#mq","");
   // in Choose features: it doesn't move the switch; Esc and Back close only the card, not the sheet under it
-  await p.click("[data-more='feat:']");await p.waitForSelector(".sheet.feats");
+  await openMore(p,"feat:");await p.waitForSelector(".sheet.feats");
   for(const k of keys){
     await p.click(`.sheet [data-info=${k}]`);await p.waitForSelector(".ipop");
     assert.equal((await p.innerText("#iT")).trim(),(await p.locator(`.sheet label:has([data-feat=${k}]) .t`).innerText()).trim());
@@ -3306,8 +3385,8 @@ test("every page and form has its i, beside its name, and it's about what the fo
   await p.click("[data-tr='']");await form("transfer");await shut();
   await tab(p,"money");await p.waitForSelector("#view [data-info=expense]");await p.click("[data-mt=earning]");await p.waitForSelector("#view [data-info=earning]");
   await tab(p,"more");await p.click("[data-more='tab:project']");await p.waitForSelector("#view [data-info=project]");await p.click("[data-open=p1]");await p.waitForSelector(".pjtop [data-info=project]");
-  await tab(p,"more");for(const [r,k] of [["lock:","lock"],["bk:","backup"],["feat:","features"]]){await p.click(`[data-more='${r}']`);await form(k);await shut()}
-  await p.click("[data-more='hist:']");await p.waitForSelector("#view [data-info=history]");
+  await settings(p);await p.waitForSelector("#hdi [data-info=settings]");for(const [r,k] of [["lock:","lock"],["bk:","backup"],["feat:","features"]]){await p.click(`[data-more='${r}']`);await form(k);await shut()}
+  await openMore(p,"hist:");await p.waitForSelector("#view [data-info=history]");
   assert.deepEqual(p.errs,[]);await ctx.close();
 });
 test("About the app: the flow chart, every feature in detail, and which one to use",async()=>{
@@ -3341,7 +3420,7 @@ test("About the app: the flow chart, every feature in detail, and which one to u
   await p.click("[data-ag=entry]");await p.click("[data-aopen=cashout]");await p.click("[data-amap=transfer]");await p.waitForSelector(".fn.sel1[data-n=transfer]");await p.keyboard.press("Escape");assert.equal(await p.locator(".abcard").count(),0);
   await p.click("[data-apage=which]");await p.click("[data-aw='1']");assert.match(await p.innerText("#abBody"),/Both accounts are yours/);assert.ok(await wide());
   // Back goes to More; Choose features leads to the details, not out of the app
-  await p.goBack();await p.waitForSelector("[data-more='feat:']");await p.click("[data-more='feat:']");await p.click("#ftAbout");await p.waitForSelector("#abQ");
+  await p.goBack();await p.waitForSelector("#mwho");await openMore(p,"feat:");await p.click("#ftAbout");await p.waitForSelector("#abQ");
   assert.deepEqual(p.errs,[]);await ctx.close();
 });
 test("the i without internet says so, and works once it's back",async()=>{
