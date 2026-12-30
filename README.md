@@ -134,7 +134,7 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
   - Your money (Accounts, Budgets, Goals, Pay card bill, EMI): with some saved, Budgets and Goals go to them on Home; with none, they start one;
   - With others (Projects, Mess and meals) and Look back (Wrapped, Full history);
   - This app: **About the app**, **Settings**, Paste an SMS, and **Admin** for the owner of the app only.
-  - **Settings** has what you choose once: *How it looks* (Theme), *How it works* (Choose features, Nightly summary, Agent settings) and *Safety* (App lock, Backup and export). The search in More finds each of these too.
+  - **Settings** has what you choose once: *How it looks* (Language, Theme), *How it works* (Choose features, Nightly summary, Agent settings) and *Safety* (App lock, Backup and export). The search in More finds each of these too.
 
   Add-ons that are off are listed under **Add to MoTa**
 - **Accounts** (add-ons, one per kind) – Cash, Mobile banking (bKash, Nagad, Rocket, Upay), Bank, Credit card and Savings/FDR/DPS, with **Net worth** (accounts + savings − card dues − EMI still to pay + money owed to you − money you owe)
@@ -180,13 +180,20 @@ Three themes; switch on Home or in More → Settings (remembered on that device)
 - **Plum**: the same light on a deep plum black, with each section on a plum graphite plate, and plum metal (a phone that had the old Glass theme opens in this one)
 - **Orange**: glossy black that catches a window's reflection, black plates and orange metal, with the day scale on a plate of white brushed metal
 
+**Language:** More → Settings → Language: **English** (default) or **বাংলা**. In বাংলা every page, form, message, help card, agent answer, PDF, shared picture and Excel file is in everyday Bangla, with Bangla numbers, dates and times. Words everyone knows by their English stay in English: Sign in, Sign out, PDF, SMS, EMI, PIN, bKash. It's remembered on that phone.
+- What you wrote yourself (names, notes) stays the way you wrote it. Ready-made names like *Groceries*, *Rent* or *Cash* show in Bangla but are saved in English, so a mess, a room and a second phone see the same entries whatever language each one uses.
+- An amount can be typed with Bangla digits (২৫০), and the examples the agent shows are in Bangla too.
+- **How it works:** [`lib/lang.js`](lib/lang.js) turns what the app writes into the page into Bangla as it's written there; the words are in [`lib/bn.js`](lib/bn.js) and, for the help cards and About the app, [`lib/bn-help.js`](lib/bn-help.js). None of it is loaded in English.
+- **New text in the app** needs its line in `lib/bn.js`; without one it shows in English. In the code, `esc()` is for what someone wrote (never translated), `escA()` for the app's own words and `escT()` for a line that can be either. `MoTaLang.miss` in the browser's console lists what a page had no Bangla for, and `tests/lang.test.js` checks the lists.
+- Notifications from the nightly summary still come in English.
+
 **On a computer** (a window at least 1000 px wide and 560 px tall), Home is two columns side by side under the top bar. The left one has the month: the greeting, the dial, the day scale, earned and spent, loans, accounts and Full history. The right one has what's coming and what was written: Wrapped, the month-end warning, this week, what's due, budgets, goals, upcoming card bills and loans, and recent entries. Each column scrolls on its own, a save or a new month keeps both where they were, and Back brings them back to the same spot. Other pages, and Home on a phone or a narrow window, stay as one column.
 
 Home starts with a greeting (the day, *Good morning / afternoon / evening / night* and your first name), then the dial and the day scale. Money (Earning and Expense) and Loan are in the dock and in **+**, so Home has no separate row of buttons for them; History is the *Full history* card. The Agent page has a dial of its own: large with a star and things to try when nothing's been said, ringed by your voice while it listens, and small at the top of a conversation, where an arc goes round it as the agent thinks. Your messages are on metal at the right, the agent's at the left, and what it's about to save comes as a slip: the amount large, the rest in lines, *Change* and *Save*.
 
 Icons are thin lines with a faint fill of the same colour inside (the open tab's fill is a little stronger). The favourite heart stays an outline until you turn it on.
 
-Fonts: Mona Sans (Latin and numbers) and Noto Sans Bengali (Bangla), both under the SIL Open Font License and kept in `fonts/` with their licences, so nothing is loaded from Google Fonts. The metal in `metal/` is rendered in 3D and saved as small pictures (a phone only loads the ones it shows). The History PDF looks the same in every theme.
+Fonts: Mona Sans (Latin and numbers), Noto Sans Bengali (Bangla) and, when the app is in Bangla, Anek Bangla, all under the SIL Open Font License and kept in `fonts/` with their licences, so nothing is loaded from Google Fonts. The metal in `metal/` is rendered in 3D and saved as small pictures (a phone only loads the ones it shows). The History PDF looks the same in every theme.
 
 Amounts: the ৳ sign is a little smaller (and raised on the big totals), and poisha are lighter (*৳1,240.5*). A sum you typed, like `1200+40.5`, stays as you wrote it.
 

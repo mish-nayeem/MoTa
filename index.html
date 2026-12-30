@@ -12,7 +12,9 @@
 <script>/* pick the saved theme before the first paint: olive (default), plum or orange. Glass was retired: it opens as plum */
 (function(){var t;try{t=localStorage.getItem("mota-theme-now")||localStorage.getItem("mota-theme")}catch(e){}if(t==="glass")t="plum";var c={plum:"#171017",orange:"#0E0D0D"}[t];if(!c)return;
 document.documentElement.setAttribute("data-theme",t);var m=function(n,v){document.querySelector('meta[name="'+n+'"]').content=v};m("theme-color",c)})();
-(function(){try{if(localStorage.getItem("mota-lock"))document.documentElement.classList.add("locked")}catch(e){}})();</script>
+(function(){try{if(localStorage.getItem("mota-lock"))document.documentElement.classList.add("locked")}catch(e){}})();
+/* Bangla (Settings, Language): its words come before anything is drawn. In English none of this is loaded */
+(function(){try{if(localStorage.getItem("mota-lang")!=="bn")return;document.documentElement.lang="bn";document.write('<script src="lib/bn.js"><\/script><script src="lib/lang.js"><\/script>')}catch(e){}})();</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=3">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=3">
@@ -27,6 +29,7 @@ document.documentElement.setAttribute("data-theme",t);var m=function(n,v){docume
 @font-face{font-family:"Mona Sans";src:url(fonts/mona-sans.woff2) format("woff2");font-weight:200 900;font-display:swap}
 @font-face{font-family:"MoTa Taka";src:url(fonts/taka.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+09F3}
 @font-face{font-family:"Noto Sans Bengali";src:url(fonts/noto-sans-bengali.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0951-0952,U+0964-0965,U+0980-09F2,U+09F4-09FE,U+200C-200D,U+25CC}
+@font-face{font-family:"Anek Bangla";src:url(fonts/anek-bangla.woff2) format("woff2");font-weight:100 800;font-display:swap;unicode-range:U+0951-0952,U+0964-0965,U+0980-09F2,U+09F4-09FE,U+200C-200D,U+25CC}   /* only the app in Bangla asks for it */
 :root{
   color-scheme:dark;
   --pen:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16.4 3.6a2.2 2.2 0 0 1 3.1 3.1L7.6 18.6 3 20l1.4-4.6Z'/%3E%3C/svg%3E");
@@ -507,6 +510,19 @@ input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px}
 .splitprev{font-size:13px;font-weight:500;color:var(--pos);margin-top:-6px;padding-left:4px}
 .splitprev.bad{color:var(--bad)}
 .qchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+/* Settings, Language */
+.langs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.langb{display:grid;gap:5px;align-content:start;text-align:left;padding:17px 16px 16px;min-height:104px;border-radius:18px;border:1px solid var(--line);background:none;color:var(--ink);font:inherit;cursor:pointer}
+.langb b{font-size:22px;font-weight:600;line-height:1.2}
+.langb small{font-size:13px;line-height:1.4;color:var(--muted)}
+.langb[aria-pressed="true"]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+/* the app in Bangla: a Bangla face beside Mona Sans, and no gaps between letters that hang from one line */
+html[lang=bn]{--f-ui:"MoTa Taka","Mona Sans","Anek Bangla","Noto Sans Bengali",system-ui,sans-serif}
+html[lang=bn] *{letter-spacing:0!important}
+html[lang=bn] .nw{white-space:normal}
+html[lang=bn] .pjh h1{font-size:30px}
+html[lang=bn] .pjc .pf{font-size:13.5px}
+html[lang=bn] :not(.logo,.ph-logo){font-style:normal!important}
 .qchips .chip{padding:6px 12px;font-size:12.5px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .qchips .chip>.mi{flex:none}
 .qchips .chip:disabled{opacity:.4}
@@ -954,6 +970,7 @@ input[type=checkbox]:not(.sw):focus-visible{outline:2px solid var(--blue);outlin
 .od{display:inline-block;position:relative;-webkit-text-fill-color:transparent;text-shadow:none;-webkit-mask:linear-gradient(transparent 1%,#000 17% 86%,transparent 99%);mask:linear-gradient(transparent 1%,#000 17% 86%,transparent 99%)}
 .od::before{content:"0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9\A 0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9";white-space:pre;position:absolute;left:50%;top:0;text-align:center;-webkit-text-fill-color:currentColor;transform:translate(-50%,calc(var(--b)*-5%));animation:reel var(--t) cubic-bezier(.22,.9,.24,1) var(--dl,0ms) backwards}
 .oc{display:inline-block;white-space:pre}
+html[lang=bn] .od::before{content:"০\A ১\A ২\A ৩\A ৪\A ৫\A ৬\A ৭\A ৮\A ৯\A ০\A ১\A ২\A ৩\A ৪\A ৫\A ৬\A ৭\A ৮\A ৯"}
 .od.new::before{animation-name:reel,wheel-in}
 .hold .od::before{animation-play-state:paused}
 @keyframes reel{from{transform:translate(-50%,calc(var(--a)*-5%))}}
@@ -2124,11 +2141,11 @@ button.stat small,button.stat b{display:block}
   .stat small,.stat .k,.stat span{font-size:11px}
   .stat{padding:0}
   .stat b{font-size:17px}
-  .pill{font-size:10px;padding:0 7px;background:#F1EFEB!important;color:#4A4641!important}
+  .pill{font-size:10px;padding:0 7px!important;background:#F1EFEB!important;color:#4A4641!important}
   .stmt{font-size:11px}
   .stmt td{padding:6px 6px 6px 0}
   .stmt thead th{font-size:10.5px;padding:5px 6px 5px 0}
-  .stmt .grp th{font-size:12px;padding:12px 0 5px;background:none}
+  .stmt .grp{background:none!important}.stmt .grp th{font-size:12px;padding:12px 0 5px;background:none}
   .stmt .lnk{font-size:12px;font-weight:500}
   .stmt .r{font-size:12px}
   .stmt .s{font-size:10px}
@@ -2194,7 +2211,19 @@ button.stat small,button.stat b{display:block}
 <script>
 (function(){
 const $=s=>document.querySelector(s);
-const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// the app in Bangla (lib/lang.js), or null. From here on what's drawn arrives in Bangla; what goes through esc() is someone's own words and stays
+const LANG=window.MoTaLang&&MoTaLang.install?MoTaLang:null;if(LANG)LANG.install();
+const escA=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));   // the app's own words
+const esc=s=>{const t=escA(s);return LANG&&t?LANG.mark(t):t};
+const escN=s=>String(s).split(" · ").map(escT).join(" · ");   // a kind, an account and someone's note, one after the other
+// what isn't written into the page (a picture, a file, a message to send), in the app's language; ownT: with someone's words in it
+const LT=s=>LANG?LANG.t(s):s,ownT=s=>LANG?LANG.either(s):s;
+// a message with people's names in it: the names stay as they are
+const LTn=(s,names)=>{if(!LANG)return s;const l=[...new Set(names.filter(Boolean).map(String))].sort((a,b)=>b.length-a.length).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"));
+  return LANG.t(l.length?s.replace(new RegExp("(?<![\\p{L}\\p{N}])(?:"+l.join("|")+")(?![\\p{L}\\p{M}\\p{N}])","gu"),LANG.mark):s)};
+// a name picked from the app's own list shows in the app's language and is saved in English, so it's the same in both
+const inEn=(v,list)=>LANG&&list.find(x=>ownT(x)===v)||v;
+const escT=s=>esc(LANG?LANG.either(s):s);   // a line that may be either, like "Loan to Rafi" or what someone wrote
 const tk=n=>(n<0&&Math.round(n*100)?"−":"")+"৳"+(Math.abs(Math.round(n*100))/100).toLocaleString("en-IN");
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const fmtD=d=>d?d.slice(8,10)+"."+d.slice(5,7)+"."+d.slice(0,4):"—";
@@ -2261,7 +2290,7 @@ function landingHtml(){
   const f=(i,p,t,s,extra="")=>`<li class="card lp-rv" style="--d:${i%3}">${ic(p)}<div><b>${t}</b><small>${s}</small>${extra}</div></li>`;
   const q=(t,a)=>`<details class="card lp-rv"><summary>${t}</summary><p>${a}</p></details>`;
   const ios=/iP(hone|od|ad)/.test(navigator.userAgent)&&navigator.standalone===false;
-  const words="Take control of your".split(" ").map((w,i)=>`<span class="w" style="--w:${i}">${w}</span>`).join(" ");
+  const words=(LANG?LANG.t("Take control of your"):"Take control of your").split(" ").map((w,i)=>`<span class="w" style="--w:${i}">${w}</span>`).join(" ");
   const google=(label,cls="")=>`<button class="btn ${cls}" data-lp="google">${cls.includes("big")?G_LOGO:""}${label}${cls.includes("big")?LP_ARROW:""}</button>`;
   return `<div class="lp-bar"><span class="lp-mark" aria-hidden="true"></span><span class="logo">MoTa</span>
     <div class="lp-links"><button data-lp-go="lp-features">Features</button><button data-lp-go="lp-about">About</button><button data-lp-go="lp-faq">FAQ</button></div>
@@ -2468,7 +2497,7 @@ const sum=a=>a.reduce((s,e)=>s+(+e.amount||0),0);
 const openAmt=l=>window.MoTaAgent?MoTaAgent.outstandingPoisha(l)/100:(l.settled?0:+l.amount||0);
 const sumOpen=a=>a.reduce((s,l)=>s+openAmt(l),0);
 const byDateDesc=(a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||0)-(a.createdAt||0);
-const dateCell=d=>`<div class="date"><b>${esc(d?d.slice(8,10):"–")}</b>${d?MONTHS[+d.slice(5,7)-1]:""}</div>`;
+const dateCell=d=>`<div class="date"><b>${escA(d?d.slice(8,10):"–")}</b>${d?MONTHS[+d.slice(5,7)-1]:""}</div>`;
 function daysUntil(d){if(!d)return null;return Math.round((new Date(d+"T00:00")-new Date(today()+"T00:00"))/864e5)}
 
 /* ---------- tabs ---------- */
@@ -2518,11 +2547,11 @@ function dressNums(root){
   root.querySelectorAll(".num,.big").forEach(el=>{
     if(!el.textContent.includes("৳"))return;
     const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),list=[];
-    for(let n=w.nextNode();n;n=w.nextNode())if(/৳|\d\.\d/.test(n.data)&&!n.parentElement.closest(".cur,.dec"))list.push(n);
+    for(let n=w.nextNode();n;n=w.nextNode())if(/৳|[\d০-৯]\.[\d০-৯]/.test(n.data)&&!n.parentElement.closest(".cur,.dec"))list.push(n);
     for(const n of list){
-      const parts=n.data.split(/(৳|(?<=\d)\.\d{1,2}(?!\d))/);if(parts.length<2)continue;
+      const parts=n.data.split(/(৳|(?<=[\d০-৯])\.[\d০-৯]{1,2}(?![\d০-৯]))/);if(parts.length<2)continue;
       const f=document.createDocumentFragment();
-      parts.forEach((t,i)=>{if(!t)return;if(i%2){const sp=document.createElement("span");sp.className=t==="৳"?"cur":"dec";sp.textContent=t;f.appendChild(sp)}else f.append(t)});
+      parts.forEach((t,i)=>{if(!t)return;if(i%2){const sp=document.createElement("span");sp.className=t==="৳"?"cur":"dec";sp.append(t);f.appendChild(sp)}else f.append(t)});
       n.replaceWith(f)}
   });
 }
@@ -2612,11 +2641,13 @@ function jarPlay(id,was,n){
     setTimeout(()=>{el.animate([{rotate:"0deg"},{rotate:"-2.6deg"},{rotate:"1.8deg"},{rotate:"-.8deg"},{rotate:"0deg"}],{duration:620,easing:"ease-out"});try{navigator.vibrate&&navigator.vibrate([8,40,8])}catch(e){}},gap*(c.length-1)+500);
   },300);
 }
+// a word in Bangla letters stays whole: taken apart, its joined letters would fall apart too
+const letters=s=>s.match(/[\u0980-\u09E5]+|[^]/gu)||[];
 function popIn(el){
   const html=el.innerHTML;let n=0;
   const walk=node=>{for(const c of[...node.childNodes]){
     if(c.nodeType===3){const f=document.createDocumentFragment();
-      for(const ch of c.textContent){const s=document.createElement("span");s.className="popch";s.style.setProperty("--i",n++);s.textContent=ch;f.appendChild(s)}
+      for(const ch of letters(c.textContent)){const s=document.createElement("span");s.className="popch";s.style.setProperty("--i",n++);s.append(ch);f.appendChild(s)}
       c.replaceWith(f)}else if(c.nodeType===1)walk(c)}};
   walk(el);setTimeout(()=>{if(el.isConnected&&el.querySelector(".popch"))el.innerHTML=html},1200);
 }
@@ -2733,7 +2764,7 @@ function acard(r){
   const a=r.account,card=a.kind==="card",p=card?r.dueP:r.balP;
   const sub=card?(r.limitP?`<span class="num">${tk(r.availP/100)}</span> available`:r.dueP?"due now":"Nothing due"):a.kind==="savings"&&a.maturity?"Matures "+shortD(a.maturity):"Balance";
   return `<button class="acard" role="listitem" data-acct="${esc(a.id)}" style="--cimg:${cardImg(a.id)}">${engrave(a.kind)}
-    <span class="ah">${acctIcon(a.kind)}<span>${esc(AC.KIND_LABEL[a.kind]||"")}</span>${apartNow.has(a.id)?`<span class="pill apart">Apart</span>`:""}</span>
+    <span class="ah">${acctIcon(a.kind)}<span>${escA(AC.KIND_LABEL[a.kind]||"")}</span>${apartNow.has(a.id)?`<span class="pill apart">Apart</span>`:""}</span>
     <span class="an">${esc(a.name)}</span><b class="ab num ${!card&&p<0?"neg":""}">${tk((card?-p:p)/100)}</b><span class="as">${card&&r.dueP?"Due · ":""}${sub}</span></button>`;
 }
 // error state: the field that needs fixing (or the Save button) shakes and turns red until it's changed
@@ -2850,16 +2881,16 @@ RM.addEventListener&&RM.addEventListener("change",lightStart);lightStart();
 function countUp(el,from,to,wait=0){
   if(motionOff()||!isFinite(from)||!isFinite(to)||from===to)return;
   const html=el.innerHTML,old=String(Math.trunc(Math.abs(from))),up=Math.abs(to)>=Math.abs(from),list=[],w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
-  for(let n=w.nextNode();n;n=w.nextNode())if(/\d/.test(n.data)&&!n.parentElement.closest(".cur,.dec"))list.push(n);
-  const N=list.reduce((k,n)=>k+(n.data.match(/\d/g)||[]).length,0);if(!N||N>12)return;
+  for(let n=w.nextNode();n;n=w.nextNode())if(/[\d০-৯]/.test(n.data)&&!n.parentElement.closest(".cur,.dec"))list.push(n);
+  const N=list.reduce((k,n)=>k+(n.data.match(/[\d০-৯]/g)||[]).length,0);if(!N||N>12)return;
   let i=0,moved=false,last=0;
   // each sign keeps the width it has in the line (7 and a comma stand closer together), so nothing shifts when the wheels stop
   const R=document.createRange(),q=el.offsetWidth/(el.getBoundingClientRect().width||1),wide=list.map(n=>[...n.data].map((c,k)=>{R.setStart(n,k);R.setEnd(n,k+1);return(R.getBoundingClientRect().width*q).toFixed(2)}));
   list.forEach((n,ni)=>{const f=document.createDocumentFragment();
     [...n.data].forEach((ch,ci)=>{const wd=`width:${wide[ni][ci]}px`;
-      if(!/\d/.test(ch)){const g=document.createElement("x-d");g.className="oc";g.textContent=ch;g.style.cssText=wd;f.append(g);return}
-      const r=N-1-i,had=old[old.length-1-r],a=had==null?0:+had,b=+ch,s=document.createElement("x-d"),turn=moved&&a===b;if(a!==b||had==null)moved=true;
-      s.className="od"+(had==null?" new":"");s.textContent=ch;
+      if(!/[\d০-৯]/.test(ch)){const g=document.createElement("x-d");g.className="oc";g.append(ch);g.style.cssText=wd;f.append(g);return}
+      const r=N-1-i,had=old[old.length-1-r],a=had==null?0:+had,b=numOf(ch),s=document.createElement("x-d"),turn=moved&&a===b;if(a!==b||had==null)moved=true;
+      s.className="od"+(had==null?" new":"");s.append(ch);
       // up: the wheel goes on to a higher digit, past 9 to 0 when it has to; down: the other way
       const A=up?a:a+(b>a||turn?10:0),B=up?b+(b<a||turn?10:0):b,D=620+i*Math.min(120,600/N);last=D;
       s.style.cssText=`${wd};--a:${A};--b:${B};--t:${D}ms;--dl:${wait}ms`;f.append(s);i++});
@@ -2867,12 +2898,12 @@ function countUp(el,from,to,wait=0){
   el.classList.add("counting","hold");clearTimeout(el._cu);
   held(()=>{el.classList.remove("hold");el._cu=setTimeout(()=>{if(el.isConnected&&el.querySelector(".od"))el.innerHTML=html;el.classList.remove("counting")},wait+last+60)});
 }
-const numOf=t=>t==null?0:+String(t).replace(/[^\d.-]/g,"")||0;
+const numOf=t=>t==null?0:+String(t).replace(/[০-৯]/g,d=>"০১২৩৪৫৬৭৮৯".indexOf(d)).replace(/[^\d.-]/g,"")||0;
 // kinetic title: the letters rise one after another, then the title goes back to plain text
 function kinetic(el){
   if(!el||motionOff()||el.children.length)return;const txt=el.textContent;if(!txt.trim()||txt.length>30)return;
   el.textContent="";let i=0;
-  for(const ch of txt){if(ch===" "){el.append(" ");continue}const sp=document.createElement("span");sp.className="kt";sp.style.setProperty("--i",i++);sp.textContent=ch;el.appendChild(sp)}
+  for(const ch of letters(txt)){if(ch===" "){el.append(" ");continue}const sp=document.createElement("span");sp.className="kt";sp.style.setProperty("--i",i++);sp.append(ch);el.appendChild(sp)}
   setTimeout(()=>{if(el.isConnected&&el.querySelector(".kt"))el.textContent=txt},1200);
 }
 // a system error: the bubble gives one soft shake (data-text keeps the words it showed)
@@ -3028,16 +3059,16 @@ const INFO={home:"The dial",scale:"Day by day",week:"This week",runout:"Money ru
   accounts:"Accounts",transfer:"Transfer",cashout:"Cash out",paybill:"Pay card bill",project:"Projects",history:"Full history",backup:"Backup and export",wrapped:"MoTa Wrapped",lock:"App lock",notify:"Nightly summary",
   theme:"Theme",glow:"Night glow",light:"Moving light",sms:"Paste an SMS",settings:"Settings",features:"Choose features"};
 const infoFeat=k=>FEATS.find(f=>f[0]===k),infoName=k=>INFO[k]||infoFeat(k)[1];
-const infoBtn=k=>`<button type="button" class="ibtn" data-info="${k}" aria-label="${esc(infoName(k))}: how it works" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11.200v5M12 7.700h.01"/></svg></button>`;
+const infoBtn=k=>`<button type="button" class="ibtn" data-info="${k}" aria-label="${escA(infoName(k))}: how it works" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11.200v5M12 7.700h.01"/></svg></button>`;
 // a heading with its "i" after it
 const withInfo=(h,k)=>`<div class="hi">${h}${infoBtn(k)}</div>`;
 const infoSet=(root,k)=>{const b=root.querySelector(".hi .ibtn");if(b)b.outerHTML=infoBtn(k)};   // the form is about something else now
 let inLoad=null;
-const infoJs=()=>inLoad||(inLoad=(window.MoTaInfo?Promise.resolve():loadScript("lib/info.js")).catch(()=>{inLoad=null}));
+const infoJs=()=>inLoad||(inLoad=Promise.all([window.MoTaInfo?0:loadScript("lib/info.js"),LANG?loadScript("lib/bn-help.js"):0]).catch(()=>{inLoad=null}));
 const infoAt=e=>e.target.closest&&e.target.closest("[data-info]");
 document.addEventListener("pointerdown",e=>{if(infoAt(e))infoJs()},{capture:true,passive:true});
 document.addEventListener("click",e=>{const b=infoAt(e);if(!b)return;e.preventDefault();e.stopPropagation();   // not a tap on the row it's in
-  infoJs().then(()=>{if(!window.MoTaInfo)return toast("Couldn't open this. Check your internet connection.",{err:true,up:!!b.closest(".sheet")});if(b.isConnected){const k=b.dataset.info;MoTaInfo.open(b,k,esc(infoName(k)),syncSegs,!!infoFeat(k))}})},true);
+  infoJs().then(()=>{if(!window.MoTaInfo)return toast("Couldn't open this. Check your internet connection.",{err:true,up:!!b.closest(".sheet")});if(b.isConnected){const k=b.dataset.info;MoTaInfo.open(b,k,escA(infoName(k)),syncSegs,!!infoFeat(k))}})},true);
 /* ---------- live rooms: a split bill shared with friends. Off until it's turned on, and while it's off none of its code is
    loaded: the logic is in lib/room.js and the screens in lib/room-ui.js; here are only the places they plug into.
    A room is opened like a project, with "room:" before its id. The project it was made from stays as a copy to read ---------- */
@@ -3053,7 +3084,7 @@ const loadScript=src=>new Promise((ok,no)=>{const s=document.createElement("scri
 function roomsSync(){
   if(!featOn("live")){if(LR)LR.user(null);return Promise.resolve(null)}
   if(!rmLoad)rmLoad=(window.MoTaRoom?Promise.resolve():loadScript("lib/room.js")).then(()=>loadScript("lib/room-ui.js")).then(()=>{
-    LR=MoTaRoomUI({infoBtn,esc,tk,shortD,today,st,store,toast,showSheet,closeSheet,formHead,go,goPage,render,plural,openForm,vProject,steelCoin,pjIcon,PJ_BACK,figSize,tk2,confetti,lsGet,lsSet,
+    LR=MoTaRoomUI({infoBtn,esc,escA,escT,tk,shortD,today,st,store,toast,showSheet,closeSheet,formHead,go,goPage,render,plural,openForm,vProject,steelCoin,pjIcon,PJ_BACK,figSize,tk2,confetti,lsGet,lsSet,
       roomsSeen,setRoomsSeen,roomOf,entries:()=>entries,IOS,G_LOGO,JOIN_KEY,featOn,isAdmin:()=>adminOn,loadScript,openItem,parseAmt,roomAct,openPdf,pdfFile,stamp})})
     .catch(()=>{rmLoad=null;toast("Couldn't load Live rooms. Check your internet connection.",{err:true})});
   return rmLoad.then(()=>{if(LR)LR.user(featOn("live")?store.user:null,store.fs);return LR});
@@ -3072,7 +3103,7 @@ function extra(k){
 }
 // run something of an extra, once its code is here
 const exRun=(k,fn)=>{const U=extra(k);if(U)fn(U);else if(exLoad[k])exLoad[k].then(()=>{if(exUI[k])fn(exUI[k])})};
-const EX=()=>({infoBtn,esc,tk,tk2,shortD,today,st,store,toast,showSheet,closeSheet,formHead,delBtnHtml,armed,safe,go,goPage,navUp,render,plural,openForm,openEntry,openMessage,deleteWithUndo,steelCoin,pjRing,pjMetal,PJ_BACK,figSize,parseAmt,ofType,entries:()=>entries,banner,emptyBox,acctNameOr,impact,featOn,loadScript,catOf:e=>A?A.spendCat(Object.assign({},e,{type:"micro"})):"",claimIc:e=>kindIc(A?A.spendCat(Object.assign({},e,{type:"micro"})):"Other")});
+const EX=()=>({infoBtn,esc,escA,escT,tk,tk2,shortD,today,st,store,toast,showSheet,closeSheet,formHead,delBtnHtml,armed,safe,go,goPage,navUp,render,plural,openForm,openEntry,openMessage,deleteWithUndo,steelCoin,pjRing,pjMetal,PJ_BACK,figSize,parseAmt,ofType,entries:()=>entries,banner,emptyBox,acctNameOr,impact,featOn,loadScript,catOf:e=>A?A.spendCat(Object.assign({},e,{type:"micro"})):"",claimIc:e=>kindIc(A?A.spendCat(Object.assign({},e,{type:"micro"})):"Other")});
 const vExtra=k=>{const U=extra(k);return U?U.page():`${banner()}<p class="muted">Opening…</p>`};
 const exHome=()=>Object.keys(EXTRAS).map(k=>{const U=extra(k);return U?U.home():""}).join("");
 /* ---------- About the app: the flow chart and every feature in detail (lib/about.js, lib/about-ui.js), loaded when it's opened ---------- */
@@ -3080,7 +3111,7 @@ let AB=null,abLoad=null;
 function vAbout(){
   if(AB)return AB.page();
   if(!abLoad)abLoad=infoJs().then(()=>{if(!window.MoTaInfo)throw new Error("load");return loadScript("lib/about.js")}).then(()=>loadScript("lib/about-ui.js")).then(()=>{
-    AB=MoTaAboutUI({esc,st,render,featOn,gone:k=>{const f=MoTaAbout.N[k].feat,r={glow:"glow:",light:"light:",theme:"theme:",lock:"lock:",notify:"notify:",sms:"sms:",wrapped:"wrap:"}[k];return f==="acct"?!anyAcct()&&!appHasAny("acct"):f?!featOn(f)&&!appHas(f):!!r&&!rowHere(r)},anyAcct,motionOff,syncSegs,openFeatures,icons:Object.assign({},AC_ICON,{expense:ADD_IC.expense,earning:ADD_IC.earning,loan:ADD_IC.loan}),how:()=>MoTaInfo.HOW,
+    AB=MoTaAboutUI({esc:escA,st,render,featOn,gone:k=>{const f=MoTaAbout.N[k].feat,r={glow:"glow:",light:"light:",theme:"theme:",lock:"lock:",notify:"notify:",sms:"sms:",wrapped:"wrap:"}[k];return f==="acct"?!anyAcct()&&!appHasAny("acct"):f?!featOn(f)&&!appHas(f):!!r&&!rowHere(r)},anyAcct,motionOff,syncSegs,openFeatures,icons:Object.assign({},AC_ICON,{expense:ADD_IC.expense,earning:ADD_IC.earning,loan:ADD_IC.loan}),how:()=>MoTaInfo.HOW,
       now(){const m=today().slice(0,7),s=monthSums(m),lf=loanFlowOf(m);return{left:tk(s.earn-s.spent+(lf?lf.netP/100:0)),net:moreNet()}}});if(st.tab==="about")render()})
     .catch(()=>{abLoad=null;toast("Couldn't open About the app. Check your internet connection.",{err:true})});
   return`<h1>About the app</h1><p class="muted">Opening…</p>`;
@@ -3090,7 +3121,7 @@ let AD=null,adLoad=null;
 function vAdmin(){
   if(AD)return AD.page();
   if(!adLoad)adLoad=loadScript("lib/admin-ui.js").then(()=>{
-    AD=MoTaAdminUI({esc,toast,impact,infoBtn,FEATS,NEEDS:FEAT_NEEDS,THEMES,AC_ICON,GLOW_WORD,cfg:()=>appCfg,agConnect,agentReady,model:()=>window.MoTaGemini?MoTaGemini.DEFAULT_MODEL:"",
+    AD=MoTaAdminUI({esc,escA,toast,impact,infoBtn,FEATS,NEEDS:FEAT_NEEDS,THEMES,AC_ICON,GLOW_WORD,cfg:()=>appCfg,agConnect,agentReady,model:()=>window.MoTaGemini?MoTaGemini.DEFAULT_MODEL:"",
       save:c=>safe(()=>store.sent(store.fs.doc("app/settings").set(AS.clean(c))))});if(st.tab==="admin")render()})
     .catch(()=>{adLoad=null;toast("Couldn't open Admin. Check your internet connection.",{err:true})});
   return`<h1>Admin</h1><p class="muted">Opening…</p>`;
@@ -3466,11 +3497,11 @@ function sparkline(vals,months,label){
   for(let i=0;i<n-1;i++){const p0=pts[i-1]||pts[i],p1=pts[i],p2=pts[i+1],p3=pts[i+2]||p2;
     d+=` C${(p1.x+(p2.x-p0.x)/6).toFixed(1)},${cy(p1.y+(p2.y-p0.y)/6).toFixed(1)} ${(p2.x-(p3.x-p1.x)/6).toFixed(1)},${cy(p2.y-(p3.y-p1.y)/6).toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`}
   const name=m=>MONTHS[+m.slice(5)-1]+" "+m.slice(0,4),last=pts[n-1];
-  return `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label+", last 6 months: "+months.map((m,i)=>name(m)+" "+tk(vals[i])).join(", "))}">
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escA(label+", last 6 months: "+months.map((m,i)=>name(m)+" "+tk(vals[i])).join(", "))}">
     <line x1="${pad}" x2="${W-pad}" y1="${H-pad}" y2="${H-pad}" stroke="currentColor" stroke-opacity=".18" stroke-width="1"/>
     <path d="${d}" pathLength="1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
     <circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="3" fill="currentColor" class="end"/>
-    ${pts.map((p,i)=>`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="9" fill="transparent"><title>${esc(name(months[i])+": "+tk(vals[i]))}</title></circle>`).join("")}</svg>`;
+    ${pts.map((p,i)=>`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="9" fill="transparent"><title>${escA(name(months[i])+": "+tk(vals[i]))}</title></circle>`).join("")}</svg>`;
 }
 /* Home's quiet first line: good morning / afternoon / evening with the first name on the Google account, and the three themes */
 function greeting(){
@@ -3502,7 +3533,7 @@ function vHome(){
   </section>
   ${leftPair(earn,spent,left)}
   ${vScale()}
-  ${fv.length?`<div class="favs" role="group" aria-label="Favourites: tap to add again">${fv.map((f,i)=>`<button class="chip" data-fav="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg>${esc(f.desc||FORMS[f.type].title)}${+f.amount>0?` · <span class="num">${tk(+f.amount)}</span>`:""}</button>`).join("")}</div>`:""}
+  ${fv.length?`<div class="favs" role="group" aria-label="Favourites: tap to add again">${fv.map((f,i)=>`<button class="chip" data-fav="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg>${(f.desc?esc(f.desc):escA(FORMS[f.type].title))}${+f.amount>0?` · <span class="num">${tk(+f.amount)}</span>`:""}</button>`).join("")}</div>`:""}
   <section class="grp fcards"><h2>${mName}</h2>
     ${[["in","earning","Earned",earn,sums.map(x=>x.earn),change(earn,sums[4].earn)],["out","expense","Spent",spent,sums.map(x=>x.spent),[micro&&macro?`Micro <span class="num">${tk(micro)}</span> · Macro <span class="num">${tk(macro)}</span>`:"",change(spent,sums[4].spent)].filter(Boolean).join(" · ")]].map(([c,to,l,v,line,sub])=>
       `<button type="button" class="fcard ${c}" data-mt="${to}"><span class="k">${l}</span>${sparkline(line,months,l)}<b class="num">${tk(v)}</b>${sub?`<small>${sub}</small>`:""}</button>`).join("")}</section>
@@ -3625,7 +3656,7 @@ function vScale(){
 const DP=window.MoTaDayPdf;
 const dayInfo=iso=>DP.dayData({entries,date:iso,isApart,accountName:acctNameOr});
 function scaleHead(iso){const d=dayInfo(iso);
-  return `<div>${withInfo(`<h2 class="sc-day">${esc(dayWord(iso))}</h2>`,"scale")}<b class="sc-tot num">${tk(d.spentP/100)}</b></div><button type="button" class="btn sec sm" data-daypdf="${iso}"${d.count?"":" disabled"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 19.5h14"/></svg>PDF</button>`}
+  return `<div>${withInfo(`<h2 class="sc-day">${escA(dayWord(iso))}</h2>`,"scale")}<b class="sc-tot num">${tk(d.spentP/100)}</b></div><button type="button" class="btn sec sm" data-daypdf="${iso}"${d.count?"":" disabled"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 19.5h14"/></svg>PDF</button>`}
 function scaleBox(iso){
   const d=dayInfo(iso),loan=d.loansInP-d.loansOutP,cell=(l,p,s,c)=>`<div><small>${l}</small><b class="num ${p?c:"z"}">${p?s:""}${tk(Math.abs(p)/100)}</b></div>`;
   const rows=d.sections.flatMap(s=>s.rows.map(r=>Object.assign({sec:s.key},r))),show=st.dayAll===iso?rows:rows.slice(0,5),more=rows.length-show.length;
@@ -3633,7 +3664,7 @@ function scaleBox(iso){
   if(!rows.length)return `<div class="sc-none"><span>${fut?"This day is still to come":iso===today()?"Nothing written today":"Nothing written that day"}</span>${st.readOnly||fut?"":`<button type="button" class="btn sm" data-dadd="${iso}" aria-label="Add an expense for this day">${PLUS}Expense</button>`}</div>`;
   // the total above is what was spent; the three figures only when money came in or a loan moved too
   return `${d.earnedP||loan?`<div class="trio">${cell("Spent",d.spentP,"","")}${cell("Earned",d.earnedP,"+","pos")}${cell(loan<0?"Loans, out":loan>0?"Loans, in":"Loans",loan,loan<0?"−":"+",loan<0?"neg":"pos")}</div>`:""}
-    ${show.map(r=>`<button type="button" class="drow" data-dedit="${esc(r.id)}"><span class="dt">${esc(r.title)}${r.note||r.apart?`<small>${esc(r.note||"")}${r.apart?`${r.note?" · ":""}kept apart`:""}</small>`:""}</span><span class="num ${r.dir==="in"?"pos":""}">${r.dir==="in"?"+":r.sec==="loans"?"−":""}${tk(r.p/100)}</span></button>`).join("")}
+    ${show.map(r=>`<button type="button" class="drow" data-dedit="${esc(r.id)}"><span class="dt">${esc(r.title)}${r.note||r.apart?`<small>${escN(r.note||"")}${r.apart?`${r.note?" · ":""}kept apart`:""}</small>`:""}</span><span class="num ${r.dir==="in"?"pos":""}">${r.dir==="in"?"+":r.sec==="loans"?"−":""}${tk(r.p/100)}</span></button>`).join("")}
     ${more?`<button type="button" class="drow more" data-dmore="${iso}"><span class="dt">${more} more</span><span aria-hidden="true">›</span></button>`:""}`;
 }
 const PLUS='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
@@ -3694,9 +3725,9 @@ function homePlans(){
   let h=homeWrapped()+homeRunOut()+homeWeek()+(st.readOnly?"":exHome());
   if(due.length||soon.length){
     const dueRow=x=>{const r=x.rec,d=daysUntil(x.date),acc=nm(r.accountId),inc=r.entryType==="earning";
-      return `<div class="item rem">${dateCell(x.date)}<div class="main"><div class="t">${esc(r.name)}</div><div class="s">${esc(A.TYPE_LABEL[r.entryType])}${acc?" · "+(inc?"into ":"from ")+esc(acc):""} · <span class="pill warn">${d===0?"due today":"due "+(-d)+(d===-1?" day":" days")+" ago"}</span></div></div><div class="amt num ${inc?"pos":""}">${tk(x.amountP/100)}</div>${st.readOnly?"":`<div class="acts"><button class="btn ghost sm" data-recskip="${esc(r.id)}|${x.month}">Skip</button><button class="btn sm" data-recadd="${esc(r.id)}|${x.month}">Add</button></div>`}</div>`};
+      return `<div class="item rem">${dateCell(x.date)}<div class="main"><div class="t">${esc(r.name)}</div><div class="s">${escA(A.TYPE_LABEL[r.entryType])}${acc?" · "+(inc?"into ":"from ")+esc(acc):""} · <span class="pill warn">${d===0?"due today":"due "+(-d)+(d===-1?" day":" days")+" ago"}</span></div></div><div class="amt num ${inc?"pos":""}">${tk(x.amountP/100)}</div>${st.readOnly?"":`<div class="acts"><button class="btn ghost sm" data-recskip="${esc(r.id)}|${x.month}">Skip</button><button class="btn sm" data-recadd="${esc(r.id)}|${x.month}">Add</button></div>`}</div>`};
     const soonRow=x=>{const d=daysUntil(x.date);
-      return `<div class="item soon">${dateCell(x.date)}<div class="main"><div class="t">${esc(x.label)}</div><div class="s">${x.card?"On "+esc(x.card)+" · ":""}${x.rec&&x.rec.auto?"Adds itself · ":""}<span class="pill line">${d===0?"today":d===1?"tomorrow":"in "+d+" days"}</span></div></div><div class="amt num">${tk(x.amountP/100)}</div></div>`};
+      return `<div class="item soon">${dateCell(x.date)}<div class="main"><div class="t">${escT(x.label)}</div><div class="s">${x.card?"On "+esc(x.card)+" · ":""}${x.rec&&x.rec.auto?"Adds itself · ":""}<span class="pill line">${d===0?"today":d===1?"tomorrow":"in "+d+" days"}</span></div></div><div class="amt num">${tk(x.amountP/100)}</div></div>`};
     h+=`<section class="panel"><div class="row spread">${withInfo(`<h2>${due.length&&soon.length?"Due and coming up":due.length?"Due now":"Coming up"}</h2>`,"due")}</div><div class="list">${due.map(dueRow).join("")}${soon.map(soonRow).join("")}</div></section>`;
   }
   const ro=st.readOnly;
@@ -3773,7 +3804,7 @@ function openGoal(existing){
   const deps=(existing&&existing.deposits||[]).filter(Boolean).map(d=>Object.assign({},d)),was=existing?A.goalStatus(existing,today()):null,wasDone=!!was&&was.done,wasP=was?was.savedP:0,wasPct=was?was.pct:0;
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
     ${formHead(existing?"Savings goal":"New savings goal","goal")}
-    <div class="field"><label for="f-name">Saving for</label><input id="f-name" name="name" value="${esc(existing?.name||"")}" autocomplete="off" placeholder="e.g. New laptop"><div class="qchips" role="group" aria-label="Ideas">${GOAL_NAMES.map(n=>`<button type="button" class="chip" data-fill="f-name" aria-pressed="${n===existing?.name}">${n}</button>`).join("")}</div></div>
+    <div class="field"><label for="f-name">Saving for</label><input id="f-name" name="name" value="${escT(existing?.name||"")}" autocomplete="off" placeholder="e.g. New laptop"><div class="qchips" role="group" aria-label="Ideas">${GOAL_NAMES.map(n=>`<button type="button" class="chip" data-fill="f-name" aria-pressed="${n===existing?.name}">${n}</button>`).join("")}</div></div>
     <div class="grid2"><div class="field"><label for="f-amount">Amount</label><input id="f-amount" name="amount" inputmode="decimal" autocomplete="off" value="${existing?esc(String(existing.amount)):""}" placeholder="e.g. 80000"></div>
       <div class="field"><label for="f-date">By (optional)</label><input type="date" id="f-date" name="date" value="${esc(existing?.date||"")}"></div></div>
     <div class="field"><label for="d-amt">Put aside</label><div class="reps" id="deps"></div>
@@ -3804,7 +3835,7 @@ function openGoal(existing){
     const del=sh.querySelector("#delBtn");
     if(del)del.onclick=async()=>{if(armed(del))await deleteWithUndo([existing],"Goal deleted")};
     sh.querySelector("#frm").onsubmit=async e=>{e.preventDefault();
-      const name=sh.querySelector("#f-name").value.trim(),a=parseAmt(amt.value);
+      const name=inEn(sh.querySelector("#f-name").value.trim(),GOAL_NAMES),a=parseAmt(amt.value);
       if(dAmt.value.trim())add();if(err.textContent)return;
       if(!name)return err.textContent="Say what you're saving for, like New laptop.";
       if(isNaN(a)||a<=0)return err.textContent="Enter the amount you want to save, like 80000.";
@@ -3825,8 +3856,8 @@ function wrapStats(period){const W=window.MoTaWrapped;return W?W.wrapped(entries
 function wrapSlides(w,H){
   const a=p=>H?"৳•••":tk(p/100),num=p=>H?`<b class="wnum">৳•••</b>`:`<b class="wnum num"><span class="vh">${tk(p/100)}</span><span aria-hidden="true" data-to="${p}">${tk(p/100)}</span></b>`;
   const S=[],per=w.year?"year":"month",name=w.year?w.label:w.short;
-  S.push({bg:1,html:`<p class="wk wi">MoTa Wrapped</p><h2 class="wbig wi" style="--i:1">Your ${esc(name)}</h2>
-    <p class="wsub wi" style="--i:2">${w.count} ${w.count===1?"entry":"entries"} over ${w.days} ${w.days===1?"day":"days"}${w.year?"":" of "+esc(w.label)}.</p><p class="whint wi" style="--i:3">Tap to go on →</p>`});
+  S.push({bg:1,html:`<p class="wk wi">MoTa Wrapped</p><h2 class="wbig wi" style="--i:1">Your ${escA(name)}</h2>
+    <p class="wsub wi" style="--i:2">${w.count} ${w.count===1?"entry":"entries"} over ${w.days} ${w.days===1?"day":"days"}${w.year?"":" of "+escA(w.label)}.</p><p class="whint wi" style="--i:3">Tap to go on →</p>`});
   if(w.earnedP||w.spentP){
     const pct=w.earnedP?Math.min(100,Math.round(w.spentP*100/w.earnedP)):100;
     S.push({bg:2,html:`<p class="wk wi">The ${per} in and out</p>
@@ -3834,25 +3865,25 @@ function wrapSlides(w,H){
       <div class="wrow wi" style="--i:2"><span>Went out</span>${num(w.spentP)}</div>
       <div class="wmeter wi" style="--i:3" role="img" aria-label="${pct}% of what came in went out"><i style="--w:${pct}%"></i></div>
       <h2 class="wmid wi" style="--i:4">${w.keptP>=0?(w.earnedP?`You kept ${w.keptPct}%${H?"":" · "+a(w.keptP)}`:"Nothing came in yet"):`Over by ${H?w.earnedP?Math.abs(w.keptPct)+"%":"৳•••":a(-w.keptP)}`}</h2>
-      ${w.prev.pct!=null?`<p class="wsub wi" style="--i:5">Spending ${w.prev.pct===0?"the same as":w.prev.pct>0?`up ${w.prev.pct}% from`:`down ${-w.prev.pct}% from`} ${esc(w.prev.label)}${w.year?"":", the same days"}.</p>`:""}`});
+      ${w.prev.pct!=null?`<p class="wsub wi" style="--i:5">Spending ${w.prev.pct===0?"the same as":w.prev.pct>0?`up ${w.prev.pct}% from`:`down ${-w.prev.pct}% from`} ${escA(w.prev.label)}${w.year?"":", the same days"}.</p>`:""}`});
   }
   if(w.topCat){
-    S.push({bg:3,html:`<p class="wk wi">Where it went</p><h2 class="wbig wi" style="--i:1">${esc(w.topCat.name)}</h2>
+    S.push({bg:3,html:`<p class="wk wi">Where it went</p><h2 class="wbig wi" style="--i:1">${escT(w.topCat.name)}</h2>
       <p class="wsub wi" style="--i:2">${w.topCat.pct}% of everything you spent${H?"":", "+a(w.topCat.p)}.</p>
-      <div class="wcats">${w.cats.slice(0,5).map((c,i)=>`<div class="wcat wi" style="--i:${3+i}"><span>${esc(c.name)}</span><span class="wcbar"><i style="--w:${Math.max(3,Math.round(c.p*100/w.cats[0].p))}%"></i></span><b class="num">${c.pct}%</b></div>`).join("")}</div>`});
+      <div class="wcats">${w.cats.slice(0,5).map((c,i)=>`<div class="wcat wi" style="--i:${3+i}"><span>${escT(c.name)}</span><span class="wcbar"><i style="--w:${Math.max(3,Math.round(c.p*100/w.cats[0].p))}%"></i></span><b class="num">${c.pct}%</b></div>`).join("")}</div>`});
   }
-  if(w.fun)S.push({bg:4,html:`<div class="wemoji wi" aria-hidden="true">${w.fun.emoji}</div><h2 class="wbig wi" style="--i:1"><span class="num" data-n="${w.fun.n}">${w.fun.n}</span> ${esc(w.fun.label)}</h2>
+  if(w.fun)S.push({bg:4,html:`<div class="wemoji wi" aria-hidden="true">${w.fun.emoji}</div><h2 class="wbig wi" style="--i:1"><span class="num" data-n="${w.fun.n}">${w.fun.n}</span> ${escA(w.fun.label)}</h2>
     <p class="wsub wi" style="--i:2">${H?"":a(w.fun.p)+" in all, "}about ${(w.fun.n/Math.max(1,w.days/(w.year?30.4:7))).toFixed(1).replace(/\.0$/,"")} a ${w.year?"month":"week"}.</p>`});
-  if(w.biggest)S.push({bg:5,html:`<p class="wk wi">The biggest single spend</p><h2 class="wbig wi" style="--i:1">${esc(w.biggest.desc)}</h2>
-    <p class="wmid wi" style="--i:2">${num(w.biggest.p)}</p><p class="wsub wi" style="--i:3">on ${esc(shortDay(w.biggest.date))}${w.top&&w.top.name.toLowerCase()!==String(w.biggest.desc).toLowerCase()?`. What added up most: ${esc(w.top.name)}, ${w.top.n} times${H?"":" for "+a(w.top.p)}.`:"."}</p>`});
-  if(w.dow)S.push({bg:2,html:`<p class="wk wi">Your week</p><h2 class="wbig wi" style="--i:1">${esc(w.dow.day)}s cost the most</h2>
-    <p class="wsub wi" style="--i:2">${H?"Small daily spending is highest then":"About "+a(Math.round(w.dow.avgP/100)*100)+" of small daily spending on a "+esc(w.dow.day)}. ${esc(w.dow.lowDay)}s are the easiest on your pocket.</p>`});
+  if(w.biggest)S.push({bg:5,html:`<p class="wk wi">The biggest single spend</p><h2 class="wbig wi" style="--i:1">${escT(w.biggest.desc)}</h2>
+    <p class="wmid wi" style="--i:2">${num(w.biggest.p)}</p><p class="wsub wi" style="--i:3">on ${escA(shortDay(w.biggest.date))}${w.top&&w.top.name.toLowerCase()!==String(w.biggest.desc).toLowerCase()?`. What added up most: ${escT(w.top.name)}, ${w.top.n} times${H?"":" for "+a(w.top.p)}.`:"."}</p>`});
+  if(w.dow)S.push({bg:2,html:`<p class="wk wi">Your week</p><h2 class="wbig wi" style="--i:1">${escA(w.dow.day)}s cost the most</h2>
+    <p class="wsub wi" style="--i:2">${H?"Small daily spending is highest then":"About "+a(Math.round(w.dow.avgP/100)*100)+" of small daily spending on a "+escA(w.dow.day)}. ${escA(w.dow.lowDay)}s are the easiest on your pocket.</p>`});
   if(w.tracked)S.push({bg:3,html:`<p class="wk wi">Days off from spending</p><h2 class="wbig wi" style="--i:1"><span class="num" data-n="${w.noSpend}">${w.noSpend}</span> ${w.noSpend===1?"day":"days"}</h2>
     <p class="wsub wi" style="--i:2">${w.noSpend?`with nothing spent, ${Math.round(w.noSpend*100/w.tracked)}% of the days.`:"Every single day had some spending. A no-spend day now and then adds up."}</p>`});
-  if(w.year&&w.bestMonth)S.push({bg:4,html:`<p class="wk wi">The best saving month</p><h2 class="wbig wi" style="--i:1">${esc(w.bestMonth.name)}</h2>
-    <p class="wsub wi" style="--i:2">You kept ${H?Math.round(w.bestMonth.keptP*100/w.bestMonth.earnedP)+"% of what came in":a(w.bestMonth.keptP)}.${w.costMonth&&w.costMonth.m!==w.bestMonth.m?` ${esc(w.costMonth.name)} cost the most${H?"":": "+a(w.costMonth.spentP)}.`:""}</p>`});
+  if(w.year&&w.bestMonth)S.push({bg:4,html:`<p class="wk wi">The best saving month</p><h2 class="wbig wi" style="--i:1">${escA(w.bestMonth.name)}</h2>
+    <p class="wsub wi" style="--i:2">You kept ${H?Math.round(w.bestMonth.keptP*100/w.bestMonth.earnedP)+"% of what came in":a(w.bestMonth.keptP)}.${w.costMonth&&w.costMonth.m!==w.bestMonth.m?` ${escA(w.costMonth.name)} cost the most${H?"":": "+a(w.costMonth.spentP)}.`:""}</p>`});
   if(w.goalsP>0)S.push({bg:5,html:`<div class="wemoji wi" aria-hidden="true">🎯</div><h2 class="wbig wi" style="--i:1">${H?"Saving for your goals":"Put aside "+a(w.goalsP)}</h2><p class="wsub wi" style="--i:2">${H?"You put money aside for your goals this "+per+".":"for your goals this "+per+"."}</p>`});
-  S.push({bg:1,last:true,html:`<p class="wk wi">${esc(w.label)} in MoTa</p><div class="wsum wi" style="--i:1">${wrapLines(w,H).map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>
+  S.push({bg:1,last:true,html:`<p class="wk wi">${escA(w.label)} in MoTa</p><div class="wsum wi" style="--i:1">${wrapLines(w,H).map(([k,v])=>`<div><span>${escA(k)}</span><b>${escN(v)}</b></div>`).join("")}</div>
     <div class="wacts wi" style="--i:2"><button type="button" class="btn" data-wshare>Share</button><button type="button" class="btn ghost" data-wsave>Save picture</button></div>
     <p class="whint wi" style="--i:3">${H?"Amounts are hidden in the picture too.":"Tap Amounts at the top to hide them before you share."}</p>`});
   return S;
@@ -3893,7 +3924,7 @@ function wrapPaint(keep){
   const s=S[wrapSt.i],auto=!s.last&&!motionOff();
   el.className="wr wbg"+s.bg+(s.last?" wlast":"");
   el.innerHTML=`<div class="wbars" aria-hidden="true">${S.map((_,k)=>`<span class="wseg${k<wrapSt.i?" done":k===wrapSt.i?(auto?" on":" done"):""}"><i></i></span>`).join("")}</div>
-    <div class="wtop"><span class="wbrand">${esc(w.label)}</span><button type="button" class="wtog" data-wtog aria-pressed="${wrapSt.hide}">${wrapSt.hide?"Amounts hidden":"Amounts"}</button><button type="button" class="wx" data-wx aria-label="Close">✕</button></div>
+    <div class="wtop"><span class="wbrand">${escA(w.label)}</span><button type="button" class="wtog" data-wtog aria-pressed="${wrapSt.hide}">${wrapSt.hide?"Amounts hidden":"Amounts"}</button><button type="button" class="wx" data-wx aria-label="Close">✕</button></div>
     <div class="wstage${keep?" still":""}" aria-live="polite">${s.html}</div>
     <div class="wnav"><button type="button" data-wprev aria-label="Back"${wrapSt.i?"":" disabled"}>‹</button><span>${wrapSt.i+1} / ${S.length}</span><button type="button" data-wnext aria-label="Next"${s.last?" disabled":""}>›</button></div>`;
   const on=el.querySelector(".wseg.on i");if(on)on.addEventListener("animationend",()=>wrapGo(1),{once:true});
@@ -3917,18 +3948,18 @@ async function wrapImage(w,H){
   x.fillStyle="#11130F";x.fillRect(0,0,1080,1350);
   const im=await loadImg(themeImg("card"));if(im){x.save();x.translate(0,1350);x.rotate(-Math.PI/2);x.drawImage(im,-20,-20,1390,1120);x.restore();x.fillStyle="rgba(8,9,7,.34)";x.fillRect(0,0,1080,1350)}
   const fit=(t,max)=>{t=String(t);while(t.length>1&&x.measureText(t).width>max)t=t.slice(0,-2)+"…";return t};
-  x.fillStyle="rgba(255,255,255,.72)";x.font=`560 34px ${F}`;x.fillText("MoTa Wrapped",84,150);
-  x.fillStyle="#fff";x.font=`400 104px ${F}`;x.fillText(fit(w.label,912),80,262);
+  x.fillStyle="rgba(255,255,255,.72)";x.font=`560 34px ${F}`;x.fillText(LT("MoTa Wrapped"),84,150);
+  x.fillStyle="#fff";x.font=`400 104px ${F}`;x.fillText(fit(LT(w.label),912),80,262);
   wrapLines(w,H).forEach(([k,v],i)=>{const y=420+i*168;
     x.fillStyle="rgba(255,255,255,.18)";x.fillRect(84,y-62,912,2);
-    x.fillStyle="rgba(255,255,255,.7)";x.font=`500 32px ${F}`;x.fillText(k,84,y);
-    x.fillStyle="#fff";x.font=`430 56px ${F}`;x.fillText(fit(v,912),84,y+72)});
-  x.fillStyle="rgba(255,255,255,.65)";x.font=`500 30px ${F}`;x.fillText("Made with MoTa"+(H?" · amounts hidden":""),84,1270);
+    x.fillStyle="rgba(255,255,255,.7)";x.font=`500 32px ${F}`;x.fillText(LT(k),84,y);
+    x.fillStyle="#fff";x.font=`430 56px ${F}`;x.fillText(fit(v.split(" · ").map(ownT).join(" · "),912),84,y+72)});
+  x.fillStyle="rgba(255,255,255,.65)";x.font=`500 30px ${F}`;x.fillText(LT("Made with MoTa"+(H?" · amounts hidden":"")),84,1270);
   return new Promise(r=>c.toBlob(r,"image/png"));
 }
 async function wrapShare(save){
   if(!wrapSt)return;const{w}=wrapSt,H=wrapSt.hide,blob=await wrapImage(w,H);if(!blob)return toast("Couldn't make the picture");
-  return shareImage(blob,"mota-wrapped-"+w.period+(H?"-no-amounts":"")+".png","My "+w.label+" in MoTa",save);
+  return shareImage(blob,"mota-wrapped-"+w.period+(H?"-no-amounts":"")+".png",LT("My "+w.label+" in MoTa"),save);
 }
 // a picture to the phone's share sheet, or saved where there is none
 async function shareImage(blob,name,title,save){
@@ -3943,7 +3974,7 @@ function openWrapPick(){
   const pm=(()=>{let[a,b]=m.split("-").map(Number);b--;if(!b){b=12;a--}return a+"-"+String(b).padStart(2,"0")})();
   const opts=[[m,"This month"],[pm,"Last month"],[y,"This year"],[String(+y-1),"Last year"]].map(([p,l])=>({p,l,w:wrapStats(p)})).filter(o=>o.w&&o.w.count);
   showSheet(`${formHead("MoTa Wrapped","wrapped")}<p class="muted" style="margin:0">A month or a year in a few fun numbers, worked out on your phone. Share it as a picture, with or without amounts.</p>
-    ${opts.length?`<div class="list">${opts.map(o=>`<button type="button" class="item" data-wp="${o.p}"><div class="main"><div class="t">${esc(o.w.label)}</div><div class="s">${esc(o.l)} · ${o.w.count} ${o.w.count===1?"entry":"entries"}</div></div><span class="go" aria-hidden="true">›</span></button>`).join("")}</div>`
+    ${opts.length?`<div class="list">${opts.map(o=>`<button type="button" class="item" data-wp="${o.p}"><div class="main"><div class="t">${escA(o.w.label)}</div><div class="s">${escA(o.l)} · ${o.w.count} ${o.w.count===1?"entry":"entries"}</div></div><span class="go" aria-hidden="true">›</span></button>`).join("")}</div>`
       :`<p class="muted">Add some earnings and expenses first, then come back for your Wrapped.</p>`}`,
     sh=>sh.addEventListener("click",e=>{const b=e.target.closest("[data-wp]");if(b){closeSheet();setTimeout(()=>openWrap(b.dataset.wp),120)}}),{noFocus:true});
 }
@@ -3952,7 +3983,7 @@ function homeWrapped(){
   const W=window.MoTaWrapped,t=today();if(!W||!appShows("wrapped")||st.month!==t.slice(0,7))return"";
   const p=W.offer(t);if(!p||lsGet("mota-wrap-seen-"+p)==="1")return"";
   const w=wrapStats(p);if(!w||!w.enough)return"";
-  return `<div class="wcard"><button type="button" class="wcard-go" data-wrap="${p}"><span class="wspark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M11 2.5Q12 10 19.5 11Q12 12 11 19.5Q10 12 2.5 11Q10 10 11 2.5Z"/></svg></span><span class="wct"><b>Your ${esc(w.year?w.label:w.short)}, wrapped</b><small>${w.year?"The year":"The month"} in a few fun numbers · tap to play</small></span><span class="go" aria-hidden="true">›</span></button><button type="button" class="wcard-x" data-wrapx="${p}" aria-label="Hide this">✕</button></div>`;
+  return `<div class="wcard"><button type="button" class="wcard-go" data-wrap="${p}"><span class="wspark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M11 2.5Q12 10 19.5 11Q12 12 11 19.5Q10 12 2.5 11Q10 10 11 2.5Z"/></svg></span><span class="wct"><b>Your ${escA(w.year?w.label:w.short)}, wrapped</b><small>${w.year?"The year":"The month"} in a few fun numbers · tap to play</small></span><span class="go" aria-hidden="true">›</span></button><button type="button" class="wcard-x" data-wrapx="${p}" aria-label="Hide this">✕</button></div>`;
 }
 // before the month ends: the day money runs out at this pace, with a runway from today to the month's last day
 function homeRunOut(){
@@ -4024,7 +4055,7 @@ async function recSkip(key){
     if(await safe(()=>recMonths(id,m=>m.filter(v=>v!==month))))toast("Undone")}});
 }
 const EMPTY_ART=`<svg class="eart" viewBox="0 0 64 64" aria-hidden="true"><rect class="dt" x="13" y="9" width="32" height="44" rx="6"/><path d="M13 19h-3M13 31h-3M13 43h-3"/><path d="M21 21h16M21 29h16M21 37h9"/><path d="M41 50l12.5-12.5a3.2 3.2 0 0 1 4.5 4.5L45.5 54.5 40 56z" class="dt"/></svg>`;
-function emptyBox(h,p,btn){return `<div class="card empty">${EMPTY_ART}<div class="h">${esc(h)}</div><div>${esc(p)}</div>${btn}</div>`}
+function emptyBox(h,p,btn){return `<div class="card empty">${EMPTY_ART}<div class="h">${escA(h)}</div><div>${escA(p)}</div>${btn}</div>`}
 /* entries as a bank statement: the day once, big, with what it came to; under it what was written. Tapping a line opens it
    where it stands, with Edit, Repeat (the same again, today) and Delete */
 // a small line drawing for each kind of spending, the way the phone's emoji show it: a bowl of rice, a cart, a CNG, a house. Each is one line
@@ -4051,7 +4082,7 @@ const kindIc=c=>lineIc(!c?"Other":Object.hasOwn(LINE,c)&&c!=="Coin"?c:window.MoT
    at: the buttons' data name; get()/set(name) is the form's choice; taken: names that can't be picked. The box stays hidden till Other is on */
 const kindChips=(at,list,taken)=>list.map(c=>`<button type="button" class="chip" data-${at}="${esc(c)}"${taken&&taken.has(c.toLowerCase())?` disabled title="Already has a budget"`:""}>${kindIc(c==="All spending"?"Earning":c)}${esc(c)}</button>`).join("")
   +`<button type="button" class="chip" data-${at}="*" aria-expanded="false">${kindIc("Other")}Other</button>`;
-const ownBox=(at,eg)=>`<input class="ownk" data-own="${at}" maxlength="30" autocomplete="off" autocapitalize="sentences" aria-label="Write your own" placeholder="${esc(eg)}" hidden>`;
+const ownBox=(at,eg)=>`<input class="ownk" data-own="${at}" maxlength="30" autocomplete="off" autocapitalize="sentences" aria-label="Write your own" placeholder="${escA(eg)}" hidden>`;
 function kindPick(sh,at,start,named,change,off){
   const btns=[...sh.querySelectorAll(`[data-${at}]`)],box=sh.querySelector(`[data-own=${at}]`),has=n=>btns.some(b=>b.dataset[at]===n);
   let own=!!start&&!has(start),name=start||"";if(own&&start!=="Other")box.value=start;
@@ -4066,8 +4097,8 @@ const entIc=e=>kindIc(e.type==="earning"?"Earning":A?A.spendCat(e):"Other");
 const entSub=e=>e.type==="earning"?(e.party?"From "+e.party:""):A&&A.spendCat(e)!=="Other"?A.spendCat(e):e.type==="macro"?"Macro":"";
 function entLine(e){
   const inn=e.type==="earning",ro=st.readOnly,sub=entSub(e),label={earning:"Earning",micro:"Micro",macro:"Macro"}[e.type];
-  const more=[label,/[+−-]/.test(e.expr||"")?`<span class="num">${esc(e.expr)}</span>`:"",e.accountId?esc(acctNameOr(e.accountId)):"",isApart(e)?"kept apart":""].filter(Boolean).join(" · ");
-  const line=`${entIc(e)}<span class="et"><span class="t">${esc(e.desc||label)}</span>${sub?` <small>${esc(sub)}</small>`:""}${apartTag(e)}</span><span class="num${inn?" pos":""}">${inn?"+":""}${tk(+e.amount||0)}</span>`;
+  const more=[label,/[+−-]/.test(e.expr||"")?`<span class="num">${escA(e.expr)}</span>`:"",e.accountId?esc(acctNameOr(e.accountId)):"",isApart(e)?"kept apart":""].filter(Boolean).join(" · ");
+  const line=`${entIc(e)}<span class="et"><span class="t">${esc(e.desc||label)}</span>${sub?` <small>${escT(sub)}</small>`:""}${apartTag(e)}</span><span class="num${inn?" pos":""}">${inn?"+":""}${tk(+e.amount||0)}</span>`;
   return ro?`<div class="item ent"><div class="eline">${line}</div></div>`:`<div class="item ent" data-ent="${esc(e.id)}"><button type="button" class="eline" aria-expanded="false">${line}</button>
     <div class="eopen"><div><p>${more}</p><div class="eacts"><button type="button" class="btn sm" data-edit="${esc(e.id)}">Edit</button><button type="button" class="btn ghost sm" data-again="${esc(e.id)}">Repeat</button><button type="button" class="btn ghost sm del" data-del="${esc(e.id)}">Delete</button></div></div></div></div>`;
 }
@@ -4130,14 +4161,14 @@ function vDays(){
   let body;
   if(cal){
     const lv=heatLevels(vals),lead=(new Date(Date.UTC(y,mo-1,1)).getUTCDay()+1)%7;   // Saturday first
-    body=`<div class="hgrid7" role="group" aria-label="${esc(MONTHS_L[mo-1])} spending by day: tap a day for its entries">${WK.map(w=>`<span class="hw" aria-hidden="true">${w[0]}${w[1]}</span>`).join("")}${'<span class="hc pad" aria-hidden="true"></span>'.repeat(lead)}${
-      all.map(x=>`<button type="button" class="hc l${lv(x.p)}${x.iso===t?" today":""}${x.fut?" fut":""}" data-hday="${x.iso}" aria-label="${esc(x.lab)}" title="${esc(x.lab)}"${x.fut&&!x.p?" disabled":""}><span>${x.d}</span></button>`).join("")}</div>
+    body=`<div class="hgrid7" role="group" aria-label="${escA(MONTHS_L[mo-1])} spending by day: tap a day for its entries">${WK.map(w=>`<span class="hw" aria-hidden="true">${w[0]}${w[1]}</span>`).join("")}${'<span class="hc pad" aria-hidden="true"></span>'.repeat(lead)}${
+      all.map(x=>`<button type="button" class="hc l${lv(x.p)}${x.iso===t?" today":""}${x.fut?" fut":""}" data-hday="${x.iso}" aria-label="${escA(x.lab)}" title="${escA(x.lab)}"${x.fut&&!x.p?" disabled":""}><span>${x.d}</span></button>`).join("")}</div>
     <div class="hleg" aria-hidden="true"><span>Less</span>${[0,1,2,3,4].map(i=>`<i class="hc l${i}"></i>`).join("")}<span>More</span></div>`;
   }else{
     const bar=barScale(all.map(x=>x.p)),now=t.slice(0,7)===m?+t.slice(8):0;
     const marks=[1,10,20,now||D].filter((d,i,a)=>i===3||!now||Math.abs(d-now)>2||d===1&&now!==1&&now>2).filter((d,i,a)=>a.indexOf(d)===i);
-    body=`<div class="dbs" style="--n:${D}" role="group" aria-label="${esc(MONTHS_L[mo-1])} spending by day: tap a day for its entries">${all.map(x=>{const b=bar(x.p);
-      return `<button type="button" class="db${x.p?"":" z"}${b.cut?" cut":""}${x.iso===t?" today":""}" data-hday="${x.iso}" aria-label="${esc(x.lab)}" title="${esc(x.lab)}" style="--h:${b.h.toFixed(3)};--k:${x.d}"${x.fut&&!x.p?" disabled":""}><i></i></button>`}).join("")}</div>
+    body=`<div class="dbs" style="--n:${D}" role="group" aria-label="${escA(MONTHS_L[mo-1])} spending by day: tap a day for its entries">${all.map(x=>{const b=bar(x.p);
+      return `<button type="button" class="db${x.p?"":" z"}${b.cut?" cut":""}${x.iso===t?" today":""}" data-hday="${x.iso}" aria-label="${escA(x.lab)}" title="${escA(x.lab)}" style="--h:${b.h.toFixed(3)};--k:${x.d}"${x.fut&&!x.p?" disabled":""}><i></i></button>`}).join("")}</div>
     <div class="dbl" style="--n:${D}" aria-hidden="true">${marks.map(d=>`<span class="${d===now?"now":""}" style="grid-column:${d}">${d}</span>`).join("")}</div>`;
   }
   const V=[["bars","Bars",'<path d="M5 19v-6M10 19V6M15 19v-9M20 19v-4"/>'],["cal","Calendar",'<path d="M5 5.5h4v4H5zM15 5.5h4v4h-4zM5 14.5h4v4H5zM15 14.5h4v4h-4z"/>']];
@@ -4169,7 +4200,7 @@ function openCat(c){
 }
 // a sheet of entries: a day's, or one kind of spending
 function openRows(title,head,list,none,acts,days){
-  showSheet(`${formHead(esc(title))}<p class="muted" style="margin:0">${head}</p>
+  showSheet(`${formHead(escT(title))}<p class="muted" style="margin:0">${head}</p>
     ${list.length?`${editHint()}${days?stmt(list):`<div class="list stm">${list.map(entLine).join("")}</div>`}`:`<p class="muted">${none}</p>`}
     ${acts?`<div class="row sheet-acts">${acts}</div>`:""}`,
   sh=>{dressNums(sh);sh.addEventListener("click",e=>{const b=e.target.closest(".eline,[data-edit],[data-again],[data-del],[data-dayadd],[data-daypdf]");if(!b)return;
@@ -4193,8 +4224,8 @@ function loanRow(l,both){
 const lastBack=l=>{let d="";for(const x of l.repayments||[])if((x.date||"")>d)d=x.date;return d};
 let coinN=0;
 function coin(l,steel){
-  const i=++coinN,d=lastBack(l),nm=[...String(l.party||"").trim()].slice(0,16).join("").toUpperCase()||"MOTA",when=d?+d.slice(8)+" "+MONTHS[+d.slice(5,7)-1].toUpperCase()+" "+d.slice(0,4):"IN FULL",latin=/^[\x20-\x7e]*$/.test(nm);
-  const cut=(c,y)=>`<path id="ca${i}${c}" d="M-136 ${y}A136 136 0 0 1 136 ${y}" fill="none"/><path id="cb${i}${c}" d="M-149 ${y}A149 149 0 0 0 149 ${y}" fill="none"/><text class="${c}" font-size="21" font-weight="600" letter-spacing="${latin?5:0}" text-anchor="middle"><textPath href="#ca${i}${c}" startOffset="50%">${esc(nm)}</textPath></text><text class="${c}" font-size="17" font-weight="560" letter-spacing="4" text-anchor="middle"><textPath href="#cb${i}${c}" startOffset="50%">${when}</textPath></text><g class="${c}" transform="rotate(-9)"><text y="${25+y}" text-anchor="middle" font-size="86" font-weight="640" letter-spacing="1">PAID</text><path d="M-112 ${y-52}h224v4.6h-224zM-112 ${y+44}h224v4.6h-224z"/></g>`;
+  const i=++coinN,d=lastBack(l),nm=[...String(l.party||"").trim()].slice(0,16).join("").toUpperCase()||"MOTA",when=d?+d.slice(8)+" "+(LANG?MONTHS[+d.slice(5,7)-1]:MONTHS[+d.slice(5,7)-1].toUpperCase())+" "+d.slice(0,4):"IN FULL",latin=/^[\x20-\x7e]*$/.test(nm);
+  const cut=(c,y)=>`<path id="ca${i}${c}" d="M-136 ${y}A136 136 0 0 1 136 ${y}" fill="none"/><path id="cb${i}${c}" d="M-149 ${y}A149 149 0 0 0 149 ${y}" fill="none"/><text class="${c}" font-size="21" font-weight="600" letter-spacing="${latin?5:0}" text-anchor="middle"><textPath href="#ca${i}${c}" startOffset="50%">${esc(nm)}</textPath></text><text class="${c}" font-size="17" font-weight="560" letter-spacing="4" text-anchor="middle"><textPath href="#cb${i}${c}" startOffset="50%">${when}</textPath></text><g class="${c}" transform="rotate(-9)"><text y="${(LANG?18:25)+y}" text-anchor="middle" font-size="${LANG?60:86}" font-weight="640" letter-spacing="1">PAID</text><path d="M-112 ${y-52}h224v4.6h-224zM-112 ${y+44}h224v4.6h-224z"/></g>`;
   return `<span class="coin${steel?" steel":""}" aria-hidden="true"><svg viewBox="-173 -173 346 346">${cut("lo",1.7)}${cut("cu",0)}</svg></span>`;
 }
 function coinWords(l){
@@ -4204,7 +4235,7 @@ function coinWords(l){
 let coinSt=null;
 function openCoin(l){
   closeCoin(true);const w=coinWords(l),el=document.createElement("div");el.className="mom";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label",w.title);
-  el.innerHTML=`<div class="mcoin">${coin(l)}</div><h1>${esc(w.title)}</h1><p><span class="num">${tk(+l.amount||0)}</span>${w.parts}${w.over}</p><div class="mbt"><button type="button" class="btn ghost" data-coinshare>Share</button><button type="button" class="btn" data-coindone>Done</button></div>`;
+  el.innerHTML=`<div class="mcoin">${coin(l)}</div><h1>${escT(w.title)}</h1><p><span class="num">${tk(+l.amount||0)}</span>${w.parts}${w.over}</p><div class="mbt"><button type="button" class="btn ghost" data-coinshare>Share</button><button type="button" class="btn" data-coindone>Done</button></div>`;
   document.querySelectorAll(".toast:not(.act)").forEach(x=>x.remove());   // the coin says it itself
   document.body.appendChild(el);dressNums(el);coinSt={el,l,back:document.activeElement};document.body.classList.add("wrapping");document.addEventListener("keydown",coinKey);
   el.addEventListener("click",e=>{if(e.target.closest("[data-coindone]"))closeCoin();else if(e.target.closest("[data-coinshare]"))coinShare(l)});
@@ -4221,13 +4252,13 @@ function closeCoin(quiet){
 // after a save, once the loan is written as paid back in this phone's copy too
 function coinSoon(id,n=0){setTimeout(()=>{const l=entries.find(x=>x.id===id);if(l&&l.settled)openCoin(l);else if(n<12)coinSoon(id,n+1)},n?200:320)}
 async function coinShare(l){
-  const w=coinWords(l),c=document.createElement("canvas");c.width=1080;c.height=1350;const x=c.getContext("2d"),F=getComputedStyle(document.body).fontFamily,im=await loadImg(themeImg("dial"));
+  const w=coinWords(l),c=document.createElement("canvas"),PAID=LT("PAID");w.title=LT(w.title);c.width=1080;c.height=1350;const x=c.getContext("2d"),F=getComputedStyle(document.body).fontFamily,im=await loadImg(themeImg("dial"));
   const g=x.createRadialGradient(540,470,60,540,470,860);g.addColorStop(0,"#1B1613");g.addColorStop(1,"#040303");x.fillStyle=g;x.fillRect(0,0,1080,1350);
   if(im)x.drawImage(im,180,130,720,720);
-  const cut=(col,dy)=>{x.save();x.translate(540,490);x.rotate(-9*Math.PI/180);x.fillStyle=col;x.textAlign="center";x.font=`640 176px ${F}`;x.fillText("PAID",0,54+dy);x.fillRect(-232,-108+dy,464,9);x.fillRect(-232,92+dy,464,9);x.restore()};
+  const cut=(col,dy)=>{x.save();x.translate(540,490);x.rotate(-9*Math.PI/180);x.fillStyle=col;x.textAlign="center";x.font=`640 ${LANG?124:176}px ${F}`;x.fillText(PAID,0,(LANG?37:54)+dy);x.fillRect(-232,-108+dy,464,9);x.fillRect(-232,92+dy,464,9);x.restore()};
   cut("rgba(255,240,222,.5)",3.5);cut("rgba(20,8,2,.8)",0);
   x.textAlign="center";x.fillStyle="#F8F6F3";let s=72;do{x.font=`430 ${s}px ${F}`;s-=2}while(s>30&&x.measureText(w.title).width>930);x.fillText(w.title,540,1010);
-  x.fillStyle="rgba(248,246,243,.66)";x.font=`430 40px ${F}`;x.fillText(tk(+l.amount||0)+w.parts+w.over,540,1086);x.font=`500 30px ${F}`;x.fillText("MoTa",540,1262);
+  x.fillStyle="rgba(248,246,243,.66)";x.font=`430 40px ${F}`;x.fillText(LT(tk(+l.amount||0)+w.parts+w.over),540,1086);x.font=`500 30px ${F}`;x.fillText("MoTa",540,1262);
   const blob=await new Promise(r=>c.toBlob(r,"image/png"));if(!blob)return toast("Couldn't make the picture");
   shareImage(blob,"mota-paid-back.png",w.title);
 }
@@ -4252,10 +4283,10 @@ function vLoan(){
 // a polite message asking for the money back, written on the phone; nothing is sent until you choose where
 function openReminder(party){
   const r=A.runQuery({query_kind:"reminder_text",person:party},{entries,today:today()});if(!r||!r.copy)return toast(r&&r.text||"Nothing to ask for.");
-  openMessage("Reminder for "+party,r.copy);
+  openMessage("Reminder for "+party,r.copy,[party]);
 }
-function openMessage(title,text){
-  showSheet(`${formHead(esc(title))}<div class="field"><label for="rmTxt">Message</label><textarea id="rmTxt" rows="6">${esc(text)}</textarea><div class="hint">Change it if you like. Nothing is sent by itself.</div></div>
+function openMessage(title,text,names){
+  showSheet(`${formHead(escT(title))}<div class="field"><label for="rmTxt">Message</label><textarea id="rmTxt" rows="6">${esc(LTn(text,names||[]))}</textarea><div class="hint">Change it if you like. Nothing is sent by itself.</div></div>
     <div class="row sheet-acts">${navigator.share?`<button type="button" class="btn" data-rm="share">Send…</button>`:""}<button type="button" class="btn ${navigator.share?"ghost":""}" data-rm="copy">Copy</button></div>`,
   sh=>sh.addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(!b)return;const m={copy:sh.querySelector("#rmTxt").value.trim()};if(!m.copy)return;
     if(b.dataset.rm==="copy"){agCopy(m);closeSheet()}else navigator.share({text:m.copy}).then(closeSheet).catch(x=>{if(!(x&&x.name==="AbortError"))agCopy(m)})}),{noFocus:true});
@@ -4308,7 +4339,7 @@ function pjInfo(p){
 const isMe=(I,name)=>I.mi>=0&&I.V[I.mi].name.toLowerCase()===String(name||"").trim().toLowerCase();
 const nameOr=(I,name,you="you")=>isMe(I,name)?you:esc(name);
 // figures that would not fit get smaller, never cut
-const figSize=(amt,max,room)=>{const digits=(amt.match(/\d/g)||[]).length;return Math.min(max,Math.floor(room/(digits*.6+(amt.length-digits-1)*.26+.46)))};
+const figSize=(amt,max,room)=>{const digits=(amt.match(/\d/g)||[]).length;return Math.min(max,Math.floor(room/(digits*(LANG?.68:.6)+(amt.length-digits-1)*.26+.46)))};
 /* The dial: sixty marks are my share. Lit ones are the part I've paid, gold ones what I paid on top of it, and the hand stands
    where they end. Without me in the bill it's about everyone: the total, and how much of it has been squared */
 function pjDial(p,I,X){
@@ -4316,13 +4347,13 @@ function pjDial(p,I,X){
   let m={on:0,gold:0,hand:0},label="Total",amt=c.total,sub="",word="";
   if(me&&(me.putP||me.needP||me.balP)){
     m=mark(me.putP,me.needP);word=mine.word;
-    if(word){label=esc(mine.text);amt=Math.abs(me.balP)/100;sub=me.needP?`you paid ${numAbout(me.putP)} of ${numAbout(me.needP)}`:me.member&&c.rows[I.mi].carryP?"from last month":`you paid ${numAbout(me.putP)}, ${me.member&&I.meals?"no meals yet":"not sharing"}`}
+    if(word){label=escT(mine.text);amt=Math.abs(me.balP)/100;sub=me.needP?`you paid ${numAbout(me.putP)} of ${numAbout(me.needP)}`:me.member&&c.rows[I.mi].carryP?"from last month":`you paid ${numAbout(me.putP)}, ${me.member&&I.meals?"no meals yet":"not sharing"}`}
     else{label="You’re even";amt=me.needP/100;sub=me.needP?"your share, all paid":"nothing to pay"}
   }else if(!mem)sub="nobody in it yet";
   else if(!c.count)sub="no costs yet";
   else if(!c.pctOk)sub=I.meals?"meals not written yet":"the split isn’t 100% yet";
   else{m=mark(all.putP,all.needP);sub=all.leftP?`${numAbout(all.leftP)} left to settle`:"everyone is even"}
-  if(X){m=X.m;label=esc(X.label);word=X.word;amt=X.amt;sub=X.sub}   // a job says it in its own words
+  if(X){m=X.m;label=escT(X.label);word=X.word;amt=X.amt;sub=X.sub}   // a job says it in its own words
   let marks="";for(let i=1;i<=60;i++)marks+=`<path class="tk ${i<=m.on?"on":i<=m.on+m.gold?"x":"f"}" d="${i>m.on&&i<=m.on+m.gold?"M0-132V-164":"M0-136V-161"}" transform="rotate(${i*6})"/>`;
   const say=label.replace(/’/g,"'")+" "+tk2(amt)+", "+sub.replace(/<[^>]+>/g,"").replace(/’/g,"'");
   return `<div class="watch pdl"><svg viewBox="-173 -173 346 346" role="img" aria-label="${say}" style="--ha:${m.hand*6}deg">${marks}${m.hand?`<g class="hand"><rect x="-2.6" y="-164" width="5.2" height="47" rx="1.6"/></g>`:""}</svg>
@@ -4430,7 +4461,7 @@ function pjCard(p,I,img){
   const side=X?(X.gotP||X.spentP?`<span class="pf">spent ${small(X.spentP)}<br>of ${small(X.gotP)}</span>`:"")+pjRing(X.marks):flag?`<span class="pill">${flag}</span>`:solo?"":has?`${wide?"":`<span class="pf">paid ${small(me.putP)}<br>of ${small(me.needP)}</span>`}${pjRing(SV.marks(me.putP,me.needP,24))}`
     :`${wide?"":`<span class="pf">${I.pay.length?small(I.all.leftP)+"<br>to settle":"all even"}</span>`}${pjRing(SV.marks(I.all.putP,I.all.needP,24))}`;
   return `<button class="pjc" data-open="${p.id}" style="--cimg:${img}"><span class="t">${lp}${esc(p.name)}</span><span class="s">${[whenOf(p,true),peopleOf(p)].filter(Boolean).join(", ")}${mess?`, meal rate <span class="num">${tk2(Math.round(c.mealRate*100)/100)}</span>`:""}</span>
-    <span class="pl"><span class="s">${!X&&has&&!mine.word?"You’re even, total":esc(label)}</span><b class="num" style="--fs:${figSize(tk2(amt),33,side.includes("pf")?142:190)}px">${tk2(amt)}</b></span><span class="pr">${side}</span></button>`;
+    <span class="pl"><span class="s">${!X&&has&&!mine.word?"You’re even, total":escT(label)}</span><b class="num" style="--fs:${figSize(tk2(amt),33,side.includes("pf")?142:190)}px">${tk2(amt)}</b></span><span class="pr">${side}</span></button>`;
 }
 function pjList(list,title,add){
   // over: nothing more to do in it. A bill that went live is counted in its room, and its old copy is only there to read
@@ -4531,7 +4562,7 @@ function mealsSection(p,mem,ro,I,R){
 }
 const pjInfoKey=p=>p.work?"work":p.room?(p.split==="meals"?"livemess":"live"):p.split==="meals"?"mess":"project";
 function openMessSummary(p){
-  if(!p)return;const mess=p.split==="meals",I=pjInfo(p),text=mess?PJ.messSummary(p,tk):SV.splitText(p,I.c,I.pay,tk),canShare=!!navigator.share;
+  if(!p)return;const mess=p.split==="meals",I=pjInfo(p),text=LTn(mess?PJ.messSummary(p,tk):SV.splitText(p,I.c,I.pay,tk),[p.name,...I.c.rows.map(r=>r.name)]),canShare=!!navigator.share;
   showSheet(`<div class="more-h">${withInfo(`<h1>${mess?"Mess summary":"Summary"}</h1>`,pjInfoKey(p))}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <p class="bkinfo">${mess?"Send this to your mess group so everyone sees the meal rate and what they owe.":"Send this to everyone on the bill, so they see what they paid and who pays whom."}</p>
     <textarea id="msum" class="msum" rows="12" readonly aria-label="Summary text">${esc(text)}</textarea>
@@ -4550,8 +4581,8 @@ function openNextMonth(p){
     <div class="hint muted" style="font-size:12.5px;margin-top:-4px">Same people (${esc((p.members||[]).map(m=>m.name).join(", "))}), with meals back at 0. ${esc(p.name)} stays as it is.</div>
     <div class="field"><label for="f-name">Name</label><input id="f-name" name="name" value="${esc(next.name)}"></div>
     <div class="field"><label for="f-date">Starts</label><input id="f-date" name="date" type="date" value="${esc(next.date)}"></div>
-    ${bills.length?`<label class="row nmopt"><input type="checkbox" id="f-bills" checked><span>Copy the fixed bills<small class="muted">${esc(billTxt)}. Change any that differ.</small></span></label>`:""}
-    ${owed.length?`<label class="row nmopt"><input type="checkbox" id="f-carry" checked><span>Carry over what's still owed<small class="muted">${esc(owedTxt)}. ${esc(p.name)} then shows as settled.</small></span></label>`:""}
+    ${bills.length?`<label class="row nmopt"><input type="checkbox" id="f-bills" checked><span>Copy the fixed bills<small class="muted">${escA(billTxt)}. Change any that differ.</small></span></label>`:""}
+    ${owed.length?`<label class="row nmopt"><input type="checkbox" id="f-carry" checked><span>Carry over what's still owed<small class="muted">${escA(owedTxt)}. ${esc(p.name)} then shows as settled.</small></span></label>`:""}
     <div class="err" id="ferr"></div>
     <div class="row" style="justify-content:flex-end"><button class="btn" type="submit">Start</button></div>
   </form>`,sh=>{
@@ -4581,6 +4612,7 @@ const AC_ICON={
   budget:'<circle class="dt" cx="12" cy="12" r="8.5"/><path d="M12 3.5V12l6 6"/><path d="M12 12h8.5"/>',
   goal:'<circle class="dt" cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6.5-6.5M16 5.5h2.5V8"/>',
   light:'<circle class="dt" cx="12" cy="12" r="4.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
+  lang:'<path d="M3.5 5.5h9M8 3.5v2M10.8 5.5c-.7 3.7-3 6.7-6.6 8.5M5.6 8.8c1 2.1 2.9 3.9 5.2 4.9"/><path class="dt" d="M12.2 20.5l4.1-9.8 4.2 9.8M13.7 17.1h5.3"/>',
   moon:'<path class="dt" d="M19.5 14.4A8 8 0 0 1 9.6 4.5a8 8 0 1 0 9.9 9.9z"/>',
   lock:'<rect class="dt" x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2"/>',
   bell:'<path class="dt" d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/><path d="M12 3v2"/>',
@@ -4634,7 +4666,7 @@ const MORE=()=>[
     ...SETTINGS().flatMap(([,l])=>l).map(t=>[t[0],t[1],t[2],t[3],t[4],t[5],1]),["tasks","Tasks","tab:tasks","todo team",0,()=>"Soon"]]]];
 /* Settings: what's chosen once and then left alone. In More they only show in a search */
 const SETTINGS=()=>[
-  ["How it looks",[["theme","Theme","theme:","olive plum orange purple black white dark light colour color",0,themeSwitch],["moon","Night glow","glow:","night dark lume watch evening sunset dial green",0,glowWord],["light","Moving light","light:","light shine metal tilt phone motion move gyroscope sensor 3d",0,lightWord]]],
+  ["How it looks",[["lang","Language","lang:","language bangla bengali english bhasha ভাষা বাংলা ইংরেজি",0,()=>LANG?"বাংলা":"English"],["theme","Theme","theme:","olive plum orange purple black white dark light colour color",0,themeSwitch],["moon","Night glow","glow:","night dark lume watch evening sunset dial green",0,glowWord],["light","Moving light","light:","light shine metal tilt phone motion move gyroscope sensor 3d",0,lightWord]]],
   ["How it works",[["features","Choose features","feat:","add remove turn on off features settings customize simple basic accounts bkash bank card emi mess agent",0,()=>FEATS.filter(f=>featOn(f[0])).length+" on"],["bell","Nightly summary","notify:","notification notify summary reminder night daily 10 pm alert push",0,notifyWord],
     ["agent","Agent settings","agset:","agent settings voice speak read aloud chat history clear ai","agent"]]],
   ["Safety",[["lock","App lock","lock:","pin fingerprint face lock password security privacy",0,lockWord],["backup","Backup and export","bk:","backup export excel csv sheet drive google cloud restore download json"]]]];
@@ -4660,13 +4692,13 @@ function moreSections(){
 const moreRow=([ic,l,act,kw,,val,q])=>{let v=val?val():"",w=false;if(Array.isArray(v)){v=v[0];w=true}const add=act.startsWith("add:"),tag=act==="theme:"?"div":"button",info=add?infoBtn(act.slice(4)):["theme:","glow:","light:","sms:"].includes(act)?infoBtn(act.slice(0,-1)):"";
   // the "i" isn't inside the row's own button: it lies over it, before what the row says at its end. The other rows open
   // something that has its own "i"
-  return `${info?`<div class="mtw${val?" val":""}">`:""}<${tag} class="mt${add?" add":""}"${tag==="button"?` type="button"`:""} data-more="${act}" data-kw="${esc((l+" "+kw).toLowerCase())}"${q?" data-q hidden":""}${add?` aria-label="Add ${esc(l)}"`:""}><svg viewBox="0 0 24 24" aria-hidden="true">${AC_ICON[ic]}</svg><span>${l}</span><span class="v${w?" warn":""}">${v}</span></${tag}>${info?`${info}</div>`:""}`};
+  return `${info?`<div class="mtw${val?" val":""}">`:""}<${tag} class="mt${add?" add":""}"${tag==="button"?` type="button"`:""} data-more="${act}" data-kw="${esc((l+" "+kw).toLowerCase())}"${q?" data-q hidden":""}${add?` aria-label="Add ${escA(l)}"`:""}><svg viewBox="0 0 24 24" aria-hidden="true">${AC_ICON[ic]}</svg><span>${l}</span><span class="v${w?" warn":""}">${v}</span></${tag}>${info?`${info}</div>`:""}`};
 const moreGrp=([h,items])=>`<section class="grp mgrp"><h2>${h}</h2>${items.map(moreRow).join("")}</section>`;
 function vMore(){
   const u=store.user,on=f=>!f||(f==="acct"?anyAcct():featOn(f)),top=MORE_TOP.filter(t=>on(t[3])).slice(0,4);
   return `${banner()}<h1>More</h1>
   <label class="msearch" id="mfind" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input type="search" id="mq" placeholder="Search, like bKash or EMI" aria-label="Search in More" autocomplete="off"></label>
-  <section class="mwho" id="mwho" aria-label="You"><span class="mface${u?" in":""}">${meFace(u)}</span><div><b>${u?esc(u.displayName||u.email||"Signed in"):st.cloud?"Not signed in":"On this phone"}</b><small>${u?esc(u.displayName&&u.email?u.email:"Synced to your Google account"):st.cloud?"Sign in to keep it on every device":"Entries stay on this phone"}</small></div>${st.cloud?`<button type="button" class="btn${u?" ghost":""} sm" id="acct">${u?"Sign out":"Sign in"}</button>`:""}</section>
+  <section class="mwho" id="mwho" aria-label="You"><span class="mface${u?" in":""}">${meFace(u)}</span><div><b>${u?(u.displayName||u.email?esc(u.displayName||u.email):"Signed in"):st.cloud?"Not signed in":"On this phone"}</b><small>${u?(u.displayName&&u.email?esc(u.email):"Synced to your Google account"):st.cloud?"Sign in to keep it on every device":"Entries stay on this phone"}</small></div>${st.cloud?`<button type="button" class="btn${u?" ghost":""} sm" id="acct">${u?"Sign out":"Sign in"}</button>`:""}</section>
   <div class="mshort" id="mshort" role="group" aria-label="Shortcuts">${top.map(([ic,l,act])=>`<button type="button" data-more="${act}"><b><svg viewBox="0 0 24 24" aria-hidden="true">${AC_ICON[ic]}</svg></b>${l}</button>`).join("")}</div>
   ${moreSections().map(moreGrp).join("")}
   <p class="muted mnone" hidden>Nothing matches. Try “bKash”, “card” or “EMI”.</p>`;
@@ -4679,6 +4711,15 @@ function moreFind(){
   v.querySelector(".mnone").hidden=any;
 }
 $("#view").addEventListener("input",e=>{if(e.target.id==="mq")moreFind()});
+// Settings → Language. The screens are drawn again from the start in the other one, and this page comes back
+function openLang(){
+  const now=LANG?"bn":"en",o=(k,t,s)=>`<button type="button" class="langb" data-lang="${k}" lang="${k}" aria-pressed="${k===now}"><b>${t}</b><small>${s}</small></button>`;
+  showSheet(`${formHead("Language")}<div class="langs" role="group" aria-label="Language">${o("en","English","Every screen in English")}${o("bn","বাংলা","পুরো অ্যাপ সহজ বাংলায়")}</div>
+    <p class="hint muted" style="margin:0">Your own entries, names and notes stay the way you wrote them. Words everyone knows, like Sign in, stay in English. Saved on this phone.</p>`,
+  sh=>sh.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if(!b)return;if(b.dataset.lang===now)return closeSheet();
+    lsSet("mota-lang",b.dataset.lang==="bn"?"bn":null);if((lsGet("mota-lang")==="bn")===!!LANG)return toast("This browser doesn't let MoTa remember that.");
+    location.reload()}),{noFocus:true});
+}
 function moreGo(act){
   const i=act.indexOf(":"),k=act.slice(0,i),v=act.slice(i+1);
   if(k==="acct"){if(v&&!st.readOnly&&!ofType("account").some(a=>a.kind===v))return openAccount(null,v);goPage("accounts",v?"k-"+v:null)}
@@ -4690,6 +4731,7 @@ function moreGo(act){
   else if(k==="bud"){if(ofType("budget").length)goPage("home","budgets");else if(!st.readOnly)openBudget(null)}
   else if(k==="goal"){if(ofType("goal").length)goPage("home","goals");else if(!st.readOnly)openGoal(null)}
   else if(k==="lock")openLock();
+  else if(k==="lang")openLang();
   else if(k==="glow"){const g=GLOW[(GLOW.indexOf(glowMode())+1)%GLOW.length];lsSet("mota-glow",g===(appCfg.glow||"auto")?null:g);paintNight();const v=$("[data-more='glow:'] .v");if(v)v.textContent=glowWord()}
   else if(k==="light")lightSet(lightMode()!=="on");
   else if(k==="wrap")openWrapPick();
@@ -4708,7 +4750,7 @@ function openFeatures(){
   if(!featPref.seen){setFeat("seen",true);render()}
   const row=([k,l,d,ic])=>`<label class="item feat" for="ft-${k}"><span class="ai" aria-hidden="true"><svg viewBox="0 0 24 24">${AC_ICON[ic]}</svg></span>
     <span class="main"><span class="t">${l}${infoBtn(k)}</span><span class="s">${d}<b class="use"></b></span></span>
-    <input type="checkbox" class="sw" role="switch" id="ft-${k}" data-feat="${k}" aria-label="${esc(l)}"></label>`;
+    <input type="checkbox" class="sw" role="switch" id="ft-${k}" data-feat="${k}" aria-label="${escA(l)}"></label>`;
   const grp=(h,p,list)=>`<section class="fgrp"><h2>${h}</h2>${p?`<p class="phelp">${p}</p>`:""}<div class="list">${list.map(row).join("")}</div></section>`,mine=FEATS.filter(([k])=>appHas(k)||featOn(k)),banks=mine.filter(f=>ACCT_KINDS.includes(f[0])),tools=mine.filter(f=>!ACCT_KINDS.includes(f[0])),sets=FEAT_SETS.map(([k,l,x])=>[k,l,x.filter(appHas)]).filter(x=>x[2].length);
   showSheet(`<div class="more-h">${withInfo("<h1>Choose features</h1>","features")}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <p class="phelp">Always here: <b>Earning, Expense, Loan, Projects and Split bill</b>, plus History and Backup. Turn on only what you use; you can change it any time. ${appShows("about")?`<button type="button" class="more-link" id="ftAbout">What each feature does${LP_ARROW}</button>`:""}</p>
@@ -4778,7 +4820,7 @@ function walletCard(r,i,pile){
   const a=r.account,card=a.kind==="card",p=card?r.dueP:r.balP,mv=i===pile.length-1&&AC.movements(a.id,entries,today())[0];
   const sub=card?[r.limitP?`<span class="num">${tk(r.availP/100)}</span> available`:"",dueTag(r)].filter(Boolean).join(" · ")||"Nothing due":a.kind==="savings"&&a.maturity?"Matures "+fmtD(a.maturity):AC.KIND_LABEL[a.kind]===a.name?"":AC.KIND_LABEL[a.kind]||"";
   const first=pile.findIndex(x=>x.kind===a.kind)===i;
-  return `<button class="item" data-acct="${esc(a.id)}"${first?` id="k-${a.kind}"`:""} style="--cimg:${cardImg(a.id)};--k:${i}">${engrave(a.kind)}<div class="main"><div class="t">${esc(a.name)}</div><div class="s">${sub}${apartNow.has(a.id)?`<span class="pill apart" title="Kept apart from the main total">Apart</span>`:""}</div></div><div class="amt num ${!card&&p<0?"neg":""}">${tk(p/100)}${card?`<small class="muted">due</small>`:""}</div>${mv&&mv.date?`<span class="wf">Last used ${esc(dayWord(mv.date).replace(/^(To|Yes)/,x=>x.toLowerCase()))}, <span class="num">${tk(Math.abs(mv.p)/100)}</span></span>`:""}</button>`;
+  return `<button class="item" data-acct="${esc(a.id)}"${first?` id="k-${a.kind}"`:""} style="--cimg:${cardImg(a.id)};--k:${i}">${engrave(a.kind)}<div class="main"><div class="t">${esc(a.name)}</div><div class="s">${sub}${apartNow.has(a.id)?`<span class="pill apart" title="Kept apart from the main total">Apart</span>`:""}</div></div><div class="amt num ${!card&&p<0?"neg":""}">${tk(p/100)}${card?`<small class="muted">due</small>`:""}</div>${mv&&mv.date?`<span class="wf">Last used ${escA(dayWord(mv.date).replace(/^(To|Yes)/,x=>x.toLowerCase()))}, <span class="num">${tk(Math.abs(mv.p)/100)}</span></span>`:""}</button>`;
 }
 const pileOf=rows=>{const at=k=>{const i=STACK_KINDS.indexOf(k);return i<0?9:i};return rows.slice().sort((a,b)=>at(b.kind)-at(a.kind)||b.name.localeCompare(a.name))};
 const netWorth=()=>acctSum().netP/100+sumOpen(ofType("loanOut"))-sumOpen(ofType("loanIn"));
@@ -4830,7 +4872,7 @@ function vAccounts(){
 }
 // one line of an account's statement: what it was, when, and what it did to the balance
 function moveRow(m,id){
-  const e=m.entry,line=(at,t,sub)=>`<button class="item mv" ${at}><span class="et"><span class="t">${esc(t)}</span> <small>${esc([shortD(m.date),sub].filter(Boolean).join(" · "))}</small></span><span class="num ${m.p>0?"pos":""}">${m.p>0?"+":"−"}${tk(Math.abs(m.p)/100)}</span></button>`;
+  const e=m.entry,line=(at,t,sub)=>`<button class="item mv" ${at}><span class="et"><span class="t">${escT(t)}</span> <small>${escT([shortD(m.date),sub].filter(Boolean).join(" · "))}</small></span><span class="num ${m.p>0?"pos":""}">${m.p>0?"+":"−"}${tk(Math.abs(m.p)/100)}</span></button>`;
   if(e.type==="emi")return line(`data-emi="${esc(e.id)}"`,e.name||"EMI",`Installment ${m.emi} of ${+e.months}`);
   const at=`data-edit="${esc(e.id)}"`;
   if(m.repay)return line(at,e.type==="loanOut"?(e.party||"—")+" paid you back":"Paid back to "+(e.party||"—"),e.claim?e.desc||"Office claim":"Loan repayment");
@@ -4870,7 +4912,7 @@ function vAccount(a){
 const ACCT_NAMES={cash:["Cash","Wallet"],mfs:["bKash","Nagad","Rocket","Upay"],bank:["City Bank","BRAC Bank","DBBL","Islami Bank"],card:[],savings:["FDR","DPS","Savings account"]};
 const formHead=(title,info)=>`<div class="row spread" style="flex-wrap:nowrap;align-items:flex-start">${info?`<div class="hi">`:""}<h1 style="font-size:19px;min-width:0;overflow-wrap:anywhere">${title}</h1>${info?infoBtn(info)+"</div>":""}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>`;
 const chipsFill=(sh)=>{
-  sh.addEventListener("click",e=>{const b=e.target.closest("[data-fill]");if(!b)return;const inp=sh.querySelector("#"+b.dataset.fill);inp.value=b.dataset.v??b.textContent;
+  sh.addEventListener("click",e=>{const b=e.target.closest("[data-fill]");if(!b)return;const inp=sh.querySelector("#"+b.dataset.fill);inp.value=ownT(b.dataset.v??b.textContent);
     b.parentNode.querySelectorAll("[data-fill]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));inp.dispatchEvent(new Event("input"))});
 };
 // delete with Undo: docs are the entries to remove together (a transfer and its fee)
@@ -4889,7 +4931,7 @@ function openAccount(existing,kind){
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
     ${formHead(existing?"Edit account":"New account",k)}
     <div class="field"><label>Type</label><div class="qchips" role="group" aria-label="Account type">${AC.KINDS.filter(([v])=>v===k||featOn(v)).map(([v,l])=>`<button type="button" class="chip" data-kind="${v}" aria-pressed="${v===k}" ${existing&&v!==k?"disabled":""}>${l}</button>`).join("")}</div></div>
-    <div class="field"><label for="f-name">Name</label><input id="f-name" name="name" value="${esc(existing?.name||"")}" autocomplete="off"><div class="qchips" id="names" role="group" aria-label="Names"></div></div>
+    <div class="field"><label for="f-name">Name</label><input id="f-name" name="name" value="${escT(existing?.name||"")}" autocomplete="off"><div class="qchips" id="names" role="group" aria-label="Names"></div></div>
     <div class="field"><label for="f-now" id="nowLbl"></label><input id="f-now" name="now" inputmode="decimal" autocomplete="off" value="${esc(String(now))}" placeholder="0"><div class="hint" id="nowHint"></div></div>
     <div data-for="card" class="grid2"><div class="field"><label for="f-limit">Credit limit</label><input id="f-limit" name="limit" inputmode="decimal" autocomplete="off" value="${esc(existing?.limit??"")}" placeholder="e.g. 100000"></div>
       <div class="field"><label for="f-billDay">Bill date (day)</label><input id="f-billDay" name="billDay" inputmode="numeric" autocomplete="off" value="${esc(existing?.billDay??"")}" placeholder="1–31, e.g. 5"></div>
@@ -4907,7 +4949,7 @@ function openAccount(existing,kind){
       sh.querySelectorAll("[data-kind]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.kind===k)));
       sh.querySelectorAll("[data-for]").forEach(el=>el.hidden=el.dataset.for!==k);
       const nm=sh.querySelector("#f-name").value;
-      sh.querySelector("#names").innerHTML=ACCT_NAMES[k].map(n=>`<button type="button" class="chip" data-fill="f-name" aria-pressed="${n===nm}">${n}</button>`).join("");
+      sh.querySelector("#names").innerHTML=ACCT_NAMES[k].map(n=>`<button type="button" class="chip" data-fill="f-name" aria-pressed="${ownT(n)===nm}">${n}</button>`).join("");
       sh.querySelector("#f-name").placeholder={cash:"e.g. Cash",mfs:"e.g. bKash",bank:"e.g. City Bank",card:"e.g. City Bank Visa",savings:"e.g. FDR at BRAC Bank"}[k];
       sh.querySelector("#nowLbl").textContent=k==="card"?"Due now (what you owe on it)":"Balance now";
       sh.querySelector("#nowHint").textContent=k==="card"?"0 if nothing is owed. Spending paid with this card adds to it; paying the bill takes it down."
@@ -4919,7 +4961,7 @@ function openAccount(existing,kind){
     if(del)del.onclick=async()=>{if(!armed(del))return;if(await deleteWithUndo([existing],"Account deleted")&&st.account===existing.id)navUp({account:null},"back")};
     sh.querySelector("#frm").onsubmit=async e=>{
       e.preventDefault();const fd=Object.fromEntries(new FormData(e.target)),err=sh.querySelector("#ferr");
-      const name=fd.name.trim();if(!name)return err.textContent="Give it a name, like "+(ACCT_NAMES[k][0]||"City Bank Visa")+".";
+      const name=inEn(fd.name.trim(),Object.values(ACCT_NAMES).flat());if(!name)return err.textContent="Give it a name, like "+(ACCT_NAMES[k][0]||"City Bank Visa")+".";
       const nowV=fd.now.trim()===""?0:parseAmt(fd.now);
       if(isNaN(nowV))return err.textContent="Enter the "+(k==="card"?"due":"balance")+" as a number, like 2500.";
       if(k==="card"&&nowV<0)return err.textContent="The due can't be below zero.";
@@ -5084,7 +5126,7 @@ function openBackup(){
     sh.classList.add("bk");
     const on=(id,fn)=>{const b=sh.querySelector("#"+id);if(b)b.onclick=()=>fn(b)};
     on("bkCsv",()=>{const name=BK.fileName("statement",today(),"csv");
-      downloadFile(name,HI.toCSV(HI.sortRows(HI.buildRows(entries),"desc"),{accountName:acctNameOr}),"text/csv;charset=utf-8");closeSheet();toast("Downloaded "+name)});
+      downloadFile(name,HI.toCSV(HI.sortRows(HI.buildRows(entries),"desc"),{accountName:acctNameOr,say:ownT}),"text/csv;charset=utf-8");closeSheet();toast("Downloaded "+name)});
     on("bkPdf",()=>{closeSheet();st.hist.period="all";goPage("history")});
     on("bkDrive",b=>{if(!store.user){closeSheet();store.signIn();return}saveToDrive(b)});
     on("bkJson",()=>{const name=backupName();downloadFile(name,backupJson(),"application/json");closeSheet();toast("Downloaded "+name)});
@@ -5186,8 +5228,8 @@ function histRow(r){
   const d=r.date?`<b>${+r.date.slice(8,10)}</b>${MONTHS[+r.date.slice(5,7)-1]}`:"—";
   const amt=r.dir==="in"?`<span class="pos">+${tkP(r.poisha)}</span>`:r.dir==="out"?`−${tkP(r.poisha)}`:`<span class="muted">${tkP(r.poisha)}</span>`;
   const go=r.kind==="project"?`data-gproj="${esc(r.id)}"`:`data-edit="${esc(r.id)}"`;
-  const status=r.status?` <span class="pill ${r.status==="Returned"?"ok":"line"}">${esc(r.status)}</span>`:"";
-  return `<tr><td class="d">${d}</td><td class="det"><button class="lnk" ${go}>${esc(r.title)}</button> <span class="pill ${KIND_PILL[r.kind]}">${r.label||HI.KIND_LABEL[r.kind]}</span>${status}${r.sub?`<div class="s">${esc(r.sub)}</div>`:""}</td><td class="r num">${amt}</td></tr>`;
+  const status=r.status?` <span class="pill ${r.status==="Returned"?"ok":"line"}">${escA(r.status)}</span>`:"";
+  return `<tr><td class="d">${d}</td><td class="det"><button class="lnk" ${go}>${escT(r.title)}</button> <span class="pill ${KIND_PILL[r.kind]}">${r.label||HI.KIND_LABEL[r.kind]}</span>${status}${r.sub?`<div class="s">${escN(r.sub)}</div>`:""}</td><td class="r num">${amt}</td></tr>`;
 }
 function vHistory(){
   const h=st.hist,{range,rows,t,typeLbl}=histData(),T=h.type;
@@ -5207,20 +5249,20 @@ function vHistory(){
     <div class="ph-meta">${who?esc(who)+" · ":""}Generated <span id="phStamp">${stamp()}</span></div></div>
   <section class="card stmt-head">
     <div class="row spread" style="align-items:flex-start">
-      <div style="min-width:0">${withInfo(`<h2>History${typeLbl?" · "+typeLbl:""}</h2>`,"history")}<div class="period">${esc(range.label)}</div><div class="meta">${rows.length} ${rows.length===1?"entry":"entries"}</div></div>
+      <div style="min-width:0">${withInfo(`<h2>History${typeLbl?" · "+typeLbl:""}</h2>`,"history")}<div class="period">${escA(range.label)}</div><div class="meta">${rows.length} ${rows.length===1?"entry":"entries"}</div></div>
       <div class="dlbtns no-print"><button class="btn" id="pdfBtn"${rows.length?"":" disabled"}>Download PDF</button><button class="btn ghost" id="csvBtn"${rows.length?"":" disabled"}>Excel (CSV)</button></div>
     </div>
     <div class="flow"><div><small>Money in</small>${flowNum(t.in,"+","pos")}</div><div><small>Money out</small>${flowNum(t.out,"−","")}</div><div><small>Net</small>${flowNum(Math.abs(t.in-t.out),t.in-t.out<0?"−":"+",t.in-t.out<0?"neg":"pos")}</div></div>
   </section>
   <div class="hist-ctl no-print">
     <div class="seg" role="group" aria-label="Period">${[["all","All time"],["month","Month"],["custom","Custom"]].map(([k,l])=>`<button data-hp="${k}" aria-pressed="${h.period===k}">${l}</button>`).join("")}</div>
-    ${h.period==="month"?`<div class="month"><button class="icon-btn" data-hm="-1" aria-label="Previous month">‹</button><span style="text-align:center;font-weight:600">${esc(range.label)}</span><button class="icon-btn" data-hm="1" aria-label="Next month">›</button></div>`:""}
+    ${h.period==="month"?`<div class="month"><button class="icon-btn" data-hm="-1" aria-label="Previous month">‹</button><span style="text-align:center;font-weight:600">${escA(range.label)}</span><button class="icon-btn" data-hm="1" aria-label="Next month">›</button></div>`:""}
     ${h.period==="custom"?`<div class="grid2" style="grid-template-columns:1fr 1fr"><div class="field"><label for="h-from">From</label><input type="date" id="h-from" value="${esc(h.from)}"></div><div class="field"><label for="h-to">To</label><input type="date" id="h-to" value="${esc(h.to)}"></div></div>`:""}
     <div class="chips" role="group" aria-label="Type">${HIST_TYPES.map(([k,l])=>`<button class="chip ${T===k?"on":""}" data-ht="${k}" aria-pressed="${T===k}">${l}</button>`).join("")}<button class="chip plain" data-ho>${h.order==="desc"?"Newest first":"Oldest first"} ⇅</button></div>
   </div>
   ${tiles.length?`<div class="stats">${tiles.join("")}</div>`:""}
   ${rows.length?`<div class="stmt-box"><table class="stmt"><thead><tr><th>Date</th><th>Details</th><th class="r">Amount</th></tr></thead>
-    ${groups.map(g=>`<tbody><tr class="grp"><th colspan="3"><div class="grp-in"><span>${esc(HI.monthLabel(g.month))}</span><span>${g.in?"+"+tkP(g.in):""}${g.in&&g.out?" · ":""}${g.out?"−"+tkP(g.out):""}</span></div></th></tr>${g.rows.map(histRow).join("")}</tbody>`).join("")}
+    ${groups.map(g=>`<tbody><tr class="grp"><th colspan="3"><div class="grp-in"><span>${escA(HI.monthLabel(g.month))}</span><span>${g.in?"+"+tkP(g.in):""}${g.in&&g.out?" · ":""}${g.out?"−"+tkP(g.out):""}</span></div></th></tr>${g.rows.map(histRow).join("")}</tbody>`).join("")}
     <tfoot><tr><td colspan="2">Money in</td><td class="r num pos">+${tkP(t.in)}</td></tr><tr><td colspan="2">Money out</td><td class="r num">−${tkP(t.out)}</td></tr></tfoot></table></div>
   <div class="print-only ph-foot">Amounts in Bangladeshi taka (৳). Money in = earnings, loans taken and repayments received. Money out = expenses, loans given and repayments paid. Project costs are shared and not counted in either. Made with MoTa.</div>`
   :emptyBox("Nothing here",range.label==="All time"?"Nothing has been written yet.":"No entries for "+range.label+(typeLbl?" in "+typeLbl:"")+".","")}`;
@@ -5229,7 +5271,7 @@ function vHistory(){
 function csvHistory(){
   const{range,rows,typeLbl}=histData();
   downloadFile(("MoTa statement - "+range.label+(typeLbl?" - "+typeLbl:"")).replace(/[\\/:*?"<>|]+/g,"-")+".csv",
-    HI.toCSV(rows,{accountName:acctNameOr}),"text/csv;charset=utf-8");
+    HI.toCSV(rows,{accountName:acctNameOr,say:ownT}),"text/csv;charset=utf-8");
 }
 function printHistory(){
   const{range,typeLbl}=histData(),old=document.title;
@@ -5246,7 +5288,7 @@ const nowStamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return d.g
 async function dayPdf(iso){
   const d=dayInfo(iso),mo=DP.monthAround({entries,date:iso,isApart}),dial=await loadImg(themeImg("dial"));
   const words=d.sections.flatMap(s=>s.rows.map(r=>r.title+r.note)).join(" ")+"৳0123456789,. "+(store.user&&store.user.displayName||"");
-  if(document.fonts)await Promise.all([330,430,520,640].map(w=>document.fonts.load(w+' 24px "MoTa Taka","Mona Sans","Noto Sans Bengali"',words).catch(()=>{})));
+  await DP.fonts(words);
   const tint=getComputedStyle(document.documentElement).getPropertyValue("--st-cash").trim();
   const pages=DP.drawDay(d,mo,{dial,tint,bar:barScale,who:store.user?store.user.displayName||"":"",made:stamp()});
   return pdfFile(pages,"MoTa, "+dayName(iso)+" "+iso.slice(0,4),"MoTa "+iso);
@@ -5260,7 +5302,7 @@ async function pdfFile(pages,title,name){
 const openDayPdf=iso=>openPdf(dayName(iso)+(iso.slice(0,4)===today().slice(0,4)?"":" "+iso.slice(0,4)),()=>dayPdf(iso),"scale");
 async function openPdf(title,make,info){
   let made=null,urls=[];
-  showSheet(`${formHead(esc(title),info)}<div class="pdfv" id="pdfPrev" aria-busy="true"><div class="sk"></div></div>
+  showSheet(`${formHead(escA(title),info)}<div class="pdfv" id="pdfPrev" aria-busy="true"><div class="sk"></div></div>
     <div class="row sheet-acts"><button type="button" class="btn" data-pdf="save" disabled>Save PDF</button><button type="button" class="btn ghost" data-pdf="share" disabled>Share</button></div>`,
   sh=>sh.addEventListener("click",e=>{const b=e.target.closest("[data-pdf]");if(!b||!made)return;
     const save=()=>{downloadFile(made.file.name,made.file,"application/pdf");toast("PDF saved",{ok:true})};
@@ -5561,7 +5603,7 @@ function fieldHtml([k,l,type,ph],val){
   const id="f-"+k;
   if(type==="date")return `<div class="field"><label for="${id}">${l}</label><input id="${id}" name="${k}" type="date" value="${esc(val)}"></div>`;
   const im=type==="amt"||type==="amtexpr"?'inputmode="decimal" autocomplete="off"':type==="url"?'inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"':'';
-  return `<div class="field"><label for="${id}">${l}</label><input id="${id}" name="${k}" type="text" ${im} placeholder="${esc(ph||"")}" value="${esc(val)}">${type==="amtexpr"?`<div class="hint" id="exprTotal">Total ৳0</div>`:type==="amt"?`<div class="hint">You can type a sum like 1500+200</div>`:""}</div>`;
+  return `<div class="field"><label for="${id}">${l}</label><input id="${id}" name="${k}" type="text" ${im} placeholder="${escA(ph||"")}" value="${esc(val)}">${type==="amtexpr"?`<div class="hint" id="exprTotal">Total ৳0</div>`:type==="amt"?`<div class="hint">You can type a sum like 1500+200</div>`:""}</div>`;
 }
 const TRASH=`<svg viewBox="0 0 24 24" aria-hidden="true"><path class="df" d="M6 7h12l-1 13H7z"/><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>`;
 const delBtnHtml=what=>`<button type="button" class="btn danger" id="delBtn">${TRASH}<span>Delete${what?" "+what:""}</span></button>`;
@@ -5724,7 +5766,7 @@ function openItem(p,idx){
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
     <div class="row spread">${withInfo(`<h1 style="font-size:19px">${idx>=0?"Edit cost":"Add cost"}</h1>`,pjInfoKey(p))}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <div class="hint muted" style="font-size:12.5px;margin-top:-4px">One cost at a time: what it was, how much, and who paid for it.</div>
-    <div class="field"><label for="f-cat">Category</label><input id="f-cat" name="cat" value="${esc(it.cat)}" placeholder="Pick one below or type your own" autocomplete="off">
+    <div class="field"><label for="f-cat">Category</label><input id="f-cat" name="cat" value="${escT(it.cat)}" placeholder="Pick one below or type your own" autocomplete="off">
       <div class="qchips" role="group" aria-label="Categories">${cats.map(c=>`<button type="button" class="chip" data-fill="f-cat" aria-pressed="${c===it.cat}">${esc(c)}</button>`).join("")}</div></div>
     <div class="grid2"><div class="field"><label for="f-label">What was it</label><input id="f-label" name="label" value="${esc(it.label)}" placeholder="e.g. Uber, Lunch"></div>
     <div class="field"><label for="f-amount">Amount</label><input id="f-amount" name="amount" inputmode="decimal" autocomplete="off" value="${esc(it.amount)}" placeholder="e.g. 870 or 500+370"></div></div>
@@ -5765,11 +5807,11 @@ function openItem(p,idx){
       if(i>=0)parts.splice(i,1);else{if(mine0)parts.length=0;parts.push(pb.dataset.payer)}mine0=false;
       paidIn.value=parts.join(", ");paintPaid()});
     sh.addEventListener("click",e=>{const ev=e.target.closest("[data-even]");if(ev){even=ev.dataset.even==="1";evenSet=true;return paintEven()}
-      const b=e.target.closest("[data-fill]");if(!b)return;const inp=sh.querySelector("#"+b.dataset.fill);inp.value=b.textContent;
+      const b=e.target.closest("[data-fill]");if(!b)return;const inp=sh.querySelector("#"+b.dataset.fill);inp.value=ownT(b.dataset.v??b.textContent);
       b.parentNode.querySelectorAll("[data-fill]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
       // a mess's fixed costs are usually shared equally, until you pick otherwise
-      if(meals&&b.dataset.fill==="f-cat"&&!evenSet){even=MESS_EVEN_ALL.includes(b.textContent);paintEven()}});
-    sh.querySelectorAll("#f-cat").forEach(inp=>inp.addEventListener("input",()=>sh.querySelectorAll(`[data-fill="${inp.id}"]`).forEach(x=>x.setAttribute("aria-pressed",String(x.textContent===inp.value)))));
+      if(meals&&b.dataset.fill==="f-cat"&&!evenSet){even=MESS_EVEN_ALL.includes(b.dataset.v??b.textContent);paintEven()}});
+    sh.querySelectorAll("#f-cat").forEach(inp=>inp.addEventListener("input",()=>sh.querySelectorAll(`[data-fill="${inp.id}"]`).forEach(x=>x.setAttribute("aria-pressed",String(ownT(x.dataset.v??x.textContent)===inp.value)))));
     const write=async items=>{const d=Object.assign({},p,{items});delete d.id;return safe(()=>store.put(p.id,d))};
     const del=sh.querySelector("#delBtn");
     if(del)del.onclick=async()=>{if(!armed(del))return;
@@ -5787,7 +5829,8 @@ function openItem(p,idx){
       const paidBy=fd.paidBy.split(",").map(x=>x.replace(/\s+/g," ").trim()).filter(Boolean).join(", "),pay=PJ.payersOf(paidBy,amt,{strict:true});
       if(!pay.ok)return err.textContent=pay.msg;
       if(paidBy.length>200)return err.textContent="Paid by is too long.";
-      const row=Object.assign({},idx>=0?it:{},{cat:fd.cat.trim(),label:fd.label.trim()||fd.cat.trim(),amount:amt,paidBy});
+      fd.cat=inEn(fd.cat.trim(),cats);
+      const row=Object.assign({},idx>=0?it:{},{cat:fd.cat,label:fd.label.trim()||fd.cat,amount:amt,paidBy});
       if(meals&&even)row.even=true;else if(meals)delete row.even;
       if(forShow){if(forSet.size)row.for=forAll.filter(n=>forSet.has(n.toLowerCase()));else delete row.for}
       if(p.room){const b=e.target.querySelector("[type=submit]");if(b.disabled)return;b.disabled=true;if(ex)row.photo=await ex.val();const msg=await LR.saveCost(p,idx>=0?it:null,row);b.disabled=false;if(msg)err.textContent=msg;return}
@@ -6138,9 +6181,9 @@ function agPlan(p,keep){
 const agIsDelete=d=>d.type==="delete"||d.type==="bulk"&&d.mode==="delete";
 // a message the agent wrote for the user to send (asking for a loan back): copied as it is
 async function agCopy(m){
-  if(!m||!m.copy)return;
-  let ok=false;try{await navigator.clipboard.writeText(m.copy);ok=true}catch(e){}
-  if(!ok){const ta=document.createElement("textarea");ta.value=m.copy;ta.setAttribute("readonly","");ta.style.cssText="position:fixed;opacity:0";document.body.appendChild(ta);ta.select();try{ok=document.execCommand("copy")}catch(_){}ta.remove()}
+  if(!m||!m.copy)return;const text=LT(m.copy);
+  let ok=false;try{await navigator.clipboard.writeText(text);ok=true}catch(e){}
+  if(!ok){const ta=document.createElement("textarea");ta.value=text;ta.setAttribute("readonly","");ta.style.cssText="position:fixed;opacity:0";document.body.appendChild(ta);ta.select();try{ok=document.execCommand("copy")}catch(_){}ta.remove()}
   toast(ok?"Message copied":"Couldn't copy. Press and hold the message to copy it.",ok?{ok:true}:undefined);
 }
 // "expense page khulo": a page the agent opens, unless that feature is turned off
@@ -6369,15 +6412,15 @@ function agAbilities(){
   const NEEDS={acct:["an account type (Cash, bKash, Bank…)","acct"],emi:["EMI","emi"],mess:["Mess & meals","mess"]};
   const isOff=f=>f==="acct"?!anyAcct():f?!featOn(f):false;
   const item=(it,g,i)=>{const f=it.feat||g.feat,off=isOff(f);
-    return `<div class="abi${i?"":" first"}" data-kw="${esc([g.group,it.t,it.d].concat(it.ex).join(" ").toLowerCase())}"><div class="t">${esc(it.t)}${it.info?infoBtn(it.info):""}</div><div class="s">${esc(it.d)}</div>
-      ${off?`<div class="off">${appHasAny(f)?`Turn on ${esc(NEEDS[f][0])} in More → Settings → Choose features first.`:"This isn't in MoTa right now."}</div>`:""}
-      ${it.ex.length||it.paste?`<div class="qchips">${it.ex.map(x=>`<button type="button" class="chip" data-try="${esc(x)}">${esc(x)}</button>`).join("")}${it.paste?`<button type="button" class="chip" data-paste>Paste an SMS</button>`:""}</div>`:""}</div>`};
+    return `<div class="abi${i?"":" first"}" data-kw="${esc([g.group,it.t,it.d].concat(it.ex).join(" ").toLowerCase())}"><div class="t">${escA(it.t)}${it.info?infoBtn(it.info):""}</div><div class="s">${escA(it.d)}</div>
+      ${off?`<div class="off">${appHasAny(f)?`Turn on ${escA(NEEDS[f][0])} in More → Settings → Choose features first.`:"This isn't in MoTa right now."}</div>`:""}
+      ${it.ex.length||it.paste?`<div class="qchips">${it.ex.map(LT).map(x=>`<button type="button" class="chip" data-try="${esc(x)}">${esc(x)}</button>`).join("")}${it.paste?`<button type="button" class="chip" data-paste>Paste an SMS</button>`:""}</div>`:""}</div>`};
   showSheet(`<div class="more-h">${withInfo("<h1>What I can do</h1>","agent")}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <p class="phelp">${getSR()?"Write or say it":"Write it"} in Bangla, Banglish or English; nothing is saved until you confirm. Tap an example to try it.</p>
     <label class="msearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="dt" cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input type="search" id="abq" placeholder="Search, like loan, budget or PDF" aria-label="Search what the agent can do" autocomplete="off"></label>
     <div class="abtabs" role="group" aria-label="Show"><button type="button" class="abt" data-abg="all" aria-pressed="true">All<span class="n">${AB.reduce((n,g)=>n+g.items.length,0)}</span></button>${AB.map(g=>
-      `<button type="button" class="abt" data-abg="${g.key}" aria-pressed="false" style="--c:var(--ab-${g.key})"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[g.key]}</svg>${esc(g.group)}<span class="n">${g.items.length}</span></button>`).join("")}</div>
-    ${AB.map(g=>`<section class="abg" data-key="${g.key}" style="--c:var(--ab-${g.key})"><h2><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[g.key]}</svg></span>${esc(g.group)}</h2>${g.items.map((it,i)=>item(it,g,i)).join("")}</section>`).join("")}
+      `<button type="button" class="abt" data-abg="${g.key}" aria-pressed="false" style="--c:var(--ab-${g.key})"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[g.key]}</svg>${escA(g.group)}<span class="n">${g.items.length}</span></button>`).join("")}</div>
+    ${AB.map(g=>`<section class="abg" data-key="${g.key}" style="--c:var(--ab-${g.key})"><h2><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[g.key]}</svg></span>${escA(g.group)}</h2>${g.items.map((it,i)=>item(it,g,i)).join("")}</section>`).join("")}
     <p class="muted mnone" hidden>Nothing matches. Just ask in your own words, I'll say if I can't do it.</p>`,sh=>{
     sh.classList.add("more","abil");
     const q=sh.querySelector("#abq"),row=sh.querySelector(".abtabs");let pick="all";
@@ -6426,7 +6469,7 @@ function agConnect(){
     </div>`:""}
     ${canSpeak()?`<div class="field"><label for="f-speak">Read replies aloud</label><select id="f-speak">${[["voice","When I use the mic"],["always","Always"],["off","Never"]].map(([v,l])=>`<option value="${v}" ${speakMode()===v?"selected":""}>${l}</option>`).join("")}</select>
       <div class="hint">In English, the language of the replies. Tap the speaker on a reply to hear it again.</div></div>`:""}
-    <div class="muted" style="font-size:13px">Status: ${esc(AG_STATUS[ag.status]?AG_STATUS[ag.status][1]:ag.status)}${ag.model?" · "+esc(ag.model):""}</div>
+    <div class="muted" style="font-size:13px">Status: ${escA(AG_STATUS[ag.status]?AG_STATUS[ag.status][1]:ag.status)}${ag.model?" · "+esc(ag.model):""}</div>
     <div class="err" id="ferr"></div>
     <div class="row spread"><button type="button" class="btn danger" id="clrBtn">Clear chat history</button><button class="btn" type="submit">${full?"Save":"Done"}</button></div></form>`,sh=>{
     const eng=sh.querySelector("#f-engine"),show=()=>{for(const[id,v]of[["gemBox","gemini"],["clBox","claude"],["olBox","ollama"]])sh.querySelector("#"+id).hidden=eng.value!==v};
@@ -6541,25 +6584,27 @@ const SPEAK_KEY="mota-speak";
 const canSpeak=()=>"speechSynthesis" in window&&typeof SpeechSynthesisUtterance==="function";
 const speakMode=()=>{try{const v=localStorage.getItem(SPEAK_KEY);return v==="always"||v==="off"?v:"voice"}catch(e){return "voice"}};
 const MONTH_LONG=["January","February","March","April","May","June","July","August","September","October","November","December"];
-function speechText(t){
+function speechText(t,bn){
+  if(bn)t=LT(t).replace(/[−-]\s?৳\s?([০-৯,]+(?:\.[০-৯]+)?)/g,"মাইনাস $1 টাকা").replace(/৳\s?([০-৯,]+(?:\.[০-৯]+)?)/g,"$1 টাকা").replace(/\s*→\s*/g," থেকে ").replace(/\s+·\s+/g,", ").replace(/[▲▼]\s?/g,"");
   let s=String(t||"").replace(/\s*\([^)]*[\u0980-\u09FF][^)]*\)/g,"");   // the Bangla in brackets repeats the question
   s=s.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g,(m,y,mo,d)=>+d+" "+MONTH_LONG[+mo-1]+(y===today().slice(0,4)?"":" "+y));
   s=s.replace(/[−-]\s?৳\s?([\d,]+(?:\.\d+)?)/g,"minus $1 taka").replace(/৳\s?([\d,]+(?:\.\d+)?)/g,"$1 taka").replace(/৳/g," taka ");
   s=s.replace(/[✓✕•]/g," ").replace(/\s*→\s*/g," to ").replace(/▲\s?/g,"up ").replace(/▼\s?/g,"down ").replace(/\s+·\s+/g,", ").replace(/\bvs\b/g,"versus");
   let out="";
   for(const l of s.split("\n").map(x=>x.replace(/\s+/g," ").trim()).filter(Boolean)){
-    const x=/[.!?:,]$/.test(l)?l:l+".";
-    if(out&&(out+" "+x).length>600){out+=" There's more on the screen.";break}
+    const x=/[.!?:,।]$/.test(l)?l:l+(bn?"।":".");
+    if(out&&(out+" "+x).length>600){out+=" "+(bn?LT("There's more on the screen."):"There's more on the screen.");break}
     out+=(out?" ":"")+x;
   }
   return out;
 }
-const pickVoice=()=>{const vs=speechSynthesis.getVoices()||[],en=vs.filter(v=>/^en[-_]/i.test(v.lang));
+// in Bangla when the app is, if the phone has a Bangla voice
+const pickVoice=()=>{const vs=speechSynthesis.getVoices()||[],bn=LANG&&(vs.find(v=>/^bn[-_]BD/i.test(v.lang))||vs.find(v=>/^bn\b/i.test(v.lang)));if(bn)return bn;const en=vs.filter(v=>/^en[-_]/i.test(v.lang));
   return en.find(v=>/^en[-_]IN/i.test(v.lang))||en.find(v=>/^en[-_]GB/i.test(v.lang))||en.find(v=>v.default)||en[0]||null};
 function speak(text,i){
   if(!canSpeak())return;
-  const say=speechText(text);speechSynthesis.cancel();if(!say)return;
-  const u=new SpeechSynthesisUtterance(say),v=pickVoice();
+  const v=pickVoice(),say=speechText(text,!!v&&/^bn/i.test(v.lang));speechSynthesis.cancel();if(!say)return;
+  const u=new SpeechSynthesisUtterance(say);
   if(v){u.voice=v;u.lang=v.lang}else u.lang="en-IN";
   ag.speaking=i;ag.utt=u;u.onend=u.onerror=()=>{if(ag.utt===u){ag.speaking=null;ag.utt=null;paintSpk()}};
   speechSynthesis.speak(u);paintSpk();
@@ -6590,7 +6635,7 @@ function freshMsg(el){
   let i=0;const walk=node=>{for(const c of[...node.childNodes]){
     if(c.nodeType===3){const f=document.createDocumentFragment();
       for(const w of c.textContent.split(/(\s+)/)){if(!w)continue;if(/^\s+$/.test(w)){f.appendChild(document.createTextNode(w));continue}
-        const s=document.createElement("span");s.className="w";s.style.setProperty("--i",i++);s.textContent=w;f.appendChild(s)}
+        const s=document.createElement("span");s.className="w";s.style.setProperty("--i",i++);s.append(w);f.appendChild(s)}
       c.replaceWith(f)}else if(c.nodeType===1&&!c.classList.contains("okc"))walk(c)}};
   walk(el);
 }
@@ -6619,7 +6664,7 @@ function agStage(){
   return[p&&p.stage==="ask"?"One question":"Agent",""];
 }
 // Agent mode: what it looked at for this answer, and how many AI calls it took
-const agHow=m=>{const n=plural(m.calls,"AI call","AI calls");return m.steps&&m.steps.length?`<details class="how"><summary><span>${plural(m.steps.length,"step","steps")}, ${n}</span></summary><ol>${m.steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol></details>`:`<span class="basis">${n}</span>`};
+const agHow=m=>{const n=plural(m.calls,"AI call","AI calls");return m.steps&&m.steps.length?`<details class="how"><summary><span>${plural(m.steps.length,"step","steps")}, ${n}</span></summary><ol>${m.steps.map(s=>`<li>${escA(s)}</li>`).join("")}</ol></details>`:`<span class="basis">${n}</span>`};
 // one of several changes: what it is, its amount, and the lines that matter
 function agItemRow(x,i,busy){
   let rows=A.describeDraft(x.draft).filter(([k,v])=>v&&k!=="How"),type=rows[0]&&rows[0][0]==="Type"?rows.shift()[1]:A.TYPE_LABEL[x.draft.type]||"Change";
@@ -6627,7 +6672,7 @@ function agItemRow(x,i,busy){
   // an entry goes by what it was for ("Dinner"), a change or a delete by what it does
   const own=x.draft.type!=="edit"&&!agIsDelete(x.draft),name=own?take(([k])=>k==="Description")||take(([k])=>["Person","Who"].includes(k)):"";
   const lines=[[name?type:"",day?dayWord(day).replace(/^[TY](?=(?:oday|esterday)$)/,m=>name?m.toLowerCase():m):""].filter(Boolean).join(", ")].concat(rows.slice(0,5).map(([k,v])=>["","Entry","Account","From","To"].includes(k)?v:k+": "+v)).filter(Boolean);
-  return `<label class="plrow${agIsDelete(x.draft)?" del":""}"><input type="checkbox" data-pl="${i}"${x.on?" checked":""}${busy}><span class="t">${esc(name||type)}</span>${amt?`<span class="num">${esc(amt)}</span>`:""}<small>${lines.map(l=>esc(l)).join("<br>")}</small>${(x.draft.warnings||[]).slice(0,2).map(w=>`<span class="note">${esc(w)}</span>`).join("")}</label>`;
+  return `<label class="plrow${agIsDelete(x.draft)?" del":""}"><input type="checkbox" data-pl="${i}"${x.on?" checked":""}${busy}><span class="t">${(name?esc(name):escA(type))}</span>${amt?`<span class="num">${esc(amt)}</span>`:""}<small>${lines.map(l=>escT(l)).join("<br>")}</small>${(x.draft.warnings||[]).slice(0,2).map(w=>`<span class="note">${escA(w)}</span>`).join("")}</label>`;
 }
 const ENTRY_TYPES=["micro","macro","earning","loanOut","loanIn","repayment","transfer","projectItem"];
 function renderAgent(){
@@ -6663,7 +6708,7 @@ function renderAgent(){
       else if(b.id==="agRetry")agSend(ag.retry,true);else if(b.dataset.example)agSend(b.dataset.example);
       else if(b.dataset.copy!=null)agCopy(ag.msgs[+b.dataset.copy]);
       else if(b.dataset.speak!=null){const i=+b.dataset.speak;if(ag.speaking===i)hush();else if(ag.msgs[i])speak(ag.msgs[i].text,i)}
-      else if(b.dataset.share!=null){const m=ag.msgs[+b.dataset.share];if(m&&m.copy)navigator.share({text:m.copy}).catch(e=>{if(!(e&&e.name==="AbortError"))agCopy(m)})}
+      else if(b.dataset.share!=null){const m=ag.msgs[+b.dataset.share];if(m&&m.copy)navigator.share({text:LT(m.copy)}).catch(e=>{if(!(e&&e.name==="AbortError"))agCopy(m)})}
       else if(b.hasAttribute("data-paste"))agPasteSms();
       else if(b.hasAttribute("data-abilities"))agAbilities();
     });
@@ -6675,17 +6720,17 @@ function renderAgent(){
   const root=$("#agentRoot"),[title,sub]=agStage(),talk=!!ag.msgs.length;
   if(fresh||root.classList.contains("chat")===talk)root.classList.toggle("chat",talk);else dialFlip(()=>root.classList.toggle("chat",talk));
   $("#agOrb").classList.toggle("busy",!!ag.busy);$("#agTitle").textContent=title;$("#agSub").textContent=sub;$("#agSub").hidden=!sub;$("#agStatus").hidden=!!sub;
-  $("#agStatus").innerHTML=`<span class="dot ${cls}"></span><span data-swap="agStatus"><span class="${ag.busy?"shim":""}">${esc(label)}${ag.model&&!ag.busy&&ag.status!=="service_offline"?" · "+esc(ag.model):""}</span></span>`;
+  $("#agStatus").innerHTML=`<span class="dot ${cls}"></span><span data-swap="agStatus"><span class="${ag.busy?"shim":""}">${escA(label)}${ag.model&&!ag.busy&&ag.status!=="service_offline"?" · "+esc(ag.model):""}</span></span>`;
   const p=ag.pending;
   // "Saved ✓": the tick is drawn (the ✓ stays in the text for screen readers)
   const isOk=m=>m.role!=="user"&&!m.err&&/^(Saved|Deleted|Added|Done)\b[^✓]{0,3}✓/.test(m.text);
-  const okText=m=>isOk(m)?esc(m.text).replace("✓",OKC.replace("</svg></span>",'</svg><span class="vh">✓</span></span>')):esc(m.text);
+  const escM=m=>m.role==="agent"?escA(m.text):esc(m.text),okText=m=>isOk(m)?escM(m).replace("✓",OKC.replace("</svg></span>",'</svg><span class="vh">✓</span></span>')):escM(m);
   const lastAg=canSpeak()?ag.msgs.reduce((k,m,i)=>m.role!=="user"?i:k,-1):-1;
-  let html=ag.msgs.map((m,i)=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}${isOk(m)?" ok":""}">${okText(m)}${i===lastAg?`<button type="button" class="msgspk" data-speak="${i}" aria-pressed="false" aria-label="Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dt" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>`:""}${m.copy?`<span class="msgacts"><button class="chip" data-copy="${i}">Copy</button>${navigator.share?`<button class="chip" data-share="${i}">Share</button>`:""}</span>`:""}${m.basis?`<span class="basis">${esc(m.basis)}</span>`:""}${m.calls?agHow(m):""}</div>`).join("");
+  let html=ag.msgs.map((m,i)=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}${isOk(m)?" ok":""}">${okText(m)}${i===lastAg?`<button type="button" class="msgspk" data-speak="${i}" aria-pressed="false" aria-label="Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dt" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>`:""}${m.copy?`<span class="msgacts"><button class="chip" data-copy="${i}">Copy</button>${navigator.share?`<button class="chip" data-share="${i}">Share</button>`:""}</span>`:""}${m.basis?`<span class="basis">${escA(m.basis)}</span>`:""}${m.calls?agHow(m):""}</div>`).join("");
   if(!ag.msgs.length)html=`<div class="ag-hello"><p class="ag-ask">What happened today?</p><p class="ag-mo">Bangla, Banglish or English${infoBtn("agent")}</p>${agMode()?`<p class="ag-mo">Agent mode is on${infoBtn("agentmode")}</p>`:""}
-    <div class="examples">${[["aj lunch 250, rickshaw 60","add"],["Rahim ke 500 dilam","loan"],["e mashe khabare koto gelo?","ask"],["Food e mash e 5000 budget","budget"]].concat(agMode()?[["ei mashe eto khoroch keno holo?","look up"]]:[]).map(([x,k])=>`<button type="button" class="sug" data-example="${esc(x)}"><span>${esc(x)}</span><small>${k}</small></button>`).join("")}
+    <div class="examples">${[["aj lunch 250, rickshaw 60","add"],["Rahim ke 500 dilam","loan"],["e mashe khabare koto gelo?","ask"],["Food e mash e 5000 budget","budget"]].concat(agMode()?[["ei mashe eto khoroch keno holo?","look up"]]:[]).map(([x,k])=>[LT(x),k]).map(([x,k])=>`<button type="button" class="sug" data-example="${esc(x)}"><span>${esc(x)}</span><small>${k}</small></button>`).join("")}
     ${appShows("sms")?`<button type="button" class="sug" data-paste><span>Paste a bKash, Nagad or bank SMS</span><small>SMS</small></button>`:""}<button type="button" class="sug" data-abilities><span>See everything I can do</span><small aria-hidden="true">›</small></button></div></div>`;
-  if(p&&p.stage==="ask"&&p.choices&&p.choices.length)html+=`<div class="chips">${p.choices.map(c=>`<button class="chip" data-choice="${esc(c.value)}">${esc(c.label)}</button>`).join("")}</div>`;
+  if(p&&p.stage==="ask"&&p.choices&&p.choices.length)html+=`<div class="chips">${p.choices.map(c=>`<button class="chip" data-choice="${esc(c.value)}">${escT(c.label)}</button>`).join("")}</div>`;
   if(p&&(p.stage==="preview"||p.stage==="saving")){
     const d=p.draft,del=agIsDelete(d),editable=AG_EDITABLE.includes(d.type);
     // one amount: it goes big at the top, with what it is over it, and the rest as lines
@@ -6693,9 +6738,9 @@ function renderAgent(){
     const ai=del?-1:rows.findIndex(([k,v])=>(k==="Amount"||k==="Each month")&&/^৳[\d,.]+$/.test(v));
     if(ai>=0){head=`<b class="big num">${esc(rows[ai][1])}</b>${rows[ai][0]==="Amount"?"":`<small> each month</small>`}`;rows=rows.filter((_,i)=>i!==ai)}
     const day=(k,v)=>k==="Date"&&/^\d{4}-\d\d-\d\d$/.test(v)?dayWord(v)+(["Today","Yesterday"].includes(dayWord(v))?", "+shortDay(v):v.slice(0,4)===today().slice(0,4)?"":" "+v.slice(0,4)):v,busy=ag.busy?"disabled":"";
-    html+=`<div class="preview${del?" del":""}"><div class="pv-top"><h2>${esc(type||"Preview")}<span class="vh">, ${del?"not deleted yet":"not saved yet"}</span></h2><button type="button" class="pv-x" id="agNo" aria-label="Cancel" title="Cancel" ${busy}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>${head?`<div class="pv-amt">${head}</div>`:""}
-      <table>${rows.map(([k,v])=>`<tr><td>${esc(k==="Kind of spending"?"Kind":k)}</td><td>${esc(day(k,v))}</td></tr>`).join("")}</table>
-      ${(d.warnings||[]).map(w=>`<div class="note">${esc(w)}</div>`).join("")}
+    html+=`<div class="preview${del?" del":""}"><div class="pv-top"><h2>${escA(type||"Preview")}<span class="vh">, ${del?"not deleted yet":"not saved yet"}</span></h2><button type="button" class="pv-x" id="agNo" aria-label="Cancel" title="Cancel" ${busy}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>${head?`<div class="pv-amt">${head}</div>`:""}
+      <table>${rows.map(([k,v])=>`<tr><td>${escA(k==="Kind of spending"?"Kind":k)}</td><td>${escT(day(k,v))}</td></tr>`).join("")}</table>
+      ${(d.warnings||[]).map(w=>`<div class="note">${escA(w)}</div>`).join("")}
       ${d.type==="bulk"&&d.all&&p.stage==="preview"?`<button class="btn ghost sm" id="agBackup"><svg viewBox="0 0 24 24" aria-hidden="true">${BK_ICON.download}</svg><span>Download a backup first</span></button>`:""}
       <div class="pv-acts">${editable?`<button class="btn ghost" id="agEditBtn" ${busy}>Change</button>`:""}<button class="btn${del?" danger":""}" id="agOk" data-swap="agOk" ${busy}>${p.stage==="saving"?`<span class="shim">${del?"Deleting…":"Saving…"}</span>`:p.armed?"Tap again to delete":(del?"Delete":"Save")}</button></div></div>`;
   }
@@ -6705,7 +6750,7 @@ function renderAgent(){
       ${L.map((x,i)=>agItemRow(x,i,busy)).join("")}
       <div class="pv-acts"><button class="btn${del?" danger":""}" id="agOk"${busy||(on?"":" disabled")}>${p.saving?`<span class="shim">Saving…</span>`:p.armed?"Tap again to confirm":(del?"Delete ":"Save ")+on}</button></div></div>`;
   }
-  if(ag.busy&&!(p&&(p.stage==="saving"||p.saving)))html+=`<div class="msg agent typing">${(ag.steps||[]).map(s=>`<span class="agst">${esc(s)}</span>`).join("")}<span class="shim">${ag.steps&&ag.steps.length?"Working it out…":"Thinking…"}</span></div>`;
+  if(ag.busy&&!(p&&(p.stage==="saving"||p.saving)))html+=`<div class="msg agent typing">${(ag.steps||[]).map(s=>`<span class="agst">${escA(s)}</span>`).join("")}<span class="shim">${ag.steps&&ag.steps.length?"Working it out…":"Thinking…"}</span></div>`;
   if(ag.retry&&!ag.busy)html+=`<div class="chips"><button class="chip" id="agRetry">Retry</button></div>`;
   $("#agMsgs").innerHTML=html;dressNums($("#agMsgs"));
   // only messages that just arrived move: words fade in, an error shakes, your own message pops up
