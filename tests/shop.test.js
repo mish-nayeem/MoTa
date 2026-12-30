@@ -70,3 +70,7 @@ test("business partners: the form's rows are checked, and a new name follows int
   const r=S.renamed(l,m,{rafi:"Rafiul"});assert.deepEqual(r.map(([id])=>id),["a","b","t"]);assert.deepEqual([r[0][1].paidBy,r[1][1].paidBy],["Rafiul","Nayeem 300, Rafiul 200"]);assert.deepEqual([r[2][1].members,r[2][1].payments[0].to],[m,"Rafiul"]);
   const after=S.partners(l.map(e=>{const x=r.find(([id])=>id===e.id);return x?Object.assign({id:e.id},x[1]):e}));assert.deepEqual(after.due.map(d=>[d.from,d.to,d.amountP]),S.partners(l).due.map(d=>[d.from,"Rafiul",d.amountP]));assert.deepEqual(S.renamed(l,m,{}),[]);
 });
+test("business partners: a backup keeps them, and who paid each cost",()=>{
+  const B=require("../lib/backup.js"),l=[TEAM({payments:[{from:"Nayeem",to:"Rafi",amount:5,date:T,createdAt:2}]}),cost("a","Ads",500,"Nayeem 300, Rafi"),cost("b","Goods",40)];
+  const r=B.parseBackup(JSON.stringify(B.makeBackup(l)));assert.equal(r.ok,true);assert.equal(r.skipped,0);assert.deepEqual(r.entries,l);
+});
