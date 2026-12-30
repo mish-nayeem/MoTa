@@ -450,7 +450,7 @@ const ABILITIES=[
     {t:"Monthly bills and salary",d:"Shows up on Home when it's due. Say \"auto\" and it adds itself.",ex:["proti mash er 1 tarikh e basa bhara 8000"],do:["add_recurring"]},
     {t:"What's due soon",d:"Card bills, EMIs, loans to return and monthly repeats.",ex:["samne ki ki bill ar EMI dite hobe?"],do:["upcoming"]},
     {t:"What comes back every month",d:"Subscriptions and bills you could set as monthly repeats.",ex:["proti mash e ki ki subscription e taka jay?"],do:["regulars"]},
-    {t:"Nightly summary",d:"Turn it on or off, change when it comes (6 to 11 PM), or keep amounts off the lock screen.",ex:["rat 9 tay summary dio","summary te amount dekhabe na"],do:["set_summary"]}]},
+    {t:"Nightly summary",d:"Turn it on or off, change when it comes (noon to 11 PM), or keep amounts off the lock screen.",ex:["rat 9 tay summary dio","summary te amount dekhabe na"],do:["set_summary"]}]},
   {group:"Ask about your money",key:"ask",items:[
     {t:"Earned, spent and left",d:"For any period.",ex:["ei mashe koto khoroch holo?","koto baki ache?"],do:["summary","money_left"]},
     {t:"Where it went",d:"The top kinds of spending.",ex:["kothay beshi khoroch holo?"],do:["top_spending"]},
@@ -593,7 +593,7 @@ function planOne(intent,ctx){
     if(!date)return ask(intent,"date",{choices:dateChoices(today)});
     const acc=linkAccount(intent,ctx,false,warnings,mem);if(acc.ask)return acc.ask;
     if(acc.learned)learned.push("from "+acc.item.name);
-    let cat=knownCat(intent.category);
+    let cat=knownCat(intent.category,entries)||saidKind(intent.category,ctx,true);
     // a kind the user gave this place before wins over the built-in words (Bashundhara is Shopping unless they said otherwise)
     if(!cat&&(cat=consensus(mem,e=>e.cat||null)))learned.push(cat);
     return preview(withAccount(Object.assign(base,{type:kind,expr:kind==="micro"?(expr||String(amount/100)):null},cat?{cat}:{},learnedOf(mem,learned)),acc,ctx,false),ctx);
@@ -835,7 +835,7 @@ function planEdit(intent,c,ctx,base){
     if(has("category")&&diff("cat",intent.category.trim()))set.cat=intent.category.trim();
     if(has("paid_by")&&diff("paidBy",intent.paid_by.trim()))set.paidBy=intent.paid_by.trim();
   }
-  else if((e.type==="micro"||e.type==="macro")&&has("category")){const k=knownCat(intent.category);if(k&&k!==e.cat)set.cat=k}
+  else if((e.type==="micro"||e.type==="macro")&&has("category")){const k=knownCat(intent.category,entries)||saidKind(intent.category,ctx);if(k&&k!==e.cat)set.cat=k}
   if(has("person")&&["earning","loanIn","loanOut"].includes(e.type)&&diff("party",intent.person.trim()))set.party=intent.person.trim();
   if(has("return_date")&&(e.type==="loanIn"||e.type==="loanOut")){if(validISO(intent.return_date)&&intent.return_date!==e.returnDate)set.returnDate=intent.return_date}
   if(e.type==="emi"&&has("months")&&countMentioned(intent.months,texts)&&Number.isInteger(intent.months)&&intent.months>=1&&intent.months<=600&&intent.months!==+e.months)set.months=intent.months;
@@ -1142,13 +1142,36 @@ const SPEND_CATS=[
 const CAT_EG={Food:"lunch, tea, restaurant",Groceries:"bazar, rice, fish",Transport:"rickshaw, bus, Uber",Rent:"house rent",Bills:"electricity, gas, Wi-Fi, recharge",
   Shopping:"clothes, Daraz, Bashundhara",Health:"medicine, doctor",Education:"tuition, books",Fun:"movies, trips",Fees:"transaction fees, charges"};
 const ALL_SPEND=/^(?:(?:all|total|overall|everything|monthly|sob|mot|মোট|সব)(?:\s+(?:spending|expenses?|khoroch|খরচ))?|spending|expenses?|khoroch|খরচ)$/i;
-function spendCat(e){if(e.cat&&SPEND_CATS.some(([k])=>k===e.cat))return e.cat;const t=(e.desc||"")+" "+(e.party||"");for(const[c,re]of SPEND_CATS)if(re.test(t))return c;return"Other"}
-// a kind of spending the user named ("shopping", "khabar", "Bills"), or null
-function knownCat(raw){
+function spendCat(e){if(typeof e.cat==="string"&&e.cat.trim())return e.cat;const t=(e.desc||"")+" "+(e.party||"");for(const[c,re]of SPEND_CATS)if(re.test(t))return c;return"Other"}
+/* kinds of spending of the user's own ("Pets", "Barir kaj"): any short name that isn't one of the ready ones. There is no list of
+   them to keep: they're the ones their expenses and budgets have, the most used first */
+const KIND_MAX=30,NOT_KIND=/^(micro|macro|other)$/i;
+const readyCat=n=>(SPEND_CATS.find(([k])=>low(k)===low(n))||[null])[0];
+function myKinds(entries){
+  const m=new Map(),add=n=>{n=String(n||"").trim();const k=low(n);if(!n||n.length>40||readyCat(n)||NOT_KIND.test(n)||ALL_SPEND.test(n))return;const x=m.get(k);if(x)x.n++;else m.set(k,{name:n,n:1})};
+  (entries||[]).forEach(e=>{if(e&&(e.type==="micro"||e.type==="macro"||e.claim)&&typeof e.cat==="string")add(e.cat);else if(e&&e.type==="budget")add(e.name)});
+  return[...m.values()].sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name)).map(x=>x.name);
+}
+// what someone wrote as a kind: a ready one or one they have, by its own spelling, or else a new one. "" when it can't be a kind
+function kindName(raw,entries){
+  const n=String(raw||"").replace(/\s+/g," ").trim().slice(0,KIND_MAX).trim();if(!n||/^(micro|macro)$/i.test(n)||ALL_SPEND.test(n))return"";
+  if(/^other$/i.test(n))return"Other";
+  return readyCat(n)||myKinds(entries).find(k=>low(k)===low(n))||n[0].toUpperCase()+n.slice(1);
+}
+// the one of their own kinds a description names, by whole words ("cat food for pets": Pets, but "carrot" isn't Car), or ""
+function kindIn(text,kinds){const w=s=>" "+low(String(s||"")).replace(/[^\p{L}\p{M}\p{N}]+/gu," ").trim()+" ",t=w(text);return(kinds||[]).find(k=>w(k).trim()&&t.includes(w(k)))||""}
+// a kind of spending the user named ("shopping", "khabar", "Bills", or one of their own), or null
+function knownCat(raw,entries){
   const n=String(raw||"").trim();if(!n)return null;
-  const c=SPEND_CATS.find(([k])=>low(k)===low(n));if(c)return c[0];
+  const c=readyCat(n)||myKinds(entries).find(k=>low(k)===low(n));if(c)return c;
   const r=SPEND_CATS.find(([,re])=>re.test(n));return r?r[0]:null;
 }
+
+const okKind=c=>typeof c==="string"&&!!c.trim()&&c.length<=40;
+/* a new kind of their own, from a message: only when the word is really in what they wrote. For an entry being added they also have
+   to say it's the kind ("kind Pets", "Pets hisebe dhoro"), or else every new word would become one */
+const KIND_WORD=/\b(kinds?|categor(y|ies)|catagory|khate?|dhoro|dhorba|hisebe|hishebe|hisabe)\b|ক্যাটাগরি|ক্যাটেগরি|খাত|ধরন|ধরো|হিসেবে|হিসাবে/i;
+const saidKind=(raw,ctx,named)=>{const n=low(String(raw||"").trim());return n&&(ctx.texts||[]).some(t=>low(t).includes(n)&&(!named||KIND_WORD.test(t)))?kindName(raw,ctx.entries)||null:null};
 
 /* ---------- memory: what the user did before with the same place, thing or person, read from their own entries on the device ---------- */
 const MEM_SKIP=new Set(["taka","tk","bdt","khoroch","khorch","korlam","korsi","dilam","dise","diyechi","pelam","paisi","holo","hoise","the","and","for","from","with",
@@ -1172,7 +1195,7 @@ const learnedOf=(mem,what)=>what.length?{learned:what.join(", ")+", like your la
 function budgetName(raw){
   const n=String(raw||"").trim();if(!n)return"";
   if(ALL_SPEND.test(n))return"All spending";
-  const c=SPEND_CATS.find(([k])=>low(k)===low(n));if(c)return c[0];
+  const c=readyCat(n);if(c)return c;
   if(/^(micro|macro)$/i.test(n))return n[0].toUpperCase()+n.slice(1).toLowerCase();
   return n.slice(0,60);
 }
@@ -1181,16 +1204,16 @@ function budgetHits(name,e){
   const n=low(name);
   if(n==="all spending")return true;
   if(n==="micro"||n==="macro")return e.type===n;
-  const c=SPEND_CATS.find(([k])=>low(k)===n);if(c)return spendCat(e)===c[0];
+  const c=readyCat(n);if(c)return spendCat(e)===c;
   if(n==="other")return spendCat(e)==="Other";
-  return low((e.desc||"")+" "+(e.party||"")).includes(n);
+  return low(e.cat||"")===n||low((e.desc||"")+" "+(e.party||"")).includes(n);
 }
 function budgetWhat(name){
   const n=low(name);
   if(n==="all spending")return"All your micro and macro expenses";
   if(n==="micro"||n==="macro")return"All your "+n+" expenses";
   if(CAT_EG[name])return"Expenses whose description sounds like "+n+" ("+CAT_EG[name]+"…)";
-  return"Expenses with \u201c"+name+"\u201d in their description";
+  return"Expenses you mark as "+name+", or with \u201c"+name+"\u201d in their description";
 }
 const pad2=n=>String(n).padStart(2,"0");
 const monthDays=m=>{const[y,mm]=m.split("-").map(Number);return new Date(Date.UTC(y,mm,0)).getUTCDate()};
@@ -1602,7 +1625,7 @@ function planBulkEdit(intent,ctx,base){
     if(m.status!=="one")return ask(intent,"paid_by",{question:(intent.paid_by?"\""+intent.paid_by+"\" isn't in "+proj.name+". ":"")+Q.paid_by,choices:mem.map(n=>({label:n,value:n})),extras:ex});
     paidBy=m.item.n;
   }
-  const spend=T==="expense"&&!proj?knownCat(intent.category):null;
+  const spend=T==="expense"&&!proj?knownCat(intent.category,entries)||saidKind(intent.category,ctx):null;
   if(!kind&&!acc&&!desc&&!person&&!proj&&!spend)return ask(intent,"change",{question:"What should change on these "+list.length+" "+plural(tn,list.length)+"? Like \"macro koro\", \"bKash e dao\" or \"Cox trip e dao\".",choices:[]});
   const inProj=e=>proj&&(proj.items||[]).some(it=>it&&low(it.label)===low(e.desc||"Expense")&&entryPoisha(it)===entryPoisha(e));
   const ops=[];let fees=0,copied=0;
@@ -1661,7 +1684,7 @@ function validateDraft(d,ctx){
       if(ents&&d.ops.some(o=>o.set&&o.set.accountId&&!isAcct(o.set.accountId)))e.push("That account no longer exists.");
       if(ents&&d.ops.some(o=>(o.copy||o.set&&o.set.projectId)&&!ents.some(x=>x.id===(o.copy?d.projectId:o.set.projectId)&&x.type==="project")))e.push("That project no longer exists.");
       if(d.ops.some(o=>o.set&&o.set.desc!=null&&(typeof o.set.desc!=="string"||o.set.desc.length>200)))e.push("A text field is too long.");
-      if(d.ops.some(o=>o.set&&o.set.cat!=null&&!SPEND_CATS.some(([k])=>k===o.set.cat)))e.push("Unknown kind of spending.");
+      if(d.ops.some(o=>o.set&&o.set.cat!=null&&!okKind(o.set.cat)))e.push("Unknown kind of spending.");
     }
     return e;
   }
@@ -1684,7 +1707,7 @@ function validateDraft(d,ctx){
   if((t==="loanIn"||t==="loanOut")&&!String(d.party||"").trim())e.push("Add who the loan is with.");
   if(d.returnDate&&!validISO(d.returnDate))e.push("Return date isn't a valid date.");
   if(t==="micro"&&d.expr){const p=parseExprPoisha(d.expr);if(p!==d.amount)e.push("The amounts don't add up to the total.")}
-  if(d.cat!=null&&t!=="projectItem"&&!((t==="micro"||t==="macro")&&SPEND_CATS.some(([k])=>k===d.cat)))e.push("Unknown kind of spending.");
+  if(d.cat!=null&&t!=="projectItem"&&!((t==="micro"||t==="macro")&&okKind(d.cat)))e.push("Unknown kind of spending.");
   if(t==="projectItem"&&!String(d.category||"").trim())e.push("Pick a category.");
   if(t==="projectItem"&&d.paidBy&&Number.isInteger(d.amount)){const r=getPJ().payersOf(d.paidBy,d.amount/100,{strict:true});if(!r.ok)e.push(r.msg)}
   if(ents&&d.projectId&&!ents.some(x=>x.id===d.projectId&&x.type==="project"))e.push("That project no longer exists.");
@@ -2252,13 +2275,14 @@ function planSalary(intent,ctx,base){
 
 /* the nightly summary's time, and whether it's on or shows amounts: a setting on this phone, applied by the app */
 const MORNING_RE=/\b(sokal|shokal|sokale|shokale|bhore|vore|morning|am|a\.m\.?|dupur|dupure|noon)\b|সকাল|ভোর|দুপুর/i;
+const NOON_RE=/\b(dupur|dupure|bikal|bikale|bikel|bikele|afternoon|pm|p\.m\.?)\b|দুপুর|বিকাল|বিকেল/i;
 function planSummary(intent,ctx){
   const texts=ctx.texts||[];let hour=null;
   const h=intent.hour;
-  // "rat 9 tay" is 9 PM; "sokal 8 tay" stays morning (and isn't allowed)
-  if(Number.isInteger(h)&&h>=0&&h<=23&&(countMentioned(h,texts)||countMentioned(h%12||12,texts)))hour=h>=6&&h<=11&&!MORNING_RE.test(texts.join(" "))?h+12:h;
+  // "rat 9 tay" is 9 PM and "bikal 4 tay" 4 PM; "sokal 8 tay" stays morning (and isn't allowed)
+  if(Number.isInteger(h)&&h>=0&&h<=23&&(countMentioned(h,texts)||countMentioned(h%12||12,texts)))hour=h>=6&&h<=11&&!MORNING_RE.test(texts.join(" "))||h>=1&&h<=5&&NOON_RE.test(texts.join(" "))?h+12:h;
   if(h!=null&&hour===null)return{kind:"answer",text:"I couldn't read the time. Say it like \u201crat 9 tay summary dio\u201d."};
-  if(hour!==null&&(hour<18||hour>23))return{kind:"answer",text:"The nightly summary can come from 6 PM to 11 PM. Say a time like \u201crat 9 tay\u201d."};
+  if(hour!==null&&(hour<12||hour>23))return{kind:"answer",text:"The nightly summary can come from noon to 11 PM. Say a time like \u201crat 9 tay\u201d."};
   const on=typeof intent.enabled==="boolean"?intent.enabled:hour!==null?true:null,amounts=typeof intent.show_amounts==="boolean"?intent.show_amounts:null;
   return{kind:"answer",text:"",apply:{notify:{on,hour,amounts}}};
 }
@@ -2577,7 +2601,7 @@ function trendQuery(q,ctx){
   const ents=acc?ctx.entries.filter(e=>e.accountId===acc.id):mainOnly(ctx.entries,ctx);
   const n=q.period==="last_3_months"?3:q.period==="this_year"?Math.max(2,+m0.slice(5)):q.period==="all"?12:6;
   const months=Array.from({length:n},(_,i)=>shiftMonth(m0,i-n+1)),inM=(e,m)=>(e.date||"").slice(0,7)===m;
-  const cat=knownCat(q.category),word=!cat&&q.target_text?String(q.target_text).trim():"",earn=q.target_type==="earning";
+  const cat=knownCat(q.category,ctx.entries),word=!cat&&q.target_text?String(q.target_text).trim():"",earn=q.target_type==="earning";
   const short=m=>MONTH_NAMES[+m.slice(5)-1].slice(0,3)+" "+m.slice(0,4),cur=m=>m===m0?" (so far)":"";
   const day=+today.slice(8,10),D=monthDays(m0),L=[];
   let vals=null,what="";
@@ -2817,7 +2841,7 @@ function canAfford(q,ctx){
   if(cash!==null)L.push("• Your accounts: "+fmtTk(cash)+" now (cards not counted); after paying, "+sign(cash-p)+".");
   if(dues.length)L.push("• Due in the next 30 days: "+fmtTk(dueP)+" ("+dues.slice(0,4).map(x=>x.label+" "+fmtTk(x.amountP)+" on "+shortDay(x.date)).join(", ")+(dues.length>4?", …":"")+").");
   // the budget it would count in
-  const cat=knownCat(q.category),pseudo={type:"micro",desc:what,cat:cat||undefined,amount:p/100};
+  const cat=knownCat(q.category,entries),pseudo={type:"micro",desc:what,cat:cat||undefined,amount:p/100};
   const b=entries.filter(e=>e.type==="budget").find(x=>budgetHits(x.name,pseudo));
   let over="";
   if(b){const s=budgetStatus(b,mainOnly(entries,ctx),today),left=s.leftP-p;
@@ -2834,7 +2858,7 @@ function canAfford(q,ctx){
 }
 /* ---------- "last kobe bazar korsilam?": the last time, the ones before, and how often ---------- */
 function lastTime(q,ctx){
-  const{entries,today}=ctx,word=String(q.target_text||q.description||q.person||"").trim(),n=low(word),cat=knownCat(q.category);
+  const{entries,today}=ctx,word=String(q.target_text||q.description||q.person||"").trim(),n=low(word),cat=knownCat(q.category,entries);
   if(!n&&!cat)return{text:"The last time of what? Say it like \"last kobe bazar korsilam?\" or \"Rahim ke last kobe taka dilam?\"."};
   const types=q.target_type&&TARGET_TYPES[q.target_type]&&q.target_type!=="account"?TARGET_TYPES[q.target_type]:["micro","macro","earning","loanIn","loanOut","transfer"];
   // "given": money went from the user to them; "taken": it came from them to the user
@@ -3171,6 +3195,6 @@ return{oddSpend,runOut,opSteps,MAX_POISHA,toPoisha,entryPoisha,sumPoisha,parseEx
   ACTIONS,FIELDS,INTENT_JSON_SCHEMA,validateIntent,mergeIntent,matchByName,outstandingPoisha,repaidPoisha,projectCats,
   plan,lineOf,ACTION_WORD,isEntryAction,pairsIn,phonKey,soundsLike,validateDraft,describeDraft,doneText,newOperationId,draftToOp,commitOp,OpError,periodRange,runQuery,TYPE_LABEL,KIND_NAME,guessKind,resolveAccount,
   blankIntent,smsOpId,fromSms,smsFollowUp,ITEM_FIELDS,ITEM_ACTIONS,hashId,spendCat,budgetName,budgetHits,budgetStatus,budgetWhat,goalStatus,
-  recurringDue,recurringNext,recurringDraft,upcomingList,occId,skipOp,ordinal,monthName,itemSig,knownCat,recall,consensus,weekInsight,SPEND_CATS,
+  recurringDue,recurringNext,recurringDraft,upcomingList,occId,skipOp,ordinal,monthName,itemSig,knownCat,myKinds,kindName,kindIn,recall,consensus,weekInsight,SPEND_CATS,
   PAGES,QUERY_KINDS,mainOnly,apartOf,monthTotals,loanFlow,ABILITIES,salaryOffer,isSalary};
 });

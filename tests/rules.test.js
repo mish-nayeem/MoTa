@@ -189,6 +189,7 @@ test("a kind of spending, a repeat that adds itself and a repayment into a walle
   const db=dbFor("alice"),c=col(db,"alice"),ad=adapter(db,"alice");
   await assertSucceeds(c.doc("k1").set({type:"macro",date:"2027-01-01",amount:3000,desc:"Bashundhara",cat:"Shopping",createdAt:1}));
   await assertSucceeds(c.doc("k1").update({cat:"Fun"}));
+  await assertSucceeds(c.doc("k1").update({cat:"Barir kaj & বিড়াল"}),"a kind of their own");await assertFails(c.doc("k1").update({cat:"x".repeat(41)}),"at most 40 letters");
   await assertFails(c.doc("k2").set({type:"earning",date:"2027-01-01",amount:10,desc:"",cat:"Fun"}),"only expenses have a kind of spending");
   await assertFails(c.doc("k3").set({type:"micro",date:"2027-01-01",amount:10,desc:"",cat:""}),"not empty");
   await assertFails(c.doc("k4").set({type:"micro",date:"2027-01-01",amount:10,desc:"",cat:5}));

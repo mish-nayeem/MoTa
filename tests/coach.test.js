@@ -85,6 +85,29 @@ test("kind of spending: named once, remembered after; it is saved with the expen
   assert.equal(A.knownCat("khabar"),"Food");assert.equal(A.knownCat("Jamuna Future Park"),"Shopping");assert.equal(A.knownCat("xyz"),null);
 });
 
+test("kinds of their own: any word they give an expense or a budget, and it counts everywhere",()=>{
+  const ents=[...ACCTS,{id:"p1",type:"micro",date:TODAY,amount:850,desc:"Whiskas",cat:"Pets",createdAt:1},{id:"p2",type:"micro",date:TODAY,amount:200,desc:"Vet",cat:"Pets",createdAt:2},
+    {id:"g1",type:"micro",date:TODAY,amount:500,desc:"Shari for Ma",cat:"Family",createdAt:3},{id:"g2",type:"micro",date:TODAY,amount:90,desc:"pets toy",createdAt:4},
+    {id:"f1",type:"micro",date:TODAY,amount:70,desc:"Lunch",cat:"Food",createdAt:5},{id:"b1",type:"budget",name:"Car servicing",amount:3000},{id:"b2",type:"budget",name:"All spending",amount:9000},{id:"s1",type:"shopcost",cat:"Ads",amount:5,date:TODAY}];
+  assert.equal(A.spendCat(ents.find(e=>e.id==="p1")),"Pets");assert.deepEqual(A.myKinds(ents),["Pets","Car servicing","Family"],"the most used first; not the ready ones, All spending or a business cost");
+  // what someone types: a ready kind, one they have by its own spelling, a new one, or nothing usable
+  assert.deepEqual(["food","  pets ","hobby","other","micro","all spending","","বিড়াল"].map(x=>A.kindName(x,ents)),["Food","Pets","Hobby","Other","","","","বিড়াল"]);
+  assert.equal(A.kindName("x".repeat(80),[]).length,30);
+  assert.deepEqual(["Toy for PETS!","carrot","বিড়াল er khabar",""].map(t=>A.kindIn(t,["Car","Pets","বিড়াল"])),["Pets","","বিড়াল",""],"whole words only");
+  // a budget of their own counts what they marked, and the word in a description as it always did
+  assert.equal(A.budgetStatus({name:"pets",amount:2000},ents,TODAY).spentP,85000+20000+9000);assert.equal(A.budgetStatus({name:"Food",amount:100},ents,TODAY).spentP,7000);
+});
+
+test("kinds of their own: the agent uses one they have, and makes a new one only when they say it's a kind",()=>{
+  const ents=[...ACCTS,{id:"p1",type:"micro",date:"2026-12-10",amount:850,desc:"Whiskas",cat:"Pets",createdAt:1},{id:"t1",type:"micro",date:"2026-12-11",amount:50,desc:"Fishing rod",createdAt:3}];
+  const add=(category,text)=>A.plan(I({action:"add_expense",amount:300,date:"today",description:"Vet",expense_kind:"micro",category}),ctx(ents,[text])).draft;
+  assert.equal(add("pets","aj vet 300 pets").cat,"Pets");assert.equal(add("Hobby","aj vet 300 hobby").cat,undefined,"a word that isn't a kind yet is left alone");
+  const d=add("hobby","aj vet 300, kind hobby");assert.equal(d.cat,"Hobby");assert.deepEqual(A.validateDraft(d,ctx(ents,[])),[]);
+  assert.equal(add("Garden","aj vet 300, kind hobby").cat,undefined,"never a word they didn't write");
+  const e=A.plan(I({action:"edit_entry",target_type:"expense",target_text:"fishing",category:"Hobby"}),ctx(ents,["fishing rod ta hobby te dao"]));
+  assert.equal(e.draft.set.cat,"Hobby");assert.deepEqual(A.validateDraft(e.draft,ctx(ents,[])),[]);
+});
+
 test("kind of spending: one entry or many can be changed later",()=>{
   const ents=[...ACCTS,{id:"m1",type:"macro",date:"2026-12-10",amount:2500,desc:"Bashundhara",createdAt:1},
     {id:"m2",type:"macro",date:"2026-12-11",amount:900,desc:"Bashundhara food court",createdAt:2},{id:"t1",type:"micro",date:"2026-12-11",amount:50,desc:"Tea",createdAt:3}];

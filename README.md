@@ -31,7 +31,8 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
   - **The list reads like a bank statement**: the day on the left, its entries on the right, and the day's total when there's more than one. Tap an entry and it opens where it is, with *Edit*, *Repeat* (the same again, today) and *Delete*.
 - **Earning** – date, amount, description, person/company
 - **Expense** – Micro (type `20+300+40`, total is calculated) and Macro (rent, bills). **Kind of spending** (Food, Groceries, Transport, Bills…) is a row of chips: tap one, or leave it and MoTa reads it from the description (*Looks like Food*). Budgets count by it.
-- **Budgets** (More → Budgets, or *Set a budget* on Home) – a monthly limit for a kind of spending or for all of it, like *Food ৳5,000*. A kind can have one budget.
+  - **Your own kinds**: tap *Other* and write any word (*Pets*, *Barir kaj*). It gets its own line in Money and is a button of its own the next time, in this form and in the budget form. One nobody uses any more goes away by itself. The agent knows them too: "cat food 850, kind Pets", or later just "Pets e koto gelo?".
+- **Budgets** (More → Budgets, or *Set a budget* on Home) – a monthly limit for a kind of spending or for all of it, like *Food ৳5,000*. *Other* lets you write your own, like *Car servicing*: it counts the expenses you mark with it and those with that word in their description. A kind can have one budget.
   - **On Home**, *Budgets this month* shows each one with what's spent, what's left and a bar: it turns amber with *Almost at your limit* from 80% and red with *Over the limit* past it. Tap one to change the amount or delete it (with *Undo*). The agent sets them too ("Food e mash e 5000 budget").
   - **A heads-up**: when you save an expense for this month that takes a budget past 80% (*Food budget: 84% used, ৳800 left*) or past its limit (*Food budget is used up: over by ৳120*), a message follows the *Added*. Accounts kept apart from the main total don't count.
 - **Savings goals** (More → Goals, or *Save for something* on Home) – what you're saving for, how much, and by when (optional).
@@ -105,7 +106,7 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
   - Photos need Google sign-in. They're made small on the phone (about 150 KB, without the place), only you can open them, and they aren't in backup files.
 - **Online business** (add-on; More → *Online business*) – for people who sell on Facebook or Instagram:
   1. **New sale**: what the customer pays, the buying cost and the delivery cost; the profit shows while you type. Things you sold before are one tap at the top.
-  2. The page shows **today's real profit** (or a month's): sales less buying cost, delivery, ads, packing and other costs. A parcel that came back earns nothing and costs its delivery.
+  2. The page shows **today's real profit** (or a month's): sales less buying cost, delivery, ads, packing and other costs (*Other* on a cost takes your own words, like *Shop rent*, and offers them again next time). A parcel that came back earns nothing and costs its delivery.
   3. **Courier money**: a parcel is *On the way* until you tap **Delivered** or *It came back*. Then the page says what each courier owes you and how many days late it is (3 days after delivery, or what you set for that courier). When it pays, tick the parcels; if it sent less, the difference is saved as its charge.
   4. **Customers who owe**, with the same kind of reminder as a loan.
   5. **Business money** is kept apart from yours: no sale or business cost is in your earnings, spending, net worth, history or statement. **Owner took** makes one earning of yours, and **Put money in** one expense of yours; that's the only way money moves between the two. *Goods bought* comes out of the business's money but not out of the profit, because each sale has its own buying cost.
@@ -141,12 +142,12 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
   - **Count in main total**: turn it off on an account's page (or in its form) to keep it apart, like a separate wallet. Its earnings and expenses then don't count in Earned, Spent and Left on Home, the Earning and Expense totals or budgets; its rows show *Apart*, and Home says what isn't counted. Its balance and History stay the same. Saved on this device. The agent does it too: "bKash er hisab main total theke alada koro"
 - **App lock** (More → *App lock*) – asks for a 4 to 6 digit PIN whenever MoTa opens on this phone.
   - **Turn it on** with the PIN typed twice. Where the phone has a fingerprint or face unlock (and the browser offers it to web apps), *Fingerprint or face* can open MoTa instead; the PIN always works too.
-  - **Lock again**: right away, after 1 minute or after 5 minutes away from MoTa.
+  - **Lock again**: right away, or after 1, 5, 15, 30 or 60 minutes away from MoTa.
   - **Wrong PIN**: the dots shake; after 5 wrong tries it waits 30 seconds, even if you reload.
   - **Forgot PIN?** Signed in: sign out to remove the lock; your entries stay in your Google account. Without an account: the only way in is to erase what MoTa keeps on that phone (two taps).
   - **What it is**: a lock for this device only, set on each phone separately. The PIN is never saved, only a salted PBKDF2 hash of it in the browser's storage. It keeps a borrowed or unlocked phone out of MoTa; it doesn't encrypt the data, and someone with the phone's browser developer tools could still remove it.
   - Changing the PIN, turning on the fingerprint or turning the lock off asks for the PIN first.
-- **Nightly summary** (More → *Nightly summary*) – a notification on your phone every night at 10 PM (or any hour from 6 to 11 PM). You can also tell the agent: "rat 9 tay summary dio". It comes even when MoTa is closed.
+- **Nightly summary** (More → *Nightly summary*) – a notification on your phone every night at 10 PM (or any hour from noon to 11 PM). You can also tell the agent: "rat 9 tay summary dio". It comes even when MoTa is closed.
   - **What it says**: what you spent and earned today, what's left this month and about how much a day that leaves, budgets at 80% or over, and what's due tomorrow or overdue (monthly repeats, EMIs, loans, card bills). On a day with nothing added, it reminds you to add what you spent.
   - It counts the way Home does on that phone: accounts kept apart stay out, and loans count in Left if *Count loans in Left* is on.
   - **Show amounts** off: the note only says how many entries, budgets and due things there are, so no amounts show on the lock screen.

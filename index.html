@@ -436,7 +436,7 @@ svg .db{fill:currentColor;fill-opacity:calc(var(--duo)*.6);stroke:none}
 .field input,.field select{border:1px solid transparent;background:var(--paper);border-radius:999px;padding:12px 16px;width:100%;min-width:0;color:var(--ink)}
 .field input::placeholder,textarea::placeholder{color:#7D857B}
 .field input:focus,.field select:focus{outline:none;border-color:color-mix(in srgb,var(--blue) 70%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 15%,transparent)}
-.field .hint{font-size:12px;color:var(--muted);padding-left:4px}
+.field .hint{font-size:12px;color:var(--muted);padding-left:4px;overflow-wrap:anywhere}
 .field .hint.bad{color:var(--warn)}
 [hidden]{display:none!important}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -507,7 +507,10 @@ input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px}
 .splitprev{font-size:13px;font-weight:500;color:var(--pos);margin-top:-6px;padding-left:4px}
 .splitprev.bad{color:var(--bad)}
 .qchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
-.qchips .chip{padding:6px 12px;font-size:12.5px}
+.qchips .chip{padding:6px 12px;font-size:12.5px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.qchips .chip>.mi{flex:none}
+.qchips .chip:disabled{opacity:.4}
+.field .ownk{margin-top:9px}.field .ownk[hidden]{display:none}
 .qchips .chip[aria-pressed="true"],.chip[data-split][aria-pressed="true"],.chip[data-even][aria-pressed="true"],.chip.sel[aria-pressed="true"]{background:var(--blue);color:var(--on-accent);border-color:transparent}
 /* editing: every row you can change carries a pencil; tapping it opens the form with Save and Delete */
 .item[data-edit],.item[data-item]{grid-template-columns:auto 1fr auto 14px}
@@ -1811,7 +1814,7 @@ body.night .paper{--paper-c:#DDD8CF}
 .panel .item.bud{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-items:center;border-top:0;padding:10px 0}
 .item.bud>:not(.mi){grid-column:2}
 .bud .bt{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:17px}
-.bud .bt .num{letter-spacing:-.01em}
+.bud .bt .num{letter-spacing:-.01em}.bud .bt>.t{min-width:0;overflow-wrap:anywhere}.bud .bt>.t+span{flex:none}
 .item.bud .bar{margin:10px 0 7px;height:3px}
 .item.bud .bar i{width:var(--w,100%)}
 .item.bud .s{font-size:14px;margin:0;display:flex;justify-content:space-between;gap:10px}
@@ -2008,7 +2011,12 @@ button.stat small,button.stat b{display:block}
 .stats.two .stat b{font-size:24px}
 .catr{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;align-items:center;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .catr:active{opacity:.6}
-.catr .ct>span:first-child{white-space:nowrap}
+.catr .ct>span:first-child{min-width:0;overflow-wrap:anywhere}
+.catr .ct small,.catr .ct .num{flex:none;white-space:nowrap}
+/* a long name of their own: what's left of its budget goes under it */
+.catr.long .ct{flex-wrap:wrap;row-gap:1px}
+.catr.long .ct>span:first-child{flex:1 1 0}
+.catr.long .ct small{order:3;flex:1 0 100%}
 .catr .bar,.catr .bar i{display:block}
 .cats .link{align-self:flex-start}
 .sheet-acts{gap:8px;flex-wrap:wrap}.sheet-acts .btn{flex:1;white-space:nowrap}
@@ -3170,7 +3178,7 @@ async function bioCheck(){
   try{return !!await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:"public-key",id:unb64(lockCfg.bio),transports:["internal"]}],userVerification:"required",timeout:60000}})}
   catch(e){return false}
 }
-const LOCK_AFTER=[[0,"Right away"],[60,"After 1 minute"],[300,"After 5 minutes"]];
+const LOCK_AFTER=[[0,"Right away"],[60,"After 1 minute"],[300,"After 5 minutes"],[900,"After 15 minutes"],[1800,"After 30 minutes"],[3600,"After 1 hour"]];
 const FINGER='<path d="M7.5 18.5c1.2-2 1.8-4.2 1.8-6.5a2.7 2.7 0 0 1 5.4 0c0 1.2-.1 2.4-.4 3.5"/><path d="M5 15.5c.6-1.2.9-2.3.9-3.5a6.1 6.1 0 0 1 12.2 0c0 2.4-.4 4.6-1.3 6.6"/><path d="M12 12c0 3-.8 5.8-2.4 8.2"/><path d="M4.2 9.3A8.5 8.5 0 0 1 19.8 9.3"/>';
 const lockWord=()=>lockCfg?(lockCfg.bio?"PIN + fingerprint":"PIN"):"Off",paintLockRow=repaintMore;
 // five wrong PINs: wait 30 seconds, even across a reload
@@ -3270,7 +3278,7 @@ const pushOn=()=>!!(push&&push.on&&store.user&&push.uid===store.user.uid);
 const PUSH_EMU=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&new URLSearchParams(location.search).has("emulators");
 const pushSupported=()=>"serviceWorker" in navigator&&"Notification" in window&&"PushManager" in window&&isSecureContext;
 const iosNeedsInstall=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)&&!(navigator.standalone||matchMedia("(display-mode: standalone)").matches);
-const NT_HOURS=[[18,"6 PM"],[19,"7 PM"],[20,"8 PM"],[21,"9 PM"],[22,"10 PM"],[23,"11 PM"]];
+const NT_HOURS=Array.from({length:12},(_,i)=>[12+i,(i||12)+" PM"]);
 const newPushId=()=>(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)).replace(/-/g,"").slice(0,32);
 const hourName=h=>(NT_HOURS.find(x=>x[0]===h)||[0,(h%12||12)+(h<12?" AM":" PM")])[1];
 const notifyWord=()=>pushOn()?hourName(push.hour):"Off",paintNotifyRow=repaintMore;
@@ -3329,7 +3337,7 @@ function openNotify(){
   
   const sup=pushSupported(),ios=sup&&iosNeedsInstall(),hour=push&&Number.isInteger(push.hour)?push.hour:22,amounts=!push||push.amounts!==false;
   const sw=(id,t,sub,on)=>`<div class="list"><label class="item feat apartsw"><span class="main"><span class="t">${t}</span><span class="s"${id==="nt-on"?' id="ntState"':""}>${sub}</span></span><input type="checkbox" class="sw" role="switch" id="${id}" ${on?"checked":""} aria-label="${t}"></label></div>`;
-  const when=()=>{const h=new Date().getHours();return(h>=push.hour?"tomorrow":"tonight")+" at about "+hourName(push.hour)};
+  const when=()=>{const h=new Date().getHours();return(h>=push.hour?"tomorrow":push.hour>=17?"tonight":"today")+" at about "+hourName(push.hour)};
   showSheet(`<div style="display:flex;flex-direction:column;gap:12px">
     ${formHead("Nightly summary","notify")}
     <p class="muted" style="margin:0;font-size:13.5px">A short note on this phone every night: what you spent and earned today, what's left this month, budgets near their limit and what's due tomorrow.</p>
@@ -3338,7 +3346,7 @@ function openNotify(){
       :ios?`<p class="hint" style="margin:0">On an iPhone, add MoTa to your Home Screen first (Share, then <b>Add to Home Screen</b>), open it from there and turn this on.</p>`
       :!store.user?`<p class="hint" style="margin:0">${st.cloud?"Sign in with Google first. The summary is made from the entries in your account, so it can come even when MoTa is closed.":"The summary needs MoTa online with a Google account."}</p>${st.cloud?`<button type="button" class="btn" id="ntSign">Sign in with Google</button>`:""}`
       :`${sw("nt-on","Every night",pushOn()?"On for this phone. The next one comes "+when()+".":"Off",pushOn())}
-    <div class="field"><label for="nt-hour">At</label><select id="nt-hour">${NT_HOURS.map(([v,l])=>`<option value="${v}" ${v===hour?"selected":""}>${l}</option>`).join("")}</select><div class="hint">On this phone's clock. It can come a few minutes after.</div></div>
+    <div class="field"><label for="nt-hour">At</label><select id="nt-hour">${(NT_HOURS.some(x=>x[0]===hour)?NT_HOURS:[[hour,hourName(hour)],...NT_HOURS]).map(([v,l])=>`<option value="${v}" ${v===hour?"selected":""}>${l}</option>`).join("")}</select><div class="hint">On this phone's clock. It can come a few minutes after.</div></div>
     ${sw("nt-amt","Show amounts","Turn off to keep amounts off the lock screen.",amounts)}`}
     <div class="err" id="ferr"></div>
     ${sup&&!ios?`<div class="row spread"><span></span><button type="button" class="btn ghost" id="ntPrev">Preview</button></div>`:""}
@@ -3653,27 +3661,28 @@ const shortDay=d=>+d.slice(8,10)+" "+MONTHS[+d.slice(5,7)-1];
 /* a budget for a kind of spending (or all of it), each month. The same entry the agent makes ("Food e mash e 5000 budget") */
 function openBudget(existing){
   const A=window.MoTaAgent;if(!A)return;
-  const cats=["All spending",...A.SPEND_CATS.map(([k])=>k)],taken=new Set(ofType("budget").filter(b=>!existing||b.id!==existing.id).map(b=>String(b.name).toLowerCase()));
-  const opts=existing&&!cats.includes(existing.name)?[existing.name,...cats]:cats;
-  let name=existing?existing.name:cats.find(c=>c!=="All spending"&&!taken.has(c.toLowerCase()))||"";
+  const taken=new Set(ofType("budget").filter(b=>!existing||b.id!==existing.id).map(b=>String(b.name).toLowerCase())),mine=A.myKinds(entries);
+  const cats=["All spending",...A.SPEND_CATS.map(([k])=>k),...mine.filter(k=>!taken.has(k.toLowerCase())).slice(0,8)];if(existing&&!cats.includes(existing.name))cats.push(existing.name);
+  const named=v=>{const n=A.budgetName(v);return /^(All spending|Micro|Macro)$/.test(n)?n:A.kindName(v,entries)};
+  let K=null;
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
     ${formHead(existing?"Edit budget":"New budget","budget")}
-    <div class="field"><label id="budL">For</label><div class="qchips" role="group" aria-labelledby="budL">${opts.map(c=>`<button type="button" class="chip" data-bcat="${esc(c)}" aria-pressed="${c===name}"${taken.has(c.toLowerCase())?` disabled title="Already has a budget"`:""}>${kindIc(c==="All spending"?"Earning":c)}${esc(c)}</button>`).join("")}</div></div>
+    <div class="field"><label id="budL">For</label><div class="qchips" role="group" aria-labelledby="budL">${kindChips("bcat",cats,taken)}</div>${ownBox("bcat","Write your own, e.g. Pets")}</div>
     <div class="field"><label for="f-amount">Up to, each month</label><input id="f-amount" name="amount" inputmode="decimal" autocomplete="off" value="${existing?esc(String(existing.amount)):""}" placeholder="e.g. 5000"><div class="hint" id="budHint"></div></div>
     <div class="err" id="ferr"></div>
     <div class="row spread">${existing?delBtnHtml("budget"):"<span></span>"}<button class="btn" type="submit">${existing?"Save changes":"Save"}</button></div>
   </form>`,sh=>{
-    const amt=sh.querySelector("#f-amount");
-    const paint=()=>{sh.querySelectorAll("[data-bcat]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.bcat===name)));
-      const sp=name?A.budgetStatus({name,amount:1},mainEntries(),today()).spentP:0,a=parseAmt(amt.value);
-      sh.querySelector("#budHint").textContent=!name?"Pick what it's for.":"Spent on "+(name==="All spending"?"everything":name)+" this month: "+tk(sp/100)
-        +(a>0?" · "+Math.round(sp/a)+"%":"")+". You get a heads-up at 80% and when it's used up."};
-    sh.addEventListener("click",e=>{const b=e.target.closest("[data-bcat]");if(b&&!b.disabled){name=b.dataset.bcat;paint();drawLine(b.querySelector(".mi"),0,650)}});
+    const amt=sh.querySelector("#f-amount"),has=n=>taken.has(n.toLowerCase());
+    const paint=()=>{const name=K?K.name:"",sp=name?A.budgetStatus({name,amount:1},mainEntries(),today()).spentP:0,a=parseAmt(amt.value),own=name&&!/^(All spending|Micro|Macro|Other)$/.test(name)&&!A.SPEND_CATS.some(([k])=>k===name);
+      sh.querySelector("#budHint").textContent=!name?"Pick what it's for, or tap Other and write it.":has(name)?name+" already has a budget. Tap it on Home to change it.":"Spent on "+(name==="All spending"?"everything":name)+" this month: "+tk(sp/100)
+        +(a>0?" · "+Math.round(sp/a)+"%":"")+(own?". It counts an expense you mark as "+name+", or one with that word in it.":". You get a heads-up at 80% and when it's used up.")};
+    K=kindPick(sh,"bcat",existing?existing.name:cats.find(c=>c!=="All spending"&&!has(c))||"",named,paint);
     amt.addEventListener("input",paint);paint();
     const del=sh.querySelector("#delBtn");
     if(del)del.onclick=async()=>{if(armed(del))await deleteWithUndo([existing],"Budget deleted")};
-    sh.querySelector("#frm").onsubmit=async e=>{e.preventDefault();const err=sh.querySelector("#ferr"),a=parseAmt(amt.value);
-      if(!name)return err.textContent="Pick what the budget is for, like Food.";
+    sh.querySelector("#frm").onsubmit=async e=>{e.preventDefault();const err=sh.querySelector("#ferr"),a=parseAmt(amt.value),name=K.name;
+      if(!name)return err.textContent=K.own?"Write what the budget is for, like Pets.":"Pick what the budget is for, like Food.";
+      if(has(name))return err.textContent=name+" already has a budget. Tap it on Home to change it.";
       if(isNaN(a)||a<=0)return err.textContent="Enter the monthly limit, like 5000.";
       const data=Object.assign({},existing||{},{type:"budget",name,amount:a,createdAt:existing?.createdAt||Date.now()});delete data.id;
       if(await safe(async()=>{await store.put(existing?.id,data)})){closeSheet();toast(existing?"Saved":name+" budget set",{ok:true})}};
@@ -3973,10 +3982,27 @@ const LINE={
   Fun:"M20.5 6.5c-3.3 1-5.7 3.6-6.2 7M24 31C16.5 27.5 11.5 22 11.5 15.5a12.5 12.5 0 0 1 25 0C36.5 22 31.5 27.5 24 31l-2.6 3.3h5.2L24 31v3.3c0 3.7-5 2.7-5 5.7 0 2.8 5.5 1.7 5.5 4.5",
   Fees:"M17.5 15h13c3 0 3 6.5 0 6.5h-13c-3 0-3 6.5 0 6.5H37V8.5C37 7 36 6 34.5 6h-21C12 6 11 7 11 8.5V41.5l4.3-3.7 4.4 3.7 4.3-3.7 4.3 3.7 4.4-3.7 4.3 3.7V28",
   Other:"M24 42V23.5L7 15v18.5L24 42l17-8.5V15L24 23.5 7 15l17-8.5L41 15l-8.5 4.2L15.5 10.7l17 8.5v7",
+  Own:"M27.2 6.5H39a2.5 2.5 0 0 1 2.5 2.5v11.800c0 .8-.3 1.500-.9 2.100L23.500 40.100a3 3 0 0 1-4.200 0L7.900 28.700a3 3 0 0 1 0-4.200L25.100 7.400c.6-.6 1.300-.9 2.100-.9H39M36.800 14.600a3.400 3.400 0 1 0-.01.4",
   Earning:"M29 14C31.8 10.6 32.6 6.3 29.6 6.9 27.5 7.3 26 5.5 24 5.5S20.5 7.3 18.4 6.9C15.4 6.3 16.2 10.6 19 14h10c7.4 5.7 12.5 12.7 12.5 19.2 0 7.2-6 9.3-17.5 9.3S6.5 40.4 6.5 33.2C6.5 26.7 11.6 19.7 19 14M19.3 23.3c.3-2.3 3.7-2 3.7.5v8.7c0 4.2 5.8 4.2 6.3 0 .2-1.8-1.3-2.9-2.8-2.2M18.8 27.6h9.7",
   Coin:"M43 24a19 19 0 1 1-.01-.5M18.5 16.5c.4-3.2 4.8-2.8 4.8.7v11.6c0 5.6 7.8 5.6 8.4 0 .2-2.4-1.7-3.9-3.7-2.9M17.8 22.3h13"};
 const lineIc=(k,cl)=>`<svg class="${cl||"mi"}" data-k="${k}" viewBox="0 0 48 48" aria-hidden="true"><path pathLength="1" d="${LINE[k]}"/></svg>`;
-const kindIc=c=>lineIc(LINE[c]&&c!=="Coin"?c:"Other");
+// a kind of someone's own takes the drawing of the ready kind its name belongs to (Medicine: Health), or else a tag
+const kindIc=c=>lineIc(!c?"Other":Object.hasOwn(LINE,c)&&c!=="Coin"?c:window.MoTaAgent&&MoTaAgent.knownCat(c)||"Own");
+/* Ready-made choices, their own ones, and Other with a box to write any other: used where a budget or an expense says what it's for.
+   at: the buttons' data name; get()/set(name) is the form's choice; taken: names that can't be picked. The box stays hidden till Other is on */
+const kindChips=(at,list,taken)=>list.map(c=>`<button type="button" class="chip" data-${at}="${esc(c)}"${taken&&taken.has(c.toLowerCase())?` disabled title="Already has a budget"`:""}>${kindIc(c==="All spending"?"Earning":c)}${esc(c)}</button>`).join("")
+  +`<button type="button" class="chip" data-${at}="*" aria-expanded="false">${kindIc("Other")}Other</button>`;
+const ownBox=(at,eg)=>`<input class="ownk" data-own="${at}" maxlength="30" autocomplete="off" autocapitalize="sentences" aria-label="Write your own" placeholder="${esc(eg)}" hidden>`;
+function kindPick(sh,at,start,named,change,off){
+  const btns=[...sh.querySelectorAll(`[data-${at}]`)],box=sh.querySelector(`[data-own=${at}]`),has=n=>btns.some(b=>b.dataset[at]===n);
+  let own=!!start&&!has(start),name=start||"";if(own&&start!=="Other")box.value=start;
+  const paint=()=>{btns.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset[at]==="*"?own:!own&&b.dataset[at]===name)));btns[btns.length-1].setAttribute("aria-expanded",String(own));box.hidden=!own;change()};
+  sh.addEventListener("click",e=>{const b=e.target.closest(`[data-${at}]`);if(!b||b.disabled)return;const k=b.dataset[at];
+    if(k==="*"){own=!own||!off;name=own?named(box.value):""}else{const same=off&&!own&&name===k;own=false;name=same?"":k}
+    paint();if(own){box.focus();box.scrollIntoView({block:"nearest"})}if(b.getAttribute("aria-pressed")==="true")drawLine(b.querySelector(".mi"),0,650)});
+  box.addEventListener("input",()=>{name=named(box.value);change()});
+  paint();return{get name(){return name},get own(){return own},get typed(){return own?box.value.trim():""},paint};
+}
 const entIc=e=>kindIc(e.type==="earning"?"Earning":A?A.spendCat(e):"Other");
 const entSub=e=>e.type==="earning"?(e.party?"From "+e.party:""):A&&A.spendCat(e)!=="Other"?A.spendCat(e):e.type==="macro"?"Macro":"";
 function entLine(e){
@@ -4068,7 +4094,7 @@ function vCats(){
   const bud={};if(st.month===t.slice(0,7))for(const b of ofType("budget")){const s=A.budgetStatus(b,mainEntries(),t);bud[s.name]=s}
   const show=st.catsAll||list.length<=6?list:list.slice(0,5);
   return `<section class="grp cats" aria-label="Where it went">${show.map(([c,p],i)=>{const b=bud[c];
-    return `<button type="button" class="catr" data-cat="${esc(c)}" style="--k:${i}">${kindIc(c)}<span class="ct"><span>${esc(c)}</span>${b?`<small class="${b.leftP<0?"over":""}"><span class="num">${tk(Math.abs(b.leftP)/100)}</span> ${b.leftP<0?"over":"left"}</small>`:""}<span class="num">${tk(p/100)}</span></span><span class="bar" aria-hidden="true"><i style="--w:${Math.max(1.5,p/list[0][1]*100).toFixed(1)}%"></i></span></button>`}).join("")}
+    return `<button type="button" class="catr${c.length>14?" long":""}" data-cat="${esc(c)}" style="--k:${i}">${kindIc(c)}<span class="ct"><span>${esc(c)}</span>${b?`<small class="${b.leftP<0?"over":""}"><span class="num">${tk(Math.abs(b.leftP)/100)}</span> ${b.leftP<0?"over":"left"}</small>`:""}<span class="num">${tk(p/100)}</span></span><span class="bar" aria-hidden="true"><i style="--w:${Math.max(1.5,p/list[0][1]*100).toFixed(1)}%"></i></span></button>`}).join("")}
     ${show.length<list.length?`<button type="button" class="link" data-catsall>All ${list.length} kinds ›</button>`:""}</section>`;
 }
 function openDay(iso){
@@ -5328,7 +5354,7 @@ $("#view").addEventListener("click",e=>{
   const t=e.target.closest("button");if(!t)return;
   if(t.dataset.room)return void roomAct(t.dataset.room,t);
   if(t.dataset.x){const[k,a,...v]=t.dataset.x.split(":"),U=extra(k);return void(U&&U.act(a,v.join(":"),t))}
-  if(t.dataset.fav!=null){const f=favs()[+t.dataset.fav];if(f)openForm(f.type,null,{desc:f.desc||"",amount:f.amount,expr:f.expr,accountId:f.accountId||""})}
+  if(t.dataset.fav!=null){const f=favs()[+t.dataset.fav];if(f)openForm(f.type,null,{desc:f.desc||"",amount:f.amount,expr:f.expr,accountId:f.accountId||"",cat:f.cat||""})}
   else if(t.dataset.hist){zoomFrom(t);st.tab="history";st.hist.period=t.dataset.hist;window.scrollTo(0,0);render()}
   else if(t.dataset.recadd)recAdd(t.dataset.recadd,t);
   else if(t.dataset.recskip)recSkip(t.dataset.recskip);
@@ -5487,6 +5513,11 @@ function openForm(type,existing,preset,swap){
   if(twins)st[type==="micro"||type==="macro"?"addKind":"loanSeg"]=type;
   // Office claims: what the office pays back is kept apart from your own spending
   const xf=(type==="micro"||type==="macro")&&featOn("claims")&&extra("claims")?exUI.claims.field(vals,existing):null;
+  // the kind of spending: the ready ones, their own ones (this entry's too), or another word they write
+  const hasKind=(type==="micro"||type==="macro")&&!!window.MoTaAgent,kind0=hasKind&&vals.cat?MoTaAgent.kindName(vals.cat,entries)||vals.cat:"",kinds=hasKind?MoTaAgent.myKinds(entries):[];
+  // what the description looks like: a ready kind first, else one of their own
+  const kindSeen=t=>{const k=MoTaAgent.spendCat({type,desc:t||""});return k==="Other"&&MoTaAgent.kindIn(t,kinds)||k};
+  const kindList=hasKind?[...MoTaAgent.SPEND_CATS.map(([k])=>k),...kinds.filter((k,i)=>i<8||k===kind0)]:[];let K=null;
   const favable=FAV_TYPES.includes(type)&&!st.readOnly&&!vals.claimOf,favStart=favId({type,desc:vals.desc,amount:vals.amount,expr:vals.expr}),favOn=favable&&favs().some(f=>favId(f)===favStart);
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
     <div class="row spread">${withInfo(`<h1 style="font-size:19px">${preset&&preset.title||(existing?"Edit":"New")+" "+F.title.toLowerCase()}</h1>`,FORM_INFO[type]||(split==="meals"?"mess":"project"))}<div class="row" style="gap:8px;flex-wrap:nowrap">${favable?`<button type="button" class="fav" id="favBtn" aria-pressed="${favOn}" aria-label="Favourite: keep it on Home to add again with one tap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg></button>`:""}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div></div>
@@ -5494,7 +5525,7 @@ function openForm(type,existing,preset,swap){
     ${F.fields.map(f=>(type==="project"&&f[0]==="members"&&(split==="meals"||featOn("mess"))?`<div class="field"><label id="splitL">How to split</label><div class="chips" role="group" aria-labelledby="splitL">${SPLITS.map(([k,l])=>`<button type="button" class="chip" data-split="${k}" aria-pressed="${k===split}">${l}</button>`).join("")}</div></div>`:"")+fieldHtml(f,vals[f[0]]??"")).join("")}
     ${type==="project"?`<div class="splitprev" id="splitPrev" aria-live="polite"></div>
       <div class="hint muted" style="font-size:12.5px" id="splitHint"></div>`:""}
-    ${(type==="micro"||type==="macro")&&window.MoTaAgent?`<div class="field"><label id="catL">Kind of spending</label><div class="qchips" role="group" aria-labelledby="catL">${MoTaAgent.SPEND_CATS.map(([k])=>`<button type="button" class="chip" data-ecat="${k}" aria-pressed="${k===vals.cat}">${kindIc(k)}${k}</button>`).join("")}</div><div class="hint" id="catHint"></div></div>`:""}
+    ${hasKind?`<div class="field"><label id="catL">Kind of spending</label><div class="qchips" role="group" aria-labelledby="catL">${kindChips("ecat",kindList)}</div>${ownBox("ecat","Write your own, e.g. Pets")}<div class="hint" id="catHint"></div></div>`:""}
     ${accts.length?`<div class="field"><label for="f-accountId">${ACC_LBL[type]}</label><select id="f-accountId" name="accountId"><option value="">Not set</option>${accts.map(a=>`<option value="${esc(a.id)}" ${a.id===accSel?"selected":""}>${esc(a.name)}</option>`).join("")}</select></div>`:""}
     ${projs.length?`<div class="field"><label for="f-projectId">Project (optional)</label><select id="f-projectId" name="projectId"><option value="">None</option>${projs.map(pr=>`<option value="${esc(pr.id)}" ${vals.projectId===pr.id?"selected":""}>${esc(pr.name)}</option>`).join("")}</select><div class="hint">Link income to a project to see its profit.</div></div>`:""}
     ${reps?`<div class="field"><label for="r-amt">${type==="loanOut"?"Paid back to you":"You paid back"}</label><div class="reps" id="reps"></div>
@@ -5508,12 +5539,12 @@ function openForm(type,existing,preset,swap){
     // the other kind: the same form with what's typed so far
     if(twins){syncSegs(sh);sh.querySelectorAll("[data-twin]").forEach(b=>b.onclick=()=>{const k=b.dataset.twin;if(k===type)return;
       const v=id=>(sh.querySelector("#f-"+id)||{}).value||"",amt=v("expr")||v("amount");
-      openForm(k,null,Object.assign({},preset,{date:v("date"),desc:v("desc"),party:v("party"),returnDate:v("returnDate"),accountId:v("accountId"),amount:amt,expr:amt},xf?xf.keep():{}),true)})}
+      openForm(k,null,Object.assign({},preset,{date:v("date"),desc:v("desc"),party:v("party"),returnDate:v("returnDate"),accountId:v("accountId"),amount:amt,expr:amt},K&&K.name?{cat:K.name}:{},xf?xf.keep():{}),true)})}
     if(xf)xf.bind(sh);
     const fb=sh.querySelector("#favBtn");
     if(fb){fb.dataset.id=favOn?favStart:"";fb.onclick=()=>{
       const v=id=>(sh.querySelector(id)||{}).value||"",raw=type==="micro"?v("#f-expr"):v("#f-amount"),a=parseAmt(raw);
-      const cur=Object.assign({type,desc:v("#f-desc").trim(),amount:a>0?a:0},type==="micro"&&a>0?{expr:raw.replace(/\s+/g,"")}:{},v("#f-accountId")?{accountId:v("#f-accountId")}:{});
+      const cur=Object.assign({type,desc:v("#f-desc").trim(),amount:a>0?a:0},type==="micro"&&a>0?{expr:raw.replace(/\s+/g,"")}:{},v("#f-accountId")?{accountId:v("#f-accountId")}:{},K&&K.name?{cat:K.name}:{});
       const list=favs(),id=favId(cur);
       if(fb.getAttribute("aria-pressed")==="true"){favSave(list.filter(f=>favId(f)!==id&&favId(f)!==fb.dataset.id));fb.setAttribute("aria-pressed","false");fb.dataset.id="";toast("Removed from favourites");return}
       if(!cur.desc||!(cur.amount>0))return sh.querySelector("#ferr").textContent="Write what it was and how much first, then tap the heart.";
@@ -5521,13 +5552,10 @@ function openForm(type,existing,preset,swap){
       favSave([cur,...list.filter(f=>favId(f)!==id)]);fb.dataset.id=id;fb.setAttribute("aria-pressed","true");heartPop(fb);toast("Saved to favourites on Home");
     }}
     // the kind of spending: picked, or else read from the description (that is what budgets count by)
-    let ecat=(type==="micro"||type==="macro")&&vals.cat&&window.MoTaAgent&&MoTaAgent.SPEND_CATS.some(([k])=>k===vals.cat)?vals.cat:"";
-    const catPaint=()=>{const h=sh.querySelector("#catHint");if(!h)return;
-      sh.querySelectorAll("[data-ecat]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.ecat===ecat)));
-      const guess=MoTaAgent.spendCat({type,desc:(sh.querySelector("#f-desc")||{}).value||""});
-      h.textContent=ecat?"Counts in your "+ecat+" budget.":guess!=="Other"?"Looks like "+guess+". Tap one to choose.":"Tap one so it counts in that budget."};
-    if(sh.querySelector("#catHint")){sh.addEventListener("click",e=>{const b=e.target.closest("[data-ecat]");if(b){ecat=ecat===b.dataset.ecat?"":b.dataset.ecat;catPaint();if(ecat)drawLine(b.querySelector(".mi"),0,650)}});
-      const d=sh.querySelector("#f-desc");if(d)d.addEventListener("input",catPaint);catPaint()}
+    if(hasKind){
+      const d=sh.querySelector("#f-desc"),low=x=>String(x||"").toLowerCase(),paint=()=>{const n=K?K.name:"",txt=(d||{}).value||"",guess=kindSeen(txt);
+        sh.querySelector("#catHint").textContent=n&&n!=="Other"?(MoTaAgent.SPEND_CATS.some(([k])=>k===n)||ofType("budget").some(b=>low(b.name)===low(n))?"Counts in your "+n+" budget.":"It gets its own line in Money, and it's a button here next time."):K&&K.own?"Any word you like. It gets its own line in Money, and you can set a budget for it.":guess!=="Other"?"Looks like "+guess+". Tap one to choose.":"Tap one so it counts in that budget."};
+      K=kindPick(sh,"ecat",kind0,v=>MoTaAgent.kindName(v,entries),paint,true);if(d)d.addEventListener("input",paint);paint()}
     const ex=sh.querySelector("#f-expr"),mb=sh.querySelector("#f-members");
     if(mb){const upd=()=>{const d=PJ.describeSplit(PJ.parseMembers(mb.value,split),split),el=sh.querySelector("#splitPrev");el.textContent=d.text;el.classList.toggle("bad",!d.ok);
         const S=SPLIT_TEXT[split||"pct"];sh.querySelector("label[for=f-members]").textContent=S[0];mb.placeholder=S[1];sh.querySelector("#splitHint").textContent=S[2];
@@ -5579,7 +5607,8 @@ function openForm(type,existing,preset,swap){
         if(isNaN(amt)||amt<=0)return err.textContent="Enter an amount above zero, like 500 or 20+300+40.";
         Object.assign(data,{date:fd.date,amount:amt,desc:(fd.desc||"").trim()});
         if(type==="micro")data.expr=raw.replace(/\s+/g,"");
-        if(type==="micro"||type==="macro"){if(ecat)data.cat=ecat;else if(existing&&existing.cat&&MoTaAgent.SPEND_CATS.some(([k])=>k===existing.cat))delete data.cat}
+        if(K){if(K.typed&&!K.name)return err.textContent="“"+K.typed+"” can't be a kind of spending. Write another word, like Pets.";
+          const seen=kindSeen(data.desc);if(K.name)data.cat=K.name;else if(kinds.includes(seen))data.cat=seen;else delete data.cat}
         if("party" in fd)data.party=fd.party.trim();
         if(type==="earning"){if(fd.projectId)data.projectId=fd.projectId;else delete data.projectId}
         if("accountId" in fd){if(fd.accountId)data.accountId=fd.accountId;else delete data.accountId;try{localStorage.setItem("mota-acct-"+accDir,fd.accountId)}catch(e){}}

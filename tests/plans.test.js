@@ -190,7 +190,8 @@ test("the nightly summary from a message: an evening hour, on or off, amounts sh
   const S=(o,t)=>plan([],Object.assign({action:"set_summary"},o),t);
   assert.deepEqual(S({hour:21},"rat 9 tay summary dio").apply,{notify:{on:true,hour:21,amounts:null}});
   assert.deepEqual(S({hour:9},"rat 9 tay summary dio").apply.notify.hour,21,"9 at night");
-  assert.match(S({hour:8},"sokal 8 tay summary dio").text,/from 6 PM to 11 PM/);
+  assert.match(S({hour:8},"sokal 8 tay summary dio").text,/from noon to 11 PM/);
+  assert.equal(S({hour:4},"bikal 4 tay summary dio").apply.notify.hour,16);assert.equal(S({hour:14},"dupur 2 tay summary dio").apply.notify.hour,14);assert.match(S({hour:2},"rat 2 tay summary dio").text,/from noon to 11 PM/);
   assert.match(S({hour:19},"rat e summary dio").text,/couldn't read the time/,"a time the user didn't say");
   assert.deepEqual(S({enabled:false},"summary bondho koro").apply,{notify:{on:false,hour:null,amounts:null}});
   assert.deepEqual(S({show_amounts:false},"summary te amount dekhabe na").apply,{notify:{on:null,hour:null,amounts:false}});

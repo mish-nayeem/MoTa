@@ -3117,6 +3117,35 @@ test("office claims: an expense the office pays back isn't your spending; its ph
   assert.deepEqual(p.errs,[]);await p.context().close();
 });
 
+test("your own kinds: Other takes any word in a budget, an expense and a business cost; it's a button next time and counts in Money and its budget",async()=>{
+  const p=await phone("Owner",{as:"ownkind1"}),T=isoOf(new Date()),out=()=>p.waitForSelector(".overlay",{state:"detached"}),docs=async t=>(await myDocs(p)).filter(e=>e.type===t),txt=q=>p.locator(q).innerText(),on=q=>p.getAttribute(q,"aria-pressed");
+  // a budget for something that isn't in the list
+  await openMore(p,"bud:");await p.waitForSelector("#frm [data-bcat]");assert.equal(await p.locator("[data-own=bcat]").isVisible(),false);
+  await p.click("[data-bcat='*']");assert.deepEqual([await on("[data-bcat='*']"),await on("[data-bcat=Food]")],["true","false"]);await p.fill("#f-amount","2000");
+  await p.click("#frm button[type=submit]");assert.match(await txt("#ferr"),/Write what the budget is for/);
+  await p.fill("[data-own=bcat]","pets");assert.match(await txt("#budHint"),/Spent on Pets this month: ৳0 · 0%\. It counts an expense you mark as Pets/);
+  await p.click("#frm button[type=submit]");await out();assert.deepEqual((await docs("budget")).map(b=>[b.name,b.amount]),[["Pets",2000]]);
+  // it's a button in the expense form now; the description can name it too, and another word can be written
+  await tab(p,"home");await add(p,"expense");await p.waitForSelector("[data-ecat=Pets]");await p.fill("#f-desc","Whiskas");await p.click("[data-ecat=Pets]");assert.match(await txt("#catHint"),/Counts in your Pets budget/);await p.fill("#f-expr","850");await p.click("#frm button[type=submit]");await out();
+  await add(p,"expense");await p.fill("#f-desc","Toy for pets");assert.match(await txt("#catHint"),/Looks like Pets/);await p.fill("#f-expr","900");await p.click("#frm button[type=submit]");await out();await p.waitForSelector(".toast:has-text('Pets budget: 88% used')");
+  await add(p,"expense");await p.click("[data-ecat='*']");await p.fill("[data-own=ecat]","all spending");await p.fill("#f-desc","Rod");await p.fill("#f-expr","300");await p.click("#frm button[type=submit]");assert.match(await txt("#ferr"),/can't be a kind of spending/);
+  await p.fill("[data-own=ecat]","<b>Hobby</b>");assert.match(await txt("#catHint"),/its own line in Money/);await p.click("#frm button[type=submit]");await out();
+  // a ready one typed in the box is the ready one
+  await add(p,"expense");await p.click("[data-ecat='*']");await p.fill("[data-own=ecat]","food");await p.fill("#f-desc","Something");await p.fill("#f-expr","50");await p.click("#frm button[type=submit]");await out();
+  assert.deepEqual((await docs("micro")).map(e=>e.desc+":"+e.cat).sort(),["Rod:<b>Hobby</b>","Something:Food","Toy for pets:Pets","Whiskas:Pets"]);
+  // Money has a line for each, as plain words; its entries are behind it; editing one shows its kind picked
+  await goTab(p,"expense");await p.waitForSelector(".catr[data-cat=Pets]:has-text('1,750')");assert.match(await txt(".catr[data-cat=Pets]"),/৳250 left/);assert.equal(await p.locator(".cats b").count(),0);assert.match(await txt(".cats"),/<b>Hobby<\/b>/);
+  await editEntry(p,"Whiskas");assert.equal(await on("[data-ecat=Pets]"),"true");await p.click("[data-ecat=Pets]");assert.equal(await on("[data-ecat=Pets]"),"false");await p.click("[data-ecat=Health]");await p.click("#frm button[type=submit]");await out();await p.waitForSelector(".catr[data-cat=Health]");
+  // the budget opens with its own word picked, and changes keep it
+  await tab(p,"home");await p.click("#budgets .item.bud");await p.waitForSelector("#frm [data-bcat]");assert.equal(await on("[data-bcat=Pets]"),"true");await p.fill("#f-amount","2500");await p.click("#frm button[type=submit]");await out();assert.deepEqual((await docs("budget")).map(b=>[b.name,b.amount]),[["Pets",2500]]);
+  // a business cost: the words are kept, and offered the next time
+  await tab(p,"more");await p.click("[data-more='add:shop']");await p.waitForSelector("[data-x='shop:cost:'],.overlay");if(await p.locator(".overlay").count()){await p.locator(".overlay .btn").last().click();await out()}
+  await p.click("[data-x='shop:cost:']");await p.click("[data-kn='']");assert.equal(await txt("#kcN"),"What was it for");await p.fill("#f-desc","Shop rent");await p.fill("#f-amount","4000");await p.click("#shGo");await out();
+  await p.click("[data-x='shop:cost:']");await p.waitForSelector("[data-kn='Shop rent']");assert.equal(await on("[data-kn='']"),"true");await p.click("[data-kn='Shop rent']");assert.equal(await p.inputValue("#f-desc"),"Shop rent");await p.click("[data-kc=Ads]");assert.equal(await p.inputValue("#f-desc"),"");assert.equal(await txt("#kcN"),"Note");
+  await p.click("[data-kn='Shop rent']");await p.fill("#f-amount","10");await p.click("#shGo");await out();assert.deepEqual((await docs("shopcost")).map(c=>[c.cat,c.desc]),[["Other","Shop rent"],["Other","Shop rent"]]);
+  assert.deepEqual(p.errs||[],[]);
+});
+
 test("online business: a sale's real profit, parcels and what the courier owes, a customer who owes, and Owner took; your own totals don't move",async()=>{
   const p=await phone("Seller",{as:"seller1"}),d=new Date(),ago=n=>isoOf(new Date(d.getFullYear(),d.getMonth(),d.getDate()-n)),T=ago(0),out=()=>p.waitForSelector(".overlay",{state:"detached"}),docs=async t=>(await myDocs(p)).filter(e=>e.type===t),txt=q=>p.locator(q).innerText();
   await tab(p,"more");assert.equal(await p.locator("[data-more='add:shop']").count(),1);assert.deepEqual(await extraFiles(p),[]);
