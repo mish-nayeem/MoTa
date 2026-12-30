@@ -597,7 +597,7 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
 .ibtn{flex:none;display:inline-grid;place-items:center;width:44px;height:44px;margin:-14px -8px -14px -6px;padding:0;border:0;border-radius:50%;background:none;color:color-mix(in srgb,var(--muted) 78%,var(--ink));cursor:pointer;vertical-align:middle;-webkit-tap-highlight-color:transparent}
 .ibtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .ibtn:hover{color:var(--ink)}.ibtn:active svg{transform:scale(.88)}.ibtn:focus-visible{outline:2px solid var(--blue);outline-offset:-6px}
-.ibtn[hidden]{display:none}
+.ibtn[hidden]{display:none}@media print{.ibtn{display:none}}
 .hi{display:flex;align-items:center;min-width:0}
 .ag-hello .ag-mo{display:flex;align-items:center;justify-content:center;margin-top:2px}
 /* accounts */
@@ -631,6 +631,7 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
 .histlink svg,.planbtn svg{width:44px;height:44px;padding:10px;border-radius:15px;background:var(--blue);color:var(--on-accent);stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;box-shadow:var(--raise)}
 .histlink b,.planbtn b{display:block;font-size:16.5px;font-weight:600}
 .histlink small,.planbtn small{display:block;opacity:.8;font-size:12.5px}
+.item>.go{margin-left:auto}
 .histlink .go,.planbtn .go{margin-left:auto;font-size:24px;line-height:1;opacity:.8}
 .histlink:focus-visible,.planbtn:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
 .stmt-head{display:flex;flex-direction:column;gap:14px;border-top:3px solid var(--blue)}
@@ -754,7 +755,7 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
    under the finger. Screen only (a PDF never catches a page mid-slide), and off when the phone asks for reduced motion. */
 main{overflow-x:clip}
 button{touch-action:manipulation}
-.sheet{overscroll-behavior:contain}
+.sheet{overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--ink) 22%,transparent) transparent}
 .scroll,.stmt-box{overscroll-behavior-x:contain}
 @media screen and (prefers-reduced-motion:no-preference){
   #view.in-next{animation:in-next .5s var(--ease-out)}
@@ -1129,6 +1130,7 @@ header .wrap{min-height:56px;padding-block:9px;padding-left:max(20px,env(safe-ar
 main .wrap{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));padding-block:8px 18px;gap:26px}
 .logo{font-style:normal;font-size:21px;font-weight:640;letter-spacing:-.035em;color:var(--ink)}
 .hdt{font-size:19px;font-weight:530;letter-spacing:-.012em;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdi{display:flex;margin-left:-10px}.hdi:empty{display:none}.hdt:has(+.hdi:not(:empty)){margin-right:0;flex:none}.hdi:not(:empty){margin-right:auto}
 .month{background:none;border:0;padding:0;gap:0;margin-right:auto}
 .month .icon-btn{width:34px;height:36px;color:var(--muted);font-size:20px;font-weight:300;box-shadow:none;background:none}
 .month .icon-btn:hover{color:var(--ink)}
@@ -1917,7 +1919,7 @@ nav.adding{visibility:hidden}
 .mt{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:15px;width:100%;min-height:52px;padding:0;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:17px;text-align:left}
 button.mt{cursor:pointer}
 h2+.mt,h2+.mtw>.mt,.mt.first{border-top:0}
-.mtw{position:relative}.mtw .ibtn{position:absolute;right:24px;top:50%;margin:-22px 0 0}.mt[hidden]+.ibtn{display:none}
+.mtw{position:relative}.mtw .ibtn{position:absolute;right:24px;top:50%;margin:-22px 0 0}.mtw.val .ibtn{right:102px;width:36px}.mt[hidden]+.ibtn{display:none}
 .mt>svg{width:24px;height:24px}
 .mt .v{display:flex;align-items:center;gap:10px;font-size:15.5px;color:var(--muted);white-space:nowrap}
 .mt .v.warn{color:var(--warn)}
@@ -2134,7 +2136,7 @@ button.stat small,button.stat b{display:block}
 
 <header><div class="wrap">
   <div class="logo" id="logo">MoTa</div>
-  <div class="hdt" id="hdt" aria-hidden="true" hidden></div>
+  <div class="hdt" id="hdt" aria-hidden="true" hidden></div><span class="hdi" id="hdi"></span>
   <div class="month" id="monthBox">
     <button class="icon-btn" id="prevM" aria-label="Previous month">‹</button>
     <button id="monthLbl" aria-haspopup="dialog" aria-expanded="false"></button>
@@ -2659,7 +2661,7 @@ const STACK_KINDS=["cash","mfs","bank","card","savings"];
 function acardRow(rows,net){
   const order=k=>{const i=STACK_KINDS.indexOf(k);return i<0?9:i};
   const list=rows.slice().sort((a,b)=>order(a.kind)-order(b.kind)||a.account.name.localeCompare(b.account.name));
-  return `<section class="acsec"><div class="row spread"><h2>Accounts</h2><button class="link" data-page="accounts">Net worth <span class="num">${tk(net)}</span> ›</button></div>
+  return `<section class="acsec"><div class="row spread">${withInfo("<h2>Accounts</h2>","accounts")}<button class="link" data-page="accounts">Net worth <span class="num">${tk(net)}</span> ›</button></div>
     <div class="acards" role="list">${list.map(acard).join("")}</div></section>`;
 }
 // cut into the metal: a dark line with a light one just under it. Cash and bank have a rosette, mobile banking rings, a card fine waves, savings the dial of a safe
@@ -2975,17 +2977,23 @@ function setFeat(k,on){featPref[k]=on;try{localStorage.setItem("mota-features",J
 // what came along with a feature that was just turned on, in words
 function featCame(k,was){const l=(FEAT_NEEDS[k]||[]).filter(x=>!was.has(x)).map(x=>FEATS.find(f=>f[0]===x)[1]);return l.length?l.join(" and ")+(l.length>1?" are":" is")+" on now too, because it needs "+(l.length>1?"them":"it")+".":""}
 const featsOn=()=>new Set(FEATS.map(f=>f[0]).filter(featOn));
-/* ---------- the small "i" on each of these: how it works and how to manage it, in a card that comes out of the "i" and
-   goes back into it. The text and the card are in lib/info.js, loaded the first time one is touched ---------- */
-const INFO=["live","livemess","work","tuition","claims","shop","agentmode"];
-const featName=k=>FEATS.find(f=>f[0]===k)[1];
-const infoBtn=k=>INFO.includes(k)?`<button type="button" class="ibtn" data-info="${k}" aria-label="How ${featName(k)} works" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11.200v5M12 7.700h.01"/></svg></button>`:"";
+/* ---------- the small "i" on every page, form and add-on: how it works and how to manage it, in a card that comes out of
+   the "i" and goes back into it. The text and the card are in lib/info.js, loaded the first time one is touched. The add-ons
+   are called what they're called in FEATS; these are the rest ---------- */
+const INFO={home:"The dial",scale:"Day by day",week:"This week",runout:"Money running out",due:"Due and coming up",earning:"Earning",expense:"Expense",loan:"Loans",budget:"Budgets",goal:"Savings goals",
+  accounts:"Accounts",transfer:"Transfer",cashout:"Cash out",paybill:"Pay card bill",project:"Projects",history:"Full history",backup:"Backup and export",wrapped:"MoTa Wrapped",lock:"App lock",notify:"Nightly summary",
+  theme:"Theme",glow:"Night glow",light:"Moving light",sms:"Paste an SMS",features:"Choose features"};
+const infoFeat=k=>FEATS.find(f=>f[0]===k),infoName=k=>INFO[k]||infoFeat(k)[1];
+const infoBtn=k=>`<button type="button" class="ibtn" data-info="${k}" aria-label="${esc(infoName(k))}: how it works" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11.200v5M12 7.700h.01"/></svg></button>`;
+// a heading with its "i" after it
+const withInfo=(h,k)=>`<div class="hi">${h}${infoBtn(k)}</div>`;
+const infoSet=(root,k)=>{const b=root.querySelector(".hi .ibtn");if(b)b.outerHTML=infoBtn(k)};   // the form is about something else now
 let inLoad=null;
 const infoJs=()=>inLoad||(inLoad=(window.MoTaInfo?Promise.resolve():loadScript("lib/info.js")).catch(()=>{inLoad=null}));
 const infoAt=e=>e.target.closest&&e.target.closest("[data-info]");
 document.addEventListener("pointerdown",e=>{if(infoAt(e))infoJs()},{capture:true,passive:true});
 document.addEventListener("click",e=>{const b=infoAt(e);if(!b)return;e.preventDefault();e.stopPropagation();   // not a tap on the row it's in
-  infoJs().then(()=>{if(!window.MoTaInfo)return toast("Couldn't open this. Check your internet connection.",{err:true,up:!!b.closest(".sheet")});if(b.isConnected)MoTaInfo.open(b,b.dataset.info,featName(b.dataset.info),syncSegs)})},true);
+  infoJs().then(()=>{if(!window.MoTaInfo)return toast("Couldn't open this. Check your internet connection.",{err:true,up:!!b.closest(".sheet")});if(b.isConnected){const k=b.dataset.info;MoTaInfo.open(b,k,esc(infoName(k)),syncSegs,!!infoFeat(k))}})},true);
 /* ---------- live rooms: a split bill shared with friends. Off until it's turned on, and while it's off none of its code is
    loaded: the logic is in lib/room.js and the screens in lib/room-ui.js; here are only the places they plug into.
    A room is opened like a project, with "room:" before its id. The project it was made from stays as a copy to read ---------- */
@@ -3216,7 +3224,7 @@ async function openLock(){
   const on=!!lockCfg,bio=await bioAvailable(),after=lockCfg?lockCfg.after:60;
   const pinIn=(id,l)=>`<div class="field"><label for="${id}">${l}</label><input id="${id}" type="password" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]*" placeholder="4 to 6 digits"></div>`;
   showSheet(`<form id="frm" class="lockset" novalidate style="display:flex;flex-direction:column;gap:12px">
-    ${formHead("App lock")}
+    ${formHead("App lock","lock")}
     <p class="muted" style="margin:0;font-size:13.5px">${on?"MoTa asks for your PIN"+(lockCfg.bio?" or fingerprint":"")+" when it opens on this phone.":"Ask for a PIN"+(bio?" or your fingerprint":"")+" whenever MoTa opens on this phone. Only this phone: set it on each device."}</p>
     ${on?pinIn("l-cur","Your PIN"):""}
     <div class="pinrow">${pinIn("l-new",on?"New PIN (optional)":"Choose a PIN")}${pinIn("l-again","Type it again")}</div>
@@ -3313,7 +3321,7 @@ function openNotify(){
   const sw=(id,t,sub,on)=>`<div class="list"><label class="item feat apartsw"><span class="main"><span class="t">${t}</span><span class="s"${id==="nt-on"?' id="ntState"':""}>${sub}</span></span><input type="checkbox" class="sw" role="switch" id="${id}" ${on?"checked":""} aria-label="${t}"></label></div>`;
   const when=()=>{const h=new Date().getHours();return(h>=push.hour?"tomorrow":"tonight")+" at about "+hourName(push.hour)};
   showSheet(`<div style="display:flex;flex-direction:column;gap:12px">
-    ${formHead("Nightly summary")}
+    ${formHead("Nightly summary","notify")}
     <p class="muted" style="margin:0;font-size:13.5px">A short note on this phone every night: what you spent and earned today, what's left this month, budgets near their limit and what's due tomorrow.</p>
     <p class="muted" style="margin:0;font-size:13.5px">With it, between 8 AM and 11 PM: a heads-up when a budget reaches 80% or goes over, and once mid-month if money may run out before the month ends.</p>
     ${!sup?`<p class="hint" style="margin:0">This browser can't show notifications from MoTa. Try Chrome, Edge or Samsung Internet, or MoTa added to the Home Screen on an iPhone.</p>`
@@ -3391,7 +3399,7 @@ function sparkline(vals,months,label){
 function greeting(){
   const h=new Date().getHours(),part=h>=5&&h<12?"Good morning":h>=12&&h<17?"Good afternoon":h>=17&&h<21?"Good evening":"Good night";
   const nm=store.user&&store.user.displayName?store.user.displayName.trim().split(/\s+/)[0]:"";
-  return `<div class="greet"><span class="gh">${part}${nm?`, <em>${esc(nm)}</em>`:""}</span>${themeSwitch()}</div>`;
+  return `<div class="greet">${withInfo(`<span class="gh">${part}${nm?`, <em>${esc(nm)}</em>`:""}</span>`,"home")}${themeSwitch()}</div>`;
 }
 const themeSwitch=()=>`<div class="thsw" role="group" aria-label="Theme">${Object.keys(THEMES).map(t=>`<button type="button" class="tho" data-theme-to="${t}" aria-pressed="${t===curTheme()}" aria-label="${THEMES[t].label} theme" title="${THEMES[t].label} theme"><span class="tsw ${t}" aria-hidden="true"></span></button>`).join("")}</div>`;
 const QA_ICONS={doc:'<rect class="dt" x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>'};
@@ -3435,8 +3443,8 @@ function vHome(){
   </div>
   </div><div class="hcol" role="region" aria-label="Plans and recent">
   ${homePlans()}
-  ${bills.length?`<section class="panel"><div class="row spread"><h2>Card bills coming up</h2></div><div class="list">${bills.map(acctRow).join("")}</div></section>`:""}
-  ${due.length?`<section class="panel"><div class="row spread"><h2>Loan returns coming up</h2></div><div class="list">${due.map(l=>loanRow(l,true)).join("")}</div></section>`:""}
+  ${bills.length?`<section class="panel"><div class="row spread">${withInfo("<h2>Card bills coming up</h2>","card")}</div><div class="list">${bills.map(acctRow).join("")}</div></section>`:""}
+  ${due.length?`<section class="panel"><div class="row spread">${withInfo("<h2>Loan returns coming up</h2>","loan")}</div><div class="list">${due.map(l=>loanRow(l,true)).join("")}</div></section>`:""}
   <section class="panel"><div class="row spread"><h2>Recent this month</h2><button class="link" data-hist="month">See all ›</button></div>
   ${recent.length?`${editHint()}${stmt(recent)}`:emptyBox("Nothing written yet","Add your first earning or expense for "+mName+".","")}
   </section></div></div>`;
@@ -3540,7 +3548,7 @@ function vScale(){
 const DP=window.MoTaDayPdf;
 const dayInfo=iso=>DP.dayData({entries,date:iso,isApart,accountName:acctNameOr});
 function scaleHead(iso){const d=dayInfo(iso);
-  return `<div><h2 class="sc-day">${esc(dayWord(iso))}</h2><b class="sc-tot num">${tk(d.spentP/100)}</b></div><button type="button" class="btn sec sm" data-daypdf="${iso}"${d.count?"":" disabled"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 19.5h14"/></svg>PDF</button>`}
+  return `<div>${withInfo(`<h2 class="sc-day">${esc(dayWord(iso))}</h2>`,"scale")}<b class="sc-tot num">${tk(d.spentP/100)}</b></div><button type="button" class="btn sec sm" data-daypdf="${iso}"${d.count?"":" disabled"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 19.5h14"/></svg>PDF</button>`}
 function scaleBox(iso){
   const d=dayInfo(iso),loan=d.loansInP-d.loansOutP,cell=(l,p,s,c)=>`<div><small>${l}</small><b class="num ${p?c:"z"}">${p?s:""}${tk(Math.abs(p)/100)}</b></div>`;
   const rows=d.sections.flatMap(s=>s.rows.map(r=>Object.assign({sec:s.key},r))),show=st.dayAll===iso?rows:rows.slice(0,5),more=rows.length-show.length;
@@ -3612,20 +3620,20 @@ function homePlans(){
       return `<div class="item rem">${dateCell(x.date)}<div class="main"><div class="t">${esc(r.name)}</div><div class="s">${esc(A.TYPE_LABEL[r.entryType])}${acc?" · "+(inc?"into ":"from ")+esc(acc):""} · <span class="pill warn">${d===0?"due today":"due "+(-d)+(d===-1?" day":" days")+" ago"}</span></div></div><div class="amt num ${inc?"pos":""}">${tk(x.amountP/100)}</div>${st.readOnly?"":`<div class="acts"><button class="btn ghost sm" data-recskip="${esc(r.id)}|${x.month}">Skip</button><button class="btn sm" data-recadd="${esc(r.id)}|${x.month}">Add</button></div>`}</div>`};
     const soonRow=x=>{const d=daysUntil(x.date);
       return `<div class="item soon">${dateCell(x.date)}<div class="main"><div class="t">${esc(x.label)}</div><div class="s">${x.card?"On "+esc(x.card)+" · ":""}${x.rec&&x.rec.auto?"Adds itself · ":""}<span class="pill line">${d===0?"today":d===1?"tomorrow":"in "+d+" days"}</span></div></div><div class="amt num">${tk(x.amountP/100)}</div></div>`};
-    h+=`<section class="panel"><div class="row spread"><h2>${due.length&&soon.length?"Due and coming up":due.length?"Due now":"Coming up"}</h2></div><div class="list">${due.map(dueRow).join("")}${soon.map(soonRow).join("")}</div></section>`;
+    h+=`<section class="panel"><div class="row spread">${withInfo(`<h2>${due.length&&soon.length?"Due and coming up":due.length?"Due now":"Coming up"}</h2>`,"due")}</div><div class="list">${due.map(dueRow).join("")}${soon.map(soonRow).join("")}</div></section>`;
   }
   const ro=st.readOnly;
   if(budgets.length){
     const row=b=>{const over=b.leftP<0,cls=over?"neg":b.pct>=80?"warn":"",tag=ro?"div":"button";
       return `<${tag} class="item bud"${ro?"":` type="button" data-bud="${esc(b.id)}"`}>${kindIc(b.name==="All spending"?"Earning":b.name)}<div class="bt"><span class="t">${esc(b.name)}</span><span class="${cls}"><span class="num">${tk(Math.abs(b.leftP)/100)}</span> ${over?"over":"left"}</span></div><div class="bar ${cls}" role="img" aria-label="${b.pct}% of the ${esc(b.name)} budget used"><i style="--w:${Math.min(100,b.pct)}%"></i></div><div class="s"><span><span class="num">${tk(b.spentP/100)}</span> of <span class="num">${tk(b.limitP/100)}</span>${over?` · <span class="neg">Over the limit</span>`:b.pct>=80?` · <span class="warn">Almost at your limit</span>`:""}</span><span class="num">${b.pct}%</span></div></${tag}>`};
-    h+=`<section class="panel" id="budgets"><div class="row spread"><h2>Budgets this month</h2>${ro?"":`<button class="link" data-addbud>+ Add</button>`}</div><div class="list">${budgets.map(row).join("")}</div>${ro?"":`<p class="listhint">Tap one to change it. You get a heads-up at 80% and when it's used up.</p>`}</section>`;
+    h+=`<section class="panel" id="budgets"><div class="row spread">${withInfo("<h2>Budgets this month</h2>","budget")}${ro?"":`<button class="link" data-addbud>+ Add</button>`}</div><div class="list">${budgets.map(row).join("")}</div>${ro?"":`<p class="listhint">Tap one to change it. You get a heads-up at 80% and when it's used up.</p>`}</section>`;
   }
   const goals=ofType("goal").map(g=>Object.assign(A.goalStatus(g,t),{date:g.date||""})).sort((a,b)=>a.done-b.done||b.pct-a.pct);
   if(goals.length){
     const row=g=>{const tag=ro?"div":"button";
       const sub=g.done?"All of it is there":g.perMonthP?`<span class="num">${tk(g.perMonthP/100)}</span> a month to reach it by ${shortMonth(g.date)}`:g.late?"Its date has passed":`<span class="num">${tk(g.leftP/100)}</span> to go`;
       return `<${tag} class="item goal"${ro?"":` type="button" data-goal="${esc(g.id)}"`}><span class="jar" data-jar="${esc(g.id)}" aria-hidden="true">${jarSvg(jarNext&&jarNext.id===g.id?jarNext.n:jarCount(g.pct,g.done))}</span><div class="t"><span>${esc(g.name)}</span>${g.done?`<span class="pill ok">Reached</span>`:`<span class="num">${g.pct}%</span>`}</div><div class="gbig"><b class="num">${tk(g.savedP/100)}</b><span>of <span class="num">${tk(g.targetP/100)}</span></span></div><span class="gring${g.done?" done":""}" style="--p:${g.pct}" role="img" aria-label="${g.pct}% saved"></span><div class="gline"><span>${sub}</span></div></${tag}>`};
-    h+=`<section class="panel" id="goals"><div class="row spread"><h2>Savings goals</h2>${ro?"":`<button class="link" data-addgoal>+ Add</button>`}</div><div class="list">${goals.map(row).join("")}</div></section>`;
+    h+=`<section class="panel" id="goals"><div class="row spread">${withInfo("<h2>Savings goals</h2>","goal")}${ro?"":`<button class="link" data-addgoal>+ Add</button>`}</div><div class="list">${goals.map(row).join("")}</div></section>`;
   }
   if(!ro&&(!budgets.length||!goals.length))h+=`<div class="planrow">${budgets.length?"":`<button class="planbtn" data-addbud><svg viewBox="0 0 24 24">${AC_ICON.budget}</svg><span><b>Set a budget</b><small>A monthly limit, like Food ৳5,000</small></span></button>`}${goals.length?"":`<button class="planbtn" data-addgoal><svg viewBox="0 0 24 24">${AC_ICON.goal}</svg><span><b>Save for something</b><small>A savings goal with progress</small></span></button>`}</div>`;
   return h;
@@ -3639,7 +3647,7 @@ function openBudget(existing){
   const opts=existing&&!cats.includes(existing.name)?[existing.name,...cats]:cats;
   let name=existing?existing.name:cats.find(c=>c!=="All spending"&&!taken.has(c.toLowerCase()))||"";
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
-    ${formHead(existing?"Edit budget":"New budget")}
+    ${formHead(existing?"Edit budget":"New budget","budget")}
     <div class="field"><label id="budL">For</label><div class="qchips" role="group" aria-labelledby="budL">${opts.map(c=>`<button type="button" class="chip" data-bcat="${esc(c)}" aria-pressed="${c===name}"${taken.has(c.toLowerCase())?` disabled title="Already has a budget"`:""}>${kindIc(c==="All spending"?"Earning":c)}${esc(c)}</button>`).join("")}</div></div>
     <div class="field"><label for="f-amount">Up to, each month</label><input id="f-amount" name="amount" inputmode="decimal" autocomplete="off" value="${existing?esc(String(existing.amount)):""}" placeholder="e.g. 5000"><div class="hint" id="budHint"></div></div>
     <div class="err" id="ferr"></div>
@@ -3686,7 +3694,7 @@ function openGoal(existing){
   const A=window.MoTaAgent;if(!A)return;
   const deps=(existing&&existing.deposits||[]).filter(Boolean).map(d=>Object.assign({},d)),was=existing?A.goalStatus(existing,today()):null,wasDone=!!was&&was.done,wasP=was?was.savedP:0,wasPct=was?was.pct:0;
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
-    ${formHead(existing?"Savings goal":"New savings goal")}
+    ${formHead(existing?"Savings goal":"New savings goal","goal")}
     <div class="field"><label for="f-name">Saving for</label><input id="f-name" name="name" value="${esc(existing?.name||"")}" autocomplete="off" placeholder="e.g. New laptop"><div class="qchips" role="group" aria-label="Ideas">${GOAL_NAMES.map(n=>`<button type="button" class="chip" data-fill="f-name" aria-pressed="${n===existing?.name}">${n}</button>`).join("")}</div></div>
     <div class="grid2"><div class="field"><label for="f-amount">Amount</label><input id="f-amount" name="amount" inputmode="decimal" autocomplete="off" value="${existing?esc(String(existing.amount)):""}" placeholder="e.g. 80000"></div>
       <div class="field"><label for="f-date">By (optional)</label><input type="date" id="f-date" name="date" value="${esc(existing?.date||"")}"></div></div>
@@ -3856,7 +3864,7 @@ function openWrapPick(){
   const W=window.MoTaWrapped;if(!W)return;const t=today(),m=t.slice(0,7),y=t.slice(0,4);
   const pm=(()=>{let[a,b]=m.split("-").map(Number);b--;if(!b){b=12;a--}return a+"-"+String(b).padStart(2,"0")})();
   const opts=[[m,"This month"],[pm,"Last month"],[y,"This year"],[String(+y-1),"Last year"]].map(([p,l])=>({p,l,w:wrapStats(p)})).filter(o=>o.w&&o.w.count);
-  showSheet(`${formHead("MoTa Wrapped")}<p class="muted" style="margin:0">A month or a year in a few fun numbers, worked out on your phone. Share it as a picture, with or without amounts.</p>
+  showSheet(`${formHead("MoTa Wrapped","wrapped")}<p class="muted" style="margin:0">A month or a year in a few fun numbers, worked out on your phone. Share it as a picture, with or without amounts.</p>
     ${opts.length?`<div class="list">${opts.map(o=>`<button type="button" class="item" data-wp="${o.p}"><div class="main"><div class="t">${esc(o.w.label)}</div><div class="s">${esc(o.l)} · ${o.w.count} ${o.w.count===1?"entry":"entries"}</div></div><span class="go" aria-hidden="true">›</span></button>`).join("")}</div>`
       :`<p class="muted">Add some earnings and expenses first, then come back for your Wrapped.</p>`}`,
     sh=>sh.addEventListener("click",e=>{const b=e.target.closest("[data-wp]");if(b){closeSheet();setTimeout(()=>openWrap(b.dataset.wp),120)}}),{noFocus:true});
@@ -3875,7 +3883,7 @@ function homeRunOut(){
   const D=new Date(Date.UTC(+t.slice(0,4),+t.slice(5,7),0)).getUTCDate(),d=+t.slice(8,10),at=+r.date.slice(8,10);
   const pos=x=>Math.round((x-1)/(D-1)*1000)/10;
   const keep=r.dayP?`Keep daily spending under <span class="num">${tk(r.dayP/100)}</span> to make it to the ${D}${D===31?"st":"th"}.`:"Even with no more daily spending, this month spends more than it earns.";
-  return `<section class="panel runout" role="status"><div class="row spread"><h2>${r.now?"More going out than coming in":"Money may run out on the "+at+(at%10===1&&at!==11?"st":at%10===2&&at!==12?"nd":at%10===3&&at!==13?"rd":"th")}</h2></div>
+  return `<section class="panel runout" role="status"><div class="row spread">${withInfo(`<h2>${r.now?"More going out than coming in":"Money may run out on the "+at+(at%10===1&&at!==11?"st":at%10===2&&at!==12?"nd":at%10===3&&at!==13?"rd":"th")}</h2>`,"runout")}</div>
     <p class="weekline">${r.now?"With what's due now, this month spends more than it earns.":`At this pace, about <span class="num">${tk(r.paceP/100)}</span> a day, what's left this month runs out around ${esc(shortDay(r.date))}.`} ${keep}</p>
     <div class="runway" aria-hidden="true"><span class="rw-track"><i class="rw-left" style="left:${pos(d)}%;width:${Math.max(0,pos(at)-pos(d))}%"></i><i class="rw-gap" style="left:${pos(at)}%;width:${100-pos(at)}%"></i><i class="rw-now" style="left:${pos(d)}%"></i></span>
       <span class="rw-lab"><span>1 ${MONTHS[+t.slice(5,7)-1]}</span><span>${D} ${MONTHS[+t.slice(5,7)-1]}</span></span>
@@ -3890,7 +3898,7 @@ function homeWeek(){
   const head=`<span class="num">${tk(w.nowP/100)}</span> spent in ${w.days===7?"the whole week":w.days+(w.days===1?" day":" days")}`+
     (w.beforeP?` · <span class="num">${tk(w.beforeP/100)}</span> the same days last week${pct?` (${diff>0?"up":"down"} ${pct}%)`:""}`:"");
   const row=u=>`<div class="item"><div class="main"><div class="t">${esc(u.cat)}</div><div class="s"><span class="num">${tk(u.nowP/100)}</span> this week · <span class="num">${tk(u.beforeP/100)}</span> last week</div></div><div class="amt num warn">${u.pct===null?"New":"+"+u.pct+"%"}</div></div>`;
-  return `<section class="panel"><div class="row spread"><h2>This week</h2></div><p class="weekline">${head}</p>${w.up.length?`<div class="list">${w.up.map(row).join("")}</div>`:""}</section>`;
+  return `<section class="panel"><div class="row spread">${withInfo("<h2>This week</h2>","week")}</div><p class="weekline">${head}</p>${w.up.length?`<div class="list">${w.up.map(row).join("")}</div>`:""}</section>`;
 }
 // monthly repeats set to add themselves: added once their day comes, while MoTa is open. Each month's entry has a fixed id,
 // so two devices can't add it twice; Undo removes it and leaves that month skipped
@@ -3988,7 +3996,7 @@ const moneySw=k=>`<div class="mtabs" role="group" aria-label="Earning or expense
 const monthWord=()=>MONTHS_L[+st.month.slice(5,7)-1];
 function vEarning(){
   const list=ofType("earning").filter(inMonth).sort(byDateDesc);
-  return `${banner()}${moneySw("earning")}<section class="grp mon"><div class="mtot"><span>Earned in ${monthWord()}</span><b class="num">${tk(sum(list.filter(inMain)))}</b></div>${apartLine(list)}</section>
+  return `${banner()}${moneySw("earning")}<section class="grp mon"><div class="mtot"><span class="hi">Earned in ${monthWord()}${infoBtn("earning")}</span><b class="num">${tk(sum(list.filter(inMain)))}</b></div>${apartLine(list)}</section>
   ${list.length?`<section class="grp">${editHint()}${stmt(list)}</section>`
   :emptyBox("No earning this month","Salary, freelance payments, anything coming in. Note who it came from.",`<button class="btn" data-add="earning">Add earning</button>`)}`;
 }
@@ -4000,7 +4008,7 @@ function vExpense(){
     seg==="micro"?"Small everyday costs. Write them like 20+300+40 and the total adds itself.":"Rent, bills, fees — the large fixed costs of the month.",
     `<button class="btn" data-add="${seg}">Add ${seg} expense</button>`);
   else body=editHint()+stmt(list);
-  return `${banner()}${moneySw("expense")}<section class="grp mon"><div class="mtot"><span>Spent in ${monthWord()}</span><b class="num">${tk(mic+mac)}</b></div>${apartLine(list)}
+  return `${banner()}${moneySw("expense")}<section class="grp mon"><div class="mtot"><span class="hi">Spent in ${monthWord()}${infoBtn("expense")}</span><b class="num">${tk(mic+mac)}</b></div>${apartLine(list)}
   ${vDays()}</section>
   ${vCats()}
   <section class="grp"><div class="seg" role="group" aria-label="Expense type"><button data-seg="micro" aria-pressed="${seg==="micro"}">Micro<span class="segamt num">${tk(mic)}</span></button><button data-seg="macro" aria-pressed="${seg==="macro"}">Macro<span class="segamt num">${tk(mac)}</span></button></div>${body}</section>`;
@@ -4138,7 +4146,7 @@ function vLoan(){
     const cl=ty==="loanOut"&&claims.length?`<button type="button" class="item loan" data-page="claims"><span class="ai" aria-hidden="true"><svg viewBox="0 0 24 24">${AC_ICON.claims}</svg></span><div class="main"><div class="t">Office claims</div><div class="s">${plural(claims.length,"claim","claims")} not paid back yet</div></div><div class="amt num">${tk(sumOpen(claims))}</div></button>`:"";
     return `<section class="grp lsec" id="${id}"><h2>${head}</h2><b class="num tot">${tk(sumOpen(ofType(ty)))}</b>
       ${list.length||cl?`<div class="list">${cl}${list.map(l=>{const d=daysUntil(l.returnDate);return loanRow(l)+(ty==="loanOut"&&!l.settled&&d!==null&&d<=0&&A?`<button type="button" class="btn ghost sm remind" data-remind="${esc(l.party||"")}">Send a reminder</button>`:"")}).join("")}</div>`:`<p class="phelp muted">${none}</p>`}</section>`};
-  return `${banner()}<div class="row spread"><h1>Loans</h1></div>
+  return `${banner()}<div class="row spread">${withInfo("<h1>Loans</h1>","loan")}</div>
   ${any?`<div class="lfil" role="group" aria-label="Which loans">${["open","settled","all"].map(f=>`<button type="button" data-lf="${f}" aria-pressed="${F===f}">${{open:"Open",settled:"Returned",all:"All"}[f]}</button>`).join("")}</div>`:""}
   ${all.length?sec("loanOut","loan-out","You will get",F==="settled"?"Nothing returned to you yet.":"Nobody owes you anything right now.")+sec("loanIn","loan-in","You will pay",F==="settled"?"Nothing paid back yet.":"You don't owe anyone right now.")
     :emptyBox("No loans yet","Money you lent or borrowed: who, how much, and when it comes back.",st.readOnly?"":`<div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn" data-add="loanOut">I gave a loan</button><button class="btn ghost" data-add="loanIn">I took a loan</button></div>`)}
@@ -4289,7 +4297,7 @@ function vProject(p){
   const payRow=({x,i})=>`<button class="item" data-pay="${i}">${dateCell(x.date)}<div class="main"><div class="t">${
       x.carry?`${nameOr(I,x.to,"You")} owed ${nameOr(I,x.from)}`:x.carriedTo?`${nameOr(I,x.from,"You")} → ${nameOr(I,x.to)}`:`${nameOr(I,x.from,"You")} ${meals?"gave":"paid"} ${nameOr(I,x.to)}`}</div>${
       x.carry?`<div class="s">Carried over from ${esc(x.carry)}</div>`:x.carriedTo?`<div class="s">Moved to ${esc(x.carriedTo)}</div>`:""}</div><div class="amt num">${tk2(+x.amount)}</div></button>`;
-  return `<div class="pjtop"><button class="back" data-back aria-label="${from}">${PJ_BACK}</button><span>${R?R.edit:ro?"":`${featOn("live")&&!meals?`<button class="pjed" data-room="invite:${p.id}">Invite friends</button>`:meals&&featOn("livemess")?`<button class="pjed" data-room="invitemess:${p.id}">Invite the mess</button>`:""}<button class="pjed" data-editproj="${p.id}">Edit</button>`}</span></div>
+  return `<div class="pjtop"><button class="back" data-back aria-label="${from}">${PJ_BACK}</button><span>${R?R.edit:infoBtn(meals?"mess":"project")}${R||ro?"":`${featOn("live")&&!meals?`<button class="pjed" data-room="invite:${p.id}">Invite friends</button>`:meals&&featOn("livemess")?`<button class="pjed" data-room="invitemess:${p.id}">Invite the mess</button>`:""}<button class="pjed" data-editproj="${p.id}">Edit</button>`}</span></div>
   <div class="pjhead"><h1>${esc(p.name)}</h1><div class="pmeta">${R?R.meta:[whenOf(p),peopleOf(p)].filter(Boolean).join(", ")}</div></div>
   ${R?R.asks:rid?`<div class="card nextstep"><span class="ni">${pjIcon("people")}</span><div><b>This bill is live now</b><small>What you see here is the copy from before, to read only.</small></div><button class="btn sm" data-open="room:${esc(rid)}">Open the room</button></div>`:""}
   ${pjDial(p,I,R&&R.dial)}
@@ -4333,7 +4341,7 @@ function pjList(list,title,add){
   // over: nothing more to do in it. A bill that went live is counted in its room, and its old copy is only there to read
   const live=featOn("live")&&LR,copy=p=>live&&!p.room&&!!roomOf(p.id),shut=p=>!!p.room&&LR.closed(p),all=list.map(p=>({p,I:pjInfo(p)})),over=x=>x.I.done&&!(x.p.room&&LR.going(x.p))||copy(x.p)||shut(x.p),open=all.filter(x=>!over(x)),done=all.filter(over);
   const tag=p=>copy(p)?`<span class="pill line">Copy</span> `:p.room?LR.mark(p)+" ":"",mine=all.filter(x=>x.I.me&&!copy(x.p)&&!shut(x.p)&&!x.p.work),P=f=>mine.reduce((s,x)=>s+Math.max(0,f*x.I.me.balP),0),get=P(1),owe=P(-1),tot=(w,l,v)=>`<div class="${w}"><small>${l}</small><b class="num">${tk2(v/100)}</b></div>`;
-  return `<div class="row spread pjh"><h1>${title}</h1>${st.readOnly||!list.length?"":add}</div>
+  return `<div class="row spread pjh">${withInfo(`<h1>${title}</h1>`,title==="Mess"?"mess":"project")}${st.readOnly||!list.length?"":add}</div>
   ${get||owe?`<div class="pjsum">${tot("get","You get",get)}${tot("owe","You owe",owe)}</div>`:""}
   ${open.length?`<div class="pjcards">${open.map((x,i)=>pjCard(x.p,x.I,pjMetal(i))).join("")}</div>`:""}
   ${done.length?`<section class="psec pjdone"><h2>${done.some(x=>!x.I.done)?"Settled and closed":"Settled"}</h2><div class="list">${done.map(({p,I})=>`<button class="item" data-open="${p.id}"><div class="main"><div class="t">${esc(p.name)}</div><div class="s">${tag(p)}${[whenOf(p,true),peopleOf(p)].filter(Boolean).join(", ")}</div></div><div class="amt num">${p.room&&!p.loaded?"":tk2(I.c.total)}</div></button>`).join("")}</div></section>`:""}`;
@@ -4426,9 +4434,10 @@ function mealsSection(p,mem,ro,I,R){
   return `<section class="psec meals-s"><div class="row spread"><h2>Meals ${isToday?"today":"on "+shortD(day)}</h2><input type="date" id="mealDate" class="mdate" value="${esc(day)}" max="${R&&R.maxDay||today()}" aria-label="Day to count meals for"></div>${R&&R.closes?`<p class="phelp">${R.closes}</p>`:""}
     <div class="list meals">${rows}</div>${chart}</section>`;
 }
+const pjInfoKey=p=>p.work?"work":p.room?(p.split==="meals"?"livemess":"live"):p.split==="meals"?"mess":"project";
 function openMessSummary(p){
   if(!p)return;const mess=p.split==="meals",I=pjInfo(p),text=mess?PJ.messSummary(p,tk):SV.splitText(p,I.c,I.pay,tk),canShare=!!navigator.share;
-  showSheet(`<div class="more-h"><h1>${mess?"Mess summary":"Summary"}</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+  showSheet(`<div class="more-h">${withInfo(`<h1>${mess?"Mess summary":"Summary"}</h1>`,pjInfoKey(p))}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <p class="bkinfo">${mess?"Send this to your mess group so everyone sees the meal rate and what they owe.":"Send this to everyone on the bill, so they see what they paid and who pays whom."}</p>
     <textarea id="msum" class="msum" rows="12" readonly aria-label="Summary text">${esc(text)}</textarea>
     <div class="row" style="gap:10px;justify-content:flex-end"><button type="button" class="btn ${canShare?"ghost":""}" id="msCopy">Copy</button>${canShare?`<button type="button" class="btn" id="msShare">Share</button>`:""}</div>`,sh=>{
@@ -4442,7 +4451,7 @@ function openNextMonth(p){
   if(!p)return;if(p.room)return LR.nextMonth(p);const{next,owed,bills}=PJ.startNextMonth(p,{today:today()});
   const billTxt=bills.map(b=>`${b.cat} ${tk(+b.amount)}`).join(" · "),owedTxt=owed.map(t=>`${t.from} → ${t.to} ${tk(t.amount)}`).join(" · ");
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
-    <div class="row spread"><h1 style="font-size:19px">Start next month</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div class="row spread">${withInfo(`<h1 style="font-size:19px">Start next month</h1>`,"mess")}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <div class="hint muted" style="font-size:12.5px;margin-top:-4px">Same people (${esc((p.members||[]).map(m=>m.name).join(", "))}), with meals back at 0. ${esc(p.name)} stays as it is.</div>
     <div class="field"><label for="f-name">Name</label><input id="f-name" name="name" value="${esc(next.name)}"></div>
     <div class="field"><label for="f-date">Starts</label><input id="f-date" name="date" type="date" value="${esc(next.date)}"></div>
@@ -4539,9 +4548,10 @@ function moreSections(){
 }
 function vMore(){
   const u=store.user,on=f=>!f||(f==="acct"?anyAcct():featOn(f)),top=MORE_TOP.filter(t=>on(t[3])).slice(0,4);
-  const row=([ic,l,act,kw,,val,q])=>{let v=val?val():"",w=false;if(Array.isArray(v)){v=v[0];w=true}const add=act.startsWith("add:"),tag=act==="theme:"?"div":"button",info=add?infoBtn(act.slice(4)):"";
-    // the "i" isn't inside the row's own button: it lies over it, before the +
-    return `${info?`<div class="mtw">`:""}<${tag} class="mt${add?" add":""}"${tag==="button"?` type="button"`:""} data-more="${act}" data-kw="${esc((l+" "+kw).toLowerCase())}"${q?" data-q hidden":""}${add?` aria-label="Add ${esc(l)}"`:""}><svg viewBox="0 0 24 24" aria-hidden="true">${AC_ICON[ic]}</svg><span>${l}</span><span class="v${w?" warn":""}">${v}</span></${tag}>${info?`${info}</div>`:""}`};
+  const row=([ic,l,act,kw,,val,q])=>{let v=val?val():"",w=false;if(Array.isArray(v)){v=v[0];w=true}const add=act.startsWith("add:"),tag=act==="theme:"?"div":"button",info=add?infoBtn(act.slice(4)):["theme:","glow:","light:","sms:"].includes(act)?infoBtn(act.slice(0,-1)):"";
+    // the "i" isn't inside the row's own button: it lies over it, before what the row says at its end. The other rows open
+    // something that has its own "i"
+    return `${info?`<div class="mtw${val?" val":""}">`:""}<${tag} class="mt${add?" add":""}"${tag==="button"?` type="button"`:""} data-more="${act}" data-kw="${esc((l+" "+kw).toLowerCase())}"${q?" data-q hidden":""}${add?` aria-label="Add ${esc(l)}"`:""}><svg viewBox="0 0 24 24" aria-hidden="true">${AC_ICON[ic]}</svg><span>${l}</span><span class="v${w?" warn":""}">${v}</span></${tag}>${info?`${info}</div>`:""}`};
   return `${banner()}<h1>More</h1>
   <label class="msearch" id="mfind" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input type="search" id="mq" placeholder="Search, like bKash or EMI" aria-label="Search in More" autocomplete="off"></label>
   <section class="mwho" id="mwho" aria-label="You"><span class="mface${u?" in":""}">${meFace(u)}</span><div><b>${u?esc(u.displayName||u.email||"Signed in"):st.cloud?"Not signed in":"On this phone"}</b><small>${u?esc(u.displayName&&u.email?u.email:"Synced to your Google account"):st.cloud?"Sign in to keep it on every device":"Entries stay on this phone"}</small></div>${st.cloud?`<button type="button" class="btn${u?" ghost":""} sm" id="acct">${u?"Sign out":"Sign in"}</button>`:""}</section>
@@ -4585,7 +4595,7 @@ function openFeatures(){
     <span class="main"><span class="t">${l}${infoBtn(k)}</span><span class="s">${d}<b class="use"></b></span></span>
     <input type="checkbox" class="sw" role="switch" id="ft-${k}" data-feat="${k}" aria-label="${esc(l)}"></label>`;
   const grp=(h,p,list)=>`<section class="fgrp"><h2>${h}</h2>${p?`<p class="phelp">${p}</p>`:""}<div class="list">${list.map(row).join("")}</div></section>`;
-  showSheet(`<div class="more-h"><h1>Choose features</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+  showSheet(`<div class="more-h">${withInfo("<h1>Choose features</h1>","features")}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <p class="phelp">Always here: <b>Earning, Expense, Loan, Projects and Split bill</b>, plus History and Backup. Turn on only what you use; you can change it any time. ${moreLink(DOCS+"README.md","What each feature does")}</p>
     <div class="fsets" role="group" aria-label="Tick what people like you use">${FEAT_SETS.map(([k,l])=>`<button type="button" class="chip sel" data-fset="${k}" aria-pressed="false">${l}</button>`).join("")}</div>
     ${grp("Where your money is","Keep a balance for each and see your net worth. Turn on only the ones you have.",FEATS.filter(f=>ACCT_KINDS.includes(f[0])))}
@@ -4679,21 +4689,21 @@ function vAccounts(){
   const net=s.netP/100+owed-owe,transfers=ofType("transfer").sort(byDateDesc).slice(0,8);
   const qa=(attr,icon,label)=>`<button class="qa" ${attr}><span class="qi"><svg viewBox="0 0 24 24">${AC_ICON[icon]}</svg></span>${label}</button>`;
   const emiList=s.emis.slice().sort((a,b)=>a.done-b.done||(a.next||"").localeCompare(b.next||"")).map(emiRow).join("");
-  const emis=s.emis.length?`<section class="grp psec" id="emis"><div class="row spread"><h2>EMI</h2>${ro?"":`<button class="btn ghost sm" data-addemi>+ Add EMI</button>`}</div>
+  const emis=s.emis.length?`<section class="grp psec" id="emis"><div class="row spread">${withInfo("<h2>EMI</h2>","emi")}${ro?"":`<button class="btn ghost sm" data-addemi>+ Add EMI</button>`}</div>
     <p class="phelp">Things bought in installments. On a credit card, one installment is added to the card's due each month.</p>
     <div class="list">${emiList}</div></section>`:"";
   const kinds=AC.KINDS.filter(([k])=>featOn(k));
-  if(!s.rows.length&&!kinds.length)return `${banner()}<div class="row spread"><h1>EMI</h1></div>
+  if(!s.rows.length&&!kinds.length)return `${banner()}<div class="row spread">${withInfo("<h1>EMI</h1>","emi")}</div>
     <p class="muted" style="margin:0">Things bought in monthly installments: what's paid and what's left.</p>
     ${s.emis.length?`<div class="list" id="emis">${emiList}</div>`:emptyBox("No EMI yet","Add something you pay off every month, like a phone or a fridge.",ro?"":`<button class="btn" data-addemi>Add EMI</button>`)}`;
-  if(!s.rows.length)return `${banner()}<div class="row spread"><h1>Accounts</h1></div>
+  if(!s.rows.length)return `${banner()}<div class="row spread">${withInfo("<h1>Accounts</h1>","accounts")}</div>
     <p class="muted" style="margin:0">Keep track of what's in ${kinds.map(([,l])=>l.toLowerCase()).join(", ").replace(/, ([^,]*)$/," and $1")}, and see your net worth. ${moreLink(DOCS+"README.md#features","How balances work")}</p>
     ${emptyBox("No accounts yet","Start with the one you use most. Type today's balance once; after that, MoTa adds what comes in and goes out.",
       ro?"":`<div class="row" style="justify-content:center;flex-wrap:wrap">${kinds.map(([k,l],i)=>`<button class="btn ${i?"ghost":""} sm" data-addacct="${k}">${l}</button>`).join("")}</div>`)}${emis}`;
   const line=(l,p,sign)=>p?`<span>${l}</span><span class="num">${sign||""}${tk(Math.abs(p))}</span>`:"";
   // the cards one on top of the other, like in a wallet: the most used kind in front
   const pile=pileOf(s.rows);
-  return `${banner()}<div class="row spread"><h1>Accounts</h1></div>
+  return `${banner()}<div class="row spread">${withInfo("<h1>Accounts</h1>","accounts")}</div>
   <section class="nwtop" aria-labelledby="nwH"><h2 id="nwH">Net worth</h2><div class="big num ${net<0?"neg":""}">${tkBig(net)}</div></section>
   <div class="wallet" role="group" aria-label="Your accounts">${pile.map((r,i)=>walletCard(r,i,pile)).join("")}</div>
   ${ro?"":`<div class="quick acts">${qa('data-tr=""',"transfer","Transfer")+(featOn("mfs")?qa('data-tr="cashout"',"cashout","Cash out"):"")+(featOn("card")?qa('data-tr="card"',"paybill","Pay card bill"):"")+(featOn("emi")?qa("data-addemi","emi","Add EMI"):"")}</div>`}
@@ -4728,7 +4738,7 @@ function vAccount(a){
     <input type="checkbox" class="sw" role="switch" data-apart="${esc(a.id)}" ${on?"checked":""} aria-label="Count ${esc(a.name)} in the main total"></label></div>`;
   return `<section class="nwtop" aria-labelledby="nwH"><div class="row spread"><h2 id="nwH">Net worth</h2><button class="back" data-acctback>‹ All accounts</button></div><div class="big num ${net<0?"neg":""}">${tkBig(net)}</div></section>
   <section class="cfront" style="--cimg:${cardImg(a.id)}">${engrave(a.kind)}
-    <div class="accthead"><div><h1>${esc(a.name)}</h1><small>${label===a.name?"":label}</small></div>${a.kind==="bank"||card?`<i class="cchip" aria-hidden="true"></i>`:""}</div>
+    <div class="accthead"><div>${withInfo(`<h1>${esc(a.name)}</h1>`,a.kind)}<small>${label===a.name?"":label}</small></div>${a.kind==="bank"||card?`<i class="cchip" aria-hidden="true"></i>`:""}</div>
     <div class="cbal"><div class="stat"><small>${card?"Due now":"Balance"}</small><b class="num ${main<0?"neg":""}">${tk(main/100)}</b></div>${note?`<span>${note}</span>`:""}</div></section>
   ${rest.length?`<div class="cstrips" role="group" aria-label="Your other accounts">${rest.map(x=>`<button type="button" data-acct="${esc(x.id)}" style="--cimg:${cardImg(x.id)}"><span>${esc(x.account.name)}</span></button>`).join("")}</div>`:""}
   ${ro?"":`<div class="row acctacts">${card?`<button class="btn sm" data-tr="card:${esc(a.id)}">Pay bill</button><button class="btn ghost sm" data-addemi="${esc(a.id)}">+ EMI on this card</button>`
@@ -4761,7 +4771,7 @@ function openAccount(existing,kind){
   const now=r?(k==="card"?r.dueP:r.balP)/100:"";
   const uses=existing?entries.filter(e=>e.accountId===existing.id||e.from===existing.id||e.to===existing.id||e.cardId===existing.id).length:0;
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
-    ${formHead(existing?"Edit account":"New account")}
+    ${formHead(existing?"Edit account":"New account",k)}
     <div class="field"><label>Type</label><div class="qchips" role="group" aria-label="Account type">${AC.KINDS.filter(([v])=>v===k||featOn(v)).map(([v,l])=>`<button type="button" class="chip" data-kind="${v}" aria-pressed="${v===k}" ${existing&&v!==k?"disabled":""}>${l}</button>`).join("")}</div></div>
     <div class="field"><label for="f-name">Name</label><input id="f-name" name="name" value="${esc(existing?.name||"")}" autocomplete="off"><div class="qchips" id="names" role="group" aria-label="Names"></div></div>
     <div class="field"><label for="f-now" id="nowLbl"></label><input id="f-now" name="now" inputmode="decimal" autocomplete="off" value="${esc(String(now))}" placeholder="0"><div class="hint" id="nowHint"></div></div>
@@ -4787,7 +4797,7 @@ function openAccount(existing,kind){
       sh.querySelector("#nowHint").textContent=k==="card"?"0 if nothing is owed. Spending paid with this card adds to it; paying the bill takes it down."
         :"What's in it today. From now on MoTa adds what comes in and takes what goes out. If it's ever off, type the real balance here.";
     };
-    sh.addEventListener("click",e=>{const b=e.target.closest("[data-kind]");if(b&&!b.disabled){k=b.dataset.kind;paint()}});
+    sh.addEventListener("click",e=>{const b=e.target.closest("[data-kind]");if(b&&!b.disabled){k=b.dataset.kind;infoSet(sh,k);paint()}});
     paint();
     const del=sh.querySelector("#delBtn");
     if(del)del.onclick=async()=>{if(!armed(del))return;if(await deleteWithUndo([existing],"Account deleted")&&st.account===existing.id)navUp({account:null},"back")};
@@ -4812,9 +4822,10 @@ function openAccount(existing,kind){
     };
   });
 }
+const TR_INFO={Transfer:"transfer","Cash out":"cashout","Pay card bill":"paybill"};
 function needAccounts(title){
   const n=ofType("account").length;
-  showSheet(`${formHead(title)}<p style="margin:0">Add at least two accounts first, like <b>Cash</b> and <b>bKash</b>. Then you can move money between them.</p>
+  showSheet(`${formHead(title,TR_INFO[title])}<p style="margin:0">Add at least two accounts first, like <b>Cash</b> and <b>bKash</b>. Then you can move money between them.</p>
     <div class="row" style="gap:8px;flex-wrap:wrap">${AC.KINDS.filter(([k])=>featOn(k)).map(([k,l],i)=>`<button class="btn ${i?"ghost":""} sm" data-k="${k}">+ ${l}</button>`).join("")}</div>`,sh=>{
     sh.addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(b){closeSheet();openAccount(null,b.dataset.k)}});
   });
@@ -4834,7 +4845,7 @@ function openTransfer(existing,preset){
   const fee=existing?entries.find(e=>e.transferId===existing.id):null;
   const opt=sel=>rows.map(r=>`<option value="${esc(r.id)}" ${r.id===sel?"selected":""}>${esc(r.name)} · ${r.kind==="card"?"due "+tk(r.dueP/100):tk(r.balP/100)}</option>`).join("");
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
-    ${formHead(title)}
+    ${formHead(title,TR_INFO[title]||"transfer")}
     <div class="grid2 keep"><div class="field"><label for="f-from">From</label><select id="f-from" name="from"><option value="">Choose…</option>${opt(from)}</select></div>
       <div class="field"><label for="f-to">To</label><select id="f-to" name="to"><option value="">Choose…</option>${opt(to)}</select></div></div>
     <div class="field"><label for="f-amount">Amount</label><input id="f-amount" name="amount" inputmode="decimal" autocomplete="off" value="${esc(amount)}" placeholder="e.g. 2000"></div>
@@ -4884,7 +4895,7 @@ function openEmi(existing,cardId){
   const cards=acctSum().rows.filter(r=>r.kind==="card");
   const card=existing?existing.cardId||"":cardId||(cards.length===1?cards[0].id:"");
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
-    ${formHead(existing?"Edit EMI":"New EMI")}
+    ${formHead(existing?"Edit EMI":"New EMI","emi")}
     <div class="hint muted" style="font-size:12.5px;margin-top:-4px">Something bought in monthly installments: what it was, how much each month, and for how many months.</div>
     <div class="field"><label for="f-name">What did you buy</label><input id="f-name" name="name" value="${esc(existing?.name||"")}" placeholder="e.g. Phone, Fridge" autocomplete="off"></div>
     <div class="field"><label for="f-cardId">Paid with</label><select id="f-cardId" name="cardId"><option value="">Not on a credit card</option>${cards.map(c=>`<option value="${esc(c.id)}" ${c.id===card?"selected":""}>${esc(c.name)}</option>`).join("")}</select></div>
@@ -4947,7 +4958,7 @@ function openBackup(){
   const n=entries.length,last=lastDrive(),none="Nothing to back up yet";
   const row=(id,ic,t,sub,dis)=>`<button type="button" class="item" id="${id}"${dis?" disabled":""}><span class="ai" aria-hidden="true"><svg viewBox="0 0 24 24">${ic}</svg></span><div class="main"><div class="t">${t}</div><div class="s" aria-live="polite">${sub}</div></div></button>`;
   const driveSub=!store.user?"Sign in with Google first":!n?none:last?"Last saved "+whenStr(last):"Into a “MoTa backups” folder in your Drive";
-  showSheet(`<div class="more-h"><h1>Backup & export</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+  showSheet(`<div class="more-h">${withInfo("<h1>Backup & export</h1>","backup")}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <p class="bkinfo">${store.user?"Your entries already sync to your Google account. A backup file is an extra copy that you keep.":st.local?"Your entries are saved only in this browser. Download a backup so you don't lose them.":"A backup file is an extra copy of your ledger that you keep."}</p>
     <h2>Export</h2>
     <div class="list">${row("bkCsv",BK_ICON.csv,"Excel (CSV)",n?"Every entry, all time. Opens in Excel or Google Sheets":"Nothing to export yet",!n)}${row("bkPdf",AC_ICON.history,"PDF statement","Pick a month or dates in History, then Download PDF")}</div>
@@ -4978,7 +4989,7 @@ function openRestore(r,name){
   const plan=BK.planRestore(entries,r.entries),list=plan.add.concat(plan.update),n=list.length,label="Restore "+plural(n,"entry","entries");
   const line=(l,v)=>v?`<span>${l}</span><span>${v}</span>`:"";
   const made=r.exportedAt&&!isNaN(Date.parse(r.exportedAt))?" · made "+whenStr(r.exportedAt):"";
-  showSheet(`<div class="more-h"><h1>Restore backup</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+  showSheet(`<div class="more-h">${withInfo("<h1>Restore backup</h1>","backup")}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <p class="bkinfo">${esc(name)}${made}</p>
     <div class="card bkplan" id="bkPlan">${line("New entries to add",plan.add.length)}${line("Entries to update",plan.update.length)}${line("Already the same",plan.same)}${line("Skipped: not a MoTa entry",r.skipped)}${line("Skipped: the id holds another kind of entry",plan.clash)}</div>
     <p class="bkinfo">${n?"Nothing is deleted. Entries you added after this backup stay as they are.":"Everything in this file is already in your ledger."}</p>
@@ -5080,7 +5091,7 @@ function vHistory(){
     <div class="ph-meta">${who?esc(who)+" · ":""}Generated <span id="phStamp">${stamp()}</span></div></div>
   <section class="card stmt-head">
     <div class="row spread" style="align-items:flex-start">
-      <div style="min-width:0"><h2>History${typeLbl?" · "+typeLbl:""}</h2><div class="period">${esc(range.label)}</div><div class="meta">${rows.length} ${rows.length===1?"entry":"entries"}</div></div>
+      <div style="min-width:0">${withInfo(`<h2>History${typeLbl?" · "+typeLbl:""}</h2>`,"history")}<div class="period">${esc(range.label)}</div><div class="meta">${rows.length} ${rows.length===1?"entry":"entries"}</div></div>
       <div class="dlbtns no-print"><button class="btn" id="pdfBtn"${rows.length?"":" disabled"}>Download PDF</button><button class="btn ghost" id="csvBtn"${rows.length?"":" disabled"}>Excel (CSV)</button></div>
     </div>
     <div class="flow"><div><small>Money in</small>${flowNum(t.in,"+","pos")}</div><div><small>Money out</small>${flowNum(t.out,"−","")}</div><div><small>Net</small>${flowNum(Math.abs(t.in-t.out),t.in-t.out<0?"−":"+",t.in-t.out<0?"neg":"pos")}</div></div>
@@ -5130,10 +5141,10 @@ async function pdfFile(pages,title,name){
   const bytes=DP.pdfFrom(await Promise.all(jpgs.map(async(b,i)=>({jpeg:new Uint8Array(await b.arrayBuffer()),w:pages[i].c.width,h:pages[i].c.height,words:pages[i].words}))),{title,created:nowStamp()});
   return{jpgs,file:new File([bytes],name+".pdf",{type:"application/pdf"})};
 }
-const openDayPdf=iso=>openPdf(dayName(iso)+(iso.slice(0,4)===today().slice(0,4)?"":" "+iso.slice(0,4)),()=>dayPdf(iso));
-async function openPdf(title,make){
+const openDayPdf=iso=>openPdf(dayName(iso)+(iso.slice(0,4)===today().slice(0,4)?"":" "+iso.slice(0,4)),()=>dayPdf(iso),"scale");
+async function openPdf(title,make,info){
   let made=null,urls=[];
-  showSheet(`${formHead(esc(title))}<div class="pdfv" id="pdfPrev" aria-busy="true"><div class="sk"></div></div>
+  showSheet(`${formHead(esc(title),info)}<div class="pdfv" id="pdfPrev" aria-busy="true"><div class="sk"></div></div>
     <div class="row sheet-acts"><button type="button" class="btn" data-pdf="save" disabled>Save PDF</button><button type="button" class="btn ghost" data-pdf="share" disabled>Share</button></div>`,
   sh=>sh.addEventListener("click",e=>{const b=e.target.closest("[data-pdf]");if(!b||!made)return;
     const save=()=>{downloadFile(made.file.name,made.file,"application/pdf");toast("PDF saved",{ok:true})};
@@ -5283,9 +5294,11 @@ $("#dock").addEventListener("focusin",e=>{if(e.target.matches(":focus-visible")&
 
 // a page that is a list (Loans, Accounts, Projects…): its name sits in the top bar; the heading stays for screen readers
 function headTitle(v){
-  const h=v.querySelector("h1");if(st.account&&h){$("#hdt").textContent="Accounts";$("#hdt").hidden=false;$("#logo").hidden=true}
-  if(!h||!$("#monthBox").hidden||st.project||st.account||["project","mess"].includes(st.tab)||EXTRAS[st.tab])return;
+  const h=v.querySelector("h1"),hdi=$("#hdi");if(st.account&&h){$("#hdt").textContent="Accounts";$("#hdt").hidden=false;$("#logo").hidden=true}
+  if(!h||!$("#monthBox").hidden||st.project||st.account||["project","mess"].includes(st.tab)||EXTRAS[st.tab])return hdi.replaceChildren();
   $("#hdt").textContent=h.textContent;$("#hdt").hidden=false;$("#logo").hidden=true;
+  const hi=h.closest(".hi"),ib=hi&&hi.querySelector(".ibtn"),was=hdi.firstChild;   // its "i" goes along (the same one stays, so an open card keeps its place)
+  if(ib)ib.remove();if(!ib)hdi.replaceChildren();else if(!was||was.dataset.info!==ib.dataset.info)hdi.replaceChildren(ib);
   const row=h.closest(".row");(row&&row.children.length===1&&row.parentNode===v?row:h).classList.add("vh");
 }
 // bars, lines and the day scale grow in when a page or a month opens
@@ -5439,6 +5452,7 @@ const armed=b=>{if(b.classList.contains("armed"))return true;b.classList.add("ar
 const SPLITS=[["","Equally or by %"],["meals","By meals (mess)"]];
 const SPLIT_TEXT={pct:["People sharing the cost","e.g. Nayeem, Noman, Jinan","Separate names with commas. To give someone a fixed share, add a number after the name: “Nayeem 10, Noman 25, Jinan” means Nayeem pays 10%, Noman 25% and Jinan the rest. No numbers = everyone pays the same."],
   meals:["People and their meals","e.g. Rafi 30, Sabbir 26, Nayeem 28","Write each person's meals after their name (2.5 is fine). Bazar is shared by meals; when you add rent, gas or a maid, choose “Equally”. You can also count meals with + on the project page."]};
+const FORM_INFO={earning:"earning",micro:"expense",macro:"expense",loanIn:"loan",loanOut:"loan"};
 const TWIN={micro:"macro",macro:"micro",loanOut:"loanIn",loanIn:"loanOut"},TWIN_L={micro:"Micro, day to day",macro:"Macro, big bills",loanOut:"I gave it",loanIn:"I took it"};
 function openForm(type,existing,preset,swap){
   const F=FORMS[type];if(!F)return;
@@ -5461,7 +5475,7 @@ function openForm(type,existing,preset,swap){
   const xf=(type==="micro"||type==="macro")&&featOn("claims")&&extra("claims")?exUI.claims.field(vals,existing):null;
   const favable=FAV_TYPES.includes(type)&&!st.readOnly&&!vals.claimOf,favStart=favId({type,desc:vals.desc,amount:vals.amount,expr:vals.expr}),favOn=favable&&favs().some(f=>favId(f)===favStart);
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
-    <div class="row spread"><h1 style="font-size:19px">${preset&&preset.title||(existing?"Edit":"New")+" "+F.title.toLowerCase()}</h1><div class="row" style="gap:8px;flex-wrap:nowrap">${favable?`<button type="button" class="fav" id="favBtn" aria-pressed="${favOn}" aria-label="Favourite: keep it on Home to add again with one tap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg></button>`:""}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div></div>
+    <div class="row spread">${withInfo(`<h1 style="font-size:19px">${preset&&preset.title||(existing?"Edit":"New")+" "+F.title.toLowerCase()}</h1>`,FORM_INFO[type]||(split==="meals"?"mess":"project"))}<div class="row" style="gap:8px;flex-wrap:nowrap">${favable?`<button type="button" class="fav" id="favBtn" aria-pressed="${favOn}" aria-label="Favourite: keep it on Home to add again with one tap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg></button>`:""}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div></div>
     ${twins?`<div class="seg" role="group" aria-label="Kind">${twins.map(k=>`<button type="button" data-twin="${k}" aria-pressed="${k===type}">${TWIN_L[k]}</button>`).join("")}</div>`:""}
     ${F.fields.map(f=>(type==="project"&&f[0]==="members"&&(split==="meals"||featOn("mess"))?`<div class="field"><label id="splitL">How to split</label><div class="chips" role="group" aria-labelledby="splitL">${SPLITS.map(([k,l])=>`<button type="button" class="chip" data-split="${k}" aria-pressed="${k===split}">${l}</button>`).join("")}</div></div>`:"")+fieldHtml(f,vals[f[0]]??"")).join("")}
     ${type==="project"?`<div class="splitprev" id="splitPrev" aria-live="polite"></div>
@@ -5505,7 +5519,7 @@ function openForm(type,existing,preset,swap){
         const S=SPLIT_TEXT[split||"pct"];sh.querySelector("label[for=f-members]").textContent=S[0];mb.placeholder=S[1];sh.querySelector("#splitHint").textContent=S[2];
         sh.querySelectorAll("[data-split]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.split===split)))};
       mb.oninput=upd;upd();
-      sh.querySelectorAll("[data-split]").forEach(b=>b.onclick=()=>{split=b.dataset.split;upd()})}
+      sh.querySelectorAll("[data-split]").forEach(b=>b.onclick=()=>{split=b.dataset.split;infoSet(sh,split==="meals"?"mess":"project");upd()})}
     if(ex){const upd=()=>{const v=parseAmt(ex.value);sh.querySelector("#exprTotal").textContent=isNaN(v)?"Use numbers with + or −, like 20+300+40":"Total "+tk(v)};ex.oninput=upd;upd()}
     if(reps){
       const box=sh.querySelector("#reps"),amtIn=sh.querySelector("#f-amount"),setl=sh.querySelector("#f-settled"),rAmt=sh.querySelector("#r-amt");
@@ -5587,7 +5601,7 @@ function openItem(p,idx){
   const payerKey=s=>s.replace(/\s*৳?\s*[\d০-৯]+(?:\.\d+)?\s*(?:tk|taka|টাকা)?$/i,"").trim().toLowerCase();
   const paidNow=new Set(String(it.paidBy||"").split(",").map(payerKey).filter(Boolean));
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
-    <div class="row spread"><h1 style="font-size:19px">${idx>=0?"Edit cost":"Add cost"}</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div class="row spread">${withInfo(`<h1 style="font-size:19px">${idx>=0?"Edit cost":"Add cost"}</h1>`,pjInfoKey(p))}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <div class="hint muted" style="font-size:12.5px;margin-top:-4px">One cost at a time: what it was, how much, and who paid for it.</div>
     <div class="field"><label for="f-cat">Category</label><input id="f-cat" name="cat" value="${esc(it.cat)}" placeholder="Pick one below or type your own" autocomplete="off">
       <div class="qchips" role="group" aria-label="Categories">${cats.map(c=>`<button type="button" class="chip" data-fill="f-cat" aria-pressed="${c===it.cat}">${esc(c)}</button>`).join("")}</div></div>
@@ -5692,7 +5706,7 @@ function openPayment(p,idx){
     :{from:owe?owe.from:names[0]||"",to:owe?owe.to:names[1]||"",amount:"",date:today()});
   const opts=sel=>names.map(n=>`<option ${n===sel?"selected":""}>${esc(n)}</option>`).join("");
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
-    <div class="row spread"><h1 style="font-size:19px">${x?(meals?"Edit deposit":"Edit payment"):(meals?"Add deposit":"Record payment")}</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div class="row spread">${withInfo(`<h1 style="font-size:19px">${x?(meals?"Edit deposit":"Edit payment"):(meals?"Add deposit":"Record payment")}</h1>`,pjInfoKey(p))}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <div class="hint muted" style="font-size:12.5px;margin-top:-4px">${meals?"Money someone gave the mess manager (or another member) for bazar or bills.":p.room?"Money you paid someone, or that a person without MoTa paid. Part of what's owed is fine.":"Money one person paid another to settle up. Part of what's owed is fine."}</div>
     <div class="grid2 keep"><div class="field"><label for="f-from">${meals?"Who gave":"Who paid"}</label><select id="f-from" name="from">${opts(v.from)}</select></div>
       <div class="field"><label for="f-to">To</label><select id="f-to" name="to">${opts(v.to)}</select></div></div>
@@ -6235,7 +6249,7 @@ function agAbilities(){
     return `<div class="abi${i?"":" first"}" data-kw="${esc([g.group,it.t,it.d].concat(it.ex).join(" ").toLowerCase())}"><div class="t">${esc(it.t)}${it.info?infoBtn(it.info):""}</div><div class="s">${esc(it.d)}</div>
       ${off?`<div class="off">Turn on ${esc(NEEDS[f][0])} in More → Choose features first.</div>`:""}
       ${it.ex.length||it.paste?`<div class="qchips">${it.ex.map(x=>`<button type="button" class="chip" data-try="${esc(x)}">${esc(x)}</button>`).join("")}${it.paste?`<button type="button" class="chip" data-paste>Paste an SMS</button>`:""}</div>`:""}</div>`};
-  showSheet(`<div class="more-h"><h1>What I can do</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+  showSheet(`<div class="more-h">${withInfo("<h1>What I can do</h1>","agent")}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <p class="phelp">${getSR()?"Write or say it":"Write it"} in Bangla, Banglish or English; nothing is saved until you confirm. Tap an example to try it.</p>
     <label class="msearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="dt" cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input type="search" id="abq" placeholder="Search, like loan, budget or PDF" aria-label="Search what the agent can do" autocomplete="off"></label>
     <div class="abtabs" role="group" aria-label="Show"><button type="button" class="abt" data-abg="all" aria-pressed="true">All<span class="n">${AB.reduce((n,g)=>n+g.items.length,0)}</span></button>${AB.map(g=>
@@ -6267,7 +6281,7 @@ function agAbilities(){
 function agConnect(){
   const c=agConn();
   showSheet(`<form id="frm" novalidate style="display:flex;flex-direction:column;gap:12px">
-    <div class="row spread"><h1 style="font-size:19px">Agent settings</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div class="row spread">${withInfo(`<h1 style="font-size:19px">Agent settings</h1>`,"agent")}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <div class="field"><label for="f-engine">AI engine</label><select id="f-engine" name="engine">
       <option value="gemini" ${c.engine==="gemini"?"selected":""}>Gemini (free, phone + PC)</option>
       <option value="claude" ${c.engine==="claude"?"selected":""}>Claude (paid, phone + PC)</option>
@@ -6545,7 +6559,7 @@ function renderAgent(){
   const okText=m=>isOk(m)?esc(m.text).replace("✓",OKC.replace("</svg></span>",'</svg><span class="vh">✓</span></span>')):esc(m.text);
   const lastAg=canSpeak()?ag.msgs.reduce((k,m,i)=>m.role!=="user"?i:k,-1):-1;
   let html=ag.msgs.map((m,i)=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}${isOk(m)?" ok":""}">${okText(m)}${i===lastAg?`<button type="button" class="msgspk" data-speak="${i}" aria-pressed="false" aria-label="Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dt" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>`:""}${m.copy?`<span class="msgacts"><button class="chip" data-copy="${i}">Copy</button>${navigator.share?`<button class="chip" data-share="${i}">Share</button>`:""}</span>`:""}${m.basis?`<span class="basis">${esc(m.basis)}</span>`:""}${m.calls?agHow(m):""}</div>`).join("");
-  if(!ag.msgs.length)html=`<div class="ag-hello"><p class="ag-ask">What happened today?</p><p>Bangla, Banglish or English</p>${agMode()?`<p class="ag-mo">Agent mode is on${infoBtn("agentmode")}</p>`:""}
+  if(!ag.msgs.length)html=`<div class="ag-hello"><p class="ag-ask">What happened today?</p><p class="ag-mo">Bangla, Banglish or English${infoBtn("agent")}</p>${agMode()?`<p class="ag-mo">Agent mode is on${infoBtn("agentmode")}</p>`:""}
     <div class="examples">${[["aj lunch 250, rickshaw 60","add"],["Rahim ke 500 dilam","loan"],["e mashe khabare koto gelo?","ask"],["Food e mash e 5000 budget","budget"]].concat(agMode()?[["ei mashe eto khoroch keno holo?","look up"]]:[]).map(([x,k])=>`<button type="button" class="sug" data-example="${esc(x)}"><span>${esc(x)}</span><small>${k}</small></button>`).join("")}
     <button type="button" class="sug" data-paste><span>Paste a bKash, Nagad or bank SMS</span><small>SMS</small></button><button type="button" class="sug" data-abilities><span>See everything I can do</span><small aria-hidden="true">›</small></button></div></div>`;
   if(p&&p.stage==="ask"&&p.choices&&p.choices.length)html+=`<div class="chips">${p.choices.map(c=>`<button class="chip" data-choice="${esc(c.value)}">${esc(c.label)}</button>`).join("")}</div>`;

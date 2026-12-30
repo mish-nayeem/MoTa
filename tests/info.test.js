@@ -1,4 +1,4 @@
-// The "i" on each new add-on (lib/info.js): every one has its text, the text is short plain English, and a button it
+// The "i" on every page, form and add-on (lib/info.js): each one has its text, the text is short plain English, and a button it
 // names is a button that is really in the app, by that name.
 "use strict";
 const test=require("node:test");
@@ -9,15 +9,17 @@ const read=f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8");
 global.window={};
 require("../lib/info.js");
 const HOW=global.window.MoTaInfo.HOW;
-const app=read("index.html"),CODE=["lib/room-ui.js","lib/room-types-ui.js","lib/photo-ui.js","lib/tuition-ui.js","lib/claims-ui.js","lib/shop-ui.js","lib/shop.js"].map(read).join("\n")+app;
+const app=read("index.html"),CODE=["lib/room-ui.js","lib/room-types-ui.js","lib/photo-ui.js","lib/tuition-ui.js","lib/claims-ui.js","lib/shop-ui.js","lib/shop.js","agent/core.js"].map(read).join("\n")+app;
 const all=h=>[h.lead,h.note,...h.steps.flat(),...h.manage.flat()];
 
-test("each new add-on, and nothing else, has an i with its text",()=>{
-  const keys=JSON.parse(/const INFO=(\[[^\]]*\])/.exec(app)[1]);
-  assert.deepEqual(Object.keys(HOW).sort(),keys.slice().sort());
-  for(const k of keys){
-    assert.ok(new RegExp(`\\["${k}","`).test(app),k+" is an add-on in Choose features");
-    const h=HOW[k];assert.ok(h.steps.length>=3&&h.steps.length<=5,k);assert.ok(h.manage.length>=2,k);assert.ok(h.lead&&h.note,k);
+const INFO=new Function("return "+/const INFO=(\{[^}]*\})/.exec(app)[1])();   // the pages and tools; the add-ons are in FEATS
+const FEATS=[.../const FEATS=\[([\s\S]*?)\]\];/.exec(app)[1].matchAll(/^\s*\["(\w+)","/gm)].map(m=>m[1]);
+test("every page, tool and add-on has an i with its text, and there is no text without one",()=>{
+  const keys=[...Object.keys(INFO),...FEATS];assert.ok(FEATS.length>=15);
+  assert.deepEqual(Object.keys(HOW).sort(),keys.slice().sort());assert.equal(new Set(keys).size,keys.length);
+  for(const k of keys){const h=HOW[k];
+    assert.ok(h.steps.length>=2&&h.steps.length<=5,k);assert.ok(h.manage.length>=1&&h.manage.length<=5,k);assert.ok(h.lead&&h.note,k);
+    for(const x of [...h.steps,...h.manage])assert.ok(x.length===2&&x[0]&&x[1],k);
   }
 });
 test("the text is plain, short and in English",()=>{
@@ -28,6 +30,6 @@ test("the text is plain, short and in English",()=>{
 });
 test("every button the text names is in the app",()=>{
   const names=new Set(Object.values(HOW).flatMap(all).flatMap(x=>[...x.matchAll(/<b>(.*?)<\/b>/g)].map(m=>m[1])));
-  assert.ok(names.size>25);
+  assert.ok(names.size>60);
   for(const n of names)assert.ok(CODE.includes(n),"no button called "+n);
 });

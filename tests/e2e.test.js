@@ -97,8 +97,11 @@ async function signIn(p,sub){
 async function tab(p,k){
   if(k==="more"){await p.waitForSelector("#me:visible,#moreQ:visible");if(await p.locator("#me").isVisible())await p.click("#me");return p.waitForSelector(".mgrp")}
   if(await p.evaluate(()=>document.body.classList.contains("ag-on"))){if(k==="agent"){await p.click("#agHome")}else{await p.click("#agHome");if(k==="home")return}}
-  if(await p.locator("nav.sm").count())await p.click("#dkLbl");
-  await p.click(`#tabs button[data-tab=${k}]`);
+  // the bar at the bottom can fold just before the tap (the page is still scrolling): open it and tap again
+  for(let i=0;;i++){
+    if(await p.locator("nav.sm").count())await p.click("#dkLbl");
+    try{return await p.click(`#tabs button[data-tab=${k}]`,{timeout:i<3?2500:30000})}catch(e){if(i===3)throw e}
+  }
 }
 // Earning and Expense are one tab (Money) with a switch at the top; Project is in More while the agent has its tab
 async function goTab(p,k){
@@ -3201,11 +3204,11 @@ test("the i on a new add-on: says how it works without turning it on, and goes b
   await routeGoogle(p);await p.goto(origin+"/?emulators");await signIn(p,"ines");
   const shut=()=>p.waitForSelector(".ipop",{state:"detached"}),on=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("mota-features")||"{}"));
   await tab(p,"more");
-  // one on each new add-on, none on the others, and nothing loaded for it yet
-  const keys=["agentmode","live","livemess","work","tuition","claims","shop"];
-  assert.deepEqual(await p.locator("#view [data-info]").evaluateAll(b=>b.map(x=>x.dataset.info)),keys);assert.equal(got.length,0);
+  // one on each add-on that's off, and on the rows that are a setting by themselves; nothing loaded for it yet
+  const keys=["agentmode","live","livemess","work","tuition","claims","shop"],had=await p.locator("#view [data-info]").evaluateAll(b=>b.map(x=>x.dataset.info));
+  assert.deepEqual(had.filter(k=>keys.includes(k)),keys);for(const k of ["theme","glow","light"])assert.ok(had.includes(k),k);assert.equal(got.length,0);
   // More: it opens, on How it works, then Manage it; a tap outside puts it back, and Tuition is still off
-  const i=p.locator("#view [data-info=tuition]");assert.equal(await i.getAttribute("aria-label"),"How Tuition works");
+  const i=p.locator("#view [data-info=tuition]");assert.equal(await i.getAttribute("aria-label"),"Tuition: how it works");
   await i.tap();await p.waitForSelector(".ipop[role=dialog]");assert.equal(got.length,1);
   assert.equal(await i.getAttribute("aria-expanded"),"true");
   assert.match(await p.innerText(".icard"),/^Tuition/);assert.equal(await p.isVisible("text=Add a student"),true);assert.equal(await p.isVisible(".iman"),false);
@@ -3233,6 +3236,35 @@ test("the i on a new add-on: says how it works without turning it on, and goes b
   await p.goBack();await shut();
   await p.waitForSelector("#view h1+[data-info=tuition]");
   await ctx.close();
+});
+test("every page and form has its i, beside its name, and it's about what the form is for now",async()=>{
+  const ctx=await browser.newContext({viewport:{width:360,height:780}}),p=await ctx.newPage();p.errs=[];p.on("pageerror",e=>p.errs.push(e.message));
+  await routeGoogle(p);await p.goto(origin+"/?emulators");await signIn(p,"isha");
+  await p.evaluate(()=>{const c=firebase.firestore().collection("users").doc(firebase.auth().currentUser.uid).collection("entries"),d=new Date(),day=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+    return Promise.all(Object.entries({bk:{type:"account",kind:"bank",name:"City Bank",opening:42000},cs:{type:"account",kind:"cash",name:"Cash",opening:2000},b1:{type:"budget",name:"Food",amount:5000},g1:{type:"goal",name:"Eid",amount:15000,deposits:[]},
+      m1:{type:"micro",date:day,amount:420,expr:"420",desc:"Lunch"},p1:{type:"project",name:"Tour",date:day,members:[{name:"Rafi",pct:50},{name:"Nayeem",pct:50}],items:[]}}).map(([id,x])=>c.doc(id).set(Object.assign({createdAt:5},x))))});
+  const seen=async(sel="#view")=>p.locator(sel+" [data-info]").evaluateAll(b=>b.filter(x=>x.offsetWidth).map(x=>x.dataset.info)),wide=()=>p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
+  const form=async k=>{await p.waitForSelector(`.sheet .hi [data-info=${k}]`);assert.ok(await wide(),k)},shut=async()=>{await p.click(".sheet [data-close]");await p.waitForSelector(".overlay",{state:"detached"})};
+  await p.waitForSelector("#goals");const home=await seen();for(const k of ["home","scale","accounts","budget","goal"])assert.ok(home.includes(k),"Home: "+k+" in "+home);
+  // the Savings goal form: the i is beside its name, the card closes and the form under it stays as it was
+  await p.click("[data-goal]");await form("goal");await p.click(".sheet [data-info=goal]");await p.waitForSelector(".ipop");assert.equal((await p.innerText("#iT")).trim(),"Savings goals");
+  assert.ok(!/Choose features/.test(await p.textContent(".iman")),"a page that can't be turned off doesn't say how to");
+  await p.keyboard.press("Escape");await p.waitForSelector(".ipop",{state:"detached"});assert.equal(await p.locator(".sheet").count(),1);await shut();
+  // a page whose name is in the top bar has its i there too, one only, and it goes with the page
+  await tab(p,"loan");await p.waitForSelector("#hdi [data-info=loan]");assert.equal(await p.locator("[data-info=loan]").count(),1);
+  await tab(p,"more");assert.equal(await p.locator("#hdi [data-info]").count(),0);await p.click("[data-more='acct:']");await p.waitForSelector("#hdi [data-info=accounts]");
+  await p.click("#hdi [data-info=accounts]");await p.waitForSelector(".ipop");const a=await p.locator(".icard").boundingBox();
+  await p.setViewportSize({width:390,height:844});await p.waitForTimeout(150);const b=await p.locator(".icard").boundingBox();assert.ok(b.width>a.width&&b.x>=0&&b.x+b.width<=390,"the card goes along when the window changes");
+  await p.setViewportSize({width:360,height:780});await p.goBack();await p.waitForSelector(".ipop",{state:"detached"});
+  // the kind of account is chosen in the form: its i follows
+  await p.click("#fab");await form("cash");await p.click(".sheet [data-kind=bank]");await form("bank");await p.click(".sheet .hi [data-info]");await p.waitForSelector(".ipop");assert.match(await p.textContent(".iman"),/Choose features/);
+  await p.keyboard.press("Escape");await p.waitForSelector(".ipop",{state:"detached"});await shut();
+  await p.click("[data-tr='']");await form("transfer");await shut();
+  await tab(p,"money");await p.waitForSelector("#view [data-info=expense]");await p.click("[data-mt=earning]");await p.waitForSelector("#view [data-info=earning]");
+  await tab(p,"more");await p.click("[data-more='tab:project']");await p.waitForSelector("#view [data-info=project]");await p.click("[data-open=p1]");await p.waitForSelector(".pjtop [data-info=project]");
+  await tab(p,"more");for(const [r,k] of [["lock:","lock"],["bk:","backup"],["feat:","features"]]){await p.click(`[data-more='${r}']`);await form(k);await shut()}
+  await p.click("[data-more='hist:']");await p.waitForSelector("#view [data-info=history]");
+  assert.deepEqual(p.errs,[]);await ctx.close();
 });
 test("the i without internet says so, and works once it's back",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:844}}),p=await ctx.newPage();
