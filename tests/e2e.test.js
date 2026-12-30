@@ -3230,6 +3230,24 @@ test("admin: made one in the console while MoTa is open, or with the rules publi
   assert.deepEqual([A.errs,B.errs],[[],[]]);await A.context().close();await B.context().close();
 });
 
+test("admin check: …/?admin says what's missing for this account, copies the address and the rules, and opens Admin once it's right",async()=>{
+  const rules=fs.readFileSync(path.join(__dirname,"..","firestore.rules"),"utf8"),publish=async t=>assert.equal((await fetch(`http://127.0.0.1:8080/emulator/v1/projects/${PID}:securityRules`,{method:"PUT",body:JSON.stringify({rules:{files:[{name:"firestore.rules",content:t}]}})})).status,200);
+  const old=rules.replace("match /admins/{email} {\n      allow get: if ","match /admins/{email} {\n      allow get: if false && ").replace("match /app/settings {\n      allow get: if ","match /app/settings {\n      allow get: if false && ");assert.ok(old.split("if false && ").length===3);
+  const p=await phone("Ada",{as:"ada7"}),facts=()=>p.locator(".acf b").allInnerTexts(),clip=()=>p.evaluate(()=>navigator.clipboard.readText()),head=t=>has(p,`.sheet h2:has-text("${t}")`);
+  await p.context().grantPermissions(["clipboard-read","clipboard-write"],{origin});assert.equal(await p.evaluate(()=>!!window.MoTaAdminCheck),false);
+  try{
+    // the rules in the console are the old ones
+    await publish(old);await p.goto(origin+"/?emulators&admin");await head("The new rules aren't published yet");assert.deepEqual(await facts(),["ada7@example.com","Old ones","Refused"]);
+    assert.equal(await p.evaluate(()=>/admin/.test(location.search)),false,"a reload doesn't ask again");
+    await p.click("#acR");await has(p,".toast:has-text('Rules copied')");assert.equal(await clip(),rules);
+    // published, but no document with this address
+    await publish(rules);await p.click("#acA");await head("No admin document with this address");assert.deepEqual(await facts(),["ada7@example.com","New ones","Not found"]);
+    await p.click("#acM");await has(p,".toast:has-text('Address copied')");assert.equal(await clip(),"ada7@example.com");
+    await makeAdmin("ada7");await p.click("#acA");await head("You're the admin");await p.click("#acO");await has(p,"#ad-shop");
+  }finally{await publish(rules)}
+  assert.deepEqual(p.errs,[]);await p.context().close();
+});
+
 test("settings and admin: what's chosen once is on one page; only the admin has Admin, and what they change is there on another phone at once",async()=>{
   await appSettings(null);await makeAdmin("owner1");
   const U=await phone("Nayeem",{as:"rima9"}),A=await phone("Owner",{as:"owner1"}),rows=(p,h)=>moreRows(p,h),set=p=>p.locator("#view .mgrp .mt:visible > span:not(.v)").allInnerTexts(),said=t=>has(A,`.toast:has-text('${t}')`),gone=(p,q)=>p.waitForSelector(q,{state:"detached"});
