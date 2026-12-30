@@ -3195,3 +3195,50 @@ test("agent mode: two changes to the same entry in one list both count, a questi
   await p.evaluate(()=>{firebase.firestore().runTransaction=window.__rt});await p.click("#agOk");await p.waitForSelector(".plist",{state:"detached"});assert.equal((await myDocs(p)).length,n+2);
   assert.deepEqual(p.errs,[]);await p.context().close();
 });
+test("the i on a new add-on: says how it works without turning it on, and goes back in on a tap outside, Esc or Back",async()=>{
+  const ctx=await browser.newContext({viewport:{width:360,height:780},hasTouch:true}),p=await ctx.newPage(),got=[];
+  p.on("pageerror",e=>{throw e});p.on("request",r=>{if(/lib\/info\.js/.test(r.url()))got.push(r.url())});
+  await routeGoogle(p);await p.goto(origin+"/?emulators");await signIn(p,"ines");
+  const shut=()=>p.waitForSelector(".ipop",{state:"detached"}),on=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("mota-features")||"{}"));
+  await tab(p,"more");
+  // one on each new add-on, none on the others, and nothing loaded for it yet
+  const keys=["agentmode","live","livemess","work","tuition","claims","shop"];
+  assert.deepEqual(await p.locator("#view [data-info]").evaluateAll(b=>b.map(x=>x.dataset.info)),keys);assert.equal(got.length,0);
+  // More: it opens, on How it works, then Manage it; a tap outside puts it back, and Tuition is still off
+  const i=p.locator("#view [data-info=tuition]");assert.equal(await i.getAttribute("aria-label"),"How Tuition works");
+  await i.tap();await p.waitForSelector(".ipop[role=dialog]");assert.equal(got.length,1);
+  assert.equal(await i.getAttribute("aria-expanded"),"true");
+  assert.match(await p.innerText(".icard"),/^Tuition/);assert.equal(await p.isVisible("text=Add a student"),true);assert.equal(await p.isVisible(".iman"),false);
+  await p.click(".ipop [data-ip='1']");assert.equal(await p.isVisible(".iman"),true);assert.equal(await p.isVisible(".isteps"),false);
+  const box=await p.locator(".icard").boundingBox();assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=360&&box.y+box.height<=780,JSON.stringify(box));
+  await p.mouse.click(180,Math.max(2,box.y-10));await shut();
+  assert.equal(await i.getAttribute("aria-expanded"),"false");assert.equal(await i.evaluate(b=>b===document.activeElement),true);
+  assert.ok(!(await on()).tuition);assert.equal(await p.locator("#view [data-more='add:tuition']").count(),1);
+  // search hides the i with its row
+  await p.click("#moreQ");await p.fill("#mq","tuition");
+  assert.deepEqual(await p.locator("#view [data-info]").evaluateAll(b=>b.filter(x=>x.offsetWidth).map(x=>x.dataset.info)),["tuition"]);
+  await p.fill("#mq","");
+  // in Choose features: it doesn't move the switch; Esc and Back close only the card, not the sheet under it
+  await p.click("[data-more='feat:']");await p.waitForSelector(".sheet.feats");
+  for(const k of keys){
+    await p.click(`.sheet [data-info=${k}]`);await p.waitForSelector(".ipop");
+    assert.equal((await p.innerText("#iT")).trim(),(await p.locator(`.sheet label:has([data-feat=${k}]) .t`).innerText()).trim());
+    if(k==="live"){await p.goBack();await shut()}else if(k==="work"){await p.click(".ipop [data-ix]");await shut()}else{await p.keyboard.press("Escape");await shut()}
+    assert.equal(await p.locator(".sheet.feats").count(),1,k+": the sheet stays");assert.equal(await p.isChecked(`[data-feat=${k}]`),false,k);
+  }
+  assert.equal(got.length,1,"loaded once");
+  // turned on: the i is on its own page, and still works after the page is drawn again under the card
+  await p.click("label:has([data-feat=tuition])");await p.click(".sheet [data-close]");await p.waitForSelector(".overlay",{state:"detached"});
+  await tab(p,"more");await p.click("[data-more='tab:tuition']");await p.click("#view h1+[data-info=tuition]");await p.waitForSelector(".ipop");
+  await p.goBack();await shut();
+  await p.waitForSelector("#view h1+[data-info=tuition]");
+  await ctx.close();
+});
+test("the i without internet says so, and works once it's back",async()=>{
+  const ctx=await browser.newContext({viewport:{width:390,height:844}}),p=await ctx.newPage();
+  await routeGoogle(p);await p.goto(origin+"/?emulators");await signIn(p,"ivan");await tab(p,"more");
+  await p.route("**/lib/info.js*",r=>r.abort());await p.click("#view [data-info=shop]");
+  await p.waitForSelector(".toast:has-text('Check your internet connection')");assert.equal(await p.locator(".ipop").count(),0);
+  await p.unroute("**/lib/info.js*");await p.click("#view [data-info=shop]");await p.waitForSelector(".ipop");
+  await ctx.close();
+});

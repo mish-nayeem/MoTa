@@ -9,6 +9,7 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
 - **Turn on what you use** in More → **Choose features**, or tap a tile under **Add to MoTa** (it turns on and opens). The add-ons are:
   - Cash, Mobile banking, Bank, Credit card, Savings & FDR: each one separately, so you only see the ones you have.
   - EMI, Mess & meals, Live rooms, Live mess, Work rooms, Tuition, Office claims, Online business, the Agent & voice and Agent mode. The agent is on to begin with. Live mess, Work rooms and Agent mode turn on what they need, and say so.
+- **A small i on each newer add-on** (Agent mode, Live rooms, Live mess, Work rooms, Tuition, Office claims, Online business) tells how it works and how to manage it, before or after you turn it on. It's in Choose features, under *Add to MoTa*, on the add-on's own page and in its rooms. Tap outside, or Back, and the text goes back into the i. The text is in [`lib/info.js`](lib/info.js), loaded the first time you tap one.
 - **When an add-on is on**, it appears everywhere it belongs: More, the Home *Accounts* cards with net worth, *Received in / Paid from* on forms, *Cash out* or *Pay card bill*, and *By meals* on a project.
 - **An add-on with saved entries stays on**, so nothing you saved is ever hidden. For example, a bKash account keeps Mobile banking on; delete the account to turn it off.
 - **A credit card brings EMI with it.**
@@ -259,7 +260,7 @@ The nightly summary comes from a small job, [`notify/daily-summary.js`](notify/d
 - **To test it**:
   - **Actions** → **Nightly summary** → **Run workflow**. It sends to any phone that is past its hour today and hasn't had today's summary yet.
   - Or tap **Preview** in the app.
-- **When it arrives**: GitHub can start scheduled jobs a few minutes late, so the 10 PM summary usually comes between 10:00 and 10:20.
+- **When it arrives**: GitHub starts scheduled jobs late and skips some. In the week we checked, a 10 PM summary would have come between 10:13 and 11:38 PM, and one night not at all. An earlier hour, like 8 PM, gives it more chances before midnight.
 - **If it stops**: GitHub pauses scheduled jobs in a repository with no activity for 60 days. Turn it back on under **Actions** → **Nightly summary**.
 - **If turning it on says "Couldn't turn it on"**: check that the project's browser API key (Google Cloud console → **APIs & Services** → **Credentials**) isn't limited to APIs that leave out *Firebase Installations API* and *FCM Registration API*.
 - **The service worker** ([`sw.js`](sw.js)) only shows the notification and opens MoTa when it's tapped. It has no fetch handler, so the app always loads fresh from the network.

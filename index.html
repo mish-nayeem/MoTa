@@ -593,6 +593,13 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
 .apartnote,.loanline{margin:2px 0 0;font-size:12.5px}
 .grp.loansw{padding:6px 20px}
 .item.feat.apartsw{grid-template-columns:1fr auto}
+/* the small "i" on an add-on (its card is in lib/info.js): easy to tap, without making its row any taller */
+.ibtn{flex:none;display:inline-grid;place-items:center;width:44px;height:44px;margin:-14px -8px -14px -6px;padding:0;border:0;border-radius:50%;background:none;color:color-mix(in srgb,var(--muted) 78%,var(--ink));cursor:pointer;vertical-align:middle;-webkit-tap-highlight-color:transparent}
+.ibtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.ibtn:hover{color:var(--ink)}.ibtn:active svg{transform:scale(.88)}.ibtn:focus-visible{outline:2px solid var(--blue);outline-offset:-6px}
+.ibtn[hidden]{display:none}
+.hi{display:flex;align-items:center;min-width:0}
+.ag-hello .ag-mo{display:flex;align-items:center;justify-content:center;margin-top:2px}
 /* accounts */
 .ai{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:var(--tile);box-shadow:var(--raise);color:var(--blue)}
 .ai svg,.acts svg{stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -1909,7 +1916,8 @@ nav.adding{visibility:hidden}
 .mgrp[hidden],.mt[hidden]{display:none}
 .mt{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:15px;width:100%;min-height:52px;padding:0;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:17px;text-align:left}
 button.mt{cursor:pointer}
-h2+.mt,.mt.first{border-top:0}
+h2+.mt,h2+.mtw>.mt,.mt.first{border-top:0}
+.mtw{position:relative}.mtw .ibtn{position:absolute;right:24px;top:50%;margin:-22px 0 0}.mt[hidden]+.ibtn{display:none}
 .mt>svg{width:24px;height:24px}
 .mt .v{display:flex;align-items:center;gap:10px;font-size:15.5px;color:var(--muted);white-space:nowrap}
 .mt .v.warn{color:var(--warn)}
@@ -2967,6 +2975,17 @@ function setFeat(k,on){featPref[k]=on;try{localStorage.setItem("mota-features",J
 // what came along with a feature that was just turned on, in words
 function featCame(k,was){const l=(FEAT_NEEDS[k]||[]).filter(x=>!was.has(x)).map(x=>FEATS.find(f=>f[0]===x)[1]);return l.length?l.join(" and ")+(l.length>1?" are":" is")+" on now too, because it needs "+(l.length>1?"them":"it")+".":""}
 const featsOn=()=>new Set(FEATS.map(f=>f[0]).filter(featOn));
+/* ---------- the small "i" on each of these: how it works and how to manage it, in a card that comes out of the "i" and
+   goes back into it. The text and the card are in lib/info.js, loaded the first time one is touched ---------- */
+const INFO=["live","livemess","work","tuition","claims","shop","agentmode"];
+const featName=k=>FEATS.find(f=>f[0]===k)[1];
+const infoBtn=k=>INFO.includes(k)?`<button type="button" class="ibtn" data-info="${k}" aria-label="How ${featName(k)} works" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11.200v5M12 7.700h.01"/></svg></button>`:"";
+let inLoad=null;
+const infoJs=()=>inLoad||(inLoad=(window.MoTaInfo?Promise.resolve():loadScript("lib/info.js")).catch(()=>{inLoad=null}));
+const infoAt=e=>e.target.closest&&e.target.closest("[data-info]");
+document.addEventListener("pointerdown",e=>{if(infoAt(e))infoJs()},{capture:true,passive:true});
+document.addEventListener("click",e=>{const b=infoAt(e);if(!b)return;e.preventDefault();e.stopPropagation();   // not a tap on the row it's in
+  infoJs().then(()=>{if(!window.MoTaInfo)return toast("Couldn't open this. Check your internet connection.",{err:true,up:!!b.closest(".sheet")});if(b.isConnected)MoTaInfo.open(b,b.dataset.info,featName(b.dataset.info),syncSegs)})},true);
 /* ---------- live rooms: a split bill shared with friends. Off until it's turned on, and while it's off none of its code is
    loaded: the logic is in lib/room.js and the screens in lib/room-ui.js; here are only the places they plug into.
    A room is opened like a project, with "room:" before its id. The project it was made from stays as a copy to read ---------- */
@@ -2982,7 +3001,7 @@ const loadScript=src=>new Promise((ok,no)=>{const s=document.createElement("scri
 function roomsSync(){
   if(!featOn("live")){if(LR)LR.user(null);return Promise.resolve(null)}
   if(!rmLoad)rmLoad=(window.MoTaRoom?Promise.resolve():loadScript("lib/room.js")).then(()=>loadScript("lib/room-ui.js")).then(()=>{
-    LR=MoTaRoomUI({esc,tk,shortD,today,st,store,toast,showSheet,closeSheet,formHead,go,goPage,render,plural,openForm,vProject,steelCoin,pjIcon,PJ_BACK,figSize,tk2,confetti,lsGet,lsSet,
+    LR=MoTaRoomUI({infoBtn,esc,tk,shortD,today,st,store,toast,showSheet,closeSheet,formHead,go,goPage,render,plural,openForm,vProject,steelCoin,pjIcon,PJ_BACK,figSize,tk2,confetti,lsGet,lsSet,
       roomsSeen,setRoomsSeen,roomOf,entries:()=>entries,IOS,G_LOGO,JOIN_KEY,featOn,loadScript,openItem,parseAmt,roomAct,openPdf,pdfFile,stamp})})
     .catch(()=>{rmLoad=null;toast("Couldn't load Live rooms. Check your internet connection.",{err:true})});
   return rmLoad.then(()=>{if(LR)LR.user(featOn("live")?store.user:null,store.fs);return LR});
@@ -3001,7 +3020,7 @@ function extra(k){
 }
 // run something of an extra, once its code is here
 const exRun=(k,fn)=>{const U=extra(k);if(U)fn(U);else if(exLoad[k])exLoad[k].then(()=>{if(exUI[k])fn(exUI[k])})};
-const EX=()=>({esc,tk,tk2,shortD,today,st,store,toast,showSheet,closeSheet,formHead,delBtnHtml,armed,safe,go,goPage,navUp,render,plural,openForm,openEntry,openMessage,deleteWithUndo,steelCoin,pjRing,pjMetal,PJ_BACK,figSize,parseAmt,ofType,entries:()=>entries,banner,emptyBox,acctNameOr,impact,featOn,loadScript,catOf:e=>A?A.spendCat(Object.assign({},e,{type:"micro"})):"",claimIc:e=>kindIc(A?A.spendCat(Object.assign({},e,{type:"micro"})):"Other")});
+const EX=()=>({infoBtn,esc,tk,tk2,shortD,today,st,store,toast,showSheet,closeSheet,formHead,delBtnHtml,armed,safe,go,goPage,navUp,render,plural,openForm,openEntry,openMessage,deleteWithUndo,steelCoin,pjRing,pjMetal,PJ_BACK,figSize,parseAmt,ofType,entries:()=>entries,banner,emptyBox,acctNameOr,impact,featOn,loadScript,catOf:e=>A?A.spendCat(Object.assign({},e,{type:"micro"})):"",claimIc:e=>kindIc(A?A.spendCat(Object.assign({},e,{type:"micro"})):"Other")});
 const vExtra=k=>{const U=extra(k);return U?U.page():`${banner()}<p class="muted">Opening…</p>`};
 const exHome=()=>Object.keys(EXTRAS).map(k=>{const U=extra(k);return U?U.home():""}).join("");
 const roomAct=(a,el)=>roomsSync().then(m=>{if(m)m.act(a,el)});
@@ -4520,8 +4539,9 @@ function moreSections(){
 }
 function vMore(){
   const u=store.user,on=f=>!f||(f==="acct"?anyAcct():featOn(f)),top=MORE_TOP.filter(t=>on(t[3])).slice(0,4);
-  const row=([ic,l,act,kw,,val,q])=>{let v=val?val():"",w=false;if(Array.isArray(v)){v=v[0];w=true}const add=act.startsWith("add:"),tag=act==="theme:"?"div":"button";
-    return `<${tag} class="mt${add?" add":""}"${tag==="button"?` type="button"`:""} data-more="${act}" data-kw="${esc((l+" "+kw).toLowerCase())}"${q?" data-q hidden":""}${add?` aria-label="Add ${esc(l)}"`:""}><svg viewBox="0 0 24 24" aria-hidden="true">${AC_ICON[ic]}</svg><span>${l}</span><span class="v${w?" warn":""}">${v}</span></${tag}>`};
+  const row=([ic,l,act,kw,,val,q])=>{let v=val?val():"",w=false;if(Array.isArray(v)){v=v[0];w=true}const add=act.startsWith("add:"),tag=act==="theme:"?"div":"button",info=add?infoBtn(act.slice(4)):"";
+    // the "i" isn't inside the row's own button: it lies over it, before the +
+    return `${info?`<div class="mtw">`:""}<${tag} class="mt${add?" add":""}"${tag==="button"?` type="button"`:""} data-more="${act}" data-kw="${esc((l+" "+kw).toLowerCase())}"${q?" data-q hidden":""}${add?` aria-label="Add ${esc(l)}"`:""}><svg viewBox="0 0 24 24" aria-hidden="true">${AC_ICON[ic]}</svg><span>${l}</span><span class="v${w?" warn":""}">${v}</span></${tag}>${info?`${info}</div>`:""}`};
   return `${banner()}<h1>More</h1>
   <label class="msearch" id="mfind" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input type="search" id="mq" placeholder="Search, like bKash or EMI" aria-label="Search in More" autocomplete="off"></label>
   <section class="mwho" id="mwho" aria-label="You"><span class="mface${u?" in":""}">${meFace(u)}</span><div><b>${u?esc(u.displayName||u.email||"Signed in"):st.cloud?"Not signed in":"On this phone"}</b><small>${u?esc(u.displayName&&u.email?u.email:"Synced to your Google account"):st.cloud?"Sign in to keep it on every device":"Entries stay on this phone"}</small></div>${st.cloud?`<button type="button" class="btn${u?" ghost":""} sm" id="acct">${u?"Sign out":"Sign in"}</button>`:""}</section>
@@ -4561,9 +4581,9 @@ function moreGo(act){
 // More → Choose features: a switch for each feature beyond the basics
 function openFeatures(){
   if(!featPref.seen){setFeat("seen",true);render()}
-  const row=([k,l,d,ic])=>`<label class="item feat"><span class="ai" aria-hidden="true"><svg viewBox="0 0 24 24">${AC_ICON[ic]}</svg></span>
-    <span class="main"><span class="t">${l}</span><span class="s">${d}<b class="use"></b></span></span>
-    <input type="checkbox" class="sw" role="switch" data-feat="${k}" aria-label="${esc(l)}"></label>`;
+  const row=([k,l,d,ic])=>`<label class="item feat" for="ft-${k}"><span class="ai" aria-hidden="true"><svg viewBox="0 0 24 24">${AC_ICON[ic]}</svg></span>
+    <span class="main"><span class="t">${l}${infoBtn(k)}</span><span class="s">${d}<b class="use"></b></span></span>
+    <input type="checkbox" class="sw" role="switch" id="ft-${k}" data-feat="${k}" aria-label="${esc(l)}"></label>`;
   const grp=(h,p,list)=>`<section class="fgrp"><h2>${h}</h2>${p?`<p class="phelp">${p}</p>`:""}<div class="list">${list.map(row).join("")}</div></section>`;
   showSheet(`<div class="more-h"><h1>Choose features</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <p class="phelp">Always here: <b>Earning, Expense, Loan, Projects and Split bill</b>, plus History and Backup. Turn on only what you use; you can change it any time. ${moreLink(DOCS+"README.md","What each feature does")}</p>
@@ -4594,7 +4614,7 @@ function openFeatures(){
 }
 /* Agent mode changes what leaves the phone, so what goes, to whom and what stays is said plainly before it turns on */
 function askAgentMode(yes){
-  showSheet(`${formHead("Agent mode")}
+  showSheet(`${formHead("Agent mode","agentmode")}
     <p style="margin:0;font-size:17px;line-height:1.45">Today only the message you type goes to the AI. With Agent mode on, the agent also reads your entries when a question needs it.</p>
     <dl class="amode"><dt>Goes to Google</dt><dd>The names, amounts and notes your question needs. On Gemini's free tier, Google may use them to improve its products.</dd>
       <dt>Never goes</dt><dd>Entries from live rooms, and the text of an SMS.</dd>
@@ -4722,7 +4742,7 @@ function vAccount(a){
 
 /* forms */
 const ACCT_NAMES={cash:["Cash","Wallet"],mfs:["bKash","Nagad","Rocket","Upay"],bank:["City Bank","BRAC Bank","DBBL","Islami Bank"],card:[],savings:["FDR","DPS","Savings account"]};
-const formHead=title=>`<div class="row spread" style="flex-wrap:nowrap;align-items:flex-start"><h1 style="font-size:19px;min-width:0;overflow-wrap:anywhere">${title}</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>`;
+const formHead=(title,info)=>`<div class="row spread" style="flex-wrap:nowrap;align-items:flex-start">${info?`<div class="hi">`:""}<h1 style="font-size:19px;min-width:0;overflow-wrap:anywhere">${title}</h1>${info?infoBtn(info)+"</div>":""}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>`;
 const chipsFill=(sh)=>{
   sh.addEventListener("click",e=>{const b=e.target.closest("[data-fill]");if(!b)return;const inp=sh.querySelector("#"+b.dataset.fill);inp.value=b.dataset.v??b.textContent;
     b.parentNode.querySelectorAll("[data-fill]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));inp.dispatchEvent(new Event("input"))});
@@ -5160,6 +5180,7 @@ function navSync(via){
   try{history.pushState(navState(),"")}catch(e){}
 }
 function closeOverlays(){
+  if(window.MoTaInfo&&MoTaInfo.close())return true;   // only the card on top; the sheet under it stays
   let any=false;
   if(closeWrap()||closeCoin())any=true;
   if($("#modal .overlay:not(.closing)")){closeSheet();any=true}
@@ -6203,7 +6224,7 @@ function agEdit(){
 }
 // "What I can do": every ability by group, with examples that go into the message box (the list is in agent/core.js)
 function agAbilities(){
-  const AB=!agMode()?A.ABILITIES:A.ABILITIES.map(g=>g.key!=="ask"?g:Object.assign({},g,{items:[{t:"Bigger questions (Agent mode)",d:"Looks through your entries, takes a few steps and answers. Two questions at once, or several changes in one message, are fine.",ex:["ei mashe eto khoroch keno holo?","goto masher shoman basa bhara aj dilam"]}].concat(g.items)}));
+  const AB=!agMode()?A.ABILITIES:A.ABILITIES.map(g=>g.key!=="ask"?g:Object.assign({},g,{items:[{t:"Bigger questions (Agent mode)",info:"agentmode",d:"Looks through your entries, takes a few steps and answers. Two questions at once, or several changes in one message, are fine.",ex:["ei mashe eto khoroch keno holo?","goto masher shoman basa bhara aj dilam"]}].concat(g.items)}));
   const ICON={add:'<circle class="dt" cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>',change:'<path class="dt" d="M4.5 19.5l1-4.2L15.8 5a2.1 2.1 0 0 1 3 3L8.7 18.3z"/><path d="M13.8 7l3 3"/>',
     accounts:AC_ICON.all,loans:'<path class="df" d="M3.5 19a5.5 5.5 0 0 1 11 0z"/><circle class="dt" cx="9" cy="8.5" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9.5" r="2.4"/><path d="M15.8 14.3a4.3 4.3 0 0 1 4.7 4.2"/>',
     projects:AC_ICON.split,budgets:AC_ICON.emi,ask:'<circle class="dt" cx="12" cy="12" r="8.5"/><path d="M9.7 9.6a2.4 2.4 0 1 1 3.3 2.2c-.6.3-1 .8-1 1.5v.3"/><path d="M12 16.6h.01"/>',
@@ -6211,7 +6232,7 @@ function agAbilities(){
   const NEEDS={acct:["an account type (Cash, bKash, Bank…)","acct"],emi:["EMI","emi"],mess:["Mess & meals","mess"]};
   const isOff=f=>f==="acct"?!anyAcct():f?!featOn(f):false;
   const item=(it,g,i)=>{const f=it.feat||g.feat,off=isOff(f);
-    return `<div class="abi${i?"":" first"}" data-kw="${esc([g.group,it.t,it.d].concat(it.ex).join(" ").toLowerCase())}"><div class="t">${esc(it.t)}</div><div class="s">${esc(it.d)}</div>
+    return `<div class="abi${i?"":" first"}" data-kw="${esc([g.group,it.t,it.d].concat(it.ex).join(" ").toLowerCase())}"><div class="t">${esc(it.t)}${it.info?infoBtn(it.info):""}</div><div class="s">${esc(it.d)}</div>
       ${off?`<div class="off">Turn on ${esc(NEEDS[f][0])} in More → Choose features first.</div>`:""}
       ${it.ex.length||it.paste?`<div class="qchips">${it.ex.map(x=>`<button type="button" class="chip" data-try="${esc(x)}">${esc(x)}</button>`).join("")}${it.paste?`<button type="button" class="chip" data-paste>Paste an SMS</button>`:""}</div>`:""}</div>`};
   showSheet(`<div class="more-h"><h1>What I can do</h1><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
@@ -6524,7 +6545,7 @@ function renderAgent(){
   const okText=m=>isOk(m)?esc(m.text).replace("✓",OKC.replace("</svg></span>",'</svg><span class="vh">✓</span></span>')):esc(m.text);
   const lastAg=canSpeak()?ag.msgs.reduce((k,m,i)=>m.role!=="user"?i:k,-1):-1;
   let html=ag.msgs.map((m,i)=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}${isOk(m)?" ok":""}">${okText(m)}${i===lastAg?`<button type="button" class="msgspk" data-speak="${i}" aria-pressed="false" aria-label="Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dt" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>`:""}${m.copy?`<span class="msgacts"><button class="chip" data-copy="${i}">Copy</button>${navigator.share?`<button class="chip" data-share="${i}">Share</button>`:""}</span>`:""}${m.basis?`<span class="basis">${esc(m.basis)}</span>`:""}${m.calls?agHow(m):""}</div>`).join("");
-  if(!ag.msgs.length)html=`<div class="ag-hello"><p class="ag-ask">What happened today?</p><p>Bangla, Banglish or English</p>
+  if(!ag.msgs.length)html=`<div class="ag-hello"><p class="ag-ask">What happened today?</p><p>Bangla, Banglish or English</p>${agMode()?`<p class="ag-mo">Agent mode is on${infoBtn("agentmode")}</p>`:""}
     <div class="examples">${[["aj lunch 250, rickshaw 60","add"],["Rahim ke 500 dilam","loan"],["e mashe khabare koto gelo?","ask"],["Food e mash e 5000 budget","budget"]].concat(agMode()?[["ei mashe eto khoroch keno holo?","look up"]]:[]).map(([x,k])=>`<button type="button" class="sug" data-example="${esc(x)}"><span>${esc(x)}</span><small>${k}</small></button>`).join("")}
     <button type="button" class="sug" data-paste><span>Paste a bKash, Nagad or bank SMS</span><small>SMS</small></button><button type="button" class="sug" data-abilities><span>See everything I can do</span><small aria-hidden="true">›</small></button></div></div>`;
   if(p&&p.stage==="ask"&&p.choices&&p.choices.length)html+=`<div class="chips">${p.choices.map(c=>`<button class="chip" data-choice="${esc(c.value)}">${esc(c.label)}</button>`).join("")}</div>`;
