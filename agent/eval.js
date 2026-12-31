@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /* Asks Gemini the sample messages and scores what came out: once the ordinary way (one call, one action) and once with Agent mode.
    It uses your own Gemini API key and a made-up ledger, never yours. On the free tier it waits between calls, so a full run takes a while.
-     GEMINI_API_KEY=… node agent/eval.js                 both ways, with the default model
-     GEMINI_API_KEY=… node agent/eval.js after           before | after | old (the older messages, as one action each)
-     options: --model gemini-3.5-flash-lite   --rpm 10   --only 3,7   --show (print every answer)
+     node agent/eval.js                 both ways, with the default model
+     node agent/eval.js after           before | after | old (the older messages, as one action each)
+   It asks for the key and doesn't show or save what you paste. (GEMINI_API_KEY in the environment works too.)
+     options: --model gemini-3.5-flash-lite   --rpm 10   --only 3,7   --from 20   --show (print every answer)
               --bangla (Agent mode answers in Bangla, as when the app is in Bangla; then only the figures are judged)              */
 "use strict";
 const A=require("./core.js"),G=require("./gemini.js"),M=require("./mode.js"),T=require("../lib/tuition.js"),S=require("../lib/shop.js"),sample=require("../agent-service/eval.js");
@@ -126,40 +127,56 @@ function judge(want,got,lang){
   return bad;
 }
 /* ---------- Gemini's own API, in the shape the app gets from Firebase ---------- */
-function rest(key,rpm){
+function rest(key,rpm,halt=()=>{}){
   let next=0;
   return params=>({generateContent:async({contents})=>{
     const wait=next-Date.now();next=Math.max(Date.now(),next)+60000/rpm;if(wait>0)await new Promise(r=>setTimeout(r,wait));
     const{model,systemInstruction,...more}=params;
     const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},
       body:JSON.stringify(Object.assign({contents,systemInstruction:{parts:[{text:systemInstruction}]}},more))});
-    const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error((j.error&&j.error.message)||"HTTP "+r.status);e.customErrorData={status:r.status,errorDetails:j.error&&j.error.details};throw e}
+    const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error((j.error&&j.error.message)||"HTTP "+r.status);e.customErrorData={status:r.status,errorDetails:j.error&&j.error.details};
+      const why=whyStop(r.status,e.message+JSON.stringify(e.customErrorData.errorDetails||""));if(why)halt(why);throw e}
     return{response:Object.assign(j,{text:()=>((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).filter(p=>p.text&&!p.thought).map(p=>p.text).join("")})};
   }});
 }
-module.exports={TODAY,LEDGER,MORE,NEW,talk,judge,drafts,amountOf};
+// nothing after this can work today, so there's no point in asking on
+const whyStop=(status,text)=>/API_KEY_INVALID|API key not valid|API key expired/i.test(text)||status===401||status===403?"Google didn't accept this key. Copy it again from Google AI Studio."
+  :status===404?"Google has no such model for this key.":status===429&&/PerDay/i.test(text)?"Today's free limit for this model is used up.":"";
+// the key, typed or pasted in the terminal without showing it
+const askKey=()=>new Promise(done=>{
+  const i=process.stdin;if(!i.isTTY)return done("");
+  let s="";i.setRawMode(true);i.resume();i.setEncoding("utf8");process.stdout.write("Paste your Gemini API key and press Enter (it isn't shown or saved): ");
+  const on=t=>{for(const c of t.replace(/\x1b\[20[01]~/g,"")){
+    if(c==="\x03"){i.setRawMode(false);process.stdout.write("\n");process.exit(130)}
+    if(c==="\r"||c==="\n"){i.setRawMode(false);i.pause();i.off("data",on);process.stdout.write(s?"got it\n\n":"\n");return done(s)}
+    s=c==="\x7f"||c==="\b"?s.slice(0,-1):/[\x21-\x7e]/.test(c)?s+c:s}};
+  i.on("data",on);
+});
+module.exports={TODAY,LEDGER,MORE,NEW,talk,judge,drafts,amountOf,whyStop};
 
 if(require.main===module)(async()=>{
-  const a=process.argv.slice(2),opt=k=>{const i=a.indexOf("--"+k);return i<0?null:a[i+1]},which=["before","after","old"].find(x=>a.includes(x)),key=process.env.GEMINI_API_KEY;
-  if(!key){console.error("Set GEMINI_API_KEY to your own key from Google AI Studio first. It isn't saved anywhere.");process.exit(2)}
-  const model=opt("model")||G.DEFAULT_MODEL,getModel=rest(key,+(opt("rpm")||10)),only=opt("only")&&opt("only").split(",").map(Number),show=a.includes("--show"),lang=a.includes("--bangla")?"bn":"en",score={};
+  const a=process.argv.slice(2),opt=k=>{const i=a.indexOf("--"+k);return i<0?null:a[i+1]},which=["before","after","old"].find(x=>a.includes(x)),key=process.env.GEMINI_API_KEY||await askKey();
+  if(!key){console.error("It needs your own Gemini API key from Google AI Studio. Run it in a terminal and paste the key when it asks.");process.exit(2)}
+  let over="",at=0,doing="";const model=opt("model")||G.DEFAULT_MODEL,rpm=+opt("rpm")||10,getModel=rest(key,rpm,why=>{over=why}),list1=opt("only")&&opt("only").split(",").map(Number),from=+opt("from")||1,skip=n=>over||n<from||list1&&!list1.includes(n),show=a.includes("--show"),lang=a.includes("--bangla")?"bn":"en",score={};
   // the free tier's limit a minute: wait it out twice before giving up on a message
-  const patient=async f=>{for(let i=0;;i++)try{return await f()}catch(e){if(e.code!=="quota"||i>1)throw e;console.log("     the limit for this minute is used up, waiting");await new Promise(r=>setTimeout(r,61000))}};
-  console.log("Model "+model+", "+TODAY+"\n");
+  const patient=async f=>{for(let i=0;;i++)try{return await f()}catch(e){if(over||e.code!=="quota"||i>1)throw e;console.log("     the limit for this minute is used up, waiting");await new Promise(r=>setTimeout(r,61000))}};
+  console.log("Model "+model+", at most "+rpm+" calls a minute. Ctrl+C stops it.\n");
   const line=(name,n,bad,calls,label,got)=>{const s=score[name]=score[name]||{pass:0,of:0,calls:0};s.of++;s.calls+=calls||0;if(!bad.length)s.pass++;
     console.log((bad.length?"FAIL ":"ok   ")+n+". "+label+(calls?"  ("+calls+")":"")+(bad.length?"\n       "+bad.join("; "):"")+(show&&got?"\n       → "+got.text.replace(/\n/g,"\n         ")+(got.ready.length?"\n       ready: "+got.ready.map(d=>d.type+" "+(amountOf(d)||"")).join(", "):""):""))};
   for(const mode of which==="old"?[]:which?[which]:["before","after"]){
-    console.log("\n"+(mode==="before"?"One action a message, as it is without Agent mode":"With Agent mode")+"\n");
-    for(const[i,[say,want]]of NEW.entries()){if(only&&!only.includes(i+1))continue;const list=[].concat(say);let got=null,bad;
-      try{got=await patient(()=>talk(getModel,model,list,mode==="after",undefined,{more:want.more,lang}));bad=judge(want,got,lang)}catch(e){bad=[(e.message||"")+(e.detail?" "+e.detail:"")]}
+    if(over)break;doing=mode;console.log("\n"+(mode==="before"?"One action a message, as it is without Agent mode":"With Agent mode")+"\n");
+    for(const[i,[say,want]]of NEW.entries()){if(skip(i+1))continue;const list=[].concat(say);let got=null,bad;
+      try{got=await patient(()=>talk(getModel,model,list,mode==="after",undefined,{more:want.more,lang}));bad=judge(want,got,lang)}catch(e){if(over){at=i+1;continue}bad=[(e.message||"")+(e.detail?" "+e.detail:"")]}
       line(mode,i+1,bad,got&&got.calls,list.join("  /  "),got)}
   }
   if(!which||which==="old"){
     // the older messages, one action each: with Agent mode on they have to come out the same, so both prompts are asked
-    for(const lookUp of[false,true]){console.log("\nThe older messages, "+(lookUp?"with Agent mode on":"as one action")+"\n");
-      for(const[i,[text,want]]of sample.CASES.entries()){if(only&&!only.includes(i+1))continue;let bad;
-        try{bad=sample.wrong(want,await patient(()=>G.parseIntent(getModel,{today:TODAY,messages:[{role:"user",text:A.normNumbers(text)}],lookUp},model)))}catch(e){bad=[(e.message||"")+(e.detail?" "+e.detail:"")]}
+    for(const lookUp of[false,true]){if(over)break;doing="old";console.log("\nThe older messages, "+(lookUp?"with Agent mode on":"as one action")+"\n");
+      for(const[i,[text,want]]of sample.CASES.entries()){if(skip(i+1))continue;let bad;
+        try{bad=sample.wrong(want,await patient(()=>G.parseIntent(getModel,{today:TODAY,messages:[{role:"user",text:A.normNumbers(text)}],lookUp},model)))}catch(e){if(over){at=i+1;continue}bad=[(e.message||"")+(e.detail?" "+e.detail:"")]}
         line(lookUp?"older, Agent mode on":"older",i+1,bad,1,text)}}
   }
+  if(over)console.log("\nStopped at message "+at+" ("+doing+"): "+over+(/limit/.test(over)?" Go on tomorrow with: node agent/eval.js "+doing+" --from "+at:""));
+  if(!Object.keys(score).length)return;
   console.log("\n"+Object.entries(score).map(([k,s])=>k+": "+s.pass+"/"+s.of+" right, "+(s.calls/s.of).toFixed(1)+" calls a message").join("\n"));
 })();

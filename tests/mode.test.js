@@ -151,6 +151,10 @@ test("the first call hears about the add-ons that are on, so those questions are
   const s=lookUp=>P.buildGemini({today,messages:[{role:"user",text:"x"}],lookUp}).systemInstruction;
   assert.match(s(["tuition"]),/students the user teaches/);assert.doesNotMatch(s(["tuition"]),/online business/);assert.match(s(["shop"]),/user's online business/);assert.equal(s([]),s(true));assert.doesNotMatch(s([]),/teaches|online business/);
 });
+test("eval: a wrong key or a used-up day stops it, a busy minute doesn't",()=>{
+  assert.match(E.whyStop(400,"API key not valid. Please pass a valid API key."),/didn't accept this key/);assert.match(E.whyStop(403,"x"),/key/);assert.match(E.whyStop(404,"x"),/no such model/);
+  assert.match(E.whyStop(429,'{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}'),/Today's free limit/);assert.equal(E.whyStop(429,'{"quotaId":"GenerateRequestsPerMinutePerProjectPerModel-FreeTier"}'),"");assert.equal(E.whyStop(503,"overloaded"),"");
+});
 test("Gemini: its own turn goes back as it came, results by id, and no tools on the last call",async()=>{
   const sent=[],part={functionCall:{name:"get_summary",args:{},id:"c1"},thoughtSignature:"SIG"};
   const getModel=p=>({generateContent:async r=>{sent.push({p,r});return{response:{candidates:[{content:{role:"model",parts:sent.length===1?[{text:"hm",thought:true},part]:[{text:"Fine."}]}}]}}}});

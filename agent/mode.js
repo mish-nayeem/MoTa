@@ -261,8 +261,9 @@ async function run({ask,text,history,waiting,entries,isLive,today,texts,apart,lo
     checked=true;turns.push({turn:r.turn},{user:"(MoTa) These figures aren't in any tool result: "+bad+". Write the whole answer again with only figures from the tools, exactly as they are: no sums, percentages or rounding of your own."});
   }
   const items=ctx.items.map(({intent,extras})=>({intent,extras}));
+  const free=!!said;   // the AI's own words, not one of MoTa's lines
   if(!said)said=items.length?"":steps.length?"I looked, but couldn't put an answer together. Try asking one thing at a time.":"I couldn't work that out. Try saying it another way.";
-  return{text:said,items,steps,calls,left};
+  return{text:said,free,items,steps,calls,left};
 }
 
 /* ---------- Gemini, through Firebase AI Logic ---------- */

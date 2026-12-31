@@ -6046,7 +6046,7 @@ async function agLook(text,prev,used){
   ag.status="ready";agKeepIntent(text,{action:"look_up"});
   // "Check the preview." by itself says nothing the list below doesn't
   const words=r.items.length&&r.text.length<90&&/preview|confirm|প্রিভিউ/i.test(r.text)&&!/৳/.test(r.text)?"":r.text;
-  if(words)agSay(words,{steps:r.steps,calls:r.calls,basis:r.left?plural(r.left,"entry","entries")+" from live rooms left out: they're never sent.":null});
+  if(words)agSay(words,{free:r.free,steps:r.steps,calls:r.calls,basis:r.left?plural(r.left,"entry","entries")+" from live rooms left out: they're never sent.":null});
   if(!r.items.length)return;   // a question: what was waiting stays
   agList({items:r.items.map(x=>Object.assign({opId:null,draft:null,on:true},x)),texts,from:ag.msgs.length-1,left:[],fresh:list.length>r.items.length},words?null:r);
 }
@@ -6741,7 +6741,8 @@ function renderAgent(){
   const p=ag.pending;
   // "Saved ✓": the tick is drawn (the ✓ stays in the text for screen readers)
   const isOk=m=>m.role!=="user"&&!m.err&&/^(Saved|Deleted|Added|Done)\b[^✓]{0,3}✓/.test(m.text);
-  const escM=m=>m.role==="agent"?escA(m.text):esc(m.text),okText=m=>isOk(m)?escM(m).replace("✓",OKC.replace("</svg></span>",'</svg><span class="vh">✓</span></span>')):escM(m);
+  // the AI's own words are never put into Bangla piece by piece: only a Bangla line of them is tidied (its digits and dates)
+  const escM=m=>m.role!=="agent"?esc(m.text):m.free?m.text.split("\n").map(l=>/[\u0980-\u09F1]|^\(Not a figure/.test(l)?escA(l):esc(l)).join("\n"):escA(m.text),okText=m=>isOk(m)?escM(m).replace("✓",OKC.replace("</svg></span>",'</svg><span class="vh">✓</span></span>')):escM(m);
   const lastAg=canSpeak()?ag.msgs.reduce((k,m,i)=>m.role!=="user"?i:k,-1):-1;
   let html=ag.msgs.map((m,i)=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}${isOk(m)?" ok":""}">${okText(m)}${i===lastAg?`<button type="button" class="msgspk" data-speak="${i}" aria-pressed="false" aria-label="Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dt" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>`:""}${m.copy?`<span class="msgacts"><button class="chip" data-copy="${i}">Copy</button>${navigator.share?`<button class="chip" data-share="${i}">Share</button>`:""}</span>`:""}${m.basis?`<span class="basis">${escA(m.basis)}</span>`:""}${m.calls?agHow(m):""}</div>`).join("");
   if(!ag.msgs.length)html=`<div class="ag-hello"><p class="ag-ask">What happened today?</p><p class="ag-mo">Bangla, Banglish or English${infoBtn("agent")}</p>${agMode()?`<p class="ag-mo">Agent mode is on${infoBtn("agentmode")}</p>`:""}

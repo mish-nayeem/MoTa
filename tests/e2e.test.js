@@ -38,7 +38,7 @@ let gemini={mode:"ok",last:null,calls:0,overload:0};
    and answers; quotaAfter makes Google's limit run out in the middle */
 const LOOP={};
 function loopReply(route,body){
-  let i=body.contents.length-1;while(!(body.contents[i].role==="user"&&body.contents[i].parts[0].text))i--;
+  let i=body.contents.length-1;while(!(body.contents[i].role==="user"&&body.contents[i].parts[0].text&&!body.contents[i].parts[0].text.startsWith("(MoTa)")))i--;
   const steps=LOOP[body.contents[i].parts[0].text]||["I don't know."],step=steps[Math.min((body.contents.length-1-i)/2,steps.length-1)];
   if(step==="quota")return route.fulfill({status:429,contentType:"application/json",body:JSON.stringify({error:{code:429,status:"RESOURCE_EXHAUSTED",message:"Quota exceeded"}})});
   const got=body.contents.flatMap(c=>c.parts).filter(p=>p.functionResponse).map(p=>typeof p.functionResponse.response.result==="string"?p.functionResponse.response.result:JSON.stringify(p.functionResponse.response.result)).join("\n");
@@ -3334,6 +3334,31 @@ test("agent mode: off changes nothing; it says what goes to Google first; real s
   // off again: exactly as it was
   await openMore(p,"feat:");await p.click("label:has([data-feat=agentmode])");await p.click(".sheet [data-close]");await out();await tab(p,"agent");await p.waitForSelector("#agInput");await send("aj cha 20");await has(p,".preview");assert.doesNotMatch(sent(),/look_up|Xenon|Laptop took/);await p.click("#agNo");
   assert.deepEqual(p.errs.filter(x=>!/429|Quota/.test(x)),[]);await p.context().close();
+});
+test("agent mode: Tuition and Online business are read only while they're on, and only after it's said they go to Google; the same tea twice is two; and in Bangla the answers are too",async()=>{
+  const p=await phone("More",{as:"mode3"}),T=isoOf(new Date()),m=T.slice(0,7),txt=q=>p.locator(q).last().innerText(),out=()=>p.waitForSelector(".overlay",{state:"detached"}),send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},
+    said=re=>p.waitForFunction(s=>new RegExp(s).test(([...document.querySelectorAll(".msg.agent:not(.typing)")].at(-1)||{innerText:""}).innerText),re.source),tools=()=>gemini.last.body.tools[0].functionDeclarations.map(t=>t.name).slice(8);
+  const tea=["propose_action",{action:"add_expense",amount:20,description:"Tea",date:"today",expense_kind:"micro"}],ask="keno, ke ke beton dey nai?";
+  Object.assign(LOOP,{[ask]:[[["get_tuition",{}],["get_business",{}]],g=>/Xaviera.*not paid yet/.test(g)?"Xaviera hasn't paid ৳3,000 yet."+(/"customers_owe":"৳1,000"/.test(g)?" Mitu owes ৳1,000.":""):"I can't see that."],
+    "keno na, aj sokale cha 20, bikale cha 20":[[tea,tea],"Check the preview."],"এত খরচ কেন?":[[["get_summary",{}]],"খরচ প্রায় ৯৯ হাজার।","এই মাসে খরচ ৳৪০।"]});
+  // both off: the sheet says it all the same, for later; the model gets no tool for them, and none of their code is loaded
+  await openMore(p,"add:agentmode");await has(p,"#amYes");assert.match((await txt(".sheet")).replace(/\s+/g," "),/If you use Tuition or Online business, that includes your students, their fees and classes, and your sales, couriers and customers who owe/);await p.click("#amYes");await out();await p.waitForSelector("#agInput");
+  await send(ask);await said(/can't see that/);assert.deepEqual(tools(),[]);assert.equal(await p.locator("script[src='lib/tuition.js'],script[src='lib/shop.js']").count(),0);
+  // in use: a tool each, and real answers from them
+  await myDoc(p,"st1",{type:"student",name:"Xaviera",amount:3000,expr:"3000",date:m+"-01",days:[0,1,2,3,4,5,6],classes:[m+"-01"],createdAt:1});await myDoc(p,"sa1",{type:"sale",name:"Saree",party:"Mitu",amount:1500,cost:900,ship:0,via:"",state:"done",date:T,repayments:[{amount:500,date:T}],createdAt:2});
+  await send(ask);await said(/Xaviera hasn't paid ৳3,000 yet\. Mitu owes ৳1,000\./);assert.deepEqual(tools(),["get_tuition","get_business"]);
+  await p.locator(".how summary").last().click();assert.match(await txt(".how"),/Reading your students\s+Reading your business/);
+  await p.click("#agConnect");await has(p,".sheet:has-text('That includes Tuition and Online business')");await p.click(".sheet [data-close]");await out();
+  // Agent mode was on before it could read these: it's asked first, and Keep it out keeps them out without asking again
+  const before=()=>p.evaluate(()=>localStorage.removeItem("mota-agent-more"));await before();await send(ask);await has(p,".sheet:has-text('can now read Tuition and Online business too')");await p.click(".sheet-acts [data-close]");await out();await p.waitForFunction(()=>!document.querySelector(".msg.typing"));await said(/can't see that/);assert.deepEqual(tools(),[]);
+  await send(ask);await p.waitForFunction(()=>!document.querySelector(".msg.typing"));assert.equal(await p.locator(".overlay").count(),0);assert.deepEqual(tools(),[]);
+  await before();await send(ask);await p.click("#amYes");await out();await said(/Mitu owes ৳1,000/);assert.deepEqual(tools(),["get_tuition","get_business"]);
+  // the same entry twice in one message: two lines, two entries
+  await send("keno na, aj sokale cha 20, bikale cha 20");await has(p,".plist");assert.equal(await p.locator(".plrow").count(),2);await p.click("#agOk");await p.waitForSelector(".plist",{state:"detached"});assert.equal((await myDocs(p)).filter(e=>e.desc==="Tea"&&e.amount===20).length,2);
+  // in Bangla: it's asked to answer in Bangla, and a figure in Bangla digits that's in no result goes back once
+  await p.evaluate(()=>localStorage.setItem("mota-lang","bn"));await p.reload();await p.waitForSelector("#agInput");const c0=gemini.calls;await send("এত খরচ কেন?");await said(/এই মাসে খরচ ৳৪০।/);assert.equal(gemini.calls-c0,3);
+  assert.match(JSON.stringify(gemini.last.body.systemInstruction),/Always in Bangla/);assert.match(gemini.last.body.contents.at(-1).parts[0].text,/99,000/);assert.ok((await p.locator(".msg.agent").allInnerTexts()).some(t=>t.includes("Xaviera hasn't paid ৳3,000 yet.")),"an earlier English answer isn't half translated");assert.equal(await p.locator(".msg.agent:has-text('Not a figure')").count(),0);
+  assert.deepEqual(p.errs,[]);await p.context().close();
 });
 test("agent mode: two changes to the same entry in one list both count, a question inside a list is asked, and what can't be saved stays",async()=>{
   const p=await phone("Twice",{as:"mode2"}),d=new Date(),ago=n=>isoOf(new Date(d.getFullYear(),d.getMonth(),d.getDate()-n)),txt=q=>p.locator(q).last().innerText(),send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},doc=async id=>(await myDocs(p)).find(e=>e.id===id);

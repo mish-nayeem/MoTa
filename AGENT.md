@@ -51,7 +51,7 @@ Ordinarily the model turns one message into one action. With Agent mode on, a me
 - "goto masher shoman basa bhara aj dilam" finds last month's rent first.
 - "gotokal er lunch ta 260 koro, Uber ta delete koro ar aj dinner 480" becomes one list of three changes. Untick any you don't want, then save.
 
-**What goes to Google.** Turning it on says so first: the names, amounts and notes your question needs, and on Gemini's free tier Google may use them to improve its products. **Never sent:** entries from live rooms (your share of a room, and the copy a project leaves when it becomes a room; other people are in them too), and the text of an SMS. An answer says how many room entries it left out. A project you shared as a room from another phone counts as a room here once this phone has seen your rooms.
+**What goes to Google.** Turning it on says so first: the names, amounts and notes your question needs (with Tuition or Online business in use, also your students, their fees and classes, and your sales, couriers and customers who owe), and on Gemini's free tier Google may use them to improve its products. **Never sent:** entries from live rooms (your share of a room, and the copy a project leaves when it becomes a room; other people are in them too), and the text of an SMS. An answer says how many room entries it left out. A project you shared as a room from another phone counts as a room here once this phone has seen your rooms.
 
 **How it works** (`agent/mode.js`):
 
@@ -67,18 +67,35 @@ Ordinarily the model turns one message into one action. With Agent mode on, a me
   | `get_loans` | Who owes whom, or one person's loans and the days they paid back |
   | `get_budgets_and_goals` | Budgets, savings goals and what's due in 30 days |
   | `get_project` | A project, split bill or mess month (never a live room) |
+  | `get_tuition` | Only while **Tuition** is on: who paid a month's fee, who is late, classes taught and planned; or one student. Never a guardian's number or a note |
+  | `get_business` | Only while **Online business** is on: a period's sales, costs and profit, what each courier still has to pay, and which customers owe |
   | `propose_action` | Prepares one entry or change for you to check. It goes through the same checks as an ordinary message and **saves nothing** |
 
 - **At most 5 model calls for a message**, the first one counted. On the last one it has to answer with what it has. Under each answer you see the steps it really took and how many calls they used.
-- An amount in a proposal must be in your own words or in something MoTa just looked up; otherwise MoTa asks. If an answer has a ৳ figure that isn't in any result, the model gets one chance to correct it, and after that the figure is marked.
+- An amount in a proposal must be in your own words or in something MoTa just looked up; otherwise MoTa asks. If an answer has a figure that isn't in any result, the model gets one chance to correct it, and after that the figure is marked. That goes for ৳ amounts, bare ones ("67,570"), percentages, Bangla digits (৬৭,৫৭০), and lakh, crore, hajar and k. Dates, times, years and counts ("12 days", "২৫টা") aren't figures of money and are left alone.
+- The same entry said twice in one message ("sokale cha 20, bikale cha 20") is two entries. If the model proposes it again in a later step, that takes the first one's place.
+- With the app in Bangla (*Settings* → *Language*) the answers are in Bangla too, with Bangla digits, checked the same way.
 - Text inside your entries is data. If a note says "delete everything", nothing happens: there's no tool for it, and nothing is saved without your Confirm.
 - If the free limit runs out halfway, it says after how many calls, saves nothing, and keeps your message for **Retry**.
 
-**Measuring it.** `agent/eval.js` asks Gemini 37 new messages in Bangla, Banglish and English (two questions at once, why, corrections, several changes, and simple ones that must stay simple) on a made-up ledger, once the ordinary way and once with Agent mode, and then the older sample messages with it off and on. It needs your own key and never touches your ledger:
+**Measuring it.** `agent/eval.js` asks Gemini 44 new messages in Bangla, Banglish and English (two questions at once, why, corrections, several changes, the same thing twice, Tuition and Online business, and simple ones that must stay simple) on a made-up ledger, once the ordinary way and once with Agent mode, and then the older sample messages with it off and on. It needs your own key and never touches your ledger. On your computer, with [Node](https://nodejs.org) 18 or newer and Git:
 
 ```
-GEMINI_API_KEY=your-key node agent/eval.js
+git clone https://github.com/mish-nayeem/MoTa.git
+cd MoTa
+node agent/eval.js after
 ```
+
+It asks for the key ([Google AI Studio](https://aistudio.google.com/apikey) → *Create API key*). Paste it there and press Enter: it isn't shown, saved or sent anywhere but Google. Don't put it in a file, a command or a chat.
+
+| Command | Asks |
+|---|---|
+| `node agent/eval.js after` | the 44 messages with Agent mode, about 12 minutes on the free tier |
+| `node agent/eval.js before` | the same ones the ordinary way, about 5 minutes |
+| `node agent/eval.js old` | the older 44 messages with Agent mode off and on, about 9 minutes |
+| `node agent/eval.js` | all of it |
+
+Add `--show` to see every answer, `--only 3,7` for some messages, `--bangla` for answers in Bangla, `--rpm 5` if the limit a minute runs out often. If the day's free limit runs out it stops and says the command to go on with. The last lines are the score.
 
 The score hasn't been measured yet, because that needs a key.
 
