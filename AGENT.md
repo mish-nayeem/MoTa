@@ -49,6 +49,7 @@ Ordinarily the model turns one message into one action. With Agent mode on, a me
 
 - "ei mashe eto khoroch keno holo, ar Rahim ki taka ferot dise?" reads this month, compares it with the last, checks Rahim's loan and answers both.
 - "goto masher shoman basa bhara aj dilam" finds last month's rent first.
+- "60000 takar laptop kinte parbo? ar last kobe laptop kinsilam?" works out both.
 - "gotokal er lunch ta 260 koro, Uber ta delete koro ar aj dinner 480" becomes one list of three changes. Untick any you don't want, then save.
 
 **What goes to Google.** Turning it on says so first: the names, amounts and notes your question needs (with Tuition or Online business in use, also your students, their fees and classes, and your sales, couriers and customers who owe), and on Gemini's free tier Google may use them to improve its products. **Never sent:** entries from live rooms (your share of a room, and the copy a project leaves when it becomes a room; other people are in them too), and the text of an SMS. An answer says how many room entries it left out. A project you shared as a room from another phone counts as a room here once this phone has seen your rooms.
@@ -67,6 +68,7 @@ Ordinarily the model turns one message into one action. With Agent mode on, a me
   | `get_loans` | Who owes whom, or one person's loans and the days they paid back |
   | `get_budgets_and_goals` | Budgets, savings goals and what's due in 30 days |
   | `get_project` | A project, split bill or mess month (never a live room) |
+  | `analyze` | The ready-made answers an ordinary message gets one at a time: **can_afford** (this month after it, your accounts, what's due), **last_time** (and how often), **spending_pattern**, **duplicates**, **savings_plan** and **how_counted**. A price or a goal has to be yours or a tool's, or MoTa asks for it |
   | `get_tuition` | Only while **Tuition** is on: who paid a month's fee, who is late, classes taught and planned; or one student. Never a guardian's number or a note |
   | `get_business` | Only while **Online business** is on: a period's sales, costs and profit, what each courier still has to pay, and which customers owe |
   | `propose_action` | Prepares one entry or change for you to check. It goes through the same checks as an ordinary message and **saves nothing** |
@@ -78,7 +80,7 @@ Ordinarily the model turns one message into one action. With Agent mode on, a me
 - Text inside your entries is data. If a note says "delete everything", nothing happens: there's no tool for it, and nothing is saved without your Confirm.
 - If the free limit runs out halfway, it says after how many calls, saves nothing, and keeps your message for **Retry**.
 
-**Measuring it.** `agent/eval.js` asks Gemini 44 new messages in Bangla, Banglish and English (two questions at once, why, corrections, several changes, the same thing twice, Tuition and Online business, and simple ones that must stay simple) on a made-up ledger, once the ordinary way and once with Agent mode, and then the older sample messages with it off and on. It needs your own key and never touches your ledger. On your computer, with [Node](https://nodejs.org) 18 or newer and Git:
+**Measuring it.** `agent/eval.js` asks Gemini 50 new messages in Bangla, Banglish and English (two questions at once, why, corrections, several changes, the same thing twice, two ready-made answers together, Tuition and Online business, and simple ones that must stay simple) on a made-up ledger, once the ordinary way and once with Agent mode, and then the older sample messages with it off and on. It needs your own key and never touches your ledger. On your computer, with [Node](https://nodejs.org) 18 or newer and Git:
 
 ```
 git clone https://github.com/mish-nayeem/MoTa.git
@@ -90,8 +92,8 @@ It asks for the key ([Google AI Studio](https://aistudio.google.com/apikey) → 
 
 | Command | Asks |
 |---|---|
-| `node agent/eval.js after` | the 44 messages with Agent mode, about 12 minutes on the free tier |
-| `node agent/eval.js before` | the same ones the ordinary way, about 5 minutes |
+| `node agent/eval.js after` | the 50 messages with Agent mode, about 13 minutes on the free tier |
+| `node agent/eval.js before` | the same ones the ordinary way, about 6 minutes |
 | `node agent/eval.js old` | the older 44 messages with Agent mode off and on, about 9 minutes |
 | `node agent/eval.js` | all of it |
 

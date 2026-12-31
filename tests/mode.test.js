@@ -135,9 +135,9 @@ const more=L.concat(e("st1",{type:"student",name:"Rafi",phone:"01711111111",note
   e("s1",{type:"sale",name:"Saree",party:"Shila",amount:1800,cost:1000,ship:110,via:"Pathao",state:"done",date:"2026-12-03",doneOn:"2026-12-20"}),e("s2",{type:"sale",name:"Shawl",party:"Mitu",amount:1500,cost:900,ship:0,via:"",state:"done",date:"2026-12-09",repayments:[{amount:500,date:"2026-12-09"}]}),e("s3",{type:"shopcost",cat:"Ads",amount:400,date:"2026-12-07"}));
 test("Tuition and Online business: a tool each, only while the add-on is on, that reads and never saves",async()=>{
   const names=r=>r.ask.seen[0].tools.map(t=>t.name),q=[[["get_tuition",{}],["get_business",{}]],"ok"];
-  const off=await run(q,"ke beton dey nai",{entries:more});assert.equal(names(off).length,8);assert.match(results(off)[0],/no tool called get_tuition/);assert.match(results(off)[1],/no tool called get_business/);assert.doesNotMatch(JSON.stringify(off.ask.seen),/Tania|Shila|Mitu/);
-  assert.deepEqual(names(await run(q,"x",{entries:more,addons:{tuition:T}})).slice(8),["get_tuition"]);
-  const r=await run(q,"ke beton dey nai",{entries:more,addons:on}),[t,b]=results(r).map(x=>JSON.parse(x));assert.deepEqual(names(r).slice(8),["get_tuition","get_business"]);assert.equal(r.items.length,0);assert.deepEqual(r.steps,["Reading your students","Reading your business, December"]);
+  const off=await run(q,"ke beton dey nai",{entries:more});assert.equal(names(off).length,9);assert.match(results(off)[0],/no tool called get_tuition/);assert.match(results(off)[1],/no tool called get_business/);assert.doesNotMatch(JSON.stringify(off.ask.seen),/Tania|Shila|Mitu/);
+  assert.deepEqual(names(await run(q,"x",{entries:more,addons:{tuition:T}})).slice(9),["get_tuition"]);
+  const r=await run(q,"ke beton dey nai",{entries:more,addons:on}),[t,b]=results(r).map(x=>JSON.parse(x));assert.deepEqual(names(r).slice(9),["get_tuition","get_business"]);assert.ok(names(r).length<14);assert.equal(r.items.length,0);assert.deepEqual(r.steps,["Reading your students","Reading your business, December"]);
   // who paid, who is late, classes
   const of=n=>t.students.find(s=>s.name===n);assert.deepEqual(of("Tania").late,["November: ৳2,500"]);assert.equal(of("Tania").fee,"not paid yet");assert.equal(of("Rafi").fee,"paid ৳1,500, ৳1,500 left");assert.equal(of("Rafi").classes_taught,2);assert.equal(t.late_from_earlier_months,"৳2,500");
   assert.doesNotMatch(JSON.stringify(r.ask.seen),/01711111111|secret note/,"only what the question needs");
@@ -146,6 +146,28 @@ test("Tuition and Online business: a tool each, only while the add-on is on, tha
   assert.equal(M.runTool("get_business",{},{entries:more,today,addons:{shop:S,courierDays:()=>9}}).result.now.couriers[0].days_late,undefined,"the days this courier usually takes");
   // one student, an earlier month, and a name nobody has
   const one=a=>M.runTool("get_tuition",a,{entries:more,today,addons:on});assert.deepEqual(one({student:"rafi"}).result.taught_on,["2026-12-01","2026-12-06"]);assert.equal(one({student:"rafi"}).step,"Checking Rafi");assert.equal(one({month:"2026-11"}).result.received,"৳3,000");assert.deepEqual(one({student:"Zed"}).result.students,["Rafi","Tania"]);
+});
+// ---------- the six answers that stood alone ----------
+test("analyze: can_afford, last_time, spending_pattern, duplicates, savings_plan and how_counted are the ordinary answers, reached from Agent mode",()=>{
+  const says=["60000 takar laptop kinte parbo? 6 mash e 50000"],ctx=()=>({entries:L,today,texts:says,seen:new Set(),dates:new Set(),items:[],turn:1}),go=(a,c)=>M.runTool("analyze",a,c||ctx()),plain=(k,o)=>A.runQuery(A.blankIntent(Object.assign({query_kind:k},o)),{entries:L,today,texts:says}).text;
+  for(const[a,o,step]of[[{kind:"can_afford",amount:60000,what:"laptop",category:"Shopping"},{amount:60000,description:"laptop",category:"Shopping"},"Checking if ৳60,000 fits"],[{kind:"last_time",what:"Uber"},{target_text:"Uber"},"Looking for the last time: “Uber”"],[{kind:"last_time",category:"Food"},{category:"Food"},"Looking for the last time: Food"],
+    [{kind:"last_time",what:"Rahim",type:"loan",direction:"taken"},{target_text:"Rahim",target_type:"loan",loan_direction:"taken"},"Looking for the last time: “Rahim”"],[{kind:"spending_pattern"},{},"Reading your spending pattern, 1 Oct to 29 Dec"],[{kind:"spending_pattern",period:"this_month"},{period:"this_month"},"Reading your spending pattern, December"],
+    [{kind:"duplicates",period:"last_month"},{period:"last_month"},"Looking for entries written twice, November"],[{kind:"savings_plan",amount:50000,months:6,what:"Bike"},{amount:50000,months:6,description:"Bike"},"Planning how to save ৳50,000"],[{kind:"how_counted"},{},"Checking how your total is counted"],[{kind:"how_counted",type:"loan"},{target_type:"loan"},"Checking how loans are counted"]]){
+    const r=go(a);assert.equal(r.result,plain(a.kind,o),JSON.stringify(a));assert.equal(r.step,step)}
+  assert.match(go({kind:"can_afford",amount:60000}).result,/for|now/);assert.match(go({kind:"savings_plan",amount:50000,months:6}).result,/a month/);assert.match(go({kind:"last_time",what:"Uber"}).result,/^Last time: /);
+  // a price the model made up isn't worked out: it's asked for. The user's own is, also from the message before, and so is one a tool gave
+  assert.match(go({kind:"can_afford",amount:777}).result,/^How much is it\?/);assert.match(go({kind:"savings_plan",amount:50000,months:9}).result,/in how many months/);
+  assert.match(go({kind:"can_afford",amount:777},Object.assign(ctx(),{before:["777 takar juta"]})).result,/৳777 now/);assert.match(go({kind:"can_afford",amount:777},Object.assign(ctx(),{seen:new Set([77700])})).result,/৳777 now/);
+  // a word that's in no entry, with its kind of spending known
+  assert.match(go({kind:"last_time",what:"Foodpanda",category:"Food"}).result,/^Last time: /);assert.match(go({kind:"last_time",what:"Foodpanda"}).result,/can't find any “Foodpanda”/);
+  for(const kind of["constructor","","list",5,undefined])assert.match(JSON.stringify(go({kind}).result),/kind has to be one of/);
+  const c=ctx();for(const kind of["can_afford","last_time","spending_pattern","duplicates","savings_plan","how_counted"])go({kind,amount:60000,months:6,what:"Uber"},c);assert.equal(c.items.length,0,"it only reads");
+});
+test("analyze: two of them in one turn answer one message, and their figures pass the check",async()=>{
+  const r=await run([[["analyze",{kind:"can_afford",amount:60000,what:"laptop"}],["analyze",{kind:"last_time",what:"laptop"}]],"Not now. Last time was 8 Dec, ৳55,000."],"60000 takar laptop kinte parbo? ar last kobe laptop kinsilam?");
+  assert.equal(r.calls,2);assert.equal(r.items.length,0);assert.deepEqual(r.steps,["Checking if ৳60,000 fits","Looking for the last time: “laptop”"]);assert.doesNotMatch(r.text,/Not a figure/);assert.match(results(r)[0],/৳60,000 now/);assert.match(results(r)[1],/^Last time: /);
+  // "and at 70000?" after it: the price is in this message, the thing in the one before
+  const f=await run([[["analyze",{kind:"can_afford",amount:60000,what:"laptop"}]],"ok"],"tahole ager dam e?",{history:[{user:"60000 takar laptop kinte parbo?"},{model:"No."}]});assert.match(results(f)[0],/Laptop for ৳60,000 now/);
 });
 test("the first call hears about the add-ons that are on, so those questions are looked up",()=>{
   const s=lookUp=>P.buildGemini({today,messages:[{role:"user",text:"x"}],lookUp}).systemInstruction;
@@ -162,7 +184,7 @@ test("Gemini: its own turn goes back as it came, results by id, and no tools on 
   assert.equal(r.text,"Fine.");assert.equal(sent.length,2);assert.deepEqual(sent[0].r.contents.map(c=>c.role),["user","model","user"]);
   const c=sent[1].r.contents;assert.equal(c[3].role,"model");assert.deepEqual(c[3].parts[1],part);assert.equal(c[4].role,"user");assert.equal(c[4].parts[0].functionResponse.id,"c1");
   assert.equal(sent[0].p.toolConfig.functionCallingConfig.mode,"AUTO");assert.equal(sent[1].p.toolConfig.functionCallingConfig.mode,"NONE");
-  assert.equal(sent[0].p.tools[0].functionDeclarations.length,8);
+  assert.equal(sent[0].p.tools[0].functionDeclarations.length,9);
 });
 test("routing: look_up exists only when Agent mode asks for it",async()=>{
   const gm=()=>({generateContent:async()=>({response:{text:()=>JSON.stringify({action:"look_up"})}})}),q={today,messages:[{role:"user",text:"x"}]};
@@ -177,7 +199,7 @@ test("eval: at least 30 messages in three languages, and every figure they ask f
   assert.ok(E.NEW.length>=30);const says=E.NEW.map(([s])=>[].concat(s).at(-1));assert.ok(says.filter(s=>/[\u0980-\u09ff]/.test(s)).length>=5);
   const ctx={entries:E.MORE,today:E.TODAY,texts:[],seen:new Set(),dates:new Set(),items:[],addons:on};let pool="";const add=(n,a)=>{const r=M.runTool(n,a,ctx).result;pool+="\n"+(typeof r==="string"?r:JSON.stringify(r))};
   for(const period of["this_month","last_month","all"]){add("get_summary",{period});add("search_entries",{period,limit:50})}
-  add("get_summary",{view:"trend"});add("get_summary",{view:"income",period:"last_month"});add("compare_periods",{});add("get_balances",{});add("get_loans",{});for(const person of["Rahim","Karim","Sabbir"])add("get_loans",{person});add("get_budgets_and_goals",{});add("get_project",{name:"Picnic"});add("get_tuition",{});add("get_business",{});ctx.entries=E.LEDGER;for(const period of["this_month","last_month"])add("get_summary",{period});
+  add("get_summary",{view:"trend"});add("get_summary",{view:"income",period:"last_month"});add("compare_periods",{});add("get_balances",{});add("get_loans",{});for(const person of["Rahim","Karim","Sabbir"])add("get_loans",{person});add("get_budgets_and_goals",{});add("get_project",{name:"Picnic"});ctx.texts=["60000 takar laptop, 6 mash e 50000, 13000"];for(const a of[{kind:"can_afford",amount:60000},{kind:"can_afford",amount:13000},{kind:"last_time",what:"Laptop"},{kind:"last_time",what:"Uber"},{kind:"last_time",what:"Rahim",direction:"taken"},{kind:"last_time",what:"bazar"},{kind:"savings_plan",amount:50000,months:6},{kind:"spending_pattern"},{kind:"duplicates"},{kind:"how_counted"}])add("analyze",a);add("get_tuition",{});add("get_business",{});ctx.entries=E.LEDGER;for(const period of["this_month","last_month"])add("get_summary",{period});
   for(const[say,w]of E.NEW)for(const re of w.has||[])assert.match(pool,re,[].concat(say).join(" / "));
 });
 test("eval: the judge counts what's right and says what isn't",()=>{

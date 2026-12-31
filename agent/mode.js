@@ -17,6 +17,9 @@ const str=(description,x)=>Object.assign({type:"string",description},x),PERIOD={
   period:str("The time it's about. Leave it out for this month. For any other month or days use custom with from and to",{enum:A.FIELDS.period.enum}),
   from:str("First day, YYYY-MM-DD, with period custom"),to:str("Last day, YYYY-MM-DD, with period custom")};
 const obj=(properties,required)=>Object.assign({type:"object",properties},required?{required}:{});
+// what "analyze" can work out, with the step the user is shown. The answers are the ones an ordinary message gets
+const ANALYZE={can_afford:a=>a.p?"Checking if "+A.fmtTk(a.p)+" fits":"Checking what fits",last_time:a=>"Looking for the last time"+(a.what?": "+a.what:""),spending_pattern:a=>"Reading your spending pattern, "+a.when,
+  duplicates:a=>"Looking for entries written twice, "+a.when,savings_plan:a=>a.p?"Planning how to save "+A.fmtTk(a.p):"Making a savings plan",how_counted:a=>"Checking how "+(a.account?a.account+" is":a.type?a.type+"s are":"your total is")+" counted"};
 const TOOLS=[
   {name:"search_entries",description:"Saved earnings, expenses, loans and transfers, newest first, with their totals. For what was bought, when, from whom, the biggest one.",parameters:obj(Object.assign({
     text:str("Words to find in the description, person or account, like Uber or lunch"),type:str("One kind only",{enum:["earning","expense","loan","transfer"]}),
@@ -29,6 +32,11 @@ const TOOLS=[
   {name:"get_loans",description:"Who owes whom now, with due dates. With a person: every loan with them, paid back or not, and the day of each repayment.",parameters:obj({person:str("One person's name")})},
   {name:"get_budgets_and_goals",description:"This month's budgets, the savings goals, and what has to be paid in the next 30 days.",parameters:obj({})},
   {name:"get_project",description:"A project, split bill or mess month: costs, each person's share and who pays whom. Without a name: the list of them.",parameters:obj({name:str("The project's name")})},
+  {name:"analyze",description:"One question MoTa works out by itself, by kind. can_afford: can the user buy something at this price (this month after it, the money in the accounts, what's due). last_time: when something was last bought, paid, given or received, the times before and how often. spending_pattern: spending by day of the week, weekends, early or late in the month, the busiest day. duplicates: entries that may have been written twice. savings_plan: how to save an amount in some months, and what to cut. how_counted: what does and doesn't count in Earned, Spent and Left, for one account, one type, or all.",
+    parameters:obj(Object.assign({kind:{type:"string",enum:Object.keys(ANALYZE)},what:str("can_afford and savings_plan: what it's for. last_time: the word to look for in the entries, like Uber, or a person's name"),amount:{type:"number",description:"can_afford: the price, savings_plan: the amount to save. As the user said it, or as a tool gave it"},
+      months:{type:"number",description:"savings_plan: in how many months, as the user said it"},category:str("can_afford and last_time: the kind of spending, like Groceries"),type:str("last_time and how_counted: one type only",{enum:["earning","expense","loan","transfer"]}),
+      direction:str("last_time with a person: given (the user gave them money) or taken (they gave the user money)",{enum:["given","taken"]}),account:str("how_counted: one account's name")},
+      Object.fromEntries(Object.entries(PERIOD).map(([k,v])=>[k,k==="period"?Object.assign({},v,{description:"spending_pattern and duplicates only: the time it's about. Leave it out for the last three months"}):v]))),["kind"])},
   {name:"propose_action",description:"Prepare ONE entry or change for the user to check. It saves nothing: MoTa shows a preview and the user confirms it. Call it once for each entry or change.",
     parameters:obj(Object.assign({action:{type:"string",enum:PROPOSE}},Object.fromEntries(Object.entries(A.FIELDS).filter(([k])=>!NOT_FIELDS.includes(k)).map(([k,f])=>[k,f.enum?{type:"string",enum:f.enum}:{type:f.type}]))),["action"])}];
 
@@ -165,10 +173,27 @@ function runTool(name,a,ctx){
     const p=m.item,inc=entries.some(e=>e.type==="earning"&&e.projectId===p.id);
     return{result:ask("project_status",{projectId:p.id}).text+(inc?"\n"+ask("project_profit",{projectId:p.id}).text:""),step:"Reading "+clean(p.name,40)};
   }
+  if(name==="analyze")return analyze(a,ctx,ask,name1);
   if(name==="get_tuition"&&ctx.addons&&ctx.addons.tuition)return tuition(ctx.addons.tuition,a,ctx,name1(a.student));
   if(name==="get_business"&&ctx.addons&&ctx.addons.shop)return business(ctx.addons.shop,a,ctx);
   if(name==="propose_action")return propose(a,ctx);
   return{result:{error:"There's no tool called "+clean(name)}};
+}
+/* the six answers that stood alone until now. A price or a goal has to be the user's own, from this message or one before it, or a
+   figure a tool gave: the answer asks for it otherwise, and nothing here is saved */
+function analyze(a,ctx,ask,name1){
+  const kind=Object.hasOwn(ANALYZE,a.kind)?a.kind:null;if(!kind)return{result:{error:"kind has to be one of: "+Object.keys(ANALYZE).join(", ")}};
+  const what=name1(a.what),category=name1(a.category),account=name1(a.account),n=x=>typeof x==="number"&&isFinite(x)&&x>0?x:null,amount=n(a.amount),months=n(a.months),type=["earning","expense","loan","transfer"].includes(a.type)?a.type:null;
+  const p=amount?A.toPoisha(amount):0,texts=ctx.texts.concat(ctx.before||[],p&&ctx.seen.has(p)?[String(amount)]:[]),q=o=>A.runQuery(A.blankIntent(Object.assign({query_kind:kind},o)),Object.assign({},ctx,{texts})).text;
+  let r;
+  if(kind==="can_afford")r=q({amount,description:what,category});
+  else if(kind==="savings_plan")r=q({amount,months,description:what});
+  else if(kind==="how_counted")r=q({account,target_type:type});
+  else if(kind==="last_time"){
+    const o={target_type:type,loan_direction:["given","taken"].includes(a.direction)?a.direction:null};r=q(Object.assign({target_text:what,category:what?null:category},o));
+    if(what&&category&&/^I can't find/.test(r))r=q(Object.assign({category},o));   // "bazar" that's only ever written as Shwapno
+  }else r=q(per(a));
+  return{result:r,step:ANALYZE[kind]({p,what:what?quote(what):category,account:account&&clean(account,30),type,when:when(a,ctx.today,"last_3_months")})};
 }
 const tk=p=>(p<0?"−":"")+A.fmtTk(Math.abs(p));
 /* Tuition: the counting is lib/tuition.js. A student's name, fee, months and class days go; a guardian's number or a note never does */
@@ -234,7 +259,7 @@ const NOTE="(Not a figure from your entries: ";
    that are on. Errors from ask pass through, with how many calls were made */
 async function run({ask,text,history,waiting,entries,isLive,today,texts,apart,loansInTotal,lang,addons,used=0,max=MAX_CALLS,onStep}){
   const own=entries.filter(e=>!fromRoom(e,isLive)),left=entries.length-own.length;
-  const ctx={entries:own,today,texts:texts||[text],apart,loansInTotal,addons,seen:new Set(),dates:new Set(),items:[],turn:0};
+  const ctx={entries:own,today,texts:texts||[text],before:(history||[]).filter(h=>h.user).map(h=>h.user),apart,loansInTotal,addons,seen:new Set(),dates:new Set(),items:[],turn:0};
   const system=systemText(today,waiting,lang),tools=toolsFor(addons),year=+today.slice(0,4),turns=(history||[]).concat([{user:text}]),steps=[];let calls=used,said="",checked=false;
   // what an answer may say: what the tools gave, what the user wrote, and what an earlier answer said (that one was checked too)
   const nums=new Set(),pcts=new Set(),key=f=>f.kind+f.v,told=new Set((history||[]).filter(h=>h.model&&!h.model.includes(NOTE)).flatMap(h=>figures(h.model,year)).map(key));

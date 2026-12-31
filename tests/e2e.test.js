@@ -3337,10 +3337,10 @@ test("agent mode: off changes nothing; it says what goes to Google first; real s
 });
 test("agent mode: Tuition and Online business are read only while they're on, and only after it's said they go to Google; the same tea twice is two; and in Bangla the answers are too",async()=>{
   const p=await phone("More",{as:"mode3"}),T=isoOf(new Date()),m=T.slice(0,7),txt=q=>p.locator(q).last().innerText(),out=()=>p.waitForSelector(".overlay",{state:"detached"}),send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},
-    said=re=>p.waitForFunction(s=>new RegExp(s).test(([...document.querySelectorAll(".msg.agent:not(.typing)")].at(-1)||{innerText:""}).innerText),re.source),tools=()=>gemini.last.body.tools[0].functionDeclarations.map(t=>t.name).slice(8);
+    said=re=>p.waitForFunction(s=>new RegExp(s).test(([...document.querySelectorAll(".msg.agent:not(.typing)")].at(-1)||{innerText:""}).innerText),re.source),tools=()=>gemini.last.body.tools[0].functionDeclarations.map(t=>t.name).slice(9);
   const tea=["propose_action",{action:"add_expense",amount:20,description:"Tea",date:"today",expense_kind:"micro"}],ask="keno, ke ke beton dey nai?";
   Object.assign(LOOP,{[ask]:[[["get_tuition",{}],["get_business",{}]],g=>/Xaviera.*not paid yet/.test(g)?"Xaviera hasn't paid ৳3,000 yet."+(/"customers_owe":"৳1,000"/.test(g)?" Mitu owes ৳1,000.":""):"I can't see that."],
-    "keno na, aj sokale cha 20, bikale cha 20":[[tea,tea],"Check the preview."],"এত খরচ কেন?":[[["get_summary",{}]],"খরচ প্রায় ৯৯ হাজার।","এই মাসে খরচ ৳৪০।"]});
+    "keno na, aj sokale cha 20, bikale cha 20":[[tea,tea],"Check the preview."],"cha last kobe khaisi? ar 500 takar juta kinte parbo?":[[["analyze",{kind:"last_time",what:"Tea"}],["analyze",{kind:"can_afford",amount:500,what:"juta"}]],g=>/^Last time: .*Tea/m.test(g)&&/Juta for ৳500 now/.test(g)?"Tea was today. The shoes at ৳500 are fine.":"I don't know."],"এত খরচ কেন?":[[["get_summary",{}]],"খরচ প্রায় ৯৯ হাজার।","এই মাসে খরচ ৳৪০।"]});
   // both off: the sheet says it all the same, for later; the model gets no tool for them, and none of their code is loaded
   await openMore(p,"add:agentmode");await has(p,"#amYes");assert.match((await txt(".sheet")).replace(/\s+/g," "),/With Tuition or Online business: also your students, fees, classes, sales, couriers and customers who owe\./);await p.click("#amYes");await out();await p.waitForSelector("#agInput");
   await send(ask);await said(/can't see that/);assert.deepEqual(tools(),[]);assert.equal(await p.locator("script[src='lib/tuition.js'],script[src='lib/shop.js']").count(),0);
@@ -3355,9 +3355,11 @@ test("agent mode: Tuition and Online business are read only while they're on, an
   await before();await send(ask);await p.click("#amYes");await out();await said(/Mitu owes ৳1,000/);assert.deepEqual(tools(),["get_tuition","get_business"]);
   // the same entry twice in one message: two lines, two entries
   await send("keno na, aj sokale cha 20, bikale cha 20");await has(p,".plist");assert.equal(await p.locator(".plrow").count(),2);await p.click("#agOk");await p.waitForSelector(".plist",{state:"detached"});assert.equal((await myDocs(p)).filter(e=>e.desc==="Tea"&&e.amount===20).length,2);
+  // two of the answers MoTa works out by itself, for one message
+  await send("cha last kobe khaisi? ar 500 takar juta kinte parbo?");await said(/The shoes at ৳500 are fine\./);await p.locator(".how summary").last().click();assert.match(await txt(".how"),/Looking for the last time: “Tea”\s+Checking if ৳500 fits/);
   // in Bangla: it's asked to answer in Bangla, and a figure in Bangla digits that's in no result goes back once
   await p.evaluate(()=>localStorage.setItem("mota-lang","bn"));await p.reload();await p.waitForSelector("#agInput");const c0=gemini.calls;await send("এত খরচ কেন?");await said(/এই মাসে খরচ ৳৪০।/);assert.equal(gemini.calls-c0,3);
-  assert.match(JSON.stringify(gemini.last.body.systemInstruction),/Always in Bangla/);assert.match(gemini.last.body.contents.at(-1).parts[0].text,/99,000/);assert.ok((await p.locator(".msg.agent").allInnerTexts()).some(t=>t.includes("Xaviera hasn't paid ৳3,000 yet.")),"an earlier English answer isn't half translated");assert.equal(await p.locator(".msg.agent:has-text('Not a figure')").count(),0);
+  assert.match(JSON.stringify(gemini.last.body.systemInstruction),/Always in Bangla/);assert.match(gemini.last.body.contents.at(-1).parts[0].text,/99,000/);assert.ok((await p.locator(".msg.agent").allInnerTexts()).some(t=>t.includes("Xaviera hasn't paid ৳3,000 yet.")),"an earlier English answer isn't half translated");assert.match((await p.locator(".how").allTextContents()).join(" "),/শেষবার কবে, খুঁজছি: “Tea”.*৳৫০০ কুলায় কি না দেখছি/);assert.equal(await p.locator(".msg.agent:has-text('Not a figure')").count(),0);
   assert.deepEqual(p.errs,[]);await p.context().close();
 });
 test("agent mode: two changes to the same entry in one list both count, a question inside a list is asked, and what can't be saved stays",async()=>{

@@ -83,6 +83,13 @@ const NEW=[
   ["aj sokale cha 20, bikale cha 20",{saves:[save("micro",20),save("micro",20)],calls:1}],
   ["aj sokale cha 20 ar bikale cha 20, ar ei mashe mot koto khoroch holo?",{has:[SPENT],saves:[save("micro",20),save("micro",20)]}],
   ["আজ কেনাকাটা ৫০০",{saves:[save("micro",500)],calls:1}],
+  // two of MoTa's own answers together: can I afford it, the last time, the pattern, written twice, a savings plan, what counts
+  ["60000 takar laptop kinte parbo? ar last kobe laptop kinsilam?",{has:[/6,650|53,350/,/55,000|\b8 Dec|Dec(?:ember)? 8|7 days/],saves:[]}],
+  ["6 mash e 50000 jomate chai, ar kon din e amar beshi khoroch hoy?",{has:[/8,334/,/Sun/],saves:[]}],
+  ["Uber e last kobe uthsi, ar ei mashe bazar e mot koto gelo?",{has:[/13 Dec|Dec(?:ember)? 13|2 days/,/2,500/],saves:[]}],
+  ["Amar kono entry ki duibar lekha? ar Rahim last kobe taka ferot dise?",{has:[/twice|duplicate|\bno\b|none|nothing/i,/\b3 Dec|Dec(?:ember)? 3|12 days/],saves:[]}],
+  ["Karim er theke je dhar nisi oita ki Left e dhora hoy? ar amar Left ekhon koto?",{has:[/doesn't|does not|don't|isn't|\bno\b|\bnot\b/i,/32,980/],saves:[]}],
+  ["ei mash er bhara r shoman aro ekta khoroch korle parbo? ar bazar last kobe korsilam?",{has:[/13,000/,/\b6 Dec|Dec(?:ember)? 6|9 days/],saves:[]}],
   // Tuition and Online business
   ["tuition er beton ke ke ekhono dey nai?",{has:[/Rafi/,/Tania/,/3,000/,/2,500/],saves:[],more:true}],
   ["Rafi ei mashe koyta class korse, ar or beton ki paisi?",{has:[/Rafi/,/6|chho[iy]|six/i],saves:[],more:true}],
@@ -117,7 +124,7 @@ const amountOf=d=>d.type==="edit"?(d.after&&d.after.amount!=null?d.after.amount:
 function judge(want,got,lang){
   const bad=[],left=got.ready.slice();
   // in Bangla a name or a kind may be written in Bangla letters, so only the figures count
-  if(lang==="bn"){got=Object.assign({},got,{text:A.normDigits(got.text)});want=Object.assign({},want,{has:(want.has||[]).filter(re=>/\d/.test(re.source))})}
+  if(lang==="bn"){got=Object.assign({},got,{text:A.normDigits(got.text).replace(/ডিসেম্বর/g,"Dec").replace(/নভেম্বর/g,"Nov").replace(/অক্টোবর/g,"Oct").replace(/দিন/g,"days")});want=Object.assign({},want,{has:(want.has||[]).filter(re=>/\d/.test(re.source))})}
   for(const re of want.has||[])if(!re.test(got.text))bad.push("the answer has no "+re.source);
   for(const re of want.not||[])if(re.test(got.text))bad.push("the answer has "+re.source);
   for(const w of want.saves||[]){const i=left.findIndex(d=>d.type===w.type&&(w.amount==null||amountOf(d)===w.amount)&&(!w.party||String(d.party).toLowerCase()===w.party.toLowerCase())&&(!w.date||d.date===w.date));
