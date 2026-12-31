@@ -3342,7 +3342,7 @@ test("agent mode: Tuition and Online business are read only while they're on, an
   Object.assign(LOOP,{[ask]:[[["get_tuition",{}],["get_business",{}]],g=>/Xaviera.*not paid yet/.test(g)?"Xaviera hasn't paid ৳3,000 yet."+(/"customers_owe":"৳1,000"/.test(g)?" Mitu owes ৳1,000.":""):"I can't see that."],
     "keno na, aj sokale cha 20, bikale cha 20":[[tea,tea],"Check the preview."],"এত খরচ কেন?":[[["get_summary",{}]],"খরচ প্রায় ৯৯ হাজার।","এই মাসে খরচ ৳৪০।"]});
   // both off: the sheet says it all the same, for later; the model gets no tool for them, and none of their code is loaded
-  await openMore(p,"add:agentmode");await has(p,"#amYes");assert.match((await txt(".sheet")).replace(/\s+/g," "),/If you use Tuition or Online business, that includes your students, their fees and classes, and your sales, couriers and customers who owe/);await p.click("#amYes");await out();await p.waitForSelector("#agInput");
+  await openMore(p,"add:agentmode");await has(p,"#amYes");assert.match((await txt(".sheet")).replace(/\s+/g," "),/With Tuition or Online business: also your students, fees, classes, sales, couriers and customers who owe\./);await p.click("#amYes");await out();await p.waitForSelector("#agInput");
   await send(ask);await said(/can't see that/);assert.deepEqual(tools(),[]);assert.equal(await p.locator("script[src='lib/tuition.js'],script[src='lib/shop.js']").count(),0);
   // in use: a tool each, and real answers from them
   await myDoc(p,"st1",{type:"student",name:"Xaviera",amount:3000,expr:"3000",date:m+"-01",days:[0,1,2,3,4,5,6],classes:[m+"-01"],createdAt:1});await myDoc(p,"sa1",{type:"sale",name:"Saree",party:"Mitu",amount:1500,cost:900,ship:0,via:"",state:"done",date:T,repayments:[{amount:500,date:T}],createdAt:2});
