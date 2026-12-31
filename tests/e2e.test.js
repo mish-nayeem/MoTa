@@ -3256,7 +3256,7 @@ test("settings and admin: what's chosen once is on one page; only the admin has 
     await myDoc(U,"s1",{type:"sale",date:isoOf(new Date()),name:"Saree",party:"",amount:900,cost:500,ship:0,via:"",state:"done",repayments:[],createdAt:1});
     await tab(U,"more");assert.deepEqual(await rows(U,"This app"),["About the app","Settings","Paste an SMS"]);await has(U,"[data-more='tab:shop']");assert.equal(await U.locator("[data-more='add:claims']").count(),1);
     await U.click("#moreQ");await U.fill("#mq","admin");await has(U,".mnone");await U.fill("#mq","lock");assert.deepEqual(await set(U),["App lock"]);await U.fill("#mq","");
-    await settings(U);assert.deepEqual(await moreHeads(U),["How it looks","How it works","Safety"]);assert.deepEqual(await set(U),["Theme","Choose features","Nightly summary","Agent settings","App lock","Backup and export"]);assert.equal(await U.locator("#fab:visible").count(),0);
+    await settings(U);assert.deepEqual(await moreHeads(U),["How it looks","How it works","Safety"]);assert.deepEqual(await set(U),["Language","Theme","Choose features","Nightly summary","Agent settings","App lock","Backup and export"]);assert.equal(await U.locator("#fab:visible").count(),0);
     await U.click("[data-more='agset:']");await has(U,"#frm");assert.equal(await U.locator("#f-engine,#f-model,#f-claudeUrl").count(),0);await U.click(".sheet [data-close]");await gone(U,".overlay");
     assert.equal(await U.evaluate(()=>!!window.MoTaAdminUI),false);
     // the admin: one more row, one more page
@@ -3464,4 +3464,58 @@ test("the i without internet says so, and works once it's back",async()=>{
   await p.waitForSelector(".toast:has-text('Check your internet connection')");assert.equal(await p.locator(".ipop").count(),0);
   await p.unroute("**/lib/info.js*");await p.click("#view [data-info=shop]");await p.waitForSelector(".ipop");
   await ctx.close();
+});
+
+/* the app in Bangla (lib/lang.js). The same things done in both languages have to end up as the same entries */
+const ALL_ON=["cash","mfs","bank","card","savings","emi","mess","agent","live","livemess","work","tuition","claims","shop"];
+async function daily(p,bn){
+  const n=s=>bn?String(s).replace(/\d/g,d=>"০১২৩৪৫৬৭৮৯"[d]):String(s);   // a Bangla keyboard
+  await p.evaluate(a=>localStorage.setItem("mota-features",JSON.stringify(Object.fromEntries(a.map(k=>[k,true])))),ALL_ON);await p.reload();await p.waitForSelector("#me.in",{state:"attached"});await tab(p,"home");
+  const row=async k=>{await tab(p,"more");await p.evaluate(k=>document.querySelector(`[data-more='${k}']`).click(),k)},open=async k=>{await row(k);await p.waitForTimeout(300);if(!await p.locator("#frm").count())await p.click("#fab");await p.waitForSelector("#frm")},calm=()=>p.evaluate(()=>document.querySelectorAll(".toast,.mom").forEach(x=>x.remove())),pick=async k=>{await calm();await add(p,k);await p.waitForSelector("#frm")};
+  // an account by its ready-made name, and one with a name of its own
+  await open("acct:cash");await p.click("#frm [data-kind=cash]");await p.click("#frm [data-fill=f-name] >> nth=0");await p.fill("#f-now",n(5000));await save(p);
+  await tab(p,"more");await open("acct:cash");await p.click("#frm [data-kind=mfs]");await p.fill("#f-name","bKash");await p.fill("#f-now",n(2000));await save(p);
+  await tab(p,"home");await pick("expense");await p.click("#frm [data-ecat=Groceries]");await p.fill("#f-desc","Rui mach");await p.fill("#f-expr",n("200+50"));await p.selectOption("#f-accountId",{index:1});await save(p);
+  await pick("expense");await p.click("#frm [data-twin=macro]");await p.waitForSelector("#frm [data-twin=macro][aria-pressed=true]");await p.click("#frm [data-ecat=Rent]");await p.fill("#f-amount,#f-expr",n(8000));await save(p);
+  await pick("earning");await p.fill("#f-amount",n(45000));await p.fill("#f-desc","Salary");await p.fill("#f-party","Office");await save(p);
+  await pick("loan");await p.fill("#f-amount",n(1000));await p.fill("#f-party","Rahim");await save(p);
+  await pick("transfer");const bk=await p.evaluate(()=>[...document.querySelectorAll("#f-from option")].map(o=>[o.value,/bKash/.test(o.textContent)]).filter(o=>o[0]));
+  await p.selectOption("#f-from",bk.find(o=>!o[1])[0]);await p.selectOption("#f-to",bk.find(o=>o[1])[0]);await p.fill("#f-amount",n(500));await save(p);
+  await open("bud:");await p.click("[data-bcat=Food]");await p.fill("#f-amount",n(3000));await save(p);
+  await tab(p,"more");await open("goal:");await p.click("#frm [data-fill=f-name] >> nth=2");await p.fill("#f-amount",n(60000));await p.fill("#d-amt",n(2500));await p.click("#d-add");await save(p);
+  // a shared project with a cost of a ready-made kind, and one for a part of the people
+  await row("split:");await p.waitForSelector("#f-members");await p.fill("#f-name","Sylhet");await p.fill("#f-members",`Rafi ${n(50)}, Mim ${n(30)}, Karim`);await save(p);
+  await p.click(".psec [data-addcost], [data-addcost]");await p.waitForSelector("#f-cat");await p.click("#frm [data-fill=f-cat] >> nth=0");await p.fill("#f-label","Lunch");await p.fill("#f-amount",n(900));await save(p);
+  // the agent, asked in Banglish both times
+  await tab(p,"agent");await p.fill("#agInput","spent 120 on tea today");await p.click("#agSendBtn");await p.waitForSelector(".preview");await p.click("#agOk");await p.waitForSelector(".preview #agOk",{state:"detached"});await p.waitForTimeout(400);
+  return p.evaluate(async()=>{const q=await firebase.firestore().collection("users/"+firebase.auth().currentUser.uid+"/entries").get(),l=q.docs.map(d=>({id:d.id,...d.data()})),by=Object.fromEntries(l.map(e=>[e.id,e.type+":"+(e.name||e.desc||"")]));
+    const clean=(x,k)=>Array.isArray(x)?x.map(y=>clean(y)):x&&typeof x==="object"?x.toDate||x.seconds!=null?"time":Object.fromEntries(Object.keys(x).filter(k=>!/^(id|createdAt|updatedAt|createdBy|operationId)$/.test(k)).sort().map(k=>[k,clean(x[k],k)])):typeof x==="string"&&by[x]?by[x]:x;
+    return l.map(e=>JSON.stringify(clean(e))).sort()});
+}
+test("Bangla: Settings → Language turns every page to Bangla and back; what's saved is the same as in English",async()=>{
+  const still={reducedMotion:"reduce"},E=await phone("Tania",{as:"tania-en",ctx:still}),B=await phone("Tania",{as:"tania-bn",ctx:still});
+  try{
+    // English asks for none of it
+    assert.equal(await E.evaluate(()=>!!window.MoTaLang||[...document.scripts].some(s=>/lib\/(bn|lang)/.test(s.src))),false);
+    await settings(B);await B.click("[data-more='lang:']");await has(B,".langs");assert.equal(await B.getAttribute("[data-lang=en]","aria-pressed"),"true");
+    await B.click("[data-lang=bn]");await B.waitForFunction(()=>window.MoTaLang&&document.querySelector("#me.in"));assert.equal(await B.evaluate(()=>document.documentElement.lang),"bn");
+    await tab(B,"home");assert.deepEqual((await B.locator("#tabs button:visible").allInnerTexts()).map(x=>x.trim()).filter(Boolean),["হোম","হিসাব","ধার","এজেন্ট"]);
+    await tab(B,"more");assert.equal((await B.locator("#acct").innerText()).trim(),"Sign out");
+    // the same day in both, at the same time
+    const [e,b]=await Promise.all([daily(E,false),daily(B,true)]);assert.equal(e.length,11,e.join("\n"));assert.deepEqual(b,e);assert.ok(!/[\u0980-\u09ff]/.test(b.join("")),"English names in what's saved");
+    // no page has a line without its Bangla: only names, and words everyone knows in English
+    const OK=/^(MoTa|PDF|SMS|EMI|EN|English|Excel \(CSV\)|Pathao|Steadfast|RedX|[A-Z0-9]{3} [A-Z0-9]{3}|Gemini.*)$/;
+    for(const k of ["home","money","loan","agent"])await tab(B,k);
+    for(const k of ["hist:","acct:cash","tab:project","tab:mess","tab:tuition","tab:claims","tab:shop","about:"]){await tab(B,"more");await B.evaluate(k=>document.querySelector(`[data-more='${k}']`).click(),k);await B.waitForTimeout(250)}
+    const set=async()=>{await tab(B,"more");await B.click("[data-more='tab:settings']");await has(B,"[data-more='lang:']")};
+    await set();await B.click("[data-more='feat:']");await has(B,".fgrp");
+    assert.deepEqual((await B.evaluate(()=>[...MoTaLang.miss.keys()])).filter(x=>!OK.test(x)),[]);
+    // the search in More knows both languages
+    await B.click(".sheet [data-close]");await B.waitForSelector(".overlay",{state:"detached"});await tab(B,"more");await B.click("#moreQ");await B.fill("#mq","বাজেট");await has(B,"[data-more='bud:']:visible");await B.fill("#mq","budget");await has(B,"[data-more='bud:']:visible");await B.fill("#mq","");
+    // and back: English again, with the same entries
+    await set();await B.click("[data-more='lang:']");await B.click("[data-lang=en]");await B.waitForFunction(()=>!window.MoTaLang&&document.querySelector("#me.in"));
+    await tab(B,"home");assert.deepEqual((await B.locator("#tabs button:visible").allInnerTexts()).map(x=>x.trim()).filter(Boolean),["Home","Money","Loan","Agent"]);
+    assert.ok(!/[\u0980-\u09ff]/.test((await B.locator("#view").innerText()).replace(/৳/g,"")));
+    assert.deepEqual(E.errs.concat(B.errs),[]);
+  }finally{await E.context().close();await B.context().close()}
 });
