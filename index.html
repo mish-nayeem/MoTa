@@ -4780,16 +4780,18 @@ function openFeatures(){
     paint();
   },{noFocus:true});
 }
-/* Agent mode changes what leaves the phone, so what goes, to whom and what stays is said plainly before it turns on */
-function askAgentMode(yes){
+/* Agent mode changes what leaves the phone, so what goes, to whom and what stays is said plainly before it turns on.
+   more: it was turned on before it could read these add-ons, so it's asked once more, and AG_MORE keeps the answer */
+const AG_MORE="mota-agent-more";
+function askAgentMode(yes,more){
   showSheet(`${formHead("Agent mode","agentmode")}
-    <p style="margin:0;font-size:17px;line-height:1.45">Today only the message you type goes to the AI. With Agent mode on, the agent also reads your entries when a question needs it.</p>
-    <dl class="amode"><dt>Goes to Google</dt><dd>The names, amounts and notes your question needs. On Gemini's free tier, Google may use them to improve its products.</dd>
+    <p style="margin:0;font-size:17px;line-height:1.45">${more?`Agent mode can now read ${escA(more)} too, when a question needs it.`:"Today only the message you type goes to the AI. With Agent mode on, the agent also reads your entries when a question needs it."}</p>
+    <dl class="amode"><dt>Goes to Google</dt><dd>The names, amounts and notes your question needs. If you use Tuition or Online business, that includes your students, their fees and classes, and your sales, couriers and customers who owe. On Gemini's free tier, Google may use them to improve its products.</dd>
       <dt>Never goes</dt><dd>Entries from live rooms, and the text of an SMS.</dd>
       <dt>Stays the same</dt><dd>A simple message like "lunch 250". And nothing is saved until you confirm.</dd></dl>
-    <p class="phelp" style="margin:0">It works with the Gemini engine. You can turn it off any time in More → Settings → Choose features.</p>
-    <div class="row sheet-acts" style="gap:10px;flex-wrap:nowrap"><button type="button" class="btn ghost" style="flex:1" data-close>Not now</button><button type="button" class="btn" style="flex:1" id="amYes">Turn on</button></div>`,sh=>{
-    sh.querySelector("#amYes").onclick=()=>{closeSheet();yes()}},{noFocus:true});
+    <p class="phelp" style="margin:0">${more?"Keep it out and the rest of Agent mode works as before. To be asked again, turn Agent mode off and on.":"It works with the Gemini engine. You can turn it off any time in More → Settings → Choose features."}</p>
+    <div class="row sheet-acts" style="gap:10px;flex-wrap:nowrap"><button type="button" class="btn ghost" style="flex:1" data-close>${more?"Keep it out":"Not now"}</button><button type="button" class="btn" style="flex:1" id="amYes">${more?"Let it read":"Turn on"}</button></div>`,sh=>{
+    sh.querySelector("#amYes").onclick=()=>{lsSet(AG_MORE,"1");closeSheet();yes()}},{noFocus:true});
 }
 // open a page (not a bottom-bar tab), optionally scrolled to a section
 function goPage(tab,anchor){
@@ -5564,6 +5566,7 @@ let sheetFrom=null;
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button,a,[role=button],summary");if(!b)return;
   const cs=getComputedStyle(b);sheetFrom={r:b.getBoundingClientRect(),rad:parseFloat(cs.borderTopLeftRadius)||0,t:performance.now()}},true);
 function showSheet(html,bind,opt){
+  const gone=sheetGone;sheetGone=null;if(gone)setTimeout(gone);
   const src=sheetFrom&&performance.now()-sheetFrom.t<600?sheetFrom:null,from=src&&src.r;sheetFrom=null;
   const m=$("#modal");m.innerHTML=`<div class="overlay"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
   const ov=m.firstChild,sh=ov.firstChild;ov.addEventListener("click",e=>{if(e.target===ov||e.target.closest("[data-close]"))closeSheet()});
@@ -5590,7 +5593,9 @@ function showSheet(html,bind,opt){
   const f=ov.querySelector(opt&&opt.noFocus?"[data-close]":"input");f&&f.focus({preventScroll:true});
 }
 function escClose(e){if(e.key==="Escape")closeSheet()}
+let sheetGone=null;   // told once when the sheet that's open closes, however that happens
 function closeSheet(){
+  const gone=sheetGone;sheetGone=null;if(gone)setTimeout(gone);
   document.removeEventListener("keydown",escClose);
   document.querySelectorAll(".item.lit").forEach(x=>x.classList.remove("lit"));
   const m=$("#modal"),ov=m.firstElementChild;if(!ov)return;
@@ -6020,15 +6025,27 @@ function agModeTalk(before){
 }
 // is this project the copy of a live room? If this phone hasn't heard about your rooms yet, any could be, so none is sent
 const agRoomCopy=()=>{const unsure=featOn("live")&&lsGet(roomsKey())==null;return id=>unsure||!!roomOf(id)};
+/* the add-ons Agent mode has a tool for, while they're on. "0": the user keeps them out */
+const agMore=()=>lsGet(AG_MORE)==="0"?[]:["tuition","shop"].filter(featOn);
+async function agAddons(){
+  const on=agMore(),out={};
+  if(on.length&&lsGet(AG_MORE)==null){
+    await new Promise(done=>{askAgentMode(()=>{},on.map(k=>FEATS.find(f=>f[0]===k)[1]).join(" and "));sheetGone=done});
+    if(lsGet(AG_MORE)==null){lsSet(AG_MORE,"0");return out}
+  }
+  for(const k of on){extra(k);if(exLoad[k])await exLoad[k];const M=window[{tuition:"MoTaTuition",shop:"MoTaShop"}[k]];if(M)out[k]=M}
+  if(out.shop&&exUI.shop)out.courierDays=exUI.shop.after;
+  return out;
+}
 async function agLook(text,prev,used){
-  const M=await agModeJs(),c=agConn(),list=prev?prev.list?prev.list.items.map(x=>x.intent):[prev.intent]:[],small=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!==null));
+  const M=await agModeJs(),addons=await agAddons(),c=agConn(),list=prev?prev.list?prev.list.items.map(x=>x.intent):[prev.intent]:[],small=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!==null));
   let at=ag.msgs.length-1;while(at>0&&ag.msgs[at].role!=="user")at--;
   const texts=(prev?prev.list?prev.list.texts:prev.texts:[]).concat([text]);ag.steps=[];
   const r=await M.run({ask:M.gemini(await agGemini(),c.model),text:A.normNumbers(text).slice(0,2000),history:agModeTalk(at),waiting:list.map(small),entries,isLive:agRoomCopy(),
-    today:today(),texts,apart:apartIds,loansInTotal:loansIn,used,onStep:s=>{ag.steps.push(s);renderAgent()}});
+    today:today(),texts,apart:apartIds,loansInTotal:loansIn,lang:LANG?"bn":"en",addons,used,onStep:s=>{ag.steps.push(s);renderAgent()}});
   ag.status="ready";agKeepIntent(text,{action:"look_up"});
   // "Check the preview." by itself says nothing the list below doesn't
-  const words=r.items.length&&r.text.length<90&&/preview|confirm/i.test(r.text)&&!/৳/.test(r.text)?"":r.text;
+  const words=r.items.length&&r.text.length<90&&/preview|confirm|প্রিভিউ/i.test(r.text)&&!/৳/.test(r.text)?"":r.text;
   if(words)agSay(words,{steps:r.steps,calls:r.calls,basis:r.left?plural(r.left,"entry","entries")+" from live rooms left out: they're never sent.":null});
   if(!r.items.length)return;   // a question: what was waiting stays
   agList({items:r.items.map(x=>Object.assign({opId:null,draft:null,on:true},x)),texts,from:ag.msgs.length-1,left:[],fresh:list.length>r.items.length},words?null:r);
@@ -6089,7 +6106,7 @@ async function agSend(text,isRetry,spoken){
     const c=agConn(),mode=agMode();let used=0;
     // Agent mode is on and the message is plainly more than one thing: straight to looking things up
     if(mode&&(await agModeJs()).surely(text)&&!(prev&&prev.stage==="ask"))return await agLook(text,prev,0);
-    const body=Object.assign({today:today(),messages:agContext(),pending:prev?prev.stage==="list"?mode?{list:prev.list.items.map(x=>x.intent)}:null:prev.intent:null},mode?{lookUp:true,onCall:()=>used++}:{});
+    const body=Object.assign({today:today(),messages:agContext(),pending:prev?prev.stage==="list"?mode?{list:prev.list.items.map(x=>x.intent)}:null:prev.intent:null},mode?{lookUp:agMore(),onCall:()=>used++}:{});
     const intent=c.engine==="ollama"?(await agFetch("/parse",{body})).intent
       :c.engine==="claude"?(await agFetch("/parse",{claude:true,body:Object.assign({model:c.claudeModel},body)})).intent:await MoTaGemini.parseIntent(await agGemini(),body,c.model);
     ag.status="ready";
@@ -6453,7 +6470,7 @@ function agConnect(){
       <option value="claude" ${c.engine==="claude"?"selected":""}>Claude (paid, phone + PC)</option>
       <option value="ollama" ${c.engine==="ollama"?"selected":""}>Ollama (this computer only)</option></select></div>`:""}
     <div id="gemBox" style="display:flex;flex-direction:column;gap:12px">
-      <p class="muted" style="margin:0;font-size:13.5px">${full?"Uses Google's Gemini through your Firebase project's free tier.":"The agent uses Google's Gemini."} ${featOn("agentmode")?"Agent mode is on: besides your message, the names, amounts and notes a question needs are sent to Google, which may use them to improve its products on the free tier. Turn it off in More → Settings → Choose features.":"Only the message you type is sent to Google, never your ledger."}${full?" Turn on <b>AI Logic</b> in the Firebase console first.":""}</p>
+      <p class="muted" style="margin:0;font-size:13.5px">${full?"Uses Google's Gemini through your Firebase project's free tier.":"The agent uses Google's Gemini."} ${featOn("agentmode")?"Agent mode is on: besides your message, the names, amounts and notes a question needs are sent to Google, which may use them to improve its products on the free tier."+(agMore().length?" That includes "+agMore().map(k=>FEATS.find(f=>f[0]===k)[1]).join(" and ")+".":"")+" Turn it off in More → Settings → Choose features.":"Only the message you type is sent to Google, never your ledger."}${full?" Turn on <b>AI Logic</b> in the Firebase console first.":""}</p>
       ${!full?"":appCfg.model?`<p class="muted" style="margin:0;font-size:13.5px">Gemini model: ${esc(appCfg.model)}, chosen in Admin for everyone.</p>`:fieldHtml(["model","Gemini model","text",MoTaGemini.DEFAULT_MODEL],set.model)}
       ${appCheckOn()?`<p class="muted" style="margin:0;font-size:12px">Gemini requests are protected by reCAPTCHA; Google's <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Terms of Service</a> apply.</p>`:""}
     </div>

@@ -106,6 +106,8 @@ function normNumbers(s){
       if(c.k!=="frac")end=b;
     }
     if(end<0||!words)continue;
+    // "amar share 500 taka" is a share, not সাড়ে; and nobody says সাড়ে 500
+    if(frac&&!mul&&(cur>=100||/^share$/i.test(tk[sig[a]])))continue;
     const value=Math.round((total+(cur===null?0:cur+frac))*100)/100;
     if(!(value>0))continue;
     const next=sig[end+1]!=null?nwKey(tk[sig[end+1]]):"";

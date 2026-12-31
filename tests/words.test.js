@@ -19,6 +19,8 @@ test("numbers in words become digits when they are money; other words stay",()=>
     "এক লাখ বিশ হাজার":"120000","পঁচিশ হাজার পাঁচশো":"25500","তিন শো টাকা":"300 টাকা","দশ টাকার চা":"10 টাকার চা",
     "panchsho taka":"500 taka","der hajar":"1500","tin sho":"300","1.5 lakh":"150000","সাড়ে ৩ হাজার":"3500",
     "one thousand five hundred":"1500","twenty five hundred":"2500","twenty-five taka":"25 taka","fifteen hundred fifty":"1550",
+    // a share isn't সাড়ে, unless a thousand or a hundred follows
+    "amar share 500 taka":"amar share 500 taka","share 5 taka":"share 5 taka","সাড়ে ৫ টাকা":"5.5 টাকা","share tin hajar":"3500",
     // not money, or not clear: left as written
     "দুই বার দিলাম":"দুই বার দিলাম","eta noy":"eta noy","at 5 pm":"at 5 pm","Ashi ke 500 dilam":"Ashi ke 500 dilam","45k":"45k",
     "সাড়ে তিনটায় আসবো":"সাড়ে তিনটায় আসবো","মাসে ১২ বার":"মাসে 12 বার","১৫ হাজার ২ তারিখে":"15000 2 তারিখে",
