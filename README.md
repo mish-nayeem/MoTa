@@ -266,7 +266,7 @@ A second admin is a second document. To take it away, delete the document. No ad
   **When the app is updated, publish the rules again.** For example, accounts, transfers and EMIs, a mess project or a *Mark paid* payment, and the agent's budgets, monthly repeats and kinds of spending, **savings goals**, a phone's **nightly summary** setting, **live rooms**, **live mess**, **work rooms**, a business's **partners**, the **Admin** page and **what the agent remembers** only save once the rules that know them are published; until then saving one shows "The database refused this".
   To publish them:
   1. Open https://console.firebase.google.com/project/money-ledger-fdda7/firestore/rules
-  2. Open [`firestore.rules`](firestore.rules) on GitHub, tap **Copy raw file**, and paste it over everything in the console's editor.
+  2. Copy the rules: in MoTa, *Admin* → *Database rules* → **Check and copy** → **Copy the rules** (or open https://mish-nayeem.github.io/MoTa/?admin while signed in). It also says if yours are old. Or open [`firestore.rules`](firestore.rules) on GitHub and tap **Copy raw file**. Paste it over everything in the console's editor.
   3. Tap **Publish**. It takes up to a minute to reach every phone.
 
   New rules only add things, so they can be published before the app is updated: the version people are using keeps working.

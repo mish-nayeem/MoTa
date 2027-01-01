@@ -3123,11 +3123,12 @@ function vAdmin(){
   if(AD)return AD.page();
   if(!adLoad)adLoad=loadScript("lib/admin-ui.js").then(()=>{
     AD=MoTaAdminUI({esc,escA,toast,impact,infoBtn,FEATS,NEEDS:FEAT_NEEDS,THEMES,AC_ICON,GLOW_WORD,cfg:()=>appCfg,agConnect,agentReady,model:()=>window.MoTaGemini?MoTaGemini.DEFAULT_MODEL:"",
-      save:c=>safe(()=>store.sent(store.fs.doc("app/settings").set(AS.clean(c))))});if(st.tab==="admin")render()})
+      checkRules(){adAsk=true;adminCheck(store.user,store.fs)},save:c=>safe(()=>store.sent(store.fs.doc("app/settings").set(AS.clean(c))))});if(st.tab==="admin")render()})
     .catch(()=>{adLoad=null;toast("Couldn't open Admin. Check your internet connection.",{err:true})});
   return`<h1>Admin</h1><p class="muted">Opening…</p>`;
 }
-/* …/MoTa/?admin says why Admin is or isn't there for the account signed in here (lib/admin-check.js) */
+/* …/MoTa/?admin says if the published rules are the latest, copies them, and says why Admin is or isn't there for the account
+   signed in here (lib/admin-check.js) */
 let adAsk=false;
 function takeAdminAsk(){
   const x=new URL(location.href);if(!x.searchParams.has("admin"))return;
