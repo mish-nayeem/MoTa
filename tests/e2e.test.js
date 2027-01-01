@@ -3243,7 +3243,7 @@ test("admin check: …/?admin says what's missing for this account, copies the a
     // newer, but still without the last thing MoTa learned to save. A browser that won't copy gets them in a box, already selected
     const before=rules.replace("match /users/{uid}/memory/{slot} {","match /users/{uid}/memoryNotYet/{slot} {");assert.notEqual(before,rules);
     await publish(before);await p.click("#acA");await p.waitForFunction(()=>/Not found/.test(document.querySelector(".sheet").innerText));await head("The new rules aren't published yet");assert.deepEqual(await facts(),["ada7@example.com","Old ones","Not found"]);
-    await p.evaluate(()=>{navigator.clipboard.writeText=()=>Promise.reject(new Error("no"))});await p.click("#acR");await has(p,"#acT");assert.equal(await p.inputValue("#acT"),rules);assert.equal(await p.evaluate(()=>getSelection().toString().length||document.activeElement.selectionEnd),rules.length);await p.evaluate(()=>{delete navigator.clipboard.writeText});
+    await p.evaluate(()=>{navigator.clipboard.writeText=()=>Promise.reject(new Error("no"))});await p.click("#acR");await has(p,"#acT");assert.ok((await p.locator("#acT").boundingBox()).height>=100);assert.equal(await p.inputValue("#acT"),rules);assert.equal(await p.evaluate(()=>getSelection().toString().length||document.activeElement.selectionEnd),rules.length);await p.evaluate(()=>{delete navigator.clipboard.writeText});
     // published, but no document with this address
     await publish(rules);await p.click("#acA");await head("No admin document with this address");assert.deepEqual(await facts(),["ada7@example.com","New ones","Not found"]);
     await p.click("#acM");await has(p,".toast:has-text('Address copied')");assert.equal(await clip(),"ada7@example.com");
