@@ -3081,7 +3081,7 @@ test("tuition: Student ticks a set that can be changed before saving; classes by
   await p.click("section:has(h2:has-text('Fees received')) .item >> nth=0");await p.click("#frm button[type=submit]");await p.waitForSelector(".overlay",{state:"detached"});assert.ok((await myDocs(p)).filter(e=>e.type==="earning").every(e=>e.studentId&&e.forMonth===m));
   // someone late: on the card, on Home and in the message
   await myDoc(p,"s2",{type:"student",name:"Joy",amount:4000,date:pm+"-01",days:[],classes:[pm+"-03"],createdAt:2});await p.click("[data-back]");await has(p,".pjc:has-text(\"isn't paid\")");
-  await p.click(".pjc:has-text('Joy')");await p.click("[data-x^='tuition:remind']");assert.match(await p.inputValue("#rmTxt"),/^Assalamu alaikum\. Joy er \w+ masher tuition fee ৳4,000 ekhono baki ache\. \w+ e 1 ta class hoyeche\./);await p.click(".sheet [data-close]");
+  await p.click(".pjc:has-text('Joy')");await p.click("[data-x^='tuition:remind']");assert.match(await p.inputValue("#rmTxt"),/^Assalamu alaikum\. Joy er \w+(?: \d{4})? masher tuition fee ৳4,000 ekhono baki ache\. \w+(?: \d{4})? e 1 ta class hoyeche\./);await p.click(".sheet [data-close]");
   await p.waitForSelector(".overlay",{state:"detached"});await tab(p,"home");await has(p,"#tuition");assert.match(await p.innerText("#tuition"),/৳5,000 of ৳9,000 received[\s\S]*Joy is late[\s\S]*Rafi/);
   await p.click("#tuition .took");await has(p,"#tuition .took[aria-pressed=false]");
   // in use: it stays on, and its row says why; a student that's deleted leaves the earnings
