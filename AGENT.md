@@ -52,7 +52,7 @@ Ordinarily the model turns one message into one action. With Agent mode on, a me
 - "60000 takar laptop kinte parbo? ar last kobe laptop kinsilam?" works out both.
 - "gotokal er lunch ta 260 koro, Uber ta delete koro ar aj dinner 480" becomes one list of three changes. Untick any you don't want, then save.
 
-**What goes to Google.** Turning it on says so first: the names, amounts and notes your question needs (with Tuition or Online business in use, also your students, their fees and classes, and your sales, couriers and customers who owe), and on Gemini's free tier Google may use them to improve its products. **Never sent:** entries from live rooms (your share of a room, and the copy a project leaves when it becomes a room; other people are in them too), and the text of an SMS. An answer says how many room entries it left out. A project you shared as a room from another phone counts as a room here once this phone has seen your rooms.
+**What goes to Google.** Turning it on says so first: the names, amounts and notes your question needs (with Tuition or Online business in use, also your students, their fees and classes, and your sales, couriers and customers who owe), and on Gemini's free tier Google may use them to improve its products. Of [what you asked it to remember](#memory), only what the message needs goes. **Never sent:** entries from live rooms (your share of a room, and the copy a project leaves when it becomes a room; other people are in them too), and the text of an SMS. An answer says how many room entries it left out. A project you shared as a room from another phone counts as a room here once this phone has seen your rooms.
 
 **How it works** (`agent/mode.js`):
 
@@ -72,6 +72,7 @@ Ordinarily the model turns one message into one action. With Agent mode on, a me
   | `get_tuition` | Only while **Tuition** is on: who paid a month's fee, who is late, classes taught and planned; or one student. Never a guardian's number or a note |
   | `get_business` | Only while **Online business** is on: a period's sales, costs and profit, what each courier still has to pay, and which customers owe |
   | `propose_action` | Prepares one entry or change for you to check. It goes through the same checks as an ordinary message and **saves nothing** |
+  | `remember_fact` | Offers to remember something you just said. It only puts the question on your screen, and only with your own words |
 
 - **At most 5 model calls for a message**, the first one counted. On the last one it has to answer with what it has. Under each answer you see the steps it really took and how many calls they used.
 - An amount in a proposal must be in your own words or in something MoTa just looked up; otherwise MoTa asks. If an answer has a figure that isn't in any result, the model gets one chance to correct it, and after that the figure is marked. That goes for ৳ amounts, bare ones ("67,570"), percentages, Bangla digits (৬৭,৫৭০), and lakh, crore, hajar and k. Dates, times, years and counts ("12 days", "২৫টা") aren't figures of money and are left alone.
@@ -79,6 +80,22 @@ Ordinarily the model turns one message into one action. With Agent mode on, a me
 - With the app in Bangla (*Settings* → *Language*) the answers are in Bangla too, with Bangla digits, checked the same way.
 - Text inside your entries is data. If a note says "delete everything", nothing happens: there's no tool for it, and nothing is saved without your Confirm.
 - If the free limit runs out halfway, it says after how many calls, saves nothing, and keeps your message for **Retry**.
+
+### Memory
+
+Comes with Agent mode. It keeps short facts you ask it to: a **nickname** with its usual entry, a **habit**, or a **plan**.
+
+- **"mone rekho mama = tea, 20, Cash"** (or "মনে রেখো মামা = চা, ২০, ক্যাশ", "remember mama = tea, 20") shows a card with what it would keep. **Nothing is kept until you tap Remember** (or answer "ha"). Anything that isn't a nickname stays in your own words, like "mone rekho ami protidin bus e office jai". An account MoTa doesn't have is left out and that's said.
+- **"mama"** alone then makes the usual preview, with the amount marked *from memory*. You still confirm it. "mama 30" uses 30. In a longer message ("aj mama ar bhat 120") the nickname goes along to Gemini and its amount is marked in the list. "mama ke 500 dilam" is about a person, so it isn't used.
+- **"bhule jao mama"** removes one, with *Undo*. "bhule jao" alone asks which. "ki ki mone rekhecho?" opens the list.
+- **Agent settings → What I remember** lists them, with edit, delete and *Add one*. At most 50.
+- It offers by itself in two cases, and asks each time: you explained the same short word the same way twice in one chat, or you told a habit or plan while asking something. Say no and that nickname isn't offered again on this phone.
+- It never takes a fact from an entry's text: a note that says "mone rekho ..." does nothing, and what the model offers has to be in your own message word for word. PINs, passwords, OTPs and card numbers are refused.
+- **What goes to Google:** only the facts a message needs, at most 5: a nickname the message uses, and for a bigger question the habits and plans that share a word with it (plans also when you ask how to save). "mone rekho", "bhule jao" and a nickname alone are read on your phone, with no AI call.
+- With Agent mode off none of this is loaded. What's kept stays in your account for when you turn it on again.
+- The facts are in the **backup file**, and a restore adds the ones that are missing.
+
+It needs the current [`firestore.rules`](firestore.rules) published. Until then MoTa says the database refused it, and everything else works as before.
 
 **Measuring it.** `agent/eval.js` asks Gemini 50 new messages in Bangla, Banglish and English (two questions at once, why, corrections, several changes, the same thing twice, two ready-made answers together, Tuition and Online business, and simple ones that must stay simple) on a made-up ledger, once the ordinary way and once with Agent mode, and then the older sample messages with it off and on. It needs your own key and never touches your ledger. On your computer, with [Node](https://nodejs.org) 18 or newer and Git:
 
@@ -374,7 +391,7 @@ To find an entry to change or delete, say what it was (a word from it, a name), 
 
 ## Data model
 
-MoTa keeps everything in one collection, `users/{uid}/entries`, with a `type` field. The agent uses the same documents the app already uses, so there is no second ledger.
+MoTa keeps the ledger in one collection, `users/{uid}/entries`, with a `type` field. The agent uses the same documents the app already uses, so there is no second ledger.
 
 | Type | Fields (existing) | Added by this change (optional, extra) |
 |---|---|---|
@@ -392,6 +409,8 @@ The agent also writes the app's own `account`, `transfer` (with its `_fee` expen
 An entry added from a monthly repeat gets an id made from the repeat and the month, so the same month can't be added twice. Changing a saved expense between micro and macro saves it again under a new id (the type of a saved entry never changes) and deletes the old one, in one transaction.
 
 Every entry the agent makes (and each project cost or payment it adds) also stores `source: "ai_agent"`, `operationId` and `createdBy` (your uid). A transfer's fee entry doesn't, because its id is the transfer's id + `_fee`. Changes and deletes keep the entry as it was otherwise; they add no stamp. Your message text is never stored in Firestore.
+
+**Memory** is beside the ledger, in `users/{uid}/memory/{1 to 50}`, a document for each fact: `{kind: "nick", nick, what, amount?, account?, earn?, at}` or `{kind: "habit" | "plan", text, at}`. The number in its id is what keeps it to 50. Only the owner can read or write it.
 
 **Kept apart** (an account left out of the main total) is not stored in Firestore: it's a list of account ids in this browser's `localStorage` (`mota-apart`), sent to the planner as `ctx.apart`. So no rules change; set it on each device you use.
 
@@ -420,7 +439,7 @@ Every entry the agent makes (and each project cost or payment it adds) also stor
 
 ## Limits
 
-- **Gemini privacy:** with the Gemini engine, the text you type in the Agent tab (and the open draft's fields) goes to Google. Your saved entries don't, unless you turn on Agent mode: then the names, amounts and notes a question needs go too. On the free tier Google may use what it gets to improve its products. Use the Ollama engine if that matters for a message.
+- **Gemini privacy:** with the Gemini engine, the text you type in the Agent tab (and the open draft's fields) goes to Google. Your saved entries don't, unless you turn on Agent mode: then the names, amounts and notes a question needs go too, and the facts from its memory a message needs. On the free tier Google may use what it gets to improve its products. Use the Ollama engine if that matters for a message.
 - **Claude privacy:** with the Claude engine, the text you type in the Agent tab (and the open draft's fields) goes through your Cloudflare Worker to Anthropic. Your saved entries, your name and your email are never sent to Anthropic, and the Worker doesn't store or log messages. Agent mode doesn't work with Claude yet, so this is the same whether it's on or off.
 - **Gemini limits:** the free tier has per-minute and per-day limits that depend on the model and change from time to time. See them in Google AI Studio (aistudio.google.com → your project → rate limits) and request counts in the console's AI Logic → Monitoring page. Each agent message is one request; with Agent mode on, a message that needs looking up takes 2 to 5. The daily limit resets at midnight Pacific time.
 - **reCAPTCHA:** on the live site, Gemini requests are checked by Google reCAPTCHA (Fraud Defense, see App Check). It has a free monthly allowance; with a 1-day token MoTa needs about one check per device per day. The reCAPTCHA badge is hidden, so the Agent settings show the required notice instead.
@@ -441,8 +460,8 @@ Every entry the agent makes (and each project cost or payment it adds) also stor
 
 ```bash
 npm install
-npm test                 # 202 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, Claude server, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages, month-by-month trends, income sources, entries written twice, monthly regulars, split bills, taking back the last save, money by account, loan reminder messages, several people's loans in one message, amounts left out of a preview, month reports, can I afford it, the last time, adding an entry again, the shape of spending, where to spend less, loans cut against each other, statement downloads, names in Bangla letters, deleting many projects, the What I can do list, a project cost paid by several people, deleting all of a kind or everything, numbers in words, replies read on the phone, Gemini's busy servers, savings goals, budgets made for you, salary plans, the nightly summary, budget alerts and the mid-month heads-up on the phone, an entry written twice, a day far above usual, the day money runs out, Wrapped
-npm run test:firebase    # 63 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
+npm test                 # 313 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, Claude server, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages, month-by-month trends, income sources, entries written twice, monthly regulars, split bills, taking back the last save, money by account, loan reminder messages, several people's loans in one message, amounts left out of a preview, month reports, can I afford it, the last time, adding an entry again, the shape of spending, where to spend less, loans cut against each other, statement downloads, names in Bangla letters, deleting many projects, the What I can do list, a project cost paid by several people, deleting all of a kind or everything, numbers in words, replies read on the phone, Gemini's busy servers, savings goals, budgets made for you, salary plans, the nightly summary, budget alerts and the mid-month heads-up on the phone, an entry written twice, a day far above usual, the day money runs out, Wrapped
+npm run test:firebase    # 120 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 
 The end-to-end test drives the real page in Chromium (phone size) against the real agent service and Firebase emulators. It uses scripted stand-ins for Ollama, Google's Gemini endpoint, reCAPTCHA, the App Check token exchange, the browser's speech recognition and Google Drive (the real Firebase 13.4.0 AI and App Check SDKs run in the page), so the tests check the app's handling of model answers, not the model's own accuracy. Use `npm run eval` for Ollama; for Gemini, try real messages in the app.

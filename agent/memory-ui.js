@@ -41,58 +41,60 @@ window.MoTaMemoryUI=function(X){
 
   /* ---------- in the chat ---------- */
   const show=()=>{X.agSave();X.renderAgent()};
+  const say=(t,o)=>X.agSay(t,Object.assign({own:true},o));
   const ERR={empty:"What should I remember? Say it like \u201cmone rekho mama = tea, 20, Cash\u201d.",secret:"I don't keep PINs, passwords or card numbers.",amounts:"A nickname stands for one entry with one amount, like \u201cmama = tea, 20, Cash\u201d.",long:"That's too long to keep. Say it in one short line."};
   // the question, with what it would keep. What was waiting before it comes back after the answer
   function ask(fact,o){
     const old=fact.kind==="nick"?list.find(x=>M.same(x,fact)):null;
-    if(list.some(x=>M.same(x,fact)&&line(x)===line(fact)))return X.agSay("I remember that already.");
+    if(list.some(x=>M.same(x,fact)&&line(x)===line(fact)))return say("I remember that already.");
     const back=ag.pending&&ag.pending.stage==="fact"?ag.pending.back:ag.pending;
     ag.pending=Object.assign({stage:"fact",fact,at:old?old.id:null,was:old?line(old):"",texts:[],from:ag.msgs.length-1,back:back||null},o);
-    X.agSay(o&&o.say||"Should I remember this?");
+    say(o&&o.say||"Should I remember this?");
   }
   const drop=()=>{const p=ag.pending,w=p.offer&&p.fact.kind==="nick"?M.keys(p.fact.nick).join(" "):"";ag.pending=p.back||null;
     if(w)try{const l=JSON.parse(lsGet(noKey())||"[]").filter(x=>x!==w);lsSet(noKey(),JSON.stringify(l.concat(w).slice(-60)))}catch(e){}   // an offer that was turned down isn't made again
   };
-  function no(){drop();X.agSay("Okay, I won't remember it.");show()}
+  function no(){drop();say("Okay, I won't remember it.");show()}
   async function yes(){
     const p=ag.pending;if(!p||p.stage!=="fact"||ag.busy)return;ag.busy=true;p.saving=true;X.renderAgent();
-    try{await ready();await write(p.fact,p.at&&list.some(x=>x.id===p.at)?p.at:null);ag.pending=p.back||null;X.agSay("Remembered \u2713 "+line(p.fact)+".")}
-    catch(e){X.agSay(problem(e),{err:true})}
+    try{await ready();await write(p.fact,p.at&&list.some(x=>x.id===p.at)?p.at:null);ag.pending=p.back||null;say("Remembered \u2713 "+line(p.fact)+".")}
+    catch(e){say(problem(e),{err:true})}
     finally{ag.busy=false;p.saving=false;show()}
   }
   async function forget(f){
     ag.pending=ag.pending&&ag.pending.field==="forget"?ag.pending.back||null:ag.pending;
-    try{await remove(f);X.agSay("Forgotten \u2713 "+line(f)+".")}catch(e){X.agSay(problem(e),{err:true})}show();
+    try{await remove(f);say("Forgotten \u2713 "+line(f)+".")}catch(e){say(problem(e),{err:true})}show();
   }
   function which(l,text){
     ag.pending={stage:"ask",field:"forget",choices:l.slice(0,12).map(f=>({label:line(f),value:f.id})),intent:A.blankIntent({action:"help"}),texts:[text],extras:{confirmedDates:[]},from:ag.msgs.length-1,opId:null,draft:null,back:ag.pending&&ag.pending.field!=="forget"?ag.pending:null};
-    X.agSay("Which one should I forget?");
+    say("Which one should I forget?");
   }
   /* a message that's only about the memory, or only a nickname: done here, with no model call -> true. Anything else -> false */
-  function take(text){
+  const take=text=>{const m=ag.msgs.at(-1),r=mine(text);if(r===true&&m)m.own=true;return!!r};   // own: it isn't sent along with a later message either
+  function mine(text){
     let p=ag.pending;
     if(p&&p.stage==="fact"){
       const y=M.yes(text);if(y===true){yes();return true}if(y===false){no();return true}
-      ag.pending=p.back||null;const r=M.read(text);if(!r||r.do!=="save")ag.msgs.splice(-1,0,{role:"agent",text:"I didn't keep that one: "+line(p.fact)+"."});p=ag.pending;   // something else was said: not a yes
+      ag.pending=p.back||null;const r=M.read(text);if(!r||r.do!=="save")ag.msgs.splice(-1,0,{role:"agent",own:true,text:"I didn't keep that one: "+line(p.fact)+"."});p=ag.pending;   // something else was said: not a yes
     }
     if(p&&p.stage==="ask"&&p.field==="forget"){const h=M.find(text,list).hits;if(h&&h.length===1){forget(h[0]);return true}ag.pending=p=p.back||null}
     const r=M.read(text);
-    if(r&&r.do==="list"){X.agSay(list.length?"I remember "+plural(list.length,"thing","things")+".":"I don't remember anything yet. Say \u201cmone rekho mama = tea, 20, Cash\u201d.");show();if(list.length)page();return true}
-    if(r&&r.do==="save"){const f=M.parse(r.rest,X.entries());if(f.error)X.agSay(ERR[f.error]);else ask(f.fact,{lost:f.lost||""});show();return true}
+    if(r&&r.do==="list"){say(list.length?"I remember "+plural(list.length,"thing","things")+".":"I don't remember anything yet. Say \u201cmone rekho mama = tea, 20, Cash\u201d.");show();if(list.length)page();return true}
+    if(r&&r.do==="save"){const f=M.parse(r.rest,X.entries());if(f.error)say(ERR[f.error]);else ask(f.fact,{lost:f.lost||""});show();return true}
     if(r&&r.do==="forget"){
       const f=M.find(r.rest,list);
-      if(f.bare){if(p||!list.length&&r.rest)return false;if(list.length)which(list,text);else X.agSay("I don't remember anything yet.");show();return true}
+      if(f.bare){if(p||!list.length&&r.rest)return false;if(list.length)which(list,text);else say("I don't remember anything yet.");show();return true}
       if(f.hits.length===1){forget(f.hits[0]);return true}
       if(f.hits.length){which(f.hits,text);show();return true}
       // "last ta bhule jao" may be about an entry: that goes on as it always did
       if(p||f.what.split(" ").length>3||/\d|last|sesh|shesh|entry|expense|khoroch|kal|aj|\u09b6\u09c7\u09b7|\u0996\u09b0\u099a|\u0997\u09a4/i.test(A.normDigits(f.what)))return false;
-      X.agSay("I don't remember anything about \u201c"+f.what+"\u201d.");show();return true;
+      say("I don't remember anything about \u201c"+f.what+"\u201d.");show();return true;
     }
     if(p&&p.stage!=="list")return false;
     const n=M.alone(text,list);if(!n)return false;
     const e=M.entryOf(n,X.entries(),X.today());
     if(p)X.agApply(e.intent,text,p,e.extras);else X.agPlan({intent:e.intent,texts:[text],extras:e.extras,from:ag.msgs.length-1,opId:null});
-    show();return true;
+    show();return"nick";
   }
   // what goes along with a message: the nicknames it uses, and for a look-up the habits and plans it may need
   const facts=(text,look)=>M.need(text,list,look);
@@ -117,7 +119,8 @@ window.MoTaMemoryUI=function(X){
   /* ---------- the page in Agent settings ---------- */
   const PEN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5l1-4.2L15.8 5a2.1 2.1 0 0 1 3 3L8.700 18.300z"/><path d="M13.800 7l3 3"/></svg>',BIN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 11v5M14 11v5M6.500 7l.8 12.500h9.400L17.500 7M9.500 7V4.500h5V7"/></svg>';
   function page(swap){
-    const row=f=>`<div class="memr"><div><div class="t">${esc(f.kind==="nick"?f.nick:f.text)}</div><small>${f.kind==="nick"?esc(line(Object.assign({},f,{nick:""})).slice(3)):KIND[f.kind]}</small></div><div class="row"><button type="button" data-fe="${esc(f.id)}" aria-label="Edit: ${esc(f.nick||f.text)}">${PEN}</button><button type="button" data-fd="${esc(f.id)}" aria-label="Delete: ${esc(f.nick||f.text)}">${BIN}</button></div></div>`;
+    const acc=f=>f.account&&X.entries().find(e=>e.id===f.account),what=f=>[esc(f.what),f.amount!=null?escA(A.fmtTk(A.toPoisha(f.amount))):"",acc(f)?esc(acc(f).name):""].filter(Boolean).join(", ");
+    const row=f=>`<div class="memr"><div><div class="t">${esc(f.kind==="nick"?f.nick:f.text)}</div><small>${f.kind==="nick"?what(f):KIND[f.kind]}</small></div><div class="row"><button type="button" data-fe="${esc(f.id)}" aria-label="Edit: ${esc(f.nick||f.text)}">${PEN}</button><button type="button" data-fd="${esc(f.id)}" aria-label="Delete: ${esc(f.nick||f.text)}">${BIN}</button></div></div>`;
     const draw=()=>`<div class="mems" id="mems">${list.map(row).join("")||`<p class="muted" style="margin:0">Nothing yet. Write \u201cmone rekho mama = tea, 20, Cash\u201d to the agent, or add one here.</p>`}</div><p class="phelp" id="memN" style="margin:0">${list.length} of ${M.MAX}. Kept in your own account. One goes to Google only with a message that needs it.</p>`;
     showSheet(`${X.formHead("What I remember","memory")}<div id="memBox" class="memf">${draw()}</div>
       <div class="row sheet-acts" style="gap:10px;flex-wrap:nowrap"><button type="button" class="btn" style="flex:1" id="memAdd"${list.length>=M.MAX?" disabled":""}>Add one</button></div>`,sh=>{
