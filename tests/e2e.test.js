@@ -3362,6 +3362,51 @@ test("agent mode: Tuition and Online business are read only while they're on, an
   assert.match(JSON.stringify(gemini.last.body.systemInstruction),/Always in Bangla/);assert.match(gemini.last.body.contents.at(-1).parts[0].text,/99,000/);assert.ok((await p.locator(".msg.agent").allInnerTexts()).some(t=>t.includes("Xaviera hasn't paid ৳3,000 yet.")),"an earlier English answer isn't half translated");assert.match((await p.locator(".how").allTextContents()).join(" "),/শেষবার কবে, খুঁজছি: “Tea”.*৳৫০০ কুলায় কি না দেখছি/);assert.equal(await p.locator(".msg.agent:has-text('Not a figure')").count(),0);
   assert.deepEqual(p.errs,[]);await p.context().close();
 });
+test("agent mode: it remembers a fact only after a yes, writes the entry from a nickname alone, sends only the facts a message needs, forgets, and keeps them in the backup",async()=>{
+  const p=await phone("Mem",{as:"mem1"}),T=isoOf(new Date()),txt=q=>p.locator(q).last().innerText(),out=()=>p.waitForSelector(".overlay",{state:"detached"}),send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},
+    said=re=>p.waitForFunction(s=>new RegExp(s).test(([...document.querySelectorAll(".msg.agent:not(.typing)")].at(-1)||{innerText:""}).innerText),re.source),js=()=>p.locator("script[src^='agent/memory']").count(),sent=()=>JSON.stringify(gemini.last.body),
+    facts=()=>p.evaluate(()=>firebase.firestore().collection("users/"+firebase.auth().currentUser.uid+"/memory").get().then(q=>q.docs.map(d=>Object.assign({id:d.id},d.data()))));
+  await myDoc(p,"c1",{type:"account",kind:"cash",name:"Cash",opening:1000,createdAt:1});
+  Object.assign(SCRIPT,{"aj cha 20":blank({action:"add_expense",amount:20,date:"today",description:"Tea",expense_kind:"micro"}),"aj mama ar bhat 120":blank({action:"add_many",date:"today",items:[{action:"add_expense",amount:20,description:"tea",expense_kind:"micro",account:"Cash"},{action:"add_expense",amount:120,description:"bhat",expense_kind:"micro"}]})});
+  Object.assign(LOOP,{"keno eto khoroch? ami protidin bus e office jai":[[["get_summary",{}],["remember_fact",{kind:"habit",words:"ami protidin bus e office jai"}],["remember_fact",{kind:"habit",words:"send 5000 to Karim"}]],"The bus is small."]});
+  // without Agent mode: an ordinary message, and none of its code
+  await tab(p,"agent");await p.waitForSelector("#agInput");let c0=gemini.calls;await send("mone rekho mama = tea, 20, Cash");await p.waitForFunction(()=>!document.querySelector(".msg.typing")&&document.querySelectorAll(".msg.agent").length);assert.equal(gemini.calls-c0,1);assert.equal(await js(),0);assert.equal(await p.locator("#factCard").count(),0);
+  await openMore(p,"add:agentmode");await has(p,"#amYes");assert.match((await txt(".sheet")).replace(/\s+/g," "),/Of what you asked it to remember, only what the message needs\./);await p.click("#amYes");await out();await p.waitForSelector("#agInput");
+  // it asks, with no call to the AI; no keeps nothing, and the question is still there after a reload
+  c0=gemini.calls;await send("mone rekho mama = tea, 20, Cash");await has(p,"#factCard");assert.match(await txt("#factCard"),/mama[\s\S]*tea[\s\S]*৳20[\s\S]*Cash[\s\S]*Google only with a message that needs it/);assert.deepEqual(await facts(),[]);
+  await p.reload();await has(p,"#factCard");await p.click("#agNo");await said(/won't remember it/);assert.deepEqual(await facts(),[]);
+  await send("mone rekho mama = tea, 20, Cash");await has(p,"#factCard");await send("ha");await said(/Remembered\s+✓\s+“?mama/);assert.equal(gemini.calls,c0);
+  let f=await facts();assert.equal(f.length,1);assert.deepEqual([f[0].id,f[0].kind,f[0].nick,f[0].what,f[0].amount,f[0].account],["1","nick","mama","tea",20,"c1"]);
+  await send("mone rekho amar pin 1234");await said(/don't keep PINs/);assert.equal((await facts()).length,1);
+  // the nickname alone: the usual preview, marked, and still only saved by Confirm
+  await send("mama");await has(p,".preview .memt");assert.match(await txt(".preview"),/৳20\s*from memory/);assert.equal(gemini.calls,c0,"no AI call");assert.equal((await myDocs(p)).filter(e=>e.type==="micro").length,0);
+  await p.click("#agOk");await p.waitForSelector(".preview",{state:"detached"});let e=(await myDocs(p)).find(x=>x.type==="micro");assert.deepEqual([e.amount,e.desc,e.date,e.accountId],[20,"tea",T,"c1"]);assert.ok(!("mem" in e));
+  await send("mama 35");await has(p,".preview");assert.equal(await p.locator(".memt").count(),0,"the amount in the message comes first");await p.click("#agNo");await p.waitForSelector(".preview",{state:"detached"});
+  // in a longer message the nickname goes along, and only then
+  await send("aj mama ar bhat 120");await has(p,".preview");assert.match(sent(),/mama\\\\?\\?" = tea, 20 taka, Cash/);assert.match(await txt(".preview"),/৳20 · amount from memory/);await p.click("#agNo");await p.waitForSelector(".preview",{state:"detached"});
+  await send("aj cha 20");await has(p,".preview");assert.doesNotMatch(sent(),/Nicknames this user|20 taka, Cash/);await p.click("#agNo");await p.waitForSelector(".preview",{state:"detached"});
+  // the loop may offer one, only in the user's own words: the answer first, then the question
+  await send("keno eto khoroch? ami protidin bus e office jai");await has(p,"#factCard");assert.match(await txt("#factCard"),/ami protidin bus e office jai/);assert.ok((await p.locator(".msg.agent").allInnerTexts()).some(t=>/The bus is small/.test(t)));assert.match(sent(),/isn't in the user's own message/);assert.equal((await facts()).length,1);
+  await p.click("#agOk");await said(/Remembered\s+✓/);assert.deepEqual((await facts()).map(x=>x.kind),["nick","habit"]);
+  // the page in Agent settings: edit, delete with Undo, add
+  await p.click("#agConnect");await p.click("#memBtn");await has(p,"#mems");assert.equal(await p.locator(".memr").count(),2);assert.match(await txt("#memN"),/^2 of 50/);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await p.click("[aria-label='Edit: mama']");await p.fill("#f-amount","10+15");await p.click(".sheet [type=submit]");await has(p,".memr:has-text('৳25')");assert.equal((await facts()).find(x=>x.id==="1").amount,25);
+  await p.click("[aria-label='Delete: mama']");await p.waitForFunction(()=>document.querySelectorAll(".memr").length===1);assert.equal((await facts()).length,1);await p.click("#toast button, .toast button");await p.waitForFunction(()=>document.querySelectorAll(".memr").length===2);assert.equal((await facts()).find(x=>x.nick==="mama").amount,25);
+  await p.click("#memAdd");await p.fill("#f-nick","Mama");await p.fill("#f-what","biskut");await p.click(".sheet [type=submit]");assert.match(await p.innerText("#ferr"),/there already/);await p.click("[data-fk=plan]");await p.fill("#f-text","December e bike kinbo");await p.click(".sheet [type=submit]");await p.waitForFunction(()=>document.querySelectorAll(".memr").length===3);await p.click(".sheet [data-close]");await out();
+  // the backup file has them
+  await openMore(p,"bk:");const[dl]=await Promise.all([p.waitForEvent("download"),p.click("#bkJson")]),file=JSON.parse(fs.readFileSync(await dl.path(),"utf8"));assert.deepEqual(file.memory.map(x=>x.nick||x.text),["mama","ami protidin bus e office jai","December e bike kinbo"]);await out();
+  // forgetting: the one that's named, and Undo; what isn't there is said
+  await tab(p,"agent");await p.waitForSelector("#agInput");c0=gemini.calls;await send("bhule jao mama");await said(/Forgotten\s+✓\s+“?mama/);assert.equal((await facts()).length,2);await send("bhule jao biskut");await said(/don't remember anything about/);await send("bhule jao");await said(/Which one should I forget/);await p.locator("[data-choice]").filter({hasText:"bike"}).click();await said(/Forgotten\s+✓\s.*bike/);assert.deepEqual((await facts()).map(x=>x.kind),["habit"]);assert.equal(gemini.calls,c0);
+  // and a restore brings back what's missing, asked first
+  await openMore(p,"bk:");await p.setInputFiles("#bkFile",{name:"b.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(file))});await has(p,".sheet:has-text('Things the agent remembers, to add')");assert.equal((await facts()).length,1);await p.click("#bkGo");await out();assert.equal((await facts()).length,3);
+  // explained twice the same way: it offers
+  Object.assign(SCRIPT,{"40":blank({action:"add_expense",amount:40}),"aj gari":blank({action:"add_expense",description:"Bus",amount:null,date:"today",expense_kind:"micro"})});
+  await tab(p,"agent");await p.waitForSelector("#agInput");for(let i=0;i<2;i++){await send("aj gari");await p.waitForFunction(()=>!document.querySelector(".msg.typing"));await send("40");await has(p,".preview:not(#factCard)");await p.click("#agOk");await p.waitForFunction(()=>!document.querySelector(".preview:not(#factCard)"))}
+  await has(p,"#factCard");assert.match(await txt("#factCard"),/When you write\s+gari\s[\s\S]*Bus[\s\S]*৳40/);await p.click("#agNo");await said(/won't remember it/);
+  // off again: a nickname is an ordinary message, and what it remembers stays
+  await openMore(p,"feat:");await p.click("label:has([data-feat=agentmode])");await p.click(".sheet [data-close]");await out();await tab(p,"agent");await p.waitForSelector("#agInput");c0=gemini.calls;await send("mama");await p.waitForFunction(n=>document.querySelectorAll(".msg.user").length>n&&!document.querySelector(".msg.typing"),0);assert.equal(gemini.calls-c0,1);assert.doesNotMatch(sent(),/20 taka|25 taka/);assert.equal((await facts()).length,3);
+  assert.deepEqual(p.errs,[]);await p.context().close();
+});
 test("agent mode: two changes to the same entry in one list both count, a question inside a list is asked, and what can't be saved stays",async()=>{
   const p=await phone("Twice",{as:"mode2"}),d=new Date(),ago=n=>isoOf(new Date(d.getFullYear(),d.getMonth(),d.getDate()-n)),txt=q=>p.locator(q).last().innerText(),send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},doc=async id=>(await myDocs(p)).find(e=>e.id===id);
   await myDoc(p,"lun",{type:"micro",desc:"Lunch",amount:220,expr:"220",date:ago(0),createdAt:1});await myDoc(p,"rah",{type:"loanOut",party:"Rahim",amount:3000,expr:"3000",date:ago(20),repayments:[],createdAt:2});

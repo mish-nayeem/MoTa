@@ -627,3 +627,14 @@ test("a mess: one alone counts freely as before; the next month opens with every
   await assertSucceeds(next(N,"nayeem"));await assertSucceeds(ra.doc("rooms/m2").get());await assertSucceeds(ra.doc("rooms/m1").get());
   await assertFails(addPay(N,"m2","nayeem","c1",{from:"nayeem",to:"rafi",amount:9,status:"done",carry:"Basa"}),"no more dues from last month afterwards");
 });
+test("the agent's memory: only the owner, only whole facts, and never more than 50",async()=>{
+  const db=dbFor("alice"),at=n=>db.doc("users/alice/memory/"+n),F={kind:"nick",nick:"mama",what:"tea",amount:20,account:"acc_1",at:1};
+  await assertSucceeds(at(1).set(F));await assertSucceeds(at(50).set({kind:"plan",text:"December e bike kinbo",at:2}));await assertSucceeds(at(9).set({kind:"habit",text:"protidin bus e jai",at:3}));await assertSucceeds(at(10).set({kind:"nick",nick:"office",what:"salary",earn:true,at:4}));
+  await assertSucceeds(at(1).set(Object.assign({},F,{amount:25})));await assertSucceeds(db.collection("users/alice/memory").get());await assertSucceeds(at(9).delete());
+  // the number of a place is 1 to 50, so a 51st has nowhere to go
+  for(const n of ["0","51","100","01","1a","x","500"])await assertFails(at(n).set(F));
+  for(const[i,x]of [{amount:0},{amount:-1},{amount:"20"},{nick:""},{nick:"x".repeat(41)},{what:"x".repeat(81)},{text:"more"},{kind:"secret"},{at:"1"},{account:""},{earn:false},{x:1}].entries())await assertFails(at(20+i).set(Object.assign({},F,x)));
+  for(const d of [{kind:"plan",text:"ab",at:1},{kind:"habit",text:"x".repeat(201),at:1},{kind:"plan",at:1},{kind:"plan",text:"good one",nick:"a",at:1},{kind:"plan",text:"good one"},{kind:"nick",nick:"a",at:1}])await assertFails(at(40).set(d));
+  const bob=dbFor("bob"),anon=env.unauthenticatedContext().firestore();
+  for(const d of [bob,anon]){await assertFails(d.doc("users/alice/memory/1").get());await assertFails(d.collection("users/alice/memory").get());await assertFails(d.doc("users/alice/memory/2").set(F));await assertFails(d.doc("users/alice/memory/1").delete())}
+});
