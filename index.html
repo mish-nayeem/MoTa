@@ -1614,6 +1614,7 @@ body.ag-on .dk{opacity:0;visibility:hidden}
 .pv-x{display:grid;place-items:center;width:44px;height:44px;margin:-10px -12px -10px 0;padding:0;border:0;background:none;color:var(--muted);cursor:pointer}
 .pv-x svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
 .pv-amt{margin:2px 0 12px;color:var(--muted)}
+.pv-amt .memt{display:inline-block;margin-left:10px;font-size:14.5px;vertical-align:8px}
 .pv-amt .big{font-size:46px;font-weight:330;letter-spacing:-.036em;line-height:1.12;color:var(--ink)}
 .preview table{margin-top:8px;font-size:16px}.pv-amt+table{margin-top:0}
 .preview td,.preview tr:first-child td{padding:11px 0;border-top:1px solid var(--line)}
@@ -1627,11 +1628,11 @@ body.ag-on .dk{opacity:0;visibility:hidden}
 .msg.typing .agst+.shim{display:inline-block;margin-top:4px}
 .msg .how{margin-top:4px;font-size:14px;color:color-mix(in srgb,var(--muted) 62%,var(--ink));white-space:normal}.msg .how summary{min-height:40px;display:flex;align-items:center;gap:7px;cursor:pointer;list-style:none}.msg .how summary::-webkit-details-marker{display:none}
 .msg .how summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg)}.msg .how[open] summary::after{transform:translateY(2px) rotate(-135deg)}
-.msg .how ol{margin:0;padding:0 0 4px 20px;display:flex;flex-direction:column;gap:4px}
+.msg .how ol{margin:0;padding:0 0 4px 20px;display:flex;flex-direction:column;gap:4px}html[lang=bn] .msg .how ol{list-style-type:bengali}
 .plrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 13px;align-items:center;padding:13px 0;border-top:1px solid var(--line);cursor:pointer}.pv-top+.plrow{border-top:0}
 .plrow input{grid-row:1;width:22px;height:22px}.plrow .t{font-size:17px;font-weight:500;overflow-wrap:anywhere}.plrow .num{font-size:18px;font-weight:430}.plrow small{grid-column:2/4;font-size:14.5px;line-height:1.45;color:color-mix(in srgb,var(--muted) 62%,var(--ink));overflow-wrap:anywhere}
 .plrow .note{grid-column:2/4;margin-top:6px}.plrow.del .t{color:var(--bad)}.plrow:has(input:not(:checked)) :is(.t,.num,small){opacity:.5}
-.amode{margin:0;display:flex;flex-direction:column}.amode dt{padding-top:13px;border-top:1px solid var(--line);font-size:15px;color:var(--muted)}.amode dd{margin:2px 0 13px;font-size:16.5px;line-height:1.42}
+.amode{margin:0;display:flex;flex-direction:column}.amode dt{padding-top:10px;border-top:1px solid var(--line);font-size:15px;color:var(--muted)}.amode dd{margin:1px 0 10px;font-size:16px;line-height:1.4}
 .pv-acts .btn{flex:1;min-height:52px;border-radius:26px;font-size:17px}
 body.night .agdial{background-image:none}
 body.night .agdial::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:50%;background:var(--dial-img) center/100% no-repeat;filter:brightness(.3) saturate(.6)}
@@ -3056,7 +3057,7 @@ const featsOn=()=>new Set(FEATS.map(f=>f[0]).filter(featOn));
    the "i" and goes back into it. The text and the card are in lib/info.js, loaded the first time one is touched. The add-ons
    are called what they're called in FEATS; these are the rest ---------- */
 const INFO={home:"The dial",scale:"Day by day",week:"This week",runout:"Money running out",due:"Due and coming up",earning:"Earning",expense:"Expense",loan:"Loans",budget:"Budgets",goal:"Savings goals",
-  accounts:"Accounts",transfer:"Transfer",cashout:"Cash out",paybill:"Pay card bill",project:"Projects",history:"Full history",backup:"Backup and export",wrapped:"MoTa Wrapped",lock:"App lock",notify:"Nightly summary",
+  accounts:"Accounts",transfer:"Transfer",cashout:"Cash out",paybill:"Pay card bill",project:"Projects",history:"Full history",backup:"Backup and export",wrapped:"MoTa Wrapped",lock:"App lock",notify:"Nightly summary",memory:"What I remember",
   theme:"Theme",glow:"Night glow",light:"Moving light",sms:"Paste an SMS",settings:"Settings",features:"Choose features"};
 const infoFeat=k=>FEATS.find(f=>f[0]===k),infoName=k=>INFO[k]||infoFeat(k)[1];
 const infoBtn=k=>`<button type="button" class="ibtn" data-info="${k}" aria-label="${escA(infoName(k))}: how it works" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11.200v5M12 7.700h.01"/></svg></button>`;
@@ -3122,11 +3123,12 @@ function vAdmin(){
   if(AD)return AD.page();
   if(!adLoad)adLoad=loadScript("lib/admin-ui.js").then(()=>{
     AD=MoTaAdminUI({esc,escA,toast,impact,infoBtn,FEATS,NEEDS:FEAT_NEEDS,THEMES,AC_ICON,GLOW_WORD,cfg:()=>appCfg,agConnect,agentReady,model:()=>window.MoTaGemini?MoTaGemini.DEFAULT_MODEL:"",
-      save:c=>safe(()=>store.sent(store.fs.doc("app/settings").set(AS.clean(c))))});if(st.tab==="admin")render()})
+      checkRules(){adAsk=true;adminCheck(store.user,store.fs)},save:c=>safe(()=>store.sent(store.fs.doc("app/settings").set(AS.clean(c))))});if(st.tab==="admin")render()})
     .catch(()=>{adLoad=null;toast("Couldn't open Admin. Check your internet connection.",{err:true})});
   return`<h1>Admin</h1><p class="muted">Opening…</p>`;
 }
-/* …/MoTa/?admin says why Admin is or isn't there for the account signed in here (lib/admin-check.js) */
+/* …/MoTa/?admin says if the published rules are the latest, copies them, and says why Admin is or isn't there for the account
+   signed in here (lib/admin-check.js) */
 let adAsk=false;
 function takeAdminAsk(){
   const x=new URL(location.href);if(!x.searchParams.has("admin"))return;
@@ -4630,6 +4632,7 @@ const AC_ICON={
   history:QA_ICONS.doc,project:ICONS.project,agent:ICONS.agent,tasks:ICONS.tasks,
   live:'<circle class="dt" cx="12" cy="8.6" r="2.7"/><path class="df" d="M6.8 19.5c0-2.9 2.3-5.2 5.2-5.2s5.2 2.3 5.2 5.2z"/><path d="M6.8 19.5c0-2.9 2.3-5.2 5.2-5.2s5.2 2.3 5.2 5.2z"/><path d="M6.3 4.4a6 6 0 0 0 0 8.4M17.7 4.4a6 6 0 0 1 0 8.4M3.6 2.6a9.4 9.4 0 0 0 0 12M20.4 2.6a9.4 9.4 0 0 1 0 12"/>',
   split:'<path class="dt" d="M5 4.5h14v15l-2.3-1.5-2.4 1.5-2.3-1.5-2.3 1.5-2.4-1.5L5 19.5z"/><path d="M9 9h6M9 12.5h6"/>',
+  memory:'<path class="dt" d="M7 4h10a1.500 1.500 0 0 1 1.500 1.500V20L12 16l-6.500 4V5.500A1.500 1.500 0 0 1 7 4z"/><path d="M9 8.500h6M9 11.500h4"/>',
   agentmode:'<path class="dt" d="M4.500 10.500a6 6 0 1 1 12 0 6 6 0 0 1-12 0z"/><path d="M15 15l5 5M10.500 7.500q.4 2.600 3 3-2.600.4-3 3-.4-2.600-3-3 2.600-.4 3-3z"/>',
   shop:'<path class="dt" d="M4.500 10.500v9h15v-9"/><path d="M5.500 4.500h13l2 5a2.700 2.700 0 0 1-5.600.4 2.900 2.900 0 0 1-5.800 0 2.700 2.700 0 0 1-5.600-.4zM10 19.500v-5h4v5"/>',
   claims:'<path class="dt" d="M6 3.500h9l3.500 3.500v13.500l-2.100-1.300-2.100 1.300-2.100-1.300-2.100 1.300-2.100-1.300L6 20.500z"/><path d="M9 12.200h6.200M9 12.200l2.300-2.300M9 12.200l2.300 2.300"/>',
@@ -4780,16 +4783,18 @@ function openFeatures(){
     paint();
   },{noFocus:true});
 }
-/* Agent mode changes what leaves the phone, so what goes, to whom and what stays is said plainly before it turns on */
-function askAgentMode(yes){
+/* Agent mode changes what leaves the phone, so what goes, to whom and what stays is said plainly before it turns on.
+   more: it was turned on before it could read these add-ons, so it's asked once more, and AG_MORE keeps the answer */
+const AG_MORE="mota-agent-more";
+function askAgentMode(yes,more){
   showSheet(`${formHead("Agent mode","agentmode")}
-    <p style="margin:0;font-size:17px;line-height:1.45">Today only the message you type goes to the AI. With Agent mode on, the agent also reads your entries when a question needs it.</p>
-    <dl class="amode"><dt>Goes to Google</dt><dd>The names, amounts and notes your question needs. On Gemini's free tier, Google may use them to improve its products.</dd>
+    <p style="margin:0;font-size:17px;line-height:1.45">${more?`Agent mode can now read ${escA(more)} too, when a question needs it.`:"Now only your message goes to the AI. With Agent mode on, it also reads your entries when a question needs it."}</p>
+    <dl class="amode"><dt>Goes to Google</dt><dd>The names, amounts and notes your question needs. With Tuition or Online business: also your students, fees, classes, sales, couriers and customers who owe. From its memory, only what a message needs. On Gemini's free tier, Google may use them to improve its products.</dd>
       <dt>Never goes</dt><dd>Entries from live rooms, and the text of an SMS.</dd>
-      <dt>Stays the same</dt><dd>A simple message like "lunch 250". And nothing is saved until you confirm.</dd></dl>
-    <p class="phelp" style="margin:0">It works with the Gemini engine. You can turn it off any time in More → Settings → Choose features.</p>
-    <div class="row sheet-acts" style="gap:10px;flex-wrap:nowrap"><button type="button" class="btn ghost" style="flex:1" data-close>Not now</button><button type="button" class="btn" style="flex:1" id="amYes">Turn on</button></div>`,sh=>{
-    sh.querySelector("#amYes").onclick=()=>{closeSheet();yes()}},{noFocus:true});
+      ${more?"":`<dt>Stays the same</dt><dd>A simple message like "lunch 250". And nothing is saved until you confirm.</dd>`}</dl>
+    <p class="phelp" style="margin:0">${more?"Keep it out and the rest of Agent mode works as before. To be asked again, turn Agent mode off and on.":"It works with the Gemini engine. You can turn it off any time in More → Settings → Choose features."}</p>
+    <div class="row sheet-acts" style="gap:10px;flex-wrap:nowrap"><button type="button" class="btn ghost" style="flex:1" data-close>${more?"Keep it out":"Not now"}</button><button type="button" class="btn" style="flex:1" id="amYes">${more?"Let it read":"Turn on"}</button></div>`,sh=>{
+    sh.querySelector("#amYes").onclick=()=>{lsSet(AG_MORE,"1");closeSheet();yes()}},{noFocus:true});
 }
 // open a page (not a bottom-bar tab), optionally scrolled to a section
 function goPage(tab,anchor){
@@ -5105,7 +5110,14 @@ function downloadFile(name,text,type){
   const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement("a");
   a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
-const backupJson=()=>JSON.stringify(BK.makeBackup(entries),null,1);
+/* what the agent was asked to remember goes in too, when there's any: read straight from the database, whether Agent mode is on or not.
+   null: it couldn't be read, so the file is made without it and that's said */
+async function backupFacts(){
+  if(!agentReady())return[];
+  const none=featOn("agentmode")?null:[];
+  try{const q=await store.fs.collection("users/"+store.uid+"/memory").get();return q.empty&&q.metadata.fromCache?none:q.docs.map(d=>Object.assign({id:d.id},d.data()))}catch(e){return e&&e.code==="permission-denied"?[]:none}
+}
+const backupJson=facts=>JSON.stringify(BK.makeBackup(entries,null,facts),null,1),noFacts=f=>f===null?", without what the agent remembers":"";
 const backupName=()=>BK.fileName("backup",today(),"json");
 const plural=(n,one,many)=>n+" "+(n===1?one:many);
 const whenStr=t=>new Date(t).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
@@ -5113,7 +5125,7 @@ const driveKey=()=>"mota-drive-last-"+(store.uid||"");
 function lastDrive(){try{return +localStorage.getItem(driveKey())||0}catch(e){return 0}}
 function canShareFiles(){try{return !!(navigator.canShare&&navigator.canShare({files:[new File(["{}"],"x.json",{type:"application/json"})]}))}catch(e){return false}}
 function openBackup(){
-  const n=entries.length,last=lastDrive(),none="Nothing to back up yet";
+  const n=entries.length,last=lastDrive(),none="Nothing to back up yet",facts=backupFacts();   // read now, so sharing starts with the tap
   const row=(id,ic,t,sub,dis)=>`<button type="button" class="item" id="${id}"${dis?" disabled":""}><span class="ai" aria-hidden="true"><svg viewBox="0 0 24 24">${ic}</svg></span><div class="main"><div class="t">${t}</div><div class="s" aria-live="polite">${sub}</div></div></button>`;
   const driveSub=!store.user?"Sign in with Google first":!n?none:last?"Last saved "+whenStr(last):"Into a “MoTa backups” folder in your Drive";
   showSheet(`<div class="more-h">${withInfo("<h1>Backup & export</h1>","backup")}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
@@ -5129,8 +5141,8 @@ function openBackup(){
       downloadFile(name,HI.toCSV(HI.sortRows(HI.buildRows(entries),"desc"),{accountName:acctNameOr,say:ownT}),"text/csv;charset=utf-8");closeSheet();toast("Downloaded "+name)});
     on("bkPdf",()=>{closeSheet();st.hist.period="all";goPage("history")});
     on("bkDrive",b=>{if(!store.user){closeSheet();store.signIn();return}saveToDrive(b)});
-    on("bkJson",()=>{const name=backupName();downloadFile(name,backupJson(),"application/json");closeSheet();toast("Downloaded "+name)});
-    on("bkShare",async()=>{try{await navigator.share({files:[new File([backupJson()],backupName(),{type:"application/json"})],title:"MoTa backup"})}
+    on("bkJson",async()=>{const name=backupName(),f=await facts;downloadFile(name,backupJson(f),"application/json");closeSheet();toast("Downloaded "+name+noFacts(f))});
+    on("bkShare",async()=>{const f=await facts;try{await navigator.share({files:[new File([backupJson(f)],backupName(),{type:"application/json"})],title:"MoTa backup"});if(f===null)toast("Shared"+noFacts(f))}
       catch(e){if(!(e&&e.name==="AbortError"))toast("Couldn't share the file. Download it instead.")}});
     on("bkRestore",()=>{const inp=sh.querySelector("#bkFile");inp.value="";inp.click()});
     sh.querySelector("#bkFile").onchange=async e=>{
@@ -5143,22 +5155,24 @@ function openBackup(){
     };
   },{noFocus:true});
 }
-function openRestore(r,name){
-  const plan=BK.planRestore(entries,r.entries),list=plan.add.concat(plan.update),n=list.length,label="Restore "+plural(n,"entry","entries");
+async function openRestore(r,name){
+  // what the agent remembered comes back too: only what isn't there yet, and never over the limit
+  const U=r.memory.length?await agMemory():null,facts=U?await U.plan(r.memory).catch(()=>null):null,m=facts?facts.add.length:0;
+  const plan=BK.planRestore(entries,r.entries),list=plan.add.concat(plan.update),n=list.length,label=n?"Restore "+plural(n,"entry","entries"):"Restore";
   const line=(l,v)=>v?`<span>${l}</span><span>${v}</span>`:"";
   const made=r.exportedAt&&!isNaN(Date.parse(r.exportedAt))?" · made "+whenStr(r.exportedAt):"";
   showSheet(`<div class="more-h">${withInfo("<h1>Restore backup</h1>","backup")}<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <p class="bkinfo">${esc(name)}${made}</p>
-    <div class="card bkplan" id="bkPlan">${line("New entries to add",plan.add.length)}${line("Entries to update",plan.update.length)}${line("Already the same",plan.same)}${line("Skipped: not a MoTa entry",r.skipped)}${line("Skipped: the id holds another kind of entry",plan.clash)}</div>
-    <p class="bkinfo">${n?"Nothing is deleted. Entries you added after this backup stay as they are.":"Everything in this file is already in your ledger."}</p>
-    <div class="row" style="gap:10px;justify-content:flex-end"><button type="button" class="btn ghost" id="bkCancel">${n?"Cancel":"Close"}</button>${n?`<button type="button" class="btn" id="bkGo">${label}</button>`:""}</div>`,sh=>{
+    <div class="card bkplan" id="bkPlan">${line("New entries to add",plan.add.length)}${line("Entries to update",plan.update.length)}${line("Already the same",plan.same)}${line("Skipped: not a MoTa entry",r.skipped)}${line("Skipped: the id holds another kind of entry",plan.clash)}${line("Things the agent remembers, to add",m)}${line("Things the agent remembers, no room left",facts?facts.full:0)}</div>
+    <p class="bkinfo">${n||m?"Nothing is deleted. Entries you added after this backup stay as they are.":"Everything in this file is already in your ledger."}</p>
+    <div class="row" style="gap:10px;justify-content:flex-end"><button type="button" class="btn ghost" id="bkCancel">${n||m?"Cancel":"Close"}</button>${n||m?`<button type="button" class="btn" id="bkGo">${label}</button>`:""}</div>`,sh=>{
     sh.classList.add("bk");
     sh.querySelector("#bkCancel").onclick=closeSheet;
     const go=sh.querySelector("#bkGo");if(!go)return;
     go.onclick=async()=>{
       go.disabled=true;go.textContent="Restoring…";
-      const ok=await safe(()=>store.putMany(list,k=>{go.textContent="Restoring… "+k+"/"+n}));
-      if(ok){closeSheet();toast("Restored "+plural(n,"entry","entries"))}else{go.disabled=false;go.textContent=label}
+      const ok=await safe(async()=>{if(n)await store.putMany(list,k=>{go.textContent="Restoring… "+k+"/"+n});if(m)await U.restore(facts.add)});
+      if(ok){closeSheet();toast(n?"Restored "+plural(n,"entry","entries"):"Restored")}else{go.disabled=false;go.textContent=label}
     };
   },{noFocus:true});
 }
@@ -5193,12 +5207,12 @@ async function saveToDrive(btn){
     const found=(await driveFetch(DRIVE_API+"?spaces=drive&fields=files(id)&q="+encodeURIComponent(q),{},token)).files||[];
     const folder=found.length?found[0].id:(await driveFetch(DRIVE_API+"?fields=id",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({name:"MoTa backups",mimeType:"application/vnd.google-apps.folder"})},token)).id;
-    const b="mota_"+Math.random().toString(36).slice(2);
+    const b="mota_"+Math.random().toString(36).slice(2),facts=await backupFacts();
     const f=await driveFetch(DRIVE_UP+"?uploadType=multipart&fields=id,name,webViewLink",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+b},
-      body:BK.driveMultipart({name:backupName(),mimeType:"application/json",parents:[folder]},backupJson(),b)},token);
+      body:BK.driveMultipart({name:backupName(),mimeType:"application/json",parents:[folder]},backupJson(facts),b)},token);
     try{localStorage.setItem(driveKey(),String(Date.now()))}catch(e){}
     closeSheet();
-    toast("Saved to Google Drive · MoTa backups",f.webViewLink?{label:"Open",run:()=>window.open(f.webViewLink,"_blank","noopener")}:null);
+    toast("Saved to Google Drive · MoTa backups"+noFacts(facts),f.webViewLink?{label:"Open",run:()=>window.open(f.webViewLink,"_blank","noopener")}:null);
   }catch(e){
     btn.disabled=false;s.textContent=old;
     const c=e&&e.code;
@@ -5564,6 +5578,7 @@ let sheetFrom=null;
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button,a,[role=button],summary");if(!b)return;
   const cs=getComputedStyle(b);sheetFrom={r:b.getBoundingClientRect(),rad:parseFloat(cs.borderTopLeftRadius)||0,t:performance.now()}},true);
 function showSheet(html,bind,opt){
+  const gone=sheetGone;sheetGone=null;if(gone)setTimeout(gone);
   const src=sheetFrom&&performance.now()-sheetFrom.t<600?sheetFrom:null,from=src&&src.r;sheetFrom=null;
   const m=$("#modal");m.innerHTML=`<div class="overlay"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
   const ov=m.firstChild,sh=ov.firstChild;ov.addEventListener("click",e=>{if(e.target===ov||e.target.closest("[data-close]"))closeSheet()});
@@ -5590,7 +5605,9 @@ function showSheet(html,bind,opt){
   const f=ov.querySelector(opt&&opt.noFocus?"[data-close]":"input");f&&f.focus({preventScroll:true});
 }
 function escClose(e){if(e.key==="Escape")closeSheet()}
+let sheetGone=null;   // told once when the sheet that's open closes, however that happens
 function closeSheet(){
+  const gone=sheetGone;sheetGone=null;if(gone)setTimeout(gone);
   document.removeEventListener("keydown",escClose);
   document.querySelectorAll(".item.lit").forEach(x=>x.classList.remove("lit"));
   const m=$("#modal"),ov=m.firstElementChild;if(!ov)return;
@@ -5998,7 +6015,7 @@ function agContext(){
   // the messages of the draft being worked on go to the model
   let lastUser=ag.msgs.length-1;while(lastUser>0&&ag.msgs[lastUser].role!=="user")lastUser--;
   const from=ag.pending?ag.pending.from:lastUser;
-  const cur=ag.msgs.slice(Math.max(from,ag.msgs.length-6)).filter(m=>m.role==="user"||!m.err).map(m=>({role:m.role==="user"?"user":"assistant",content:m.sms?"(an SMS the app read itself)":A.normNumbers(m.text).slice(0,1000)}));
+  const cur=ag.msgs.slice(Math.max(from,ag.msgs.length-6)).filter(m=>(m.role==="user"||!m.err)&&!m.own).map(m=>({role:m.role==="user"?"user":"assistant",content:m.sms?"(an SMS the app read itself)":A.normNumbers(m.text).slice(0,1000)}));
   return ag.pending?cur:agEarlier(from).concat(cur);
 }
 /* Agent mode: an add-on, only with the Gemini engine for now. While it's off nothing here changes and agent/mode.js isn't loaded */
@@ -6020,18 +6037,41 @@ function agModeTalk(before){
 }
 // is this project the copy of a live room? If this phone hasn't heard about your rooms yet, any could be, so none is sent
 const agRoomCopy=()=>{const unsure=featOn("live")&&lsGet(roomsKey())==null;return id=>unsure||!!roomOf(id)};
-async function agLook(text,prev,used){
-  const M=await agModeJs(),c=agConn(),list=prev?prev.list?prev.list.items.map(x=>x.intent):[prev.intent]:[],small=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!==null));
+/* the add-ons Agent mode has a tool for, while they're on. "0": the user keeps them out */
+const agMore=()=>lsGet(AG_MORE)==="0"?[]:["tuition","shop"].filter(featOn);
+async function agAddons(){
+  const on=agMore(),out={};
+  if(on.length&&lsGet(AG_MORE)==null){
+    await new Promise(done=>{askAgentMode(()=>{},on.map(k=>FEATS.find(f=>f[0]===k)[1]).join(" and "));sheetGone=done});
+    if(lsGet(AG_MORE)==null){lsSet(AG_MORE,"0");return out}
+  }
+  for(const k of on){extra(k);if(exLoad[k])await exLoad[k];const M=window[{tuition:"MoTaTuition",shop:"MoTaShop"}[k]];if(M)out[k]=M}
+  if(out.shop&&exUI.shop)out.courierDays=exUI.shop.after;
+  return out;
+}
+/* its memory (agent/memory.js): what the user asked it to remember. Loaded with the first message while Agent mode is on, or for a backup
+   that holds facts. Without an answer from the database nothing is remembered, and the agent goes on as before */
+let memUI=null,memLoad=null;
+function agMemory(){
+  if(!agentReady())return Promise.resolve(null);
+  if(!memLoad)memLoad=loadScript("agent/memory.js").then(()=>loadScript("agent/memory-ui.js")).then(()=>memUI=MoTaMemoryUI({esc,escA,LT,ag,store,toast,showSheet,closeSheet,formHead,plural,lsGet,lsSet,today,entries:()=>entries,agSay,agSave,agPlan,agApply,renderAgent,dbNo})).catch(()=>{memLoad=null;return null});
+  return memLoad.then(U=>U?U.ready().then(()=>U):null).catch(()=>null);
+}
+const agFact=f=>agMemory().then(U=>{if(U)U[f]();else toast("Couldn't load that. Check your internet connection.",{err:true})});
+async function agLook(text,prev,used,mem){
+  const M=await agModeJs(),addons=await agAddons(),c=agConn(),list=prev?prev.list?prev.list.items.map(x=>x.intent):[prev.intent]:[],small=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!==null));
   let at=ag.msgs.length-1;while(at>0&&ag.msgs[at].role!=="user")at--;
   const texts=(prev?prev.list?prev.list.texts:prev.texts:[]).concat([text]);ag.steps=[];
   const r=await M.run({ask:M.gemini(await agGemini(),c.model),text:A.normNumbers(text).slice(0,2000),history:agModeTalk(at),waiting:list.map(small),entries,isLive:agRoomCopy(),
-    today:today(),texts,apart:apartIds,loansInTotal:loansIn,used,onStep:s=>{ag.steps.push(s);renderAgent()}});
+    today:today(),texts,apart:apartIds,loansInTotal:loansIn,lang:LANG?"bn":"en",addons,memory:mem?mem.memory(text):null,used,onStep:s=>{ag.steps.push(s);renderAgent()}});
   ag.status="ready";agKeepIntent(text,{action:"look_up"});
   // "Check the preview." by itself says nothing the list below doesn't
-  const words=r.items.length&&r.text.length<90&&/preview|confirm/i.test(r.text)&&!/৳/.test(r.text)?"":r.text;
-  if(words)agSay(words,{steps:r.steps,calls:r.calls,basis:r.left?plural(r.left,"entry","entries")+" from live rooms left out: they're never sent.":null});
-  if(!r.items.length)return;   // a question: what was waiting stays
+  const words=r.items.length&&r.text.length<90&&/preview|confirm|প্রিভিউ/i.test(r.text)&&!/৳/.test(r.text)?"":r.text;
+  if(words)agSay(words,{free:r.free,steps:r.steps,calls:r.calls,basis:r.left?plural(r.left,"entry","entries")+" from live rooms left out: they're never sent.":null});
+  const offer=()=>{if(mem&&r.facts&&r.facts.length)mem.offers(r.facts)};
+  if(!r.items.length)return offer();   // a question: what was waiting stays
   agList({items:r.items.map(x=>Object.assign({opId:null,draft:null,on:true},x)),texts,from:ag.msgs.length-1,left:[],fresh:list.length>r.items.length},words?null:r);
+  offer();
 }
 /* several changes from one message: each is planned like a message of its own, and its question asked if it has one.
    Then they wait together as one list, where any can be left out. A single one is the ordinary preview */
@@ -6072,30 +6112,36 @@ function agKeepIntent(text,intent){
     if(m.text===text){const o={};for(const[k,v]of Object.entries(intent||{}))if(v!==null&&v!==undefined&&!(Array.isArray(v)&&!v.length))o[k]=v;m.intent=o;m.at=Date.now()}
     return}
 }
+// a question about the memory that's still open when Agent mode is turned off goes; what was waiting under it stays
+const agNoFact=()=>{const p=ag.pending;if(p&&(p.stage==="fact"||p.field==="forget")&&!agMode())ag.pending=p.back||null};
 async function agSend(text,isRetry,spoken){
-  if(ag.busy)return;
+  if(ag.busy)return;agNoFact();
   if(!isRetry)ag.byVoice=!!spoken;ag.talk=true;
   if(!agentReady())return toast("Sign in with Google to use the agent.");
   // a pasted bank or wallet SMS is read right here, without the AI
   const sms=!isRetry&&window.MoTaSms?MoTaSms.split(text):[];
-  if(sms.length){ag.msgs.push({role:"user",text,sms:true});ag.retry=null;ag.smsQ=[];agSmsStart(sms);agSave();return renderAgent()}
+  if(sms.length){if(ag.pending&&ag.pending.stage==="fact")ag.pending=ag.pending.back||null;ag.msgs.push({role:"user",text,sms:true});ag.retry=null;ag.smsQ=[];agSmsStart(sms);agSave();return renderAgent()}
   // "1300", "তেরশো টাকা" or "Nov 10" answering the question that's open: read here, no model call
   const q=ag.pending,local=!isRetry&&q&&q.stage==="ask"&&A.localAnswer(q.field,text,today());
   if(local){ag.msgs.push({role:"user",text});ag.retry=null;agAnswer(q,local.amount!=null?local.amount:local.date,text);return}
   if(!isRetry){ag.msgs.push({role:"user",text});agSave()}
   ag.retry=null;ag.busy=true;renderAgent();
+  // "mone rekho …", "bhule jao …" and a nickname by itself ("mama") are read here, with no model call
+  let mem=null;
+  if(agMode()){mem=await agMemory();ag.busy=false;if(mem&&!isRetry&&mem.take(text))return;ag.busy=true}
   try{
     const prev=ag.pending&&ag.pending.stage!=="saving"?ag.pending:null;
     const c=agConn(),mode=agMode();let used=0;
     // Agent mode is on and the message is plainly more than one thing: straight to looking things up
-    if(mode&&(await agModeJs()).surely(text)&&!(prev&&prev.stage==="ask"))return await agLook(text,prev,0);
-    const body=Object.assign({today:today(),messages:agContext(),pending:prev?prev.stage==="list"?mode?{list:prev.list.items.map(x=>x.intent)}:null:prev.intent:null},mode?{lookUp:true,onCall:()=>used++}:{});
+    const known=mem?mem.facts(text):[],mixed=mem&&(mem.lib.read(text)||{}).do==="mixed";
+    if(mode&&((await agModeJs()).surely(text)||mixed)&&!(prev&&prev.stage==="ask"))return await agLook(text,prev,0,mem);
+    const body=Object.assign({today:today(),messages:agContext(),pending:prev?prev.stage==="list"?mode?{list:prev.list.items.map(x=>x.intent)}:null:prev.intent:null},mode?{lookUp:agMore(),onCall:()=>used++}:{},known.length?{facts:mem.own(known)}:{});
     const intent=c.engine==="ollama"?(await agFetch("/parse",{body})).intent
       :c.engine==="claude"?(await agFetch("/parse",{claude:true,body:Object.assign({model:c.claudeModel},body)})).intent:await MoTaGemini.parseIntent(await agGemini(),body,c.model);
     ag.status="ready";
-    if(mode&&(intent.action==="look_up"||intent.action==="unsupported"&&["task","bulk"].includes(intent.unsupported_kind)))return await agLook(text,prev,used);
+    if(mode&&(intent.action==="look_up"||intent.action==="unsupported"&&["task","bulk"].includes(intent.unsupported_kind)))return await agLook(text,prev,used,mem);
     agKeepIntent(text,intent);
-    const from=ag.msgs.length;agApply(intent,text,prev);
+    const from=ag.msgs.length;agApply(intent,text,prev,mem?mem.lib.marks(known):null);
     if(mode){const m=ag.msgs.slice(from).find(x=>x.role!=="user");if(m)m.calls=used}
   }catch(e){
     if(e.code==="not_paired"){const c=agConn();c.token=null;try{localStorage.setItem(agKey("conn"),JSON.stringify(c))}catch(_){}ag.status="not_paired"}
@@ -6105,7 +6151,8 @@ async function agSend(text,isRetry,spoken){
     agSay((e.calls?(e.code==="quota"?"Gemini's free limit ran out partway, after ":"It stopped partway, after ")+plural(e.calls,"AI call","AI calls")+". Nothing was saved. ":"")+(e.calls&&e.code==="quota"?e.message.replace(/^[^.]*\. /,""):msg)+" Your message is kept — tap Retry when it's fixed.",{err:true,basis:e.detail?"Details: "+e.detail:null});ag.retry=text;
   }finally{ag.busy=false;ag.steps=null;agSave();renderAgent()}
 }
-function agApply(intent,text,prev){
+// xt: for a message with a nickname in it, the amounts that come from memory (agent/memory.js)
+function agApply(intent,text,prev,xt){
   if(intent.action==="cancel"){
     const left=ag.smsQ.length;ag.smsQ=[];
     if(prev){ag.pending=null;agSay("Cancelled. Nothing was saved."+(left?" The other "+left+" SMS "+(left===1?"is":"are")+" skipped too.":""))}else agSay("There's nothing to cancel.");return;
@@ -6118,9 +6165,9 @@ function agApply(intent,text,prev){
     return agPlan(Object.assign({},prev,{intent:into.intent,texts:prev.texts.concat([text])}))}
   const same=prev&&prev.intent&&prev.intent.action===intent.action&&!isQuery;
   // Agent mode: one more thing to save while others wait joins them
-  if(prev&&prev.list&&!same&&!isQuery&&A.isEntryAction(intent)){const L=prev.list;L.texts=L.texts.concat([text]);L.items.push({intent,extras:{confirmedDates:[]},opId:null,draft:null,on:true});return agList(L)}
-  const p=same?Object.assign({},prev,{intent:A.mergeIntent(prev.intent,intent),texts:prev.texts.concat([text])})
-    :{intent,texts:[text],extras:{confirmedDates:[]},from:ag.msgs.length-1,opId:null};
+  if(prev&&prev.list&&!same&&!isQuery&&A.isEntryAction(intent)){const L=prev.list;L.texts=L.texts.concat([text]);L.items.push({intent,extras:Object.assign({confirmedDates:[]},xt),opId:null,draft:null,on:true});return agList(L)}
+  const p=same?Object.assign({},prev,{intent:A.mergeIntent(prev.intent,intent),texts:prev.texts.concat([text])},xt&&xt.mem?{extras:Object.assign({},prev.extras,xt)}:{})
+    :{intent,texts:[text],extras:Object.assign({confirmedDates:[]},xt),from:ag.msgs.length-1,opId:null};
   agPlan(p,isQuery||(intent.action==="set_account_total"&&!same)?prev:null);
 }
 /* SMS: one at a time. Each is planned like a chat message (preview, then Confirm); the next one starts when
@@ -6223,6 +6270,7 @@ function agAnswer(p,value,typed){
   const f=p.field;
   // a chip answers the question with a value the app made, and a typed answer is read on this device, so nothing here comes from the model
   const X=p.extras,num=+value;
+  if(f==="forget"){agMemory().then(U=>U&&U.forgetId(value));return}
   if(f==="sms_balance"||f==="sms_account"){agSmsFollow(p,value);agSave();return renderAgent()}
   if(f==="salary_plan"){
     if(value==="skip"){ag.pending=null;agSay("Okay. Ask me any time, like \u201csalary 45000 pelam, kivabe vag korbo?\u201d")}
@@ -6290,7 +6338,7 @@ async function agConfirmList(p){
   agSave();renderAgent();
 }
 async function agConfirm(){
-  const p=ag.pending;if(!p||!["preview","list"].includes(p.stage)||ag.busy)return;
+  const p=ag.pending;if(p&&p.stage==="fact"&&!ag.busy)return agFact("yes");if(!p||!["preview","list"].includes(p.stage)||ag.busy)return;
   if(p.stage==="list"){hush();ag.talk=true;return agConfirmList(p)}
   hush();ag.talk=true;
   const errs=A.validateDraft(p.draft,{entries});
@@ -6317,7 +6365,7 @@ async function agConfirm(){
     else if(sal){ag.pending={intent:A.blankIntent({action:"plan_salary"}),texts:[],extras:{confirmedDates:[],salaryP:sal},from:ag.msgs.length,opId:null,stage:"ask",field:"salary_plan",
       choices:[{label:"Plan it",value:"yes"},{label:"Not now",value:"skip"}],draft:null};
       agSay("Want a plan for this "+A.fmtTk(sal)+"? What's due before the next one, your goals' share, and what's left a day.")}
-    else agSmsNext();
+    else{agSmsNext();if(memUI&&agMode()&&r.status==="saved"&&!p.draft.sms)memUI.saved(p)}   // "mama" explained twice the same way: it asks if it should remember
   }catch(e){
     p.stage="preview";
     agSay("Couldn't save: "+(e.code==="unavailable"?"you seem to be offline.":e.message||"something went wrong.")+" Nothing was changed. Your draft is still here — try Save again.",{err:true});
@@ -6367,9 +6415,9 @@ function agLocal(text,intent){
   agPlan({intent:A.blankIntent(intent),texts:[text],extras:{confirmedDates:[]},from:ag.msgs.length-1,opId:null},ag.pending);
   agSave();renderAgent();
 }
-function agCancel(){if(!ag.pending||ag.busy)return;ag.pending=null;agSay("Cancelled. Nothing was saved.");agSmsNext();renderAgent()}
+function agCancel(){if(!ag.pending||ag.busy)return;if(ag.pending.stage==="fact")return agFact("no");ag.pending=ag.pending.back||null;agSay("Cancelled. Nothing was saved.");agSmsNext();renderAgent()}
 function agEdit(){
-  const p=ag.pending;if(!p||p.stage!=="preview")return;
+  const p=ag.pending;if(p&&p.stage==="fact")return agFact("edit");if(!p||p.stage!=="preview")return;
   const d=p.draft,t=d.type,f=[];
   f.push(["amount",t==="micro"?"Amounts":"Amount","amt",t==="micro"?(d.expr||String(d.amount/100)):String(d.amount/100)]);
   if(t!=="projectItem")f.push(["date","Date","date",d.date]);
@@ -6388,7 +6436,7 @@ function agEdit(){
       e.preventDefault();const fd=Object.fromEntries(new FormData(e.target)),nd=Object.assign({},d,{warnings:[],learned:null});
       const amt=A.parseExprPoisha(fd.amount);
       if(isNaN(amt)||amt<=0)return sh.querySelector("#ferr").textContent="Enter an amount above zero, like 500 or 20+300+40.";
-      nd.amount=amt;
+      nd.amount=amt;if(amt!==d.amount)nd.mem=null;
       if(fd.kind)nd.type=fd.kind;
       nd.expr=nd.type==="micro"?fd.amount.replace(/\s+/g,""):null;
       for(const k of["date","desc","party","returnDate","category","label","paidBy"])if(k in fd)nd[k]=fd[k].trim();
@@ -6404,7 +6452,7 @@ function agEdit(){
 }
 // "What I can do": every ability by group, with examples that go into the message box (the list is in agent/core.js)
 function agAbilities(){
-  const all=appShows("sms")?A.ABILITIES:A.ABILITIES.map(g=>Object.assign({},g,{items:g.items.filter(x=>!x.paste)})),AB=!agMode()?all:all.map(g=>g.key!=="ask"?g:Object.assign({},g,{items:[{t:"Bigger questions (Agent mode)",info:"agentmode",d:"Looks through your entries, takes a few steps and answers. Two questions at once, or several changes in one message, are fine.",ex:["ei mashe eto khoroch keno holo?","goto masher shoman basa bhara aj dilam"]}].concat(g.items)}));
+  const all=appShows("sms")?A.ABILITIES:A.ABILITIES.map(g=>Object.assign({},g,{items:g.items.filter(x=>!x.paste)})),AB=!agMode()?all:all.map(g=>g.key!=="ask"?g:Object.assign({},g,{items:[{t:"Bigger questions (Agent mode)",info:"agentmode",d:"Looks through your entries, takes a few steps and answers. Two questions at once, or several changes in one message, are fine.",ex:["ei mashe eto khoroch keno holo?","60000 takar laptop kinte parbo? ar last kobe laptop kinsilam?","goto masher shoman basa bhara aj dilam"]},{t:"Remember things (Agent mode)",info:"memory",d:"Keeps a nickname with its usual entry, a habit or a plan, after asking you. Then the nickname alone makes the entry",ex:["mone rekho mama = cha, 20, Cash","bhule jao mama","ki ki mone rekhecho?"]}].concat(g.items)}));
   const ICON={add:'<circle class="dt" cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>',change:'<path class="dt" d="M4.5 19.5l1-4.2L15.8 5a2.1 2.1 0 0 1 3 3L8.7 18.3z"/><path d="M13.8 7l3 3"/>',
     accounts:AC_ICON.all,loans:'<path class="df" d="M3.5 19a5.5 5.5 0 0 1 11 0z"/><circle class="dt" cx="9" cy="8.5" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9.5" r="2.4"/><path d="M15.8 14.3a4.3 4.3 0 0 1 4.7 4.2"/>',
     projects:AC_ICON.split,budgets:AC_ICON.emi,ask:'<circle class="dt" cx="12" cy="12" r="8.5"/><path d="M9.7 9.6a2.4 2.4 0 1 1 3.3 2.2c-.6.3-1 .8-1 1.5v.3"/><path d="M12 16.6h.01"/>',
@@ -6453,7 +6501,7 @@ function agConnect(){
       <option value="claude" ${c.engine==="claude"?"selected":""}>Claude (paid, phone + PC)</option>
       <option value="ollama" ${c.engine==="ollama"?"selected":""}>Ollama (this computer only)</option></select></div>`:""}
     <div id="gemBox" style="display:flex;flex-direction:column;gap:12px">
-      <p class="muted" style="margin:0;font-size:13.5px">${full?"Uses Google's Gemini through your Firebase project's free tier.":"The agent uses Google's Gemini."} ${featOn("agentmode")?"Agent mode is on: besides your message, the names, amounts and notes a question needs are sent to Google, which may use them to improve its products on the free tier. Turn it off in More → Settings → Choose features.":"Only the message you type is sent to Google, never your ledger."}${full?" Turn on <b>AI Logic</b> in the Firebase console first.":""}</p>
+      <p class="muted" style="margin:0;font-size:13.5px">${full?"Uses Google's Gemini through your Firebase project's free tier.":"The agent uses Google's Gemini."} ${featOn("agentmode")?"Agent mode is on: besides your message, the names, amounts and notes a question needs are sent to Google, which may use them to improve its products on the free tier."+(agMore().length?" That includes "+agMore().map(k=>FEATS.find(f=>f[0]===k)[1]).join(" and ")+".":"")+" What you asked it to remember goes only with a message that needs it. Turn it off in More → Settings → Choose features.":"Only the message you type is sent to Google, never your ledger."}${full?" Turn on <b>AI Logic</b> in the Firebase console first.":""}</p>
       ${!full?"":appCfg.model?`<p class="muted" style="margin:0;font-size:13.5px">Gemini model: ${esc(appCfg.model)}, chosen in Admin for everyone.</p>`:fieldHtml(["model","Gemini model","text",MoTaGemini.DEFAULT_MODEL],set.model)}
       ${appCheckOn()?`<p class="muted" style="margin:0;font-size:12px">Gemini requests are protected by reCAPTCHA; Google's <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Terms of Service</a> apply.</p>`:""}
     </div>
@@ -6469,12 +6517,14 @@ function agConnect(){
     </div>`:""}
     ${canSpeak()?`<div class="field"><label for="f-speak">Read replies aloud</label><select id="f-speak">${[["voice","When I use the mic"],["always","Always"],["off","Never"]].map(([v,l])=>`<option value="${v}" ${speakMode()===v?"selected":""}>${l}</option>`).join("")}</select>
       <div class="hint">In English, the language of the replies. Tap the speaker on a reply to hear it again.</div></div>`:""}
+    ${agMode()?`<button type="button" class="btn ghost" id="memBtn">What I remember</button>`:""}
     <div class="muted" style="font-size:13px">Status: ${escA(AG_STATUS[ag.status]?AG_STATUS[ag.status][1]:ag.status)}${ag.model?" · "+esc(ag.model):""}</div>
     <div class="err" id="ferr"></div>
     <div class="row spread"><button type="button" class="btn danger" id="clrBtn">Clear chat history</button><button class="btn" type="submit">${full?"Save":"Done"}</button></div></form>`,sh=>{
     const eng=sh.querySelector("#f-engine"),show=()=>{for(const[id,v]of[["gemBox","gemini"],["clBox","claude"],["olBox","ollama"]])sh.querySelector("#"+id).hidden=eng.value!==v};
     if(eng){eng.onchange=show;show()}
     const spk=sh.querySelector("#f-speak");if(spk)spk.onchange=()=>{try{localStorage.setItem(SPEAK_KEY,spk.value)}catch(e){}if(spk.value==="off")hush()};
+    const mb=sh.querySelector("#memBtn");if(mb)mb.onclick=()=>agFact("page");
     sh.querySelector("#clrBtn").onclick=()=>{ag.msgs=[];ag.pending=null;ag.retry=null;agSave();closeSheet();if(st.tab==="agent")renderAgent();toast("Chat history cleared")};
     sh.querySelector("#frm").onsubmit=async e=>{
       e.preventDefault();if(!full)return closeSheet();const fd=Object.fromEntries(new FormData(e.target)),err=sh.querySelector("#ferr");
@@ -6658,6 +6708,7 @@ function agHear(){
 // one line on what the conversation is at
 function agStage(){
   const p=ag.pending,d=p&&p.draft;if(ag.busy)return p&&p.saving?["Saving",""]:["Thinking",ag.model||"Reading your message"];
+  if(p&&p.stage==="fact")return["Remember this?","Nothing is kept yet"];
   if(p&&p.stage==="list")return[p.list.items.length+" changes","Check them, then save"];
   if(p&&(p.stage==="preview"||p.stage==="saving")){const n=d.type==="batch"&&d.items?d.items.length:1;
     return agIsDelete(d)?["Delete this?","Nothing is deleted yet"]:[n>1?n+" entries":ENTRY_TYPES.includes(d.type)?"One entry":"One change","Check it, then save"]}
@@ -6672,11 +6723,12 @@ function agItemRow(x,i,busy){
   // an entry goes by what it was for ("Dinner"), a change or a delete by what it does
   const own=x.draft.type!=="edit"&&!agIsDelete(x.draft),name=own?take(([k])=>k==="Description")||take(([k])=>["Person","Who"].includes(k)):"";
   const lines=[[name?type:"",day?dayWord(day).replace(/^[TY](?=(?:oday|esterday)$)/,m=>name?m.toLowerCase():m):""].filter(Boolean).join(", ")].concat(rows.slice(0,5).map(([k,v])=>["","Entry","Account","From","To"].includes(k)?v:k+": "+v)).filter(Boolean);
+  if(x.draft.mem)lines.push("Amount from memory");
   return `<label class="plrow${agIsDelete(x.draft)?" del":""}"><input type="checkbox" data-pl="${i}"${x.on?" checked":""}${busy}><span class="t">${(name?esc(name):escA(type))}</span>${amt?`<span class="num">${esc(amt)}</span>`:""}<small>${lines.map(l=>escT(l)).join("<br>")}</small>${(x.draft.warnings||[]).slice(0,2).map(w=>`<span class="note">${escA(w)}</span>`).join("")}</label>`;
 }
 const ENTRY_TYPES=["micro","macro","earning","loanOut","loanIn","repayment","transfer","projectItem"];
 function renderAgent(){
-  const v=$("#view"),fresh=!$("#agentRoot");
+  agNoFact();const v=$("#view"),fresh=!$("#agentRoot");
   $("#hdAg").hidden=!(st.tab==="agent"&&agentReady());
   if(!agentReady()){
     $("#dock").querySelectorAll(".ag-form").forEach(x=>x.remove());document.body.classList.remove("ag-on");
@@ -6704,7 +6756,7 @@ function renderAgent(){
     $("#agMsgs").addEventListener("click",e=>{
       const b=e.target.closest("button");if(!b)return;
       if(b.dataset.choice!=null)agChoose(b.dataset.choice,b.textContent);
-      else if(b.id==="agOk")agConfirm();else if(b.id==="agBackup"){const name=backupName();downloadFile(name,backupJson(),"application/json");toast("Downloaded "+name,{ok:true})}else if(b.id==="agEditBtn")agEdit();else if(b.id==="agNo")agCancel();
+      else if(b.id==="agOk")agConfirm();else if(b.id==="agBackup"){const name=backupName();backupFacts().then(f=>{downloadFile(name,backupJson(f),"application/json");toast("Downloaded "+name+noFacts(f),{ok:true})})}else if(b.id==="agEditBtn")agEdit();else if(b.id==="agNo")agCancel();
       else if(b.id==="agRetry")agSend(ag.retry,true);else if(b.dataset.example)agSend(b.dataset.example);
       else if(b.dataset.copy!=null)agCopy(ag.msgs[+b.dataset.copy]);
       else if(b.dataset.speak!=null){const i=+b.dataset.speak;if(ag.speaking===i)hush();else if(ag.msgs[i])speak(ag.msgs[i].text,i)}
@@ -6723,8 +6775,9 @@ function renderAgent(){
   $("#agStatus").innerHTML=`<span class="dot ${cls}"></span><span data-swap="agStatus"><span class="${ag.busy?"shim":""}">${escA(label)}${ag.model&&!ag.busy&&ag.status!=="service_offline"?" · "+esc(ag.model):""}</span></span>`;
   const p=ag.pending;
   // "Saved ✓": the tick is drawn (the ✓ stays in the text for screen readers)
-  const isOk=m=>m.role!=="user"&&!m.err&&/^(Saved|Deleted|Added|Done)\b[^✓]{0,3}✓/.test(m.text);
-  const escM=m=>m.role==="agent"?escA(m.text):esc(m.text),okText=m=>isOk(m)?escM(m).replace("✓",OKC.replace("</svg></span>",'</svg><span class="vh">✓</span></span>')):escM(m);
+  const isOk=m=>m.role!=="user"&&!m.err&&/^(Saved|Deleted|Added|Done|Remembered|Forgotten)\b[^✓]{0,3}✓/.test(m.text);
+  // the AI's own words are never put into Bangla piece by piece: only a Bangla line of them is tidied (its digits and dates)
+  const escM=m=>m.role!=="agent"?esc(m.text):m.free?m.text.split("\n").map(l=>/[\u0980-\u09F1]|^\(Not a figure/.test(l)?escA(l):esc(l)).join("\n"):escA(m.text),okText=m=>isOk(m)?escM(m).replace("✓",OKC.replace("</svg></span>",'</svg><span class="vh">✓</span></span>')):escM(m);
   const lastAg=canSpeak()?ag.msgs.reduce((k,m,i)=>m.role!=="user"?i:k,-1):-1;
   let html=ag.msgs.map((m,i)=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}${isOk(m)?" ok":""}">${okText(m)}${i===lastAg?`<button type="button" class="msgspk" data-speak="${i}" aria-pressed="false" aria-label="Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dt" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>`:""}${m.copy?`<span class="msgacts"><button class="chip" data-copy="${i}">Copy</button>${navigator.share?`<button class="chip" data-share="${i}">Share</button>`:""}</span>`:""}${m.basis?`<span class="basis">${escA(m.basis)}</span>`:""}${m.calls?agHow(m):""}</div>`).join("");
   if(!ag.msgs.length)html=`<div class="ag-hello"><p class="ag-ask">What happened today?</p><p class="ag-mo">Bangla, Banglish or English${infoBtn("agent")}</p>${agMode()?`<p class="ag-mo">Agent mode is on${infoBtn("agentmode")}</p>`:""}
@@ -6736,7 +6789,7 @@ function renderAgent(){
     // one amount: it goes big at the top, with what it is over it, and the rest as lines
     let rows=A.describeDraft(d),type=rows[0]&&rows[0][0]==="Type"?rows[0][1]:"",head="";if(type)rows=rows.slice(1);
     const ai=del?-1:rows.findIndex(([k,v])=>(k==="Amount"||k==="Each month")&&/^৳[\d,.]+$/.test(v));
-    if(ai>=0){head=`<b class="big num">${esc(rows[ai][1])}</b>${rows[ai][0]==="Amount"?"":`<small> each month</small>`}`;rows=rows.filter((_,i)=>i!==ai)}
+    if(ai>=0){head=`<b class="big num">${esc(rows[ai][1])}</b>${rows[ai][0]==="Amount"?"":`<small> each month</small>`}${d.mem?`<small class="memt">from memory</small>`:""}`;rows=rows.filter((_,i)=>i!==ai)}
     const day=(k,v)=>k==="Date"&&/^\d{4}-\d\d-\d\d$/.test(v)?dayWord(v)+(["Today","Yesterday"].includes(dayWord(v))?", "+shortDay(v):v.slice(0,4)===today().slice(0,4)?"":" "+v.slice(0,4)):v,busy=ag.busy?"disabled":"";
     html+=`<div class="preview${del?" del":""}"><div class="pv-top"><h2>${escA(type||"Preview")}<span class="vh">, ${del?"not deleted yet":"not saved yet"}</span></h2><button type="button" class="pv-x" id="agNo" aria-label="Cancel" title="Cancel" ${busy}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>${head?`<div class="pv-amt">${head}</div>`:""}
       <table>${rows.map(([k,v])=>`<tr><td>${escA(k==="Kind of spending"?"Kind":k)}</td><td>${escT(day(k,v))}</td></tr>`).join("")}</table>
@@ -6744,6 +6797,7 @@ function renderAgent(){
       ${d.type==="bulk"&&d.all&&p.stage==="preview"?`<button class="btn ghost sm" id="agBackup"><svg viewBox="0 0 24 24" aria-hidden="true">${BK_ICON.download}</svg><span>Download a backup first</span></button>`:""}
       <div class="pv-acts">${editable?`<button class="btn ghost" id="agEditBtn" ${busy}>Change</button>`:""}<button class="btn${del?" danger":""}" id="agOk" data-swap="agOk" ${busy}>${p.stage==="saving"?`<span class="shim">${del?"Deleting…":"Saving…"}</span>`:p.armed?"Tap again to delete":(del?"Delete":"Save")}</button></div></div>`;
   }
+  if(p&&p.stage==="fact"){if(memUI)html+=memUI.card(p);else agMemory().then(U=>{if(U&&st.tab==="agent")renderAgent()})}
   if(p&&p.stage==="list"){
     const L=p.list.items,on=L.filter(x=>x.on).length,del=L.every(x=>agIsDelete(x.draft)),busy=ag.busy?" disabled":"";
     html+=`<div class="preview plist"><div class="pv-top"><h2>${L.length} changes<span class="vh">, not saved yet</span></h2><button type="button" class="pv-x" id="agNo" aria-label="Cancel" title="Cancel"${busy}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>

@@ -59,9 +59,9 @@ async function send(getModel,params,req,timeoutMs=60000,waits=BUSY_WAITS){
 }
 /* returns a validated intent or throws GeminiError. lookUp (Agent mode is on): the model may also say {action:"look_up"}, for a
    message one action can't do. onCall is told of each answered call */
-async function parseIntent(getModel,{today,messages,pending,lookUp,onCall},modelName,timeoutMs,waits){
+async function parseIntent(getModel,{today,messages,pending,lookUp,facts,onCall},modelName,timeoutMs,waits){
   const model=modelName||DEFAULT_MODEL;
-  const req=prompt.buildGemini({today,messages,pending,lookUp});
+  const req=prompt.buildGemini({today,messages,pending,lookUp,facts});
   let schema=true,bad=0;
   for(;;){
     let raw;

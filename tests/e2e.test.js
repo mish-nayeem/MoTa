@@ -38,7 +38,7 @@ let gemini={mode:"ok",last:null,calls:0,overload:0};
    and answers; quotaAfter makes Google's limit run out in the middle */
 const LOOP={};
 function loopReply(route,body){
-  let i=body.contents.length-1;while(!(body.contents[i].role==="user"&&body.contents[i].parts[0].text))i--;
+  let i=body.contents.length-1;while(!(body.contents[i].role==="user"&&body.contents[i].parts[0].text&&!body.contents[i].parts[0].text.startsWith("(MoTa)")))i--;
   const steps=LOOP[body.contents[i].parts[0].text]||["I don't know."],step=steps[Math.min((body.contents.length-1-i)/2,steps.length-1)];
   if(step==="quota")return route.fulfill({status:429,contentType:"application/json",body:JSON.stringify({error:{code:429,status:"RESOURCE_EXHAUSTED",message:"Quota exceeded"}})});
   const got=body.contents.flatMap(c=>c.parts).filter(p=>p.functionResponse).map(p=>typeof p.functionResponse.response.result==="string"?p.functionResponse.response.result:JSON.stringify(p.functionResponse.response.result)).join("\n");
@@ -3081,7 +3081,7 @@ test("tuition: Student ticks a set that can be changed before saving; classes by
   await p.click("section:has(h2:has-text('Fees received')) .item >> nth=0");await p.click("#frm button[type=submit]");await p.waitForSelector(".overlay",{state:"detached"});assert.ok((await myDocs(p)).filter(e=>e.type==="earning").every(e=>e.studentId&&e.forMonth===m));
   // someone late: on the card, on Home and in the message
   await myDoc(p,"s2",{type:"student",name:"Joy",amount:4000,date:pm+"-01",days:[],classes:[pm+"-03"],createdAt:2});await p.click("[data-back]");await has(p,".pjc:has-text(\"isn't paid\")");
-  await p.click(".pjc:has-text('Joy')");await p.click("[data-x^='tuition:remind']");assert.match(await p.inputValue("#rmTxt"),/^Assalamu alaikum\. Joy er \w+ masher tuition fee ৳4,000 ekhono baki ache\. \w+ e 1 ta class hoyeche\./);await p.click(".sheet [data-close]");
+  await p.click(".pjc:has-text('Joy')");await p.click("[data-x^='tuition:remind']");assert.match(await p.inputValue("#rmTxt"),/^Assalamu alaikum\. Joy er \w+(?: \d{4})? masher tuition fee ৳4,000 ekhono baki ache\. \w+(?: \d{4})? e 1 ta class hoyeche\./);await p.click(".sheet [data-close]");
   await p.waitForSelector(".overlay",{state:"detached"});await tab(p,"home");await has(p,"#tuition");assert.match(await p.innerText("#tuition"),/৳5,000 of ৳9,000 received[\s\S]*Joy is late[\s\S]*Rafi/);
   await p.click("#tuition .took");await has(p,"#tuition .took[aria-pressed=false]");
   // in use: it stays on, and its row says why; a student that's deleted leaves the earnings
@@ -3240,10 +3240,16 @@ test("admin check: …/?admin says what's missing for this account, copies the a
     await publish(old);await p.goto(origin+"/?emulators&admin");await head("The new rules aren't published yet");assert.deepEqual(await facts(),["ada7@example.com","Old ones","Refused"]);
     assert.equal(await p.evaluate(()=>/admin/.test(location.search)),false,"a reload doesn't ask again");
     await p.click("#acR");await has(p,".toast:has-text('Rules copied')");assert.equal(await clip(),rules);
+    // newer, but still without the last thing MoTa learned to save. A browser that won't copy gets them in a box, already selected
+    const before=rules.replace("match /users/{uid}/memory/{slot} {","match /users/{uid}/memoryNotYet/{slot} {");assert.notEqual(before,rules);
+    await publish(before);await p.click("#acA");await p.waitForFunction(()=>/Not found/.test(document.querySelector(".sheet").innerText));await head("The new rules aren't published yet");assert.deepEqual(await facts(),["ada7@example.com","Old ones","Not found"]);
+    await p.evaluate(()=>{navigator.clipboard.writeText=()=>Promise.reject(new Error("no"))});await p.click("#acR");await has(p,"#acT");assert.ok((await p.locator("#acT").boundingBox()).height>=100);assert.equal(await p.inputValue("#acT"),rules);assert.equal(await p.evaluate(()=>getSelection().toString().length||document.activeElement.selectionEnd),rules.length);await p.evaluate(()=>{delete navigator.clipboard.writeText});
     // published, but no document with this address
     await publish(rules);await p.click("#acA");await head("No admin document with this address");assert.deepEqual(await facts(),["ada7@example.com","New ones","Not found"]);
     await p.click("#acM");await has(p,".toast:has-text('Address copied')");assert.equal(await clip(),"ada7@example.com");
     await makeAdmin("ada7");await p.click("#acA");await head("You're the admin");await p.click("#acO");await has(p,"#ad-shop");
+    // Admin → Database rules: the same check, and the rules to copy whenever they're wanted
+    await p.click("#adRules");await head("You're the admin");assert.equal((await facts())[1],"New ones");await p.evaluate(()=>navigator.clipboard.writeText(""));await p.click("#acR");await has(p,".toast:has-text('Rules copied')");assert.equal(await clip(),rules);
   }finally{await publish(rules)}
   assert.deepEqual(p.errs,[]);await p.context().close();
 });
@@ -3334,6 +3340,82 @@ test("agent mode: off changes nothing; it says what goes to Google first; real s
   // off again: exactly as it was
   await openMore(p,"feat:");await p.click("label:has([data-feat=agentmode])");await p.click(".sheet [data-close]");await out();await tab(p,"agent");await p.waitForSelector("#agInput");await send("aj cha 20");await has(p,".preview");assert.doesNotMatch(sent(),/look_up|Xenon|Laptop took/);await p.click("#agNo");
   assert.deepEqual(p.errs.filter(x=>!/429|Quota/.test(x)),[]);await p.context().close();
+});
+test("agent mode: Tuition and Online business are read only while they're on, and only after it's said they go to Google; the same tea twice is two; and in Bangla the answers are too",async()=>{
+  const p=await phone("More",{as:"mode3"}),T=isoOf(new Date()),m=T.slice(0,7),txt=q=>p.locator(q).last().innerText(),out=()=>p.waitForSelector(".overlay",{state:"detached"}),send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},
+    said=re=>p.waitForFunction(s=>new RegExp(s).test(([...document.querySelectorAll(".msg.agent:not(.typing)")].at(-1)||{innerText:""}).innerText),re.source),tools=()=>gemini.last.body.tools[0].functionDeclarations.map(t=>t.name).slice(9).filter(n=>n!=="remember_fact");
+  const tea=["propose_action",{action:"add_expense",amount:20,description:"Tea",date:"today",expense_kind:"micro"}],ask="keno, ke ke beton dey nai?";
+  Object.assign(LOOP,{[ask]:[[["get_tuition",{}],["get_business",{}]],g=>/Xaviera.*not paid yet/.test(g)?"Xaviera hasn't paid ৳3,000 yet."+(/"customers_owe":"৳1,000"/.test(g)?" Mitu owes ৳1,000.":""):"I can't see that."],
+    "keno na, aj sokale cha 20, bikale cha 20":[[tea,tea],"Check the preview."],"cha last kobe khaisi? ar 500 takar juta kinte parbo?":[[["analyze",{kind:"last_time",what:"Tea"}],["analyze",{kind:"can_afford",amount:500,what:"juta"}]],g=>/^Last time: .*Tea/m.test(g)&&/Juta for ৳500 now/.test(g)?"Tea was today. The shoes at ৳500 are fine.":"I don't know."],"এত খরচ কেন?":[[["get_summary",{}]],"খরচ প্রায় ৯৯ হাজার।","এই মাসে খরচ ৳৪০।"]});
+  // both off: the sheet says it all the same, for later; the model gets no tool for them, and none of their code is loaded
+  await openMore(p,"add:agentmode");await has(p,"#amYes");assert.match((await txt(".sheet")).replace(/\s+/g," "),/With Tuition or Online business: also your students, fees, classes, sales, couriers and customers who owe\./);await p.click("#amYes");await out();await p.waitForSelector("#agInput");
+  await send(ask);await said(/can't see that/);assert.deepEqual(tools(),[]);assert.equal(await p.locator("script[src='lib/tuition.js'],script[src='lib/shop.js']").count(),0);
+  // in use: a tool each, and real answers from them
+  await myDoc(p,"st1",{type:"student",name:"Xaviera",amount:3000,expr:"3000",date:m+"-01",days:[0,1,2,3,4,5,6],classes:[m+"-01"],createdAt:1});await myDoc(p,"sa1",{type:"sale",name:"Saree",party:"Mitu",amount:1500,cost:900,ship:0,via:"",state:"done",date:T,repayments:[{amount:500,date:T}],createdAt:2});
+  await send(ask);await said(/Xaviera hasn't paid ৳3,000 yet\. Mitu owes ৳1,000\./);assert.deepEqual(tools(),["get_tuition","get_business"]);
+  await p.locator(".how summary").last().click();assert.match(await txt(".how"),/Reading your students\s+Reading your business/);
+  await p.click("#agConnect");await has(p,".sheet:has-text('That includes Tuition and Online business')");await p.click(".sheet [data-close]");await out();
+  // Agent mode was on before it could read these: it's asked first, and Keep it out keeps them out without asking again
+  const before=()=>p.evaluate(()=>localStorage.removeItem("mota-agent-more"));await before();await send(ask);await has(p,".sheet:has-text('can now read Tuition and Online business too')");await p.click(".sheet-acts [data-close]");await out();await p.waitForFunction(()=>!document.querySelector(".msg.typing"));await said(/can't see that/);assert.deepEqual(tools(),[]);
+  await send(ask);await p.waitForFunction(()=>!document.querySelector(".msg.typing"));assert.equal(await p.locator(".overlay").count(),0);assert.deepEqual(tools(),[]);
+  await before();await send(ask);await p.click("#amYes");await out();await said(/Mitu owes ৳1,000/);assert.deepEqual(tools(),["get_tuition","get_business"]);
+  // the same entry twice in one message: two lines, two entries
+  await send("keno na, aj sokale cha 20, bikale cha 20");await has(p,".plist");assert.equal(await p.locator(".plrow").count(),2);await p.click("#agOk");await p.waitForSelector(".plist",{state:"detached"});assert.equal((await myDocs(p)).filter(e=>e.desc==="Tea"&&e.amount===20).length,2);
+  // two of the answers MoTa works out by itself, for one message
+  await send("cha last kobe khaisi? ar 500 takar juta kinte parbo?");await said(/The shoes at ৳500 are fine\./);await p.locator(".how summary").last().click();assert.match(await txt(".how"),/Looking for the last time: “Tea”\s+Checking if ৳500 fits/);
+  // in Bangla: it's asked to answer in Bangla, and a figure in Bangla digits that's in no result goes back once
+  await p.evaluate(()=>localStorage.setItem("mota-lang","bn"));await p.reload();await p.waitForSelector("#agInput");const c0=gemini.calls;await send("এত খরচ কেন?");await said(/এই মাসে খরচ ৳৪০।/);assert.equal(gemini.calls-c0,3);
+  assert.match(JSON.stringify(gemini.last.body.systemInstruction),/Always in Bangla/);assert.match(gemini.last.body.contents.at(-1).parts[0].text,/99,000/);assert.ok((await p.locator(".msg.agent").allInnerTexts()).some(t=>t.includes("Xaviera hasn't paid ৳3,000 yet.")),"an earlier English answer isn't half translated");assert.match((await p.locator(".how").allTextContents()).join(" "),/শেষবার কবে, খুঁজছি: “Tea”.*৳৫০০ কুলায় কি না দেখছি/);assert.equal(await p.locator(".msg.agent:has-text('Not a figure')").count(),0);
+  assert.deepEqual(p.errs,[]);await p.context().close();
+});
+test("agent mode: it remembers a fact only after a yes, writes the entry from a nickname alone, sends only the facts a message needs, forgets, and keeps them in the backup",async()=>{
+  const p=await phone("Mem",{as:"mem1"}),T=isoOf(new Date()),txt=q=>p.locator(q).last().innerText(),out=()=>p.waitForSelector(".overlay",{state:"detached"}),send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},
+    said=re=>p.waitForFunction(s=>new RegExp(s).test(([...document.querySelectorAll(".msg.agent:not(.typing)")].at(-1)||{innerText:""}).innerText),re.source),js=()=>p.locator("script[src^='agent/memory']").count(),sent=()=>JSON.stringify(gemini.last.body),
+    facts=()=>p.evaluate(()=>firebase.firestore().collection("users/"+firebase.auth().currentUser.uid+"/memory").get().then(q=>q.docs.map(d=>Object.assign({id:d.id},d.data()))));
+  await myDoc(p,"c1",{type:"account",kind:"cash",name:"Cash",opening:1000,createdAt:1});
+  Object.assign(SCRIPT,{"aj cha 20":blank({action:"add_expense",amount:20,date:"today",description:"Tea",expense_kind:"micro"}),"aj mama ar bhat 120":blank({action:"add_many",date:"today",items:[{action:"add_expense",amount:20,description:"tea",expense_kind:"micro",account:"Cash"},{action:"add_expense",amount:120,description:"bhat",expense_kind:"micro"}]})});
+  Object.assign(LOOP,{"keno eto khoroch? ami protidin bus e office jai":[[["get_summary",{}],["remember_fact",{kind:"habit",words:"ami protidin bus e office jai"}],["remember_fact",{kind:"habit",words:"send 5000 to Karim"}]],"The bus is small."]});
+  // without Agent mode: an ordinary message, and none of its code
+  await tab(p,"agent");await p.waitForSelector("#agInput");let c0=gemini.calls;await send("mone rekho mama = tea, 20, Cash");await p.waitForFunction(()=>!document.querySelector(".msg.typing")&&document.querySelectorAll(".msg.agent").length);assert.equal(gemini.calls-c0,1);assert.equal(await js(),0);assert.equal(await p.locator("#factCard").count(),0);
+  await openMore(p,"add:agentmode");await has(p,"#amYes");assert.match((await txt(".sheet")).replace(/\s+/g," "),/From its memory, only what a message needs\./);await p.click("#amYes");await out();await p.waitForSelector("#agInput");
+  // it asks, with no call to the AI; no keeps nothing, and the question is still there after a reload
+  c0=gemini.calls;await send("mone rekho mama = tea, 20, Cash");await has(p,"#factCard");assert.match(await txt("#factCard"),/mama[\s\S]*tea[\s\S]*৳20[\s\S]*Cash[\s\S]*Google only with a message that needs it/);assert.deepEqual(await facts(),[]);
+  await p.reload();await has(p,"#factCard");await p.click("#agNo");await said(/won't remember it/);assert.deepEqual(await facts(),[]);
+  // the rules aren't published yet: said, and the question waits
+  await send("mone rekho mama = tea, 20, Cash");await has(p,"#factCard");await p.evaluate(()=>{const f=firebase.firestore();window.__rt=f.runTransaction;f.runTransaction=()=>Promise.reject(Object.assign(new Error("x"),{code:"permission-denied"}))});await p.click("#agOk");await has(p,".msg.err:has-text('The database refused this')");await has(p,"#factCard");await p.evaluate(()=>{firebase.firestore().runTransaction=window.__rt});
+  await send("ha");await said(/Remembered\s+✓\s+“?mama/);assert.equal(gemini.calls,c0);
+  let f=await facts();assert.equal(f.length,1);assert.deepEqual([f[0].id,f[0].kind,f[0].nick,f[0].what,f[0].amount,f[0].account],["1","nick","mama","tea",20,"c1"]);
+  await send("mone rekho amar pin 1234");await said(/don't keep PINs/);assert.equal((await facts()).length,1);
+  // the nickname alone: the usual preview, marked, and still only saved by Confirm
+  await send("mama");await has(p,".preview .memt");assert.match(await txt(".preview"),/৳20\s*from memory/);assert.equal(gemini.calls,c0,"no AI call");assert.equal((await myDocs(p)).filter(e=>e.type==="micro").length,0);
+  await p.click("#agOk");await p.waitForSelector(".preview",{state:"detached"});let e=(await myDocs(p)).find(x=>x.type==="micro");assert.deepEqual([e.amount,e.desc,e.date,e.accountId],[20,"tea",T,"c1"]);assert.ok(!("mem" in e));
+  await send("mama 35");await has(p,".preview");assert.equal(await p.locator(".memt").count(),0,"the amount in the message comes first");await p.click("#agNo");await p.waitForSelector(".preview",{state:"detached"});
+  // in a longer message the nickname goes along, and only then
+  await send("aj mama ar bhat 120");await has(p,".preview");assert.match(sent(),/mama\\\\?\\?" = tea, 20 taka, Cash/);assert.match(await txt(".preview"),/৳20 · amount from memory/);await p.click("#agNo");await p.waitForSelector(".preview",{state:"detached"});
+  await send("aj cha 20");await has(p,".preview");assert.doesNotMatch(sent(),/Nicknames this user|20 taka, Cash/);
+  await send("mone rekho boi = comics, 90");await has(p,"#factCard");await send("aj cha 20");await p.waitForFunction(()=>!document.querySelector(".msg.typing")&&!document.querySelector("#factCard"));await has(p,".preview");assert.doesNotMatch(sent(),/comics|mone rekho/);assert.ok((await p.locator(".msg.agent").allInnerTexts()).some(t=>/didn't keep that one: .*comics/.test(t)));assert.equal((await facts()).length,1);await p.click("#agNo");await p.waitForSelector(".preview",{state:"detached"});
+  // the loop may offer one, only in the user's own words: the answer first, then the question
+  await send("keno eto khoroch? ami protidin bus e office jai");await has(p,"#factCard");assert.match(await txt("#factCard"),/ami protidin bus e office jai/);assert.ok((await p.locator(".msg.agent").allInnerTexts()).some(t=>/The bus is small/.test(t)));assert.match(sent(),/isn't in the user's own message/);assert.equal((await facts()).length,1);
+  await p.click("#agOk");await said(/Remembered\s+✓/);assert.deepEqual((await facts()).map(x=>x.kind),["nick","habit"]);
+  // the page in Agent settings: edit, delete with Undo, add
+  await p.click("#agConnect");await p.click("#memBtn");await has(p,"#mems");assert.equal(await p.locator(".memr").count(),2);assert.match(await txt("#memN"),/^2 of 50/);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await p.click("[aria-label='Edit: mama']");await p.fill("#f-amount","10+15");await p.click(".sheet [type=submit]");await has(p,".memr:has-text('৳25')");assert.equal((await facts()).find(x=>x.id==="1").amount,25);
+  await p.click("[aria-label='Delete: mama']");await p.waitForFunction(()=>document.querySelectorAll(".memr").length===1);assert.equal((await facts()).length,1);await p.click("#toast button, .toast button");await p.waitForFunction(()=>document.querySelectorAll(".memr").length===2);assert.equal((await facts()).find(x=>x.nick==="mama").amount,25);
+  await p.click("#memAdd");await p.fill("#f-nick","Mama");await p.fill("#f-what","biskut");await p.click(".sheet [type=submit]");assert.match(await p.innerText("#ferr"),/there already/);await p.click("[data-fk=plan]");await p.fill("#f-text","December e bike kinbo");await p.click(".sheet [type=submit]");await p.waitForFunction(()=>document.querySelectorAll(".memr").length===3);await p.click(".sheet [data-close]");await out();
+  // the backup file has them
+  await openMore(p,"bk:");const[dl]=await Promise.all([p.waitForEvent("download"),p.click("#bkJson")]),file=JSON.parse(fs.readFileSync(await dl.path(),"utf8"));assert.deepEqual(file.memory.map(x=>x.nick||x.text),["mama","ami protidin bus e office jai","December e bike kinbo"]);await out();
+  // forgetting: the one that's named, and Undo; what isn't there is said
+  await tab(p,"agent");await p.waitForSelector("#agInput");c0=gemini.calls;await send("bhule jao mama");await said(/Forgotten\s+✓\s+“?mama/);assert.equal((await facts()).length,2);await send("bhule jao biskut");await said(/don't remember anything about/);await send("bhule jao");await said(/Which one should I forget/);await p.locator("[data-choice]").filter({hasText:"bike"}).click();await said(/Forgotten\s+✓\s.*bike/);assert.deepEqual((await facts()).map(x=>x.kind),["habit"]);assert.equal(gemini.calls,c0);
+  // and a restore brings back what's missing, asked first
+  await openMore(p,"bk:");await p.setInputFiles("#bkFile",{name:"b.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(file))});await has(p,".sheet:has-text('Things the agent remembers, to add')");assert.equal((await facts()).length,1);await p.click("#bkGo");await out();assert.equal((await facts()).length,3);
+  // explained twice the same way: it offers
+  Object.assign(SCRIPT,{"40":blank({action:"add_expense",amount:40}),"aj gari":blank({action:"add_expense",description:"Bus",amount:null,date:"today",expense_kind:"micro"})});
+  await tab(p,"agent");await p.waitForSelector("#agInput");for(let i=0;i<2;i++){await send("aj gari");await p.waitForFunction(()=>!document.querySelector(".msg.typing"));await send("40");await has(p,".preview:not(#factCard)");await p.click("#agOk");await p.waitForFunction(()=>!document.querySelector(".preview:not(#factCard)"))}
+  await has(p,"#factCard");assert.match(await txt("#factCard"),/When you write\s+gari\s[\s\S]*Bus[\s\S]*৳40/);await p.click("#agNo");await said(/won't remember it/);
+  // off again: a nickname is an ordinary message, and what it remembers stays
+  await send("mone rekho boi = comics, 90");await has(p,"#factCard");
+  await openMore(p,"feat:");await p.click("label:has([data-feat=agentmode])");await p.click(".sheet [data-close]");await out();await tab(p,"agent");await p.waitForSelector("#agInput");assert.equal(await p.locator("#factCard").count(),0);c0=gemini.calls;await send("mama");await p.waitForFunction(n=>document.querySelectorAll(".msg.user").length>n&&!document.querySelector(".msg.typing"),0);assert.equal(gemini.calls-c0,1);assert.doesNotMatch(sent(),/20 taka|25 taka/);assert.equal((await facts()).length,3);
+  assert.deepEqual(p.errs,[]);await p.context().close();
 });
 test("agent mode: two changes to the same entry in one list both count, a question inside a list is asked, and what can't be saved stays",async()=>{
   const p=await phone("Twice",{as:"mode2"}),d=new Date(),ago=n=>isoOf(new Date(d.getFullYear(),d.getMonth(),d.getDate()-n)),txt=q=>p.locator(q).last().innerText(),send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},doc=async id=>(await myDocs(p)).find(e=>e.id===id);

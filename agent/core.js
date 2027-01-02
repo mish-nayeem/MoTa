@@ -106,6 +106,8 @@ function normNumbers(s){
       if(c.k!=="frac")end=b;
     }
     if(end<0||!words)continue;
+    // "amar share 500 taka" is a share, not সাড়ে; and nobody says সাড়ে 500
+    if(frac&&!mul&&(cur>=100||/^share$/i.test(tk[sig[a]])))continue;
     const value=Math.round((total+(cur===null?0:cur+frac))*100)/100;
     if(!(value>0))continue;
     const next=sig[end+1]!=null?nwKey(tk[sig[end+1]]):"";
@@ -672,6 +674,8 @@ function preview(draft,ctx){
   if(ctx.sms)smsCheck(draft,ctx);
   if(!ctx.noBudget&&["micro","macro","batch"].includes(draft.type))budgetCheck(draft,ctx);
   if(!draft.recurring)linkRecurring(draft,ctx);
+  // Agent mode's memory: an amount that came from a nickname, and not from this message, is marked so the user sees it before saving
+  if(ctx.mem)(draft.type==="batch"?draft.items:[draft]).forEach(x=>{const m=ctx.mem.find(f=>f.p===x.amount);if(m&&!amountMentioned(x.amount,(ctx.texts||[]).slice()))x.mem=m.nick});
   // money into or out of an account the user keeps apart: say so before it's saved
   const ap=apartOf(ctx),apart=(draft.type==="batch"?draft.items:[draft]).filter(x=>isApartIn(x,ap));
   if(apart.length){const nm=andList([...new Set(apart.map(x=>nameOf(ctx.entries,x.accountId)))]);
@@ -1490,12 +1494,12 @@ function accountMoves(drafts,ctx){
   }
   return Object.keys(delta).map(id=>{const r=acctRowOf(ctx.entries,id,ctx.today);return r?{id,name:r.name,kind:r.kind,before:r.balP,after:r.balP+delta[id]}:null}).filter(Boolean);
 }
-function lineOf(x,withDate){
+function lineOf(x,withDate,mem){
   const t=x.type,acct=x.accountName?" · "+x.accountName:"";
   const what=t==="earning"?(x.desc||"Earning")+(x.party?" from "+x.party:""):t==="loanOut"?"To "+x.party+(x.desc?" · "+x.desc:""):t==="loanIn"?"From "+x.party+(x.desc?" · "+x.desc:"")
     :t==="repayment"?(x.loanType==="loanOut"?x.party+" paid you back":"You paid "+x.party+" back"):t==="projectItem"?x.projectName+" · "+x.label+(x.paidBy?", paid by "+x.paidBy:"")
     :t==="transfer"?x.fromName+" → "+x.toName+(x.fee?" (fee "+fmtTk(x.fee)+")":""):(x.desc||TYPE_LABEL[t]);
-  return what+" · "+fmtTk(x.amount)+(t==="transfer"?"":acct)+(withDate&&x.date?" · "+shortDay(x.date):"");
+  return what+" · "+fmtTk(x.amount)+(mem&&x.mem?" · amount from memory":"")+(t==="transfer"?"":acct)+(withDate&&x.date?" · "+shortDay(x.date):"");
 }
 // something that ends in a preview to confirm, not a question or a setting
 const isEntryAction=i=>!["query","cancel","help","unsupported","open_page","download","set_summary","set_account_total"].includes(i.action);
@@ -1863,7 +1867,7 @@ function describeBatch(d){
   const off=d.action==="offset_loans",each=off?d.items.filter(x=>x.loanType==="loanOut").reduce((t,x)=>t+x.amount,0):0;
   const rows=[["Type",off?"Loans cut against each other":d.items.length+" entries"]],dates=[...new Set(d.items.map(x=>x.date))];
   if(dates.length===1&&dates[0])rows.push(["Date",dates[0]]);
-  d.items.forEach((x,i)=>rows.push([(i+1)+". "+TYPE_LABEL[x.type],lineOf(x,dates.length>1)]));
+  d.items.forEach((x,i)=>rows.push([(i+1)+". "+TYPE_LABEL[x.type],lineOf(x,dates.length>1,true)]));
   (d.moves||[]).forEach(m=>rows.push([m.name,balText({kind:m.kind,balP:m.before})+" → "+balText({kind:m.kind,balP:m.after})]));
   budgetLines(d,rows);
   d.items.filter(x=>x.recurring).forEach(x=>rows.push(["Repeats",(x.desc||TYPE_LABEL[x.type])+" counts as "+x.recurring.name+" for "+monthName(x.recurring.month)]));
@@ -3194,7 +3198,7 @@ function runQuery(q,ctx){
 return{oddSpend,runOut,opSteps,MAX_POISHA,toPoisha,entryPoisha,sumPoisha,parseExprPoisha,fmtTk,normDigits,normNumbers,dateIn,localAnswer,intoList,amountMentioned,validISO,addDays,localToday,resolveDate,
   ACTIONS,FIELDS,INTENT_JSON_SCHEMA,validateIntent,mergeIntent,matchByName,outstandingPoisha,repaidPoisha,projectCats,
   plan,lineOf,ACTION_WORD,isEntryAction,pairsIn,phonKey,soundsLike,validateDraft,describeDraft,doneText,newOperationId,draftToOp,commitOp,OpError,periodRange,runQuery,TYPE_LABEL,KIND_NAME,guessKind,resolveAccount,
-  blankIntent,smsOpId,fromSms,smsFollowUp,ITEM_FIELDS,ITEM_ACTIONS,hashId,spendCat,budgetName,budgetHits,budgetStatus,budgetWhat,goalStatus,
+  blankIntent,latinName,smsOpId,fromSms,smsFollowUp,ITEM_FIELDS,ITEM_ACTIONS,hashId,spendCat,budgetName,budgetHits,budgetStatus,budgetWhat,goalStatus,
   recurringDue,recurringNext,recurringDraft,upcomingList,occId,skipOp,ordinal,monthName,itemSig,knownCat,myKinds,kindName,kindIn,recall,consensus,weekInsight,SPEND_CATS,
   PAGES,QUERY_KINDS,mainOnly,apartOf,monthTotals,loanFlow,ABILITIES,salaryOffer,isSalary};
 });
