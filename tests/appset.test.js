@@ -24,7 +24,7 @@ test("only me: hidden from people, with what can't work without it, and never fr
 });
 test("the look: the admin's for everyone, or what a new person starts with where people can choose",()=>{
   const shut=S.clean({theme:"plum",open:{theme:false}}),open=S.clean({theme:"plum"});
-  assert.equal(S.look(shut,"theme","orange","olive"),"plum");assert.equal(S.look(open,"theme","orange","olive"),"orange");assert.equal(S.look(open,"theme",null,"olive"),"plum");assert.equal(S.look(open,"theme","glass","olive"),"plum");
+  assert.equal(S.look(shut,"theme","orange","olive"),"plum");assert.equal(S.look(open,"theme","orange","olive"),"orange");assert.equal(S.look(open,"theme",null,"olive"),"plum");assert.equal(S.look(open,"theme","pearl","olive"),"pearl");assert.equal(S.look(open,"theme","glass","olive"),"plum");
   assert.equal(S.look(S.clean({glow:"off"}),"glow","on","auto"),"off");assert.equal(S.look(S.clean({glow:"off",open:{glow:true}}),"glow","on","auto"),"on");
 });
 test("the app, the rules and this list have the same things",()=>{

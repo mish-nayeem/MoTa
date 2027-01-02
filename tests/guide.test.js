@@ -84,8 +84,8 @@ test("with Gemini in Bangla: it's told the names the screens have",async()=>{
   assert.equal(r.open,"lock");const s=f.params[0].systemInstruction;assert.ok(s.includes("App lock = "+say("App lock")));assert.ok(s.includes("Choose features = "+say("Choose features")));assert.match(s,/Always in Bangla/);
 });
 test("with Gemini: a way that doesn't exist is asked again once, and never shown",async()=>{
-  const f=fake({answer:"Menu → Preferences → Dark mode",open:"theme"},{answer:"MoTa is always dark. Night glow is in More → Settings → Night glow.",open:"glow"}),r=await ask(f,"dark mode off");
-  assert.match(r.text,/always dark/);assert.equal(r.calls,2);assert.match(JSON.stringify(f.sent[1]),/aren't names in the guide: Menu, Preferences, Dark mode/);
+  const f=fake({answer:"Menu → Preferences → Dark mode",open:"theme"},{answer:"Olive, Plum and Orange are dark. Night glow is in More → Settings → Night glow.",open:"glow"}),r=await ask(f,"dark mode off");
+  assert.match(r.text,/Orange are dark/);assert.equal(r.calls,2);assert.match(JSON.stringify(f.sent[1]),/aren't names in the guide: Menu, Preferences, Dark mode/);
   const g=await ask(fake({answer:"Menu → Preferences",open:"nope"},{answer:"Menu → Preferences",open:null}),"x");assert.deepEqual(g,{text:"",open:null,calls:2});
   assert.equal((await ask(fake({answer:"It's on Home.",open:"made_up"}),"x")).open,null);assert.equal((await ask(fake("no json","{}"),"x")).text,"");
   const h=fake(Object.assign(new Error("400 schema"),{customErrorData:{status:400}}),{answer:"Fine.",open:null});assert.equal((await ask(h,"x")).text,"Fine.");assert.equal(h.params[1].generationConfig.responseJsonSchema,undefined);

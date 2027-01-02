@@ -177,7 +177,7 @@ service cloud.firestore {
         && d.feat is map && d.feat.size() <= 40 && d.feat.values().hasOnly(['on', 'add', 'me'])
         && d.show is map && d.show.size() <= 40 && d.show.values().hasOnly([true, false])
         && d.open is map && d.open.size() <= 10 && d.open.values().hasOnly([true, false])
-        && d.get('theme', 'olive') in ['olive', 'plum', 'orange'] && d.get('glow', 'auto') in ['auto', 'on', 'off'] && d.get('light', 'on') in ['on', 'off']
+        && d.get('theme', 'olive') in ['olive', 'plum', 'orange', 'pearl'] && d.get('glow', 'auto') in ['auto', 'on', 'off'] && d.get('light', 'on') in ['on', 'off']
         && (!('model' in d) || (d.model is string && d.model.size() <= 61));
     }
     match /app/settings {

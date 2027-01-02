@@ -1,0 +1,143 @@
+/* Pearl: the white theme. A white page, polished silver metal, and boxes of softly coloured metal, each with its heading in its
+   own colour. Only asked for while Pearl is on, and it comes after the page's own styles, so the other themes never see it.
+   No pictures are named here: a picture's address is read from this folder, so they stay with the page's own styles. */
+html[data-theme="pearl"]{
+  color-scheme:light;
+  --bg0:#FFFFFF; --bg1:#FDFDFE; --bg2:#F7F8FA; --paper:#E7EAEF; --sheet:#F8F9FB; --sheet-2:#FFFFFF;
+  --ink:#1D232B; --muted:#56606C; --line:rgba(28,38,52,.14);
+  --blue:#2F5274; --blue-soft:rgba(47,82,116,.1); --tint:#6C8BA8; --sage-2:#DEE5EC; --on-accent:#FFFFFF; --margin:#73551A;
+  --pos:#1F5A36; --neg:#8C3226; --bad:#9C2622; --warn:#6B4300; --warn-soft:rgba(176,125,40,.13);
+  --lac-hi:#9DB1C4; --lac:#6C859C; --lac-lo:#50677C;
+  --metal:linear-gradient(176deg,#5A6674 0%,#3A4553 46%,#28313D 100%); --metal-ink:#F8FAFC;
+  --st-cash:#7C93A9;
+  --ab-add:#2A6540; --ab-change:#9A4232; --ab-accounts:#2C5F8A; --ab-loans:#73551A; --ab-projects:#5B4788; --ab-budgets:#14625F; --ab-ask:#8C3D62; --ab-plan:#5D5E12; --ab-tuition:#7D4A1E; --ab-files:#4C5662;
+  --plate:linear-gradient(180deg,#FFFFFF 0%,#F6F8FA 40%,#E9EDF2 100%);
+  --dock:linear-gradient(180deg,#FFFFFF 0%,#F4F6F9 46%,#E3E8EE 100%);
+  --bar:#46566A;
+  --edge:inset 0 1px 0 #fff,inset 0 0 0 1px rgba(30,42,58,.1),inset 0 -1px 0 rgba(30,42,58,.1);
+  --raise:var(--edge),0 7px 13px -8px rgba(38,52,72,.42);
+  --lift:var(--edge),0 22px 32px -20px rgba(38,52,72,.45),0 4px 9px -5px rgba(38,52,72,.22);
+  --well:inset 0 2px 4px rgba(38,52,72,.2),inset 0 0 0 1px rgba(30,42,58,.07),0 1px 0 #fff;
+  --ivory:inset 0 1px 0 rgba(255,255,255,.34),inset 0 -1px 1px rgba(0,0,0,.35),0 9px 16px -9px rgba(30,42,58,.7);
+  --shade:rgba(42,56,76,.42); --scrim:rgba(46,56,70,.46);
+  --get:#73551A; --owe:#9A4232; --dgold:#C08A1E; --short:#C98F78; --paper-c:#FFFDF7; --paper-ink:#20252C;
+  --gold:linear-gradient(180deg,#E9C877 0%,#C9973E 46%,#9C7024 100%);
+  --ground:
+    linear-gradient(127deg,rgba(150,166,186,.13) 0%,rgba(150,166,186,.05) 27.9%,transparent 28.1%),
+    linear-gradient(127deg,transparent 31.4%,rgba(150,166,186,.075) 31.6%,rgba(150,166,186,.03) 35.4%,transparent 35.6%),
+    linear-gradient(180deg,#FFFFFF 0%,#FDFDFE 46%,var(--bg2) 100%);
+}
+/* ---------- the boxes: softly coloured metal. Eight quiet colours, each with --t1 to --t3 for the metal from its lit edge down,
+   --hue for the heading, --hm for the small text and --hb for bars. They go round in order on a page; Home's own boxes each
+   keep theirs, whatever else is on it ---------- */
+html[data-theme="pearl"]{--t1:#E6F0F9;--t2:#C6DBED;--t3:#AFCADF;--hue:#12486A;--hm:#3C4D5A;--hb:#467598;--hs:58,104,142}
+html[data-theme="pearl"] :where(.grp:nth-child(8n+1 of .grp)){--t1:#E8F2E8;--t2:#CBDECB;--t3:#B6CDB5;--hue:#254F27;--hm:#404F40;--hb:#547C55;--hs:66,108,68}
+html[data-theme="pearl"] :where(.grp:nth-child(8n+2 of .grp)){--t1:#E6F0F9;--t2:#C6DBED;--t3:#AFCADF;--hue:#12486A;--hm:#3C4D5A;--hb:#467598;--hs:58,104,142}
+html[data-theme="pearl"] :where(.grp:nth-child(8n+3 of .grp)){--t1:#F6F0E4;--t2:#E5DAC2;--t3:#D6C8A9;--hue:#5B3D00;--hm:#534938;--hb:#886B3B;--hs:128,98,50}
+html[data-theme="pearl"] :where(.grp:nth-child(8n+4 of .grp)){--t1:#F9EAEB;--t2:#EDD0D1;--t3:#E0BBBD;--hue:#683036;--hm:#5A4445;--hb:#975E62;--hs:138,80,86}
+html[data-theme="pearl"] :where(.grp:nth-child(8n+5 of .grp)){--t1:#E3F2F2;--t2:#C0DFDF;--t3:#A7CFCE;--hue:#005051;--hm:#37504F;--hb:#307E7E;--hs:40,110,112}
+html[data-theme="pearl"] :where(.grp:nth-child(8n+6 of .grp)){--t1:#F0ECF8;--t2:#DBD4EB;--t3:#C9C0DE;--hue:#4A3968;--hm:#4D4759;--hb:#776696;--hs:104,86,140}
+html[data-theme="pearl"] :where(.grp:nth-child(8n+7 of .grp)){--t1:#F8EBE6;--t2:#ECD2C7;--t3:#DEBEB0;--hue:#66341C;--hm:#59453D;--hb:#95624B;--hs:138,84,58}
+html[data-theme="pearl"] :where(.grp:nth-child(8n+8 of .grp)){--t1:#EEF0E4;--t2:#D7DBC3;--t3:#C4C9AB;--hue:#43480C;--hm:#4A4C3A;--hb:#6F7541;--hs:98,104,54}
+html[data-theme="pearl"] :where(.hcol>.panel:nth-child(8n+1 of .panel)){--t1:#E3F2F2;--t2:#C0DFDF;--t3:#A7CFCE;--hue:#005051;--hm:#37504F;--hb:#307E7E;--hs:40,110,112}
+html[data-theme="pearl"] :where(.hcol>.panel:nth-child(8n+2 of .panel)){--t1:#F8EBE6;--t2:#ECD2C7;--t3:#DEBEB0;--hue:#66341C;--hm:#59453D;--hb:#95624B;--hs:138,84,58}
+html[data-theme="pearl"] :where(.hcol>.panel:nth-child(8n+3 of .panel)){--t1:#E6F0F9;--t2:#C6DBED;--t3:#AFCADF;--hue:#12486A;--hm:#3C4D5A;--hb:#467598;--hs:58,104,142}
+html[data-theme="pearl"] :where(.hcol>.panel:nth-child(8n+4 of .panel)){--t1:#EEF0E4;--t2:#D7DBC3;--t3:#C4C9AB;--hue:#43480C;--hm:#4A4C3A;--hb:#6F7541;--hs:98,104,54}
+html[data-theme="pearl"] :where(.hcol>.panel:nth-child(8n+5 of .panel)){--t1:#F0ECF8;--t2:#DBD4EB;--t3:#C9C0DE;--hue:#4A3968;--hm:#4D4759;--hb:#776696;--hs:104,86,140}
+html[data-theme="pearl"] :where(.hcol>.panel:nth-child(8n+6 of .panel)){--t1:#E8F2E8;--t2:#CBDECB;--t3:#B6CDB5;--hue:#254F27;--hm:#404F40;--hb:#547C55;--hs:66,108,68}
+html[data-theme="pearl"] :where(.hcol>.panel:nth-child(8n+7 of .panel)){--t1:#F9EAEB;--t2:#EDD0D1;--t3:#E0BBBD;--hue:#683036;--hm:#5A4445;--hb:#975E62;--hs:138,80,86}
+html[data-theme="pearl"] :where(.hcol>.panel:nth-child(8n+8 of .panel)){--t1:#F6F0E4;--t2:#E5DAC2;--t3:#D6C8A9;--hue:#5B3D00;--hm:#534938;--hb:#886B3B;--hs:128,98,50}
+html[data-theme="pearl"] :where(.psec:nth-of-type(8n+1)){--t1:#E6F0F9;--t2:#C6DBED;--t3:#AFCADF;--hue:#12486A;--hm:#3C4D5A;--hb:#467598;--hs:58,104,142}
+html[data-theme="pearl"] :where(.psec:nth-of-type(8n+2)){--t1:#F9EAEB;--t2:#EDD0D1;--t3:#E0BBBD;--hue:#683036;--hm:#5A4445;--hb:#975E62;--hs:138,80,86}
+html[data-theme="pearl"] :where(.psec:nth-of-type(8n+3)){--t1:#E8F2E8;--t2:#CBDECB;--t3:#B6CDB5;--hue:#254F27;--hm:#404F40;--hb:#547C55;--hs:66,108,68}
+html[data-theme="pearl"] :where(.psec:nth-of-type(8n+4)){--t1:#F0ECF8;--t2:#DBD4EB;--t3:#C9C0DE;--hue:#4A3968;--hm:#4D4759;--hb:#776696;--hs:104,86,140}
+html[data-theme="pearl"] :where(.psec:nth-of-type(8n+5)){--t1:#F8EBE6;--t2:#ECD2C7;--t3:#DEBEB0;--hue:#66341C;--hm:#59453D;--hb:#95624B;--hs:138,84,58}
+html[data-theme="pearl"] :where(.psec:nth-of-type(8n+6)){--t1:#E3F2F2;--t2:#C0DFDF;--t3:#A7CFCE;--hue:#005051;--hm:#37504F;--hb:#307E7E;--hs:40,110,112}
+html[data-theme="pearl"] :where(.psec:nth-of-type(8n+7)){--t1:#F6F0E4;--t2:#E5DAC2;--t3:#D6C8A9;--hue:#5B3D00;--hm:#534938;--hb:#886B3B;--hs:128,98,50}
+html[data-theme="pearl"] :where(.psec:nth-of-type(8n+8)){--t1:#EEF0E4;--t2:#D7DBC3;--t3:#C4C9AB;--hue:#43480C;--hm:#4A4C3A;--hb:#6F7541;--hs:98,104,54}
+html[data-theme="pearl"] :where(.tgoplan){--t1:#F0ECF8;--t2:#DBD4EB;--t3:#C9C0DE;--hue:#4A3968;--hm:#4D4759;--hb:#776696;--hs:104,86,140}
+html[data-theme="pearl"] :where(.tgoplan~.tgoplan,.tgoplan+*>.tgoplan){--t1:#E8F2E8;--t2:#CBDECB;--t3:#B6CDB5;--hue:#254F27;--hm:#404F40;--hb:#547C55;--hs:66,108,68}
+html[data-theme="pearl"] :where(.empty,.stmt-head){--t1:#E6F0F9;--t2:#C6DBED;--t3:#AFCADF;--hue:#12486A;--hm:#3C4D5A;--hb:#467598;--hs:58,104,142}
+html[data-theme="pearl"] :where(.hpair){--t1:#E6F0F9;--t2:#C6DBED;--t3:#AFCADF;--hue:#12486A;--hm:#3C4D5A;--hb:#467598;--hs:58,104,142}
+html[data-theme="pearl"] :where(.scale){--t1:#F6F0E4;--t2:#E5DAC2;--t3:#D6C8A9;--hue:#5B3D00;--hm:#534938;--hb:#886B3B;--hs:128,98,50}
+html[data-theme="pearl"] :where(.fcards){--t1:#E8F2E8;--t2:#CBDECB;--t3:#B6CDB5;--hue:#254F27;--hm:#404F40;--hb:#547C55;--hs:66,108,68}
+html[data-theme="pearl"] :where(.stats.two){--t1:#F9EAEB;--t2:#EDD0D1;--t3:#E0BBBD;--hue:#683036;--hm:#5A4445;--hb:#975E62;--hs:138,80,86}
+html[data-theme="pearl"] :where(.links){--t1:#F0ECF8;--t2:#DBD4EB;--t3:#C9C0DE;--hue:#4A3968;--hm:#4D4759;--hb:#776696;--hs:104,86,140}
+html[data-theme="pearl"] :where(#budgets){--t1:#E3F2F2;--t2:#C0DFDF;--t3:#A7CFCE;--hue:#005051;--hm:#37504F;--hb:#307E7E;--hs:40,110,112}
+html[data-theme="pearl"] :where(#goals){--t1:#F8EBE6;--t2:#ECD2C7;--t3:#DEBEB0;--hue:#66341C;--hm:#59453D;--hb:#95624B;--hs:138,84,58}
+html[data-theme="pearl"] :is(.grp,.panel,.preview,.planrow .planbtn,.wcard,.tgoplan,#view>.empty,.stack>.empty,.stmt-head){
+  --muted:var(--hm); --bar:var(--hb); --tint:var(--hb); --blue:var(--hue); --line:rgba(var(--hs),.24); --paper:rgba(var(--hs),.17);
+  --plate:linear-gradient(180deg,rgba(255,255,255,.86),rgba(255,255,255,.52));
+  --lac-hi:color-mix(in srgb,var(--hb) 78%,#fff); --lac:var(--hb); --lac-lo:color-mix(in srgb,var(--hb) 62%,var(--hue));
+  --grp:var(--brush),linear-gradient(116deg,rgba(255,255,255,0) 26%,rgba(255,255,255,.46) 41%,rgba(255,255,255,.12) 50%,rgba(255,255,255,0) 62%),linear-gradient(174deg,var(--t1) 0%,var(--t2) 38%,var(--t3) 76%,var(--t2) 100%);
+  --grp-sh:inset 0 1.5px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(var(--hs),.2),inset 0 -1.5px 0 rgba(var(--hs),.26),0 18px 24px -18px rgba(var(--hs),.85);
+}
+html[data-theme="pearl"] :is(.grp,.panel,.preview,.planrow .planbtn,.wcard,.tgoplan,#view>.empty,.stack>.empty,.stmt-head){background-size:256px 160px,auto,auto}
+/* every box's heading in the box's own colour */
+html[data-theme="pearl"] :is(.grp,.panel,.preview) :is(h2,h2 .gh,.hi){color:var(--hue)}
+html[data-theme="pearl"] :is(.grp,.panel,.preview) h2{font-weight:560}
+html[data-theme="pearl"] .hpair small,html[data-theme="pearl"] .grp.stats .stat small{color:var(--hue);font-weight:500}
+html[data-theme="pearl"] .planrow .planbtn b,html[data-theme="pearl"] .histlink b{color:var(--hue)}
+html[data-theme="pearl"] :is(.acsec,.psec,.tgoplan) :is(h2,h2 .gh){color:var(--hue)}html[data-theme="pearl"] .tgoplan b{color:var(--hue)}html[data-theme="pearl"] .tgoplan{background:var(--grp);box-shadow:var(--grp-sh);border-color:transparent}html[data-theme="pearl"] .tgoplan small{color:var(--muted)}
+/* ---------- the dial: silver, so what's drawn on it is gunmetal. At night it goes dark and glows, as in every theme ---------- */
+html[data-theme="pearl"] body:not(.night) .watch{color:#1F2833}
+html[data-theme="pearl"] .watch::before{box-shadow:0 26px 30px -2px rgba(42,56,76,.34)}
+html[data-theme="pearl"] body:not(.night) :is(.watch,.agdial) .tk{stroke:#3A4757}
+html[data-theme="pearl"] body:not(.night) .watch .tk.on{stroke:#141B24}
+html[data-theme="pearl"] body:not(.night) .watch .rp{stroke:#3E5C7A;filter:drop-shadow(0 1px 0 rgba(255,255,255,.85))}
+html[data-theme="pearl"] body:not(.night) .watch.over .rp{stroke:#AC3530}
+html[data-theme="pearl"] body:not(.night) .watch .hand{filter:drop-shadow(0 2px 1.4px rgba(42,56,76,.45))}
+html[data-theme="pearl"] body:not(.night) .watch .hand rect,html[data-theme="pearl"] body:not(.night) .watch .pick circle{fill:#27313D}
+html[data-theme="pearl"] body:not(.night) .watch .wt{text-shadow:0 1px 0 rgba(255,255,255,.75)}
+html[data-theme="pearl"] body:not(.night) .watch h2{color:#2F5274;opacity:1;font-weight:520}
+html[data-theme="pearl"] body:not(.night) :is(.hero.home,.lp-art) .big.neg{color:#9A2E28}
+html[data-theme="pearl"] body:not(.night) .watch .trail{stroke:#27313D}
+html[data-theme="pearl"] body:not(.night) .wname{color:#27313D}
+html[data-theme="pearl"] body:not(.night) .pdl .tk.x{stroke:#A97412}
+html[data-theme="pearl"] body:not(.night) .pdl h2.get{color:#73551A}html[data-theme="pearl"] body:not(.night) .pdl h2.owe{color:#9A4232}
+html[data-theme="pearl"] body:not(.night) .agdial .star{fill:#33424F;filter:drop-shadow(0 1px 0 rgba(255,255,255,.9))}
+html[data-theme="pearl"] body:not(.night) .agdial .spin{stroke:#3E5C7A}
+html[data-theme="pearl"] body:not(.night) .agdial .vw{stroke:#3E5C7A}
+/* the small silver dials: a person's letter, you */
+html[data-theme="pearl"] :is(.pdial,.me.in,.mface.in){color:#27313D;text-shadow:0 1px 0 rgba(255,255,255,.85)}
+html[data-theme="pearl"] .pdial circle{stroke:#3E5C7A}
+html[data-theme="pearl"] .coin:not(.steel) .cu{fill:rgba(30,40,52,.8)}html[data-theme="pearl"] .coin:not(.steel) .lo{fill:rgba(255,255,255,.9)}
+/* ---------- buttons and small parts that are ivory on the dark themes ---------- */
+html[data-theme="pearl"] .btn.sec,html[data-theme="pearl"] .pill.g{color:var(--ink)}
+html[data-theme="pearl"] .sw::after,html[data-theme="pearl"] .sw:checked::after{background:linear-gradient(176deg,#FFFFFF,#D9DEE5);box-shadow:inset 0 1px 0 #fff,0 0 0 .5px rgba(30,42,58,.25),0 3px 6px -1px rgba(38,52,72,.5)}
+html[data-theme="pearl"] .dk,html[data-theme="pearl"] .addp,html[data-theme="pearl"] .ag-form{box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px rgba(30,42,58,.09),0 22px 32px -16px rgba(38,52,72,.6),0 5px 12px -5px rgba(38,52,72,.24)}
+html[data-theme="pearl"] header.scrolled{box-shadow:none}
+html[data-theme="pearl"] :is(.stp,.gv){background:rgba(38,52,72,.14);box-shadow:var(--well)}
+html[data-theme="pearl"] .gv b{background:#27313D}
+html[data-theme="pearl"] .gv .gp{background:linear-gradient(180deg,#8FA4B8 0%,#647D95 46%,#4A6076 100%)}
+html[data-theme="pearl"] .slot::before{background:linear-gradient(180deg,#5A6674 0%,#3A4553 60%,#4C5866 100%);box-shadow:inset 0 2px 4px rgba(0,0,0,.5),0 1px 0 #fff}
+html[data-theme="pearl"] .feed::before{background:linear-gradient(180deg,rgba(38,52,72,.4),rgba(38,52,72,.1) 45%,transparent)}
+html[data-theme="pearl"] :where(.wcard){--t1:#F0ECF8;--t2:#DBD4EB;--t3:#C9C0DE;--hue:#4A3968;--hm:#4D4759;--hb:#776696;--hs:104,86,140}
+html[data-theme="pearl"] :is(.wcard-go,.wcard .go){color:var(--ink)}html[data-theme="pearl"] .wcard b{color:var(--hue)}html[data-theme="pearl"] .wcard-x{background:rgba(var(--hs),.16);color:var(--ink)}html[data-theme="pearl"] .wcard .wspark{background:var(--metal);color:#fff}
+html[data-theme="pearl"] body:not(.night) .card.hero.home .hsub.muted{color:#46515E!important}
+/* the day scale's rule is steel in every box colour */
+html[data-theme="pearl"] .scale.grp{--lac-hi:#93A6B7;--lac:#5F7488;--lac-lo:#485B6D}
+html[data-theme="pearl"] header::before{background:color-mix(in srgb,var(--bg1) 91%,transparent)}
+/* people and pay cards */
+html[data-theme="pearl"] .coin.steel{box-shadow:0 7px 10px -4px rgba(38,52,72,.5)}html[data-theme="pearl"] .coin.steel b{color:#27313D;text-shadow:0 1px 0 rgba(255,255,255,.85)}
+html[data-theme="pearl"] :is(.card.hero:not(.home),.cfront,.acard,.pjc,.wallet .item) .ibtn{color:rgba(248,246,236,.86)}
+html[data-theme="pearl"] .stmt-head{background:var(--grp)!important;box-shadow:var(--grp-sh);padding:18px 20px}html[data-theme="pearl"] .stmt-head h2{color:var(--hue)}
+html[data-theme="pearl"] .cur{opacity:.84}
+/* About the app: the flow chart's groups are soft metal too; the tiles keep their own */
+html[data-theme="pearl"] .fb{background:linear-gradient(174deg,color-mix(in srgb,var(--c) 13%,#FBFCFD),color-mix(in srgb,var(--c) 30%,#E9EDF1));box-shadow:inset 0 1.5px 0 #fff,inset 0 0 0 1px color-mix(in srgb,var(--c) 34%,rgba(30,42,58,.22)),0 16px 22px -18px rgba(38,52,72,.7)}
+html[data-theme="pearl"] .fb h2{color:color-mix(in srgb,var(--c) 34%,#0E141B);background:color-mix(in srgb,var(--c) 14%,#FBFCFD)}
+html[data-theme="pearl"] .fb h2 i{color:#fff;background:color-mix(in srgb,var(--c) 42%,#18202A)}
+html[data-theme="pearl"] .fn{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 0 0 1px color-mix(in srgb,var(--c) 40%,transparent),0 8px 11px -7px rgba(38,52,72,.85)}
+html[data-theme="pearl"] .fn.sel1{box-shadow:inset 0 0 0 2px #fff,0 0 0 2px #27313D}
+html[data-theme="pearl"] :is(.fn,.arow,.mt3):focus-visible{outline-color:#27313D}
+html[data-theme="pearl"] .fl path.h{stroke:#F7F8FA;stroke-width:5.5}html[data-theme="pearl"] .fl path.run{stroke:#fff}
+html[data-theme="pearl"] .fl path:not(.h,.run){stroke:color-mix(in srgb,var(--s,currentColor) 66%,#1E242C)}
+html[data-theme="pearl"] .abcard{box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px color-mix(in srgb,var(--c) 45%,rgba(30,42,58,.15)),0 22px 34px -12px rgba(38,52,72,.55)}
+html[data-theme="pearl"] .mini>svg path{stroke:color-mix(in srgb,var(--s,#7D93A8) 66%,#1E242C)}
+html[data-theme="pearl"] .mini{background:linear-gradient(174deg,#FFFFFF,#E4E9EF);box-shadow:inset 0 0 0 1px var(--line)}
+html[data-theme="pearl"] .mt3.sel1{box-shadow:inset 0 0 0 2px #fff,0 0 0 1.5px #27313D}
+html[data-theme="pearl"] .ab-views .chip[aria-pressed=true]{background:color-mix(in srgb,var(--c,#7D93A8) 40%,#18202A);color:#fff;border-color:transparent}
+html[data-theme="pearl"] .abt svg{stroke:color-mix(in srgb,var(--c) 62%,#18202A)}
+html[data-theme="pearl"] .abt[aria-pressed=true]{background:color-mix(in srgb,var(--c) 38%,#18202A);border-color:transparent;color:#fff}
+html[data-theme="pearl"] .abt[aria-pressed=true] svg{stroke:#fff}html[data-theme="pearl"] .abt[aria-pressed=true] .n{color:rgba(255,255,255,.82)}
+html[data-theme="pearl"] .abt:focus-visible{outline-color:#27313D}

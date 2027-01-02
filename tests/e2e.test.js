@@ -72,7 +72,7 @@ const ollama=http.createServer((req,res)=>{
     res.writeHead(200,{"Content-Type":"application/json"});res.end(JSON.stringify({message:{content:JSON.stringify(reply)}}));
   });
 });
-const TYPES={".html":"text/html",".js":"text/javascript",".png":"image/png",".webp":"image/webp",".woff2":"font/woff2",".webmanifest":"application/manifest+json"};
+const TYPES={".html":"text/html",".css":"text/css",".js":"text/javascript",".png":"image/png",".webp":"image/webp",".woff2":"font/woff2",".webmanifest":"application/manifest+json"};
 const web=http.createServer((req,res)=>{
   const p=new URL(req.url,"http://x").pathname,f=path.join(ROOT,p==="/"?"index.html":p);
   if(!f.startsWith(ROOT)||!fs.existsSync(f)){res.writeHead(404);return res.end()}
@@ -510,7 +510,7 @@ test("home: a greeting, no quick-action row (the bottom bar has them), + Add ope
   assert.match(labels[1],/^Spent, last 6 months:/);
   assert.equal(await page.getAttribute("link[rel=manifest]","href"),"manifest.webmanifest");
 });
-test("theme: Olive, Plum and Orange; the small dials on Home and in More switch, and it's remembered; a saved Glass opens as Plum",async()=>{
+test("theme: Olive, Plum, Orange and Pearl; the balls behind the small button at the top and the dials in Settings switch, and it's remembered; a saved Glass opens as Plum",async()=>{
   const look=()=>page.evaluate(()=>{const cs=getComputedStyle(document.documentElement);return{theme:document.documentElement.getAttribute("data-theme"),meta:document.querySelector("meta[name=theme-color]").content,
     scheme:cs.colorScheme,dial:/dial-(\w+)\.webp/.exec(getComputedStyle(document.querySelector(".watch"),"::after").backgroundImage)[1]}});
   const on=box=>page.locator(box+" [data-theme-to]").evaluateAll(b=>b.map(x=>x.dataset.themeTo+":"+x.getAttribute("aria-pressed")));
@@ -518,32 +518,59 @@ test("theme: Olive, Plum and Orange; the small dials on Home and in More switch,
   await tab(page,"home");await page.waitForSelector(".watch");
   const olive=await look();
   assert.deepEqual(olive,{theme:null,meta:"#12150F",scheme:"dark",dial:"olive"});
-  assert.equal(await page.getAttribute(".thsw","aria-label"),"Theme");
-  assert.deepEqual(await on(".thsw"),["olive:true","plum:false","orange:false"]);
+  // put away behind one small button, which every page has
+  const open=()=>page.locator("#thp").evaluate(p=>p.classList.contains("open")),balls=async()=>{await page.click("#thBtn");await page.waitForSelector("#thp.open")};
+  assert.equal(await page.locator("#view .thsw").count(),0,"not on Home itself any more");assert.equal(await page.getAttribute("#thBtn","aria-label"),"Change theme");assert.equal(await page.locator("#thp").isVisible(),false);
+  for(const t of["money","loan","home"]){await tab(page,t);assert.ok(await page.locator("#thBtn").isVisible(),t)}
+  await balls();assert.equal(await page.getAttribute("#thBtn","aria-expanded"),"true");assert.equal(await page.getAttribute("#thp","aria-label"),"Theme");
+  assert.deepEqual(await on("#thp"),["olive:true","plum:false","orange:false","pearl:false"]);
+  await page.waitForTimeout(900);   // all four have rolled out, side by side, and each is easy to hit
+  const at=await page.locator(".thball").evaluateAll(b=>b.map(x=>{const r=x.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return[Math.round(r.left),Math.round(r.width),Math.round(r.height),!!h&&h.closest(".thball")===x]}));
+  assert.ok(at.every(([l,w,h,hit],i)=>l>=0&&w>=36&&h>=40&&hit&&(!i||l>=at[i-1][0]+at[i-1][1])),JSON.stringify(at));
+  // it goes back in: Escape, a tap anywhere else, its own button
+  await page.keyboard.press("Escape");assert.equal(await open(),false);await balls();await page.mouse.click(200,420);assert.equal(await open(),false);await balls();await page.click("#thBtn");assert.equal(await open(),false);
+  // Back puts it away and stays on the page; new numbers arriving while it's open leave it open; another page doesn't
+  await balls();await page.goBack();assert.equal(await open(),false);assert.ok(await page.locator(".watch").isVisible());await balls();
+  const id=await page.evaluate(async()=>{const r=await firebase.firestore().collection("users/"+firebase.auth().currentUser.uid+"/entries").add({type:"micro",amount:1,desc:"while open",date:new Date().toISOString().slice(0,10),createdAt:Date.now()});return r.id});
+  await page.waitForFunction(()=>document.querySelector("#view").textContent.includes("while open"));assert.equal(await open(),true);
+  await page.evaluate(id=>firebase.firestore().collection("users/"+firebase.auth().currentUser.uid+"/entries").doc(id).delete(),id);await page.evaluate(()=>document.querySelector("#tabs [data-tab=money],#tabs [data-tab=expense],#tabs [data-tab=earning]").click());await page.waitForFunction(()=>!document.querySelector("#thp.open"));await tab(page,"home");
   // every dial really is there
-  for(const f of["dial","mini","card"])for(const t of["olive","plum","orange"])assert.equal(await page.evaluate(u=>fetch(u).then(r=>r.status),`metal/${f}-${t}.webp`),200);
+  for(const f of["dial","mini","card"])for(const t of["olive","plum","orange","pearl"])assert.equal(await page.evaluate(u=>fetch(u).then(r=>r.status),`metal/${f}-${t}.webp`),200);
   // on Home: glossy black with orange metal
-  await page.click(".thsw [data-theme-to=orange]");
+  await balls();await page.click("#thp [data-theme-to=orange]");assert.equal(await open(),false);
   await page.waitForSelector(".toast:has-text('Orange theme')");await settled("orange");
   const orange=await look();
   assert.deepEqual(orange,{theme:"orange",meta:"#0E0D0D",scheme:"dark",dial:"orange"});
-  assert.deepEqual(await on(".thsw"),["olive:false","plum:false","orange:true"]);
+  await balls();assert.deepEqual(await on("#thp"),["olive:false","plum:false","orange:true","pearl:false"]);
   await page.reload();await page.waitForSelector(".watch");
   assert.deepEqual(await look(),orange,"remembered");
   // in More
   await settings(page);await page.click(".mgrp [data-theme-to=plum]");await settled("plum");
-  assert.deepEqual(await on(".mgrp"),["olive:false","plum:true","orange:false"]);
+  assert.deepEqual(await on(".mgrp"),["olive:false","plum:true","orange:false","pearl:false"]);
   await tab(page,"home");await page.waitForSelector(".watch");
   assert.deepEqual(await look(),{theme:"plum",meta:"#171017",scheme:"dark",dial:"plum"});
   await page.evaluate(()=>localStorage.setItem("mota-theme","glass"));
   await page.reload();await page.waitForSelector(".watch");
   assert.equal((await look()).theme,"plum","the old Glass theme opens as Plum");
-  await page.click(".thsw [data-theme-to=plum]");await page.waitForTimeout(300);
+  await balls();await page.click("#thp [data-theme-to=plum]");await page.waitForTimeout(300);
   assert.equal((await look()).theme,"plum","tapping the one in use changes nothing");
-  await page.click(".thsw [data-theme-to=olive]");await settled("olive");
-  assert.deepEqual(await look(),olive);
+  // Pearl, the white one: its stylesheet comes only now, each box has a soft colour, and its heading is the same colour, darker
+  const css=()=>page.evaluate(()=>[...document.querySelectorAll("link[rel=stylesheet]")].filter(l=>/lib\/pearl\.css/.test(l.href)).length);
+  await balls();await page.click("#thp [data-theme-to=orange]");await settled("orange");await page.reload();await page.waitForSelector(".watch");assert.equal(await css(),0,"nobody else loads it");
+  await balls();await page.click("#thp [data-theme-to=pearl]");await page.waitForSelector(".toast:has-text('Pearl theme')");await settled("pearl");
+  const pearl=await look();assert.deepEqual(pearl,{theme:"pearl",meta:"#FDFDFE",scheme:"light",dial:"pearl"});assert.equal(await css(),1);
+  const boxes=()=>page.evaluate(()=>{const c=document.createElement("canvas").getContext("2d",{willReadFrequently:true}),rgb=s=>{c.fillStyle=s;c.fillRect(0,0,1,1);return[...c.getImageData(0,0,1,1).data].slice(0,3)},lum=v=>v.map(x=>(x/=255)<=.03928?x/12.92:((x+.055)/1.055)**2.4).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0),hue=([r,g,b])=>{const M=Math.max(r,g,b),d=M-Math.min(r,g,b);return d?((M===r?(g-b)/d:M===g?2+(b-r)/d:4+(r-g)/d)*60+360)%360:0};
+    return[...document.querySelectorAll(".hcol .grp,.hcol>.panel")].filter(b=>b.offsetParent).map(b=>{const cs=getComputedStyle(b),t=["--t1","--t2","--t3"].map(k=>rgb(cs.getPropertyValue(k))),h=rgb(cs.getPropertyValue("--hue")),hd=b.querySelector("h2"),sat=v=>(Math.max(...v)-Math.min(...v))/255,apart=Math.abs(hue(t[2])-hue(h));
+      return{box:(b.id||b.className).slice(0,24),tone:cs.getPropertyValue("--t2"),low:(lum(t[2])+.05)/(lum(h)+.05),soft:Math.max(...t.map(sat)),apart:Math.min(apart,360-apart),head:!hd||getComputedStyle(hd).color===`rgb(${h.join(", ")})`}})});
+  const B=await boxes();assert.ok(B.length>=5,JSON.stringify(B));assert.ok(new Set(B.map(b=>b.tone)).size>=4,"different colours: "+B.map(b=>b.box+" "+b.tone));
+  for(const b of B)assert.ok(b.low>=4.5&&b.soft<.24&&b.apart<30&&b.head,"soft, easy to read, the heading in the box's own colour: "+JSON.stringify(b));
+  // on a white page the dial stays silver after dark
+  await page.evaluate(()=>{localStorage.setItem("mota-glow","on")});await page.reload();await page.waitForSelector(".watch");assert.deepEqual(await look(),pearl,"remembered, and there before the page is");assert.equal(await css(),1);
+  assert.equal(await page.evaluate(()=>document.body.classList.contains("night")),false);
+  await balls();await page.click("#thp [data-theme-to=olive]");await settled("olive");assert.equal(await page.evaluate(()=>document.body.classList.contains("night")),true,"a dark one glows again at once");
+  await page.evaluate(()=>{localStorage.removeItem("mota-glow")});
   await page.reload();await page.waitForSelector(".watch");
-  assert.equal((await look()).theme,null);
+  assert.deepEqual(await look(),olive);
 });
 test("motion: pages slide by direction, the open tab is marked, segment pills slide, sheets sink then go away",async()=>{
   const open=()=>page.getAttribute("#tabs button[aria-current=page]","data-tab");
@@ -2727,7 +2754,7 @@ test("a shared bill read by one of its people: the dial says what I owe or get, 
     assert.deepEqual(p.errs,[]);
   }finally{await p.done()}
 });
-test("a shared bill with 2 to 10 people, long names and big amounts at 360px in the three themes: nothing cut, nothing on top of anything, nothing sideways; more than 12 costs wait behind Show all",async()=>{
+test("a shared bill with 2 to 10 people, long names and big amounts at 360px in the four themes: nothing cut, nothing on top of anything, nothing sideways; more than 12 costs wait behind Show all",async()=>{
   const p=await billPhone("many-people","Mish Nayeem");
   const names=["Nayeem","Mohammad Rezwanul Karim Chowdhury","Khandaker Tanvirul Islam","Noman","আব্দুল্লাহ আল মামুন","Jisan","Sadia","Wolfeschlegelsteinhausen","Tania","Imran"],cat=["Hotel","Transportation","Food"];
   const costs=(n,c,f)=>Array.from({length:c},(_,i)=>[["Hotel, sea side room for three nights","Bus tickets","Tea","Boat to Saint Martin and back again"][i%4]+" "+(i+1),[125000.5,4800,120,18000.75][i%4]*f,names[(i*7+3)%n],cat[i%3]]);
@@ -2744,7 +2771,7 @@ test("a shared bill with 2 to 10 people, long names and big amounts at 360px in 
     return out});
   try{
     for(let n=2;n<=10;n++)await p.put("n"+n,bill(n===10?"Saint Martin and Cox's Bazar family trip with everyone from the office":"Trip of "+n,n,names.slice(0,n),costs(n,n===10?18:n+2,n===9?80:n%2?.1:1)));
-    for(const th of["","plum","orange"]){
+    for(const th of["","plum","orange","pearl"]){
       await p.evaluate(t=>{localStorage.setItem("mota-theme",t);t?document.documentElement.dataset.theme=t:delete document.documentElement.dataset.theme},th);
       await p.list();assert.equal(await p.locator(".pjc").count(),9);assert.deepEqual(await broken(),[],th+" list");
       for(let n=2;n<=10;n++){await p.open("n"+n);assert.equal(await p.locator(".pp").count(),n);assert.deepEqual(await broken(),[],`${th||"olive"}, ${n} people`)}
@@ -3510,8 +3537,8 @@ test("settings and admin: what's chosen once is on one page; only the admin has 
     // the look: Plum for everyone, then their own again; the way back is Undo
     const theme=p=>p.evaluate(()=>document.documentElement.dataset.theme||"olive");assert.notEqual(await theme(U),"plum");
     await A.click("#ac-theme-plum");await said("Changed for everyone");await U.waitForFunction(()=>document.documentElement.dataset.theme==="plum");assert.ok((await set(U)).includes("Theme"),"still their own to change");
-    await A.click("label[for=ao-theme]");await U.waitForFunction(()=>![...document.querySelectorAll("#view [data-more='theme:']")].length);await tab(U,"home");await has(U,".watch");assert.equal(await U.locator(".thsw").count(),0);
-    await A.click(".toast button:has-text('Undo')");await has(U,".thsw");await U.click(".thsw [data-theme-to=orange]");await U.waitForFunction(()=>document.documentElement.dataset.theme==="orange");
+    await A.click("label[for=ao-theme]");await U.waitForFunction(()=>![...document.querySelectorAll("#view [data-more='theme:']")].length);await tab(U,"home");await has(U,".watch");assert.equal(await U.locator("#thBtn:visible").count(),0);
+    await A.click(".toast button:has-text('Undo')");await has(U,"#thBtn:visible");await U.click("#thBtn");await U.click("#thp.open [data-theme-to=orange]");await U.waitForFunction(()=>document.documentElement.dataset.theme==="orange");
     await A.click("label[for=ao-glow]");await settings(U);await has(U,"[data-more='glow:']");
     // the agent's model
     await A.fill("#ad-model","not a model");await A.click("#adModel [type=submit]");await has(A,"#adMh:has-text('Write a model name')");await A.fill("#ad-model","gemini-9-test");await A.click("#adModel [type=submit]");await said("Changed for everyone");await tab(U,"agent");await has(U,"#agStatus:has-text('gemini-9-test')");
@@ -3675,7 +3702,7 @@ test("the agent answers questions about the app itself, with a button to the pla
     await tab(p,"agent");const calls=()=>gemini.calls;
     // one call, and the button opens the page; the message isn't taken for a page to open
     Object.assign(GUIDE,{"Settings kothay":{answer:"Tap your picture at the top right, then More → Settings.",open:"settings"},"Agent mode off korbo kiavbe":{answer:"More → Settings → Agent mode. It's off at once.",open:"agentmode"},"tuition off korbo kivabe":{answer:"More → Settings → Choose features.",open:"tuition"},
-      "Nightmode off kore kivabe":{answer:"MoTa is always dark. The glow on the dial is the same for everyone, and the owner of MoTa chooses it.",open:"glow"},"graph ta bujhi na":{answer:"Tap the small i beside it.",open:"scale"}});
+      "Nightmode off kore kivabe":{answer:"Pearl is the light theme. The glow on the dial is the same for everyone, and the owner of MoTa chooses it.",open:"glow"},"graph ta bujhi na":{answer:"Tap the small i beside it.",open:"scale"}});
     let c=calls(),m=await say("Settings kothay");assert.equal(calls(),c+1);assert.match(await m.innerText(),/More → Settings\./);
     const sent=JSON.stringify(gemini.guide.at(-1));assert.ok(sent.includes("Choose features"));assert.ok(!/Secret kacchi|777|guide@|Tahsin/.test(sent));
     await m.locator("[data-more='tab:settings']").click();await p.waitForSelector("#view [data-more='lang:']");await tab(p,"agent");

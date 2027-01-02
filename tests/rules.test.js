@@ -279,7 +279,7 @@ test("admin: only an address with a document of its own changes MoTa for everyon
   await assertFails(rima.doc("admins/owner@example.com").get());await assertFails(fake.doc("admins/owner@example.com").get());await assertFails(own.collection("admins").get());
   for(const d of[own,rima])for(const id of["rima@example.com","owner@example.com"])await assertFails(d.doc("admins/"+id).set({note:"me"}));await assertFails(own.doc("admins/owner@example.com").delete());
   // the settings
-  await assertSucceeds(doc(own).set({feat:{},show:{},open:{}}));await assertSucceeds(doc(own).set(S));
+  await assertSucceeds(doc(own).set({feat:{},show:{},open:{}}));await assertSucceeds(doc(own).set(S));await assertSucceeds(doc(own).set({...S,theme:"pearl"}));await assertFails(doc(own).set({...S,theme:"glass"}));await assertSucceeds(doc(own).set(S));
   for(const d of[rima,fake,dbFor("plain")]){await assertSucceeds(doc(d).get());await assertFails(doc(d).set(S));await assertFails(doc(d).update({theme:"olive"}))}
   await assertFails(doc(env.unauthenticatedContext().firestore()).get());await assertFails(doc(own).delete());await assertFails(own.doc("app/other").set(S));
   for(const x of[{feat:{shop:"gone"}},{feat:"all"},{show:{lock:"no"}},{open:{theme:1}},{theme:"pink"},{glow:"yes"},{light:"auto"},{model:5},{model:"x".repeat(62)},{note:"hello"}])await assertFails(doc(own).set(Object.assign({},S,x)),JSON.stringify(x));

@@ -61,7 +61,7 @@ test("a line whose figures change places still gives each its own",()=>{
   assert.equal(x.t("1 day left"),"১ দিন বাকি");assert.equal(x.t("4 days left"),"৪ দিন বাকি");
 });
 // a text of the app: Bangla for all of it, but for names like Google, PDF or bKash
-const EN=/^(?:Sign|in|out|MoTa|PIN|PDF|SMS|EMI|FDR|DPS|CSV|Excel|Google|Drive|Sheets|Gmail|Gemini|Claude|Ollama|AI|API|bKash|Nagad|Rocket|Upay|Pathao|Steadfast|RedX|Facebook|WhatsApp|Messenger|Wrapped|Olive|Plum|Orange|Chrome|Safari|iPhone|Android|Wi|Fi|GitHub|Firebase|Enter|Esc|OK|QR|URL|json|Share|Install|app|Add|to|Home|Screen|Save|as|Allow|CNG|Cox|Bazar|Rafi|Rahim|Sadia|Nayeem|ATM|GB|MB|KB|AM|PM|Banglish|JPG|Uber|Foodpanda|Netflix|Daraz|Jan|x|lunch|MRP|BDT|City|Bank|Visa|BRAC|DBBL|Tk|TK)$/;
+const EN=/^(?:Sign|in|out|MoTa|PIN|PDF|SMS|EMI|FDR|DPS|CSV|Excel|Google|Drive|Sheets|Gmail|Gemini|Claude|Ollama|AI|API|bKash|Nagad|Rocket|Upay|Pathao|Steadfast|RedX|Facebook|WhatsApp|Messenger|Wrapped|Olive|Plum|Orange|Pearl|Chrome|Safari|iPhone|Android|Wi|Fi|GitHub|Firebase|Enter|Esc|OK|QR|URL|json|Share|Install|app|Add|to|Home|Screen|Save|as|Allow|CNG|Cox|Bazar|Rafi|Rahim|Sadia|Nayeem|ATM|GB|MB|KB|AM|PM|Banglish|JPG|Uber|Foodpanda|Netflix|Daraz|Jan|x|lunch|MRP|BDT|City|Bank|Visa|BRAC|DBBL|Tk|TK)$/;
 const latin=s=>(s.replace(/<[^>]+>/g," ").match(/[A-Za-z]+/g)||[]).filter(w=>!EN.test(w));
 const all=(l,what)=>{const bad=[];for(const s of l){if(!s||!/[A-Za-z]{3}/.test(s))continue;const o=t(s);if(!/[\u0980-\u09ff]/.test(o)&&latin(o).length||latin(o).length>2)bad.push(s+" => "+o)}assert.deepEqual(bad.slice(0,6),[],what)};
 test("every feature in Choose features has its Bangla",()=>{

@@ -9,9 +9,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MoTa">
-<script>/* pick the saved theme before the first paint: olive (default), plum or orange. Glass was retired: it opens as plum */
-(function(){var t;try{t=localStorage.getItem("mota-theme-now")||localStorage.getItem("mota-theme")}catch(e){}if(t==="glass")t="plum";var c={plum:"#171017",orange:"#0E0D0D"}[t];if(!c)return;
-document.documentElement.setAttribute("data-theme",t);var m=function(n,v){document.querySelector('meta[name="'+n+'"]').content=v};m("theme-color",c)})();
+<script>/* pick the saved theme before the first paint: olive (default), plum, orange or pearl. Glass was retired: it opens as plum */
+(function(){var t;try{t=localStorage.getItem("mota-theme-now")||localStorage.getItem("mota-theme")}catch(e){}if(t==="glass")t="plum";var c={plum:"#171017",orange:"#0E0D0D",pearl:"#FDFDFE"}[t];if(!c)return;
+document.documentElement.setAttribute("data-theme",t);var m=function(n,v){document.querySelector('meta[name="'+n+'"]').content=v};m("theme-color",c);if(t==="pearl"){m("color-scheme","light");m("apple-mobile-web-app-status-bar-style","default")}})();
 (function(){try{if(localStorage.getItem("mota-lock"))document.documentElement.classList.add("locked")}catch(e){}})();
 /* MoTa's own scripts are asked for with the version that belongs to this page: the day and time it was published, which the
    server sends along. Without that a phone could keep an older script from its cache beside a newer page for some minutes after
@@ -102,6 +102,9 @@ html[data-theme="orange"]{
   --grp-sh:inset 0 1px 0 rgba(255,255,255,.17),inset 0 0 0 1px rgba(255,255,255,.045),0 20px 26px -18px #000;
   --edge:inset 0 1px 0 rgba(255,255,255,.2),inset 0 0 0 1px rgba(255,255,255,.055),inset 0 -1px 0 rgba(0,0,0,.6);
 }
+/* Pearl, the white one: the rest of it is lib/pearl.css, asked for only while it's on */
+html[data-theme="pearl"]{--dial-img:url(metal/dial-pearl.webp); --mini-img:url(metal/mini-pearl.webp); --logo-img:url(metal/logo-pearl.webp); --card-img:url(metal/card-pearl.webp); --brush:url(metal/brush-pearl.webp)}
+html[data-theme="pearl"] .coin.steel.pc{background-image:var(--mini-img)}html[data-theme="pearl"] .pcard:not(.big){background-image:var(--card-img)}
 *{box-sizing:border-box}
 html{background:var(--bg2)}
 /* one soft light from the top left, the same light the metal is rendered in */
@@ -1164,6 +1167,29 @@ main .wrap{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:ma
 .me .ini{font-size:14px;font-weight:560}
 .hd-ag{background:var(--paper);border:0;box-shadow:var(--well)}
 .hd-ag .can{background:none;color:var(--ink)}
+/* the themes, folded into one small button: a tap opens a groove beside it and the four metals roll out along it like balls */
+.thx{position:relative;display:flex;flex:none;margin-right:-4px}
+.thb{display:grid;place-items:center;width:34px;height:36px;padding:0;border:0;border-radius:50%;background:none;color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color .2s,transform .5s var(--ease-spring)}
+.thb svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.thb svg path+path{stroke-width:2.3}
+.thb:hover,.thb[aria-expanded=true]{color:var(--ink)}.thb[aria-expanded=true]{transform:rotate(-38deg)}
+.thb:focus-visible,.thball:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.thp{--n:4;--s:38px;position:absolute;z-index:2;right:calc(100% + 2px);top:50%;display:flex;height:42px;margin-top:-21px;padding:0 4px;border-radius:21px;background:var(--paper);box-shadow:var(--well);visibility:hidden;clip-path:inset(-2px -2px -2px 100% round 22px)}
+.thp.open{visibility:visible;clip-path:inset(-2px -2px -2px -2px round 22px)}
+.thball{flex:none;display:grid;place-items:center;width:var(--s);height:42px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transform:translateX(calc((var(--n) - var(--i))*var(--s)))}
+.thp.open .thball{transform:none}
+.thball .ball{position:relative;width:26px;height:26px;border-radius:50%;box-shadow:0 5px 7px -3px var(--shade)}
+.thball .tsw{position:absolute;inset:0;width:26px;height:26px;box-shadow:none;transform:rotate(calc((var(--n) - var(--i))*166deg))}
+.thp.open .tsw{transform:none}.thball .tsw::after{display:none}
+.thball .ball::before{content:"";position:absolute;z-index:1;inset:0;border-radius:50%;background:radial-gradient(circle at 32% 24%,rgba(255,255,255,.85) 0,rgba(255,255,255,.22) 17%,transparent 34%),radial-gradient(circle at 40% 34%,transparent 46%,rgba(0,0,0,.42) 100%)}
+.thball .ball::after{content:"";position:absolute;inset:-3.5px;border-radius:50%;border:1.5px solid var(--ink);opacity:0;transition:opacity .2s}
+.thball[aria-pressed=true] .ball::after{opacity:.8}
+header .wrap>:is(.logo,.hdt,.hdi,.month,.hd-ag){transition:opacity .22s}
+header.themes .wrap>:is(.logo,.hdt,.hdi,.month,.hd-ag){opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:no-preference){
+  .thp{transition:clip-path .36s var(--ease-sheet),visibility 0s .36s}.thp.open{transition:clip-path .46s var(--ease-sheet),visibility 0s}
+  .thball,.thball .tsw{transition:transform .34s var(--ease-sheet)}
+  .thp.open .thball,.thp.open .tsw{transition:transform .62s cubic-bezier(.25,1.18,.45,1) calc(var(--i)*55ms)}
+}
 /* ---------- Home: the dial. Outside, the month's days and a hand on today; inside, an arc for what's spent. As long as the
    arc is behind the hand, spending is slower than the month. The metal is a picture, everything that tells something is drawn on it ---------- */
 .card.hero.home{overflow:visible;padding:0;background:none;box-shadow:none;color:var(--ink);gap:0;border-radius:0}
@@ -1256,8 +1282,8 @@ body.hsplit #view,#view:has(>.grp){gap:16px}
 /* theme: three little dials */
 .thsw{background:none;border:0;box-shadow:none;padding:0;gap:4px}
 .tho,.tho[aria-pressed="true"]{height:36px;width:36px;padding:0;justify-content:center;background:none;box-shadow:none;color:var(--ink);font-weight:480;font-size:14px}
-.tsw,.tsw.olive,.tsw.plum,.tsw.orange{width:24px;height:24px;background:var(--sw) center/100% no-repeat;box-shadow:0 4px 8px -4px var(--shade)}
-.tsw.olive{--sw:url(metal/mini-olive.webp)}.tsw.plum{--sw:url(metal/mini-plum.webp)}.tsw.orange{--sw:url(metal/mini-orange.webp)}
+.tsw,.tsw.olive,.tsw.plum,.tsw.orange,.tsw.pearl{width:24px;height:24px;background:var(--sw) center/100% no-repeat;box-shadow:0 4px 8px -4px var(--shade)}
+.tsw.olive{--sw:url(metal/mini-olive.webp)}.tsw.plum{--sw:url(metal/mini-plum.webp)}.tsw.orange{--sw:url(metal/mini-orange.webp)}.tsw.pearl{--sw:url(metal/mini-pearl.webp)}
 .tsw::after{border:1.5px solid var(--ink);inset:-3.5px}
 .tho[aria-pressed="true"] .tsw::after{opacity:.75;transform:none}
 /* ---------- the day scale: a metal rule with the month's days on it, and a bar for what each one cost. It slides under a
@@ -1941,14 +1967,14 @@ nav.adding{visibility:hidden}
 .mt{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:15px;width:100%;min-height:52px;padding:0;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:17px;text-align:left}
 button.mt{cursor:pointer}
 h2+.mt,h2+.mtw>.mt,.mt.first{border-top:0}
-.mtw{position:relative}.mtw .ibtn{position:absolute;right:24px;top:50%;margin:-22px 0 0}.mtw.val .ibtn{right:102px;width:36px}.mt[hidden]+.ibtn{display:none}
+.mtw{position:relative}.mtw .ibtn{position:absolute;right:24px;top:50%;margin:-22px 0 0}.mtw.val .ibtn{right:102px;width:36px}.mtw:has(.thsw) .ibtn{right:160px;width:36px}.mt[hidden]+.ibtn{display:none}
 .mt>svg{width:24px;height:24px}
 .mt .v{display:flex;align-items:center;gap:10px;font-size:15.5px;color:var(--muted);white-space:nowrap}
 .mt .v.warn{color:var(--warn)}
 button.mt .v::after{content:"›";font-size:20px;font-weight:300;line-height:1;color:var(--muted)}
 .mt.add .v::after{content:"+";font-size:22px}
 button.mt:active,.mshort button:active{opacity:.6}
-.mt .thsw{margin-right:-6px}
+.mt .thsw{margin-right:-6px;gap:0}
 .mt:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:10px}
 .fgrp h2,.bk h2{font-size:17px;font-weight:500}
 .abg{background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:18px 0 4px}
@@ -2156,6 +2182,7 @@ button.stat small,button.stat b{display:block}
 }
 </style>
 <style>:root{padding-top:env(safe-area-inset-top,0px)}body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
+<script>if(document.documentElement.getAttribute("data-theme")==="pearl")document.write('<link rel="stylesheet" id="pearlCss" media="screen" href="lib/pearl.css'+MOTA_V+'">')</script>
 </head>
 <body>
 
@@ -2170,6 +2197,7 @@ button.stat small,button.stat b{display:block}
     <button class="icon-btn" id="nextM" aria-label="Next month">›</button>
   </div>
   <div class="hd-ag" id="hdAg" role="toolbar" aria-label="Agent" hidden><button type="button" class="can" id="agCan" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dt" d="M11 3.5l1.9 5.1 5.1 1.9-5.1 1.9L11 17.5l-1.9-5.1L4 10.5l5.1-1.9z"/><path class="dt" d="M18.5 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>What I can do</button><button type="button" class="ic" id="agConnect" aria-haspopup="dialog" aria-label="Agent settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle class="dt" cx="15" cy="7" r="2.2"/><circle class="dt" cx="9" cy="17" r="2.2"/></svg></button></div>
+  <div class="thx" id="thx" hidden><div class="thp" id="thp" role="group" aria-label="Theme"></div><button type="button" class="thb" id="thBtn" aria-expanded="false" aria-controls="thp" aria-label="Change theme" title="Change theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.9-.8 1.9-1.8 0-1.3-1-1.5-1-2.6 0-.9.7-1.5 1.7-1.5h2.1c2.2 0 3.8-1.6 3.8-3.8C20.5 6.8 16.7 3.5 12 3.5z"/><path d="M7.7 11.8v.01M9.7 8.1v.01M14.1 7.6v.01M17 10.2v.01"/></svg></button></div>
   <button type="button" class="me" id="moreQ" aria-expanded="false" aria-label="Search in More" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="5.9"/><path d="M19.4 19.4l-4.3-4.3"/></svg></button>
   <button type="button" class="me" id="me" aria-label="More"></button>
 </div></header>
@@ -2663,7 +2691,7 @@ function confetti(from){
   if(motionOff())return;
   const r=from&&from.getBoundingClientRect?from.getBoundingClientRect():null;
   const x0=r?r.left+r.width/2:innerWidth/2,y0=r?r.top+r.height/2:innerHeight*.42;
-  const cols={olive:["#F3F1E6","#BCCBA6","#7E9166","#B9D6A3","#DCCDA2","#4E5F3C"],plum:["#FFFFFF","#DEC0DA","#A987A5","#EBCF97","#CDB9F4","#6B4A67"],orange:["#FFFFFF","#EE7A2B","#C4591A","#FFB27A","#8A8783","#E4631A"]}[curTheme()];
+  const cols={olive:["#F3F1E6","#BCCBA6","#7E9166","#B9D6A3","#DCCDA2","#4E5F3C"],plum:["#FFFFFF","#DEC0DA","#A987A5","#EBCF97","#CDB9F4","#6B4A67"],orange:["#FFFFFF","#EE7A2B","#C4591A","#FFB27A","#8A8783","#E4631A"],pearl:["#9DB1C4","#B8D6B8","#ECBFC1","#DFC9A7","#D1C5EA","#A5D7D7"]}[curTheme()];
   const box=document.createElement("div");box.className="confetti";box.setAttribute("aria-hidden","true");document.body.appendChild(box);
   for(let i=0;i<46;i++){
     const p=document.createElement("i");if(i%3===0)p.className="r";p.style.background=cols[i%cols.length];box.appendChild(p);
@@ -2744,7 +2772,7 @@ function cardImg(id){
   for(const a of ofType("account").sort((x,y)=>(+x.createdAt||0)-(+y.createdAt||0)||(x.id<y.id?-1:1))){
     let m="";
     if((a.kind==="cash"||!METALS[a.kind])&&!used.includes(th))m=th;
-    else{const l=(METALS[a.kind]||METALS.cash).split(" ").concat(Object.keys(THEMES).filter(t=>t!==th));m=l.find(x=>!used.includes(x))||l[n++%l.length]}
+    else{const l=(METALS[a.kind]||METALS.cash).split(" ").concat(["olive","plum","orange"].filter(t=>t!==th));m=l.find(x=>!used.includes(x))||l[n++%l.length]}
     if(a.id===id)return m===th?"var(--card-img)":`url(metal/card-${m}.webp)`;
     used.push(m);
   }
@@ -3196,19 +3224,23 @@ function shiftMonth(n){let[y,m]=st.month.split("-").map(Number);m+=n;if(m<1){m=1
 $("#prevM").onclick=()=>shiftMonth(-1);$("#nextM").onclick=()=>shiftMonth(1);
 $("#agCan").onclick=()=>agAbilities();$("#agConnect").onclick=()=>agConnect();
 
-/* ---------- theme: olive (default), plum, or orange on glossy black; remembered on this device. "mota-theme" is what this person
+/* ---------- theme: olive (default), plum, orange on glossy black, or pearl on white; remembered on this device. "mota-theme" is what this person
    chose; "mota-theme-now" is only there while the admin's choice for everyone is another one ---------- */
-const THEMES={olive:{label:"Olive",meta:"#12150F",scheme:"dark",bar:"black-translucent"},plum:{label:"Plum",meta:"#171017",scheme:"dark",bar:"black-translucent"},orange:{label:"Orange",meta:"#0E0D0D",scheme:"dark",bar:"black-translucent"}};
+const THEMES={olive:{label:"Olive",meta:"#12150F",scheme:"dark",bar:"black-translucent"},plum:{label:"Plum",meta:"#171017",scheme:"dark",bar:"black-translucent"},orange:{label:"Orange",meta:"#0E0D0D",scheme:"dark",bar:"black-translucent"},
+  pearl:{label:"Pearl",meta:"#FDFDFE",scheme:"light",bar:"default",css:"lib/pearl.css"}};
 const curTheme=()=>{const t=document.documentElement.getAttribute("data-theme");return THEMES[t]?t:"olive"};
 const themeImg=kind=>"metal/"+kind+"-"+curTheme()+".webp";
 const paintThemes=()=>document.querySelectorAll("[data-theme-to]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.themeTo===curTheme())));
 const ownTheme=()=>{const t=lsGet("mota-theme");return t==="glass"?"plum":t};
+// Pearl has a stylesheet of its own, asked for the first time it's wanted. Without internet it can't come: then nothing changes
+const themeCss=t=>{const f=THEMES[t].css;if(!f||$("#"+t+"Css"))return Promise.resolve(true);
+  return new Promise(r=>{const l=document.createElement("link");l.rel="stylesheet";l.id=t+"Css";l.media="screen";l.onload=()=>r(true);l.onerror=()=>{l.remove();r(false)};l.href=f+MOTA_V;document.head.appendChild(l)})};
 function setTheme(t,all){
-  const T=THEMES[t],m=n=>document.querySelector(`meta[name="${n}"]`);
+  themeCss(t);const T=THEMES[t],m=n=>document.querySelector(`meta[name="${n}"]`);
   if(t==="olive")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",t);
   m("theme-color").content=T.meta;m("color-scheme").content=T.scheme;m("apple-mobile-web-app-status-bar-style").content=T.bar;
   if(!all)lsSet("mota-theme",t);lsSet("mota-theme-now",all&&t!==(ownTheme()||"olive")?t:null);
-  paintThemes();
+  paintNight();paintThemes();
 }
 // a picture that's ready to draw, or null when it can't be had (offline and never seen)
 const loadImg=src=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
@@ -3217,6 +3249,7 @@ let themeBusy=false;
 async function switchTheme(next,from){
   if(themeBusy||next===curTheme())return;themeBusy=true;
   const run=()=>{setTheme(next);toast(THEMES[next].label+" theme")};
+  if(!await themeCss(next)){themeBusy=false;return toast("This theme needs internet the first time")}
   if(!document.startViewTransition||motionOff()){run();themeBusy=false;return}
   // its pictures first, so nothing pops in halfway round
   await Promise.race([Promise.all(["dial","mini","card"].map(k=>loadImg("metal/"+k+"-"+next+".webp"))),new Promise(r=>setTimeout(r,500))]);
@@ -3231,6 +3264,18 @@ async function switchTheme(next,from){
   vt.finished.finally(()=>{themeBusy=false;root.classList.remove("theming")});
 }
 paintThemes();
+/* the small button in the top bar: the themes roll out of it like balls along a groove, and back in once one is picked */
+let thAt=null;   // the page they were opened on
+function themeBalls(on){
+  const b=$("#thBtn"),p=$("#thp"),was=p.classList.contains("open");if(on===was)return;thAt=on?navKey():null;
+  if(on){p.style.setProperty("--n",Object.keys(THEMES).length);
+    p.innerHTML=Object.keys(THEMES).map((t,i)=>`<button type="button" class="thball" style="--i:${i}" data-ball="${t}" data-theme-to="${t}" aria-label="${THEMES[t].label} theme" title="${THEMES[t].label} theme"><span class="ball" aria-hidden="true"><i class="tsw ${t}"></i></span></button>`).join("");paintThemes();void p.offsetWidth}
+  p.classList.toggle("open",on);b.setAttribute("aria-expanded",String(on));document.querySelector("header").classList.toggle("themes",on);
+}
+$("#thBtn").onclick=()=>{const on=!$("#thp").classList.contains("open");themeBalls(on)};
+$("#thp").addEventListener("click",e=>{const b=e.target.closest("[data-ball]");if(!b)return;e.stopPropagation();themeBalls(false);$("#thBtn").focus({preventScroll:true});switchTheme(b.dataset.ball,$("#thBtn"))});
+document.addEventListener("pointerdown",e=>{if(!e.target.closest("#thx"))themeBalls(false)});
+$("#thx").addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#thp").classList.contains("open")){e.stopPropagation();themeBalls(false);$("#thBtn").focus()}});
 /* the round button at the top right: your photo or initial once signed in. It opens More */
 const PERSON='<circle class="dt" cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c.9-3.7 3.9-5.8 7.5-5.8s6.6 2.1 7.5 5.8"/>';
 const meFace=u=>u?(u.photoURL?`<img src="${esc(u.photoURL)}" alt="" referrerpolicy="no-referrer">`:`<span class="ini">${esc(((u.displayName||u.email||"?").trim()[0]||"?").toUpperCase())}</span>`)
@@ -3503,11 +3548,11 @@ function sparkline(vals,months,label){
     <circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="3" fill="currentColor" class="end"/>
     ${pts.map((p,i)=>`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="9" fill="transparent"><title>${escA(name(months[i])+": "+tk(vals[i]))}</title></circle>`).join("")}</svg>`;
 }
-/* Home's quiet first line: good morning / afternoon / evening with the first name on the Google account, and the three themes */
+/* Home's quiet first line: good morning / afternoon / evening with the first name on the Google account */
 function greeting(){
   const h=new Date().getHours(),part=h>=5&&h<12?"Good morning":h>=12&&h<17?"Good afternoon":h>=17&&h<21?"Good evening":"Good night";
   const nm=store.user&&store.user.displayName?store.user.displayName.trim().split(/\s+/)[0]:"";
-  return `<div class="greet">${withInfo(`<span class="gh">${part}${nm?`, <em>${esc(nm)}</em>`:""}</span>`,"home")}${canLook("theme")?themeSwitch():""}</div>`;
+  return `<div class="greet">${withInfo(`<span class="gh">${part}${nm?`, <em>${esc(nm)}</em>`:""}</span>`,"home")}</div>`;
 }
 const themeSwitch=()=>`<div class="thsw" role="group" aria-label="Theme">${Object.keys(THEMES).map(t=>`<button type="button" class="tho" data-theme-to="${t}" aria-pressed="${t===curTheme()}" aria-label="${THEMES[t].label} theme" title="${THEMES[t].label} theme"><span class="tsw ${t}" aria-hidden="true"></span></button>`).join("")}</div>`;
 const QA_ICONS={doc:'<rect class="dt" x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>'};
@@ -3615,7 +3660,7 @@ function sunset(d){
 }
 const GLOW=["auto","on","off"],glowMode=()=>appLook("glow",lsGet("mota-glow"),"auto"),GLOW_WORD={auto:"After sunset",on:"Always",off:"Off"},glowWord=()=>GLOW_WORD[glowMode()];
 function isNight(d=new Date()){const g=glowMode();if(g!=="auto")return g==="on";const s=sunset(d),h=d.getHours()+d.getMinutes()/60;return h>=s.set+.25||h<s.rise-.25}
-const paintNight=()=>document.body.classList.toggle("night",isNight());
+const paintNight=()=>document.body.classList.toggle("night",isNight()&&THEMES[curTheme()].scheme!=="light");   // a white theme stays white
 setInterval(paintNight,60e3);document.addEventListener("visibilitychange",()=>{if(!document.hidden)paintNight()});
 // under the dial: what's spent, and what's left for each day until the month ends (or how many days are left, when there's
 // nothing to share out; an earlier month: what a day cost)
@@ -4665,7 +4710,7 @@ const MORE=()=>[
     ["sms","Paste an SMS","sms:","sms message bkash bank paste","agent"],...SETTINGS().flatMap(([,l])=>l).map(t=>[t[0],t[1],t[2],t[3],t[4],t[5],1]),["agent","Ask the agent","tab:agent",FEAT_KW.agent,"agent",0,1]]]];
 /* Settings: what's chosen once and then left alone. In More they only show in a search */
 const SETTINGS=()=>[
-  ["How it looks",[["lang","Language","lang:","language bangla bengali english bhasha ভাষা বাংলা ইংরেজি",0,()=>LANG?"বাংলা":"English"],["theme","Theme","theme:","olive plum orange purple black white dark light colour color",0,themeSwitch],["moon","Night glow","glow:","night dark lume watch evening sunset dial green",0,glowWord],["light","Moving light","light:","light shine metal tilt phone motion move gyroscope sensor 3d",0,lightWord]]],
+  ["How it looks",[["lang","Language","lang:","language bangla bengali english bhasha ভাষা বাংলা ইংরেজি",0,()=>LANG?"বাংলা":"English"],["theme","Theme","theme:","olive plum orange pearl purple black white silver dark light colour color",0,themeSwitch],["moon","Night glow","glow:","night dark lume watch evening sunset dial green",0,glowWord],["light","Moving light","light:","light shine metal tilt phone motion move gyroscope sensor 3d",0,lightWord]]],
   ["How it works",[["features","Choose features","feat:","add remove turn on off features settings customize simple basic accounts bkash bank card emi mess agent",0,()=>FEATS.filter(f=>featOn(f[0])).length+" on"],["bell","Nightly summary","notify:","notification notify summary reminder night daily 10 pm alert push",0,notifyWord],
     ["agentmode","Agent mode","agmode:",FEAT_KW.agentmode+" turn off on","agent",()=>featOn("agentmode")?"On":"Off"],["agent","Agent settings","agset:","agent settings voice speak read aloud chat history clear ai","agent"]]],
   ["Safety",[["lock","App lock","lock:","pin fingerprint face lock password security privacy",0,lockWord],["backup","Backup and export","bk:","backup export excel csv sheet drive google cloud restore download json"]]]];
@@ -5311,7 +5356,7 @@ async function dayPdf(iso){
   const words=d.sections.flatMap(s=>s.rows.map(r=>r.title+r.note)).join(" ")+"৳0123456789,. "+(store.user&&store.user.displayName||"");
   await DP.fonts(words);
   const tint=getComputedStyle(document.documentElement).getPropertyValue("--st-cash").trim();
-  const pages=DP.drawDay(d,mo,{dial,tint,bar:barScale,who:store.user?store.user.displayName||"":"",made:stamp()});
+  const pages=DP.drawDay(d,mo,{dial,darkInk:THEMES[curTheme()].scheme==="light",tint,bar:barScale,who:store.user?store.user.displayName||"":"",made:stamp()});
   return pdfFile(pages,"MoTa, "+dayName(iso)+" "+iso.slice(0,4),"MoTa "+iso);
 }
 // the drawn pages as a file, and as the pictures it is shown with first
@@ -5376,6 +5421,7 @@ function closeOverlays(){
   if($("#modal .overlay:not(.closing)")){closeSheet();any=true}
   if(addBox){closeAdd();any=true}
   if(mmenu){closeMonthMenu();any=true}
+  if(thAt){themeBalls(false);any=true}
   return any;
 }
 const UNDO_SLIDE={in:"out",out:"in",next:"back",back:"next"};
@@ -5419,6 +5465,8 @@ function render(){
   if(mOld!==mNew){ml.textContent=mNew;swapText(ml,mOld)}
   $("#monthBox").hidden=!["home","earning","expense"].includes(st.tab);
   $("#logo").hidden=!$("#monthBox").hidden;$("#hdt").hidden=true;$("#me").hidden=st.tab==="more";$("#moreQ").hidden=st.tab!=="more";$("#moreQ").setAttribute("aria-expanded","false");
+  if(thAt&&(!canLook("theme")||!samePage(thAt,navKey())))themeBalls(false);   // another page puts the balls away; new numbers on this one don't
+  $("#thx").hidden=!canLook("theme");
   if($("#monthBox").hidden)closeMonthMenu();
   if(addBox&&addBox.tab!==st.tab)closeAdd(true);
   const v=$("#view");
