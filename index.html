@@ -3524,7 +3524,8 @@ function vHome(){
   const lf=loanFlowOf(st.month),spent=micro+macro,left=earn-spent+(lf?lf.netP/100:0);
   const owe=sumOpen(ofType("loanIn")),owed=sumOpen(ofType("loanOut"));
   const due=[...ofType("loanIn"),...ofType("loanOut")].filter(l=>!l.settled&&l.returnDate&&daysUntil(l.returnDate)<=30).sort((a,b)=>a.returnDate.localeCompare(b.returnDate));
-  const recent=entries.filter(e=>["earning","micro","macro"].includes(e.type)&&inMonth(e)).sort(byDateDesc).slice(0,6);
+  // the last six; when only one more of that day is left, it's shown too. The days still count everything written in them
+  const mine=entries.filter(e=>["earning","micro","macro"].includes(e.type)&&inMonth(e)).sort(byDateDesc),recent=mine.slice(0,6+(mine[6]&&mine[6].date===mine[5].date&&(mine[7]||{}).date!==mine[6].date?1:0));
   const acs=acctSum(),net=acs.netP/100+owed-owe;
   const bills=acs.rows.filter(r=>r.kind==="card"&&r.dueP&&r.daysToDue!=null&&r.daysToDue<=7).sort((a,b)=>a.daysToDue-b.daysToDue);
   const months=[-5,-4,-3,-2,-1,0].map(k=>addMonth(st.month,k)),sums=months.map(monthSums);
@@ -3562,7 +3563,7 @@ function vHome(){
   ${bills.length?`<section class="panel"><div class="row spread">${withInfo("<h2>Card bills coming up</h2>","card")}</div><div class="list">${bills.map(acctRow).join("")}</div></section>`:""}
   ${due.length?`<section class="panel"><div class="row spread">${withInfo("<h2>Loan returns coming up</h2>","loan")}</div><div class="list">${due.map(l=>loanRow(l,true)).join("")}</div></section>`:""}
   <section class="panel"><div class="row spread"><h2>Recent this month</h2><button class="link" data-hist="month">See all ›</button></div>
-  ${recent.length?`${editHint()}${stmt(recent)}`:emptyBox("Nothing written yet","Add your first earning or expense for "+mName+".","")}
+  ${recent.length?`${editHint()}${stmt(recent,mine)}`:emptyBox("Nothing written yet","Add your first earning or expense for "+mName+".","")}
   </section></div></div>`;
 }
 // said until you've opened one
@@ -4110,11 +4111,12 @@ function entLine(e){
   return ro?`<div class="item ent"><div class="eline">${line}</div></div>`:`<div class="item ent" data-ent="${esc(e.id)}"><button type="button" class="eline" aria-expanded="false">${line}</button>
     <div class="eopen"><div><p>${more}</p><div class="eacts"><button type="button" class="btn sm" data-edit="${esc(e.id)}">Edit</button><button type="button" class="btn ghost sm" data-again="${esc(e.id)}">Repeat</button><button type="button" class="btn ghost sm del" data-del="${esc(e.id)}">Delete</button></div></div></div></div>`;
 }
-function stmt(list){
+// all: everything there is when list is only the top of it, so a day cut short still says how many it has and what they come to
+function stmt(list,all){
   const days={},t=today(),net=l=>{const p=l.filter(inMain).reduce((n,e)=>n+(e.type==="earning"?1:-1)*(+e.amount||0),0),inn=l.some(e=>e.type==="earning");return{p,inn}};
   list.forEach(e=>{(days[e.date]=days[e.date]||[]).push(e)});
-  return `<div class="list stm">${Object.keys(days).sort().reverse().map(d=>{const l=days[d],s=net(l),wd=d===t?"Today":new Date(d+"T00:00").toLocaleDateString("en-GB",{weekday:"short"});
-    return `<section class="sday"><h3><b>${+d.slice(8)}</b><small>${wd}</small><span class="vh"> ${MONTHS_L[+d.slice(5,7)-1]}</span></h3><div>${l.length>1?`<div class="sh"><span>${l.length} entries</span><b class="num${s.p>0&&s.inn?" pos":""}">${s.p>0&&s.inn?"+":""}${tk(Math.abs(s.p))}</b></div>`:""}${l.map(entLine).join("")}</div></section>`}).join("")}</div>`;
+  return `<div class="list stm">${Object.keys(days).sort().reverse().map(d=>{const l=days[d],full=all?all.filter(e=>e.date===d):l,more=full.length-l.length,s=net(full),wd=d===t?"Today":new Date(d+"T00:00").toLocaleDateString("en-GB",{weekday:"short"});
+    return `<section class="sday"><h3><b>${+d.slice(8)}</b><small>${wd}</small><span class="vh"> ${MONTHS_L[+d.slice(5,7)-1]}</span></h3><div>${full.length>1?`<div class="sh"><span>${full.length} entries</span><b class="num${s.p>0&&s.inn?" pos":""}">${s.p>0&&s.inn?"+":""}${tk(Math.abs(s.p))}</b></div>`:""}${l.map(entLine).join("")}${more?`<button type="button" class="link" style="min-height:44px" data-hday="${d}">${more} more ›</button>`:""}</div></section>`}).join("")}</div>`;
 }
 function entToggle(b){
   const x=b.closest(".ent"),on=!x.classList.contains("open");lsSet("mota-tapped","1");
