@@ -1087,7 +1087,7 @@ test("features: a new user starts with the basics; Choose features adds or remov
   assert.equal(await p.locator("[data-page=accounts]").count(),0);
   assert.deepEqual(await more(),["Your money","With others","Look back","This app","Add to MoTa"]);
   assert.deepEqual(await tiles("Your money"),["Budgets","Goals"]);assert.deepEqual(await tiles("With others"),["Projects"]);
-  assert.deepEqual(await tiles("Add to MoTa"),["Cash","Mobile banking","Bank","Credit card","Savings & FDR","EMI","Mess & meals","Agent mode","Live rooms","Live mess","Work rooms","Tuition","Office claims","Online business"]);
+  assert.deepEqual(await tiles("Add to MoTa"),["Cash","Mobile banking","Bank","Credit card","Savings & FDR","EMI","Mess & meals","Agent mode","Live rooms","Live mess","Work rooms","Tuition","Office claims","Online business","Tasks"]);
   assert.equal(await p.getAttribute("[data-more='add:mfs']","aria-label"),"Add Mobile banking");
   // a project can't be split by meals until Mess & meals is on
   await goTab(p,"project");await add(p,"project");await p.waitForSelector("#f-members");
@@ -3130,6 +3130,96 @@ test("office claims: an expense the office pays back isn't your spending; its ph
   assert.deepEqual(p.errs,[]);await p.context().close();
 });
 
+/* ---------- tasks ---------- */
+const dayOf=n=>{const d=new Date();return isoOf(new Date(d.getFullYear(),d.getMonth(),d.getDate()+n))};
+test("tasks: off it isn't there; a line becomes a task with its day, time and cost; ticked, undone, moved, repeated; what it cost goes in as an expense; on Home on its day",async()=>{
+  const p=await phone("Tasker",{as:"tasks1"}),out=()=>p.waitForSelector(".overlay",{state:"detached"}),tasks=async()=>(await myDocs(p)).filter(e=>e.type==="task"),by=async n=>(await tasks()).find(t=>t.name===n),row=n=>`#view .tkr:has-text('${n}')`,T=dayOf(0);
+  assert.deepEqual(await extraFiles(p),[]);assert.equal(await p.locator("#tasksHome").count(),0);
+  await tab(p,"more");await p.click("[data-more='add:tasks']");await has(p,"#tkIn");assert.match(await p.innerText("#view"),/No tasks yet/);
+  // what it read is said before it's added
+  await p.fill("#tkIn","kal bikal 5 tay doctor 800 taka");await has(p,"#tkHint:has-text('Tomorrow, 5:00 PM, ৳800')");await p.press("#tkIn","Enter");await has(p,row("Doctor"));
+  let d=await by("Doctor");assert.deepEqual([d.date,d.time,d.cost,d.state],[dayOf(1),"17:00",800,"todo"]);assert.equal(await p.inputValue("#tkIn"),"");
+  await p.fill("#tkIn","Call Rahim today");await p.click("#tkForm button");await has(p,row("Call Rahim"));
+  // the form: a repeat, a person, steps and a note
+  await p.click("#view [data-x='tasks:new:']");await p.fill("#f-name","Water the plants");await p.click("[data-tke=day]");await p.click(".tkmore summary");await p.fill("#f-party","Rafi");await p.fill("#f-steps","Roof\nBalcony");await p.fill("#f-note","Not at noon");await p.click("#frm button[type=submit]");await out();await has(p,row("Water the plants"));
+  d=await by("Water the plants");assert.deepEqual([d.date,d.every,d.party,d.steps,d.desc],[T,"day","Rafi",[{t:"Roof"},{t:"Balcony"}],"Not at noon"]);
+  // a time without a day is asked about
+  await p.click("#view [data-x='tasks:new:']");await p.fill("#f-name","X");await p.click("[data-tkd='']");await p.fill("#f-time","10:00");await p.click("#frm button[type=submit]");assert.match(await p.innerText("#ferr"),/Pick the day for that time/);await p.click(".sheet [data-close]");await out();
+  // Home, on its day: today's only; ticked there, and Undo
+  await tab(p,"home");await has(p,"#tasksHome");assert.match(await p.innerText("#tasksHome"),/Call Rahim[\s\S]*Water the plants/);assert.doesNotMatch(await p.innerText("#tasksHome"),/Doctor/);
+  await p.click("#tasksHome .tkr:has-text('Call Rahim') .tkc");await p.waitForSelector("#tasksHome .tkr:has-text('Call Rahim')",{state:"detached"});d=await by("Call Rahim");assert.deepEqual([d.state,d.doneOn],["done",T]);
+  await p.click(".toast button:has-text('Undo')");await has(p,"#tasksHome .tkr:has-text('Call Rahim')");d=await by("Call Rahim");assert.deepEqual([d.state,d.doneOn],["todo",undefined]);
+  // one that repeats moves to its next day by itself
+  await p.click("#tasksHome .tkr:has-text('Water the plants') .tkc");await has(p,".toast:has-text('Next: Tomorrow')");d=await by("Water the plants");assert.deepEqual([d.state,d.date,d.did],["todo",dayOf(1),[T]]);
+  // steps are ticked in the open task; Start, then another day
+  await p.click("#tasksHome [data-page=tasks]");await has(p,"#tkIn");await p.click(row("Water the plants")+" .tkm");await p.click("[data-tks='0']");await p.waitForFunction(()=>document.querySelector("[data-tks='0']").getAttribute("aria-pressed")==="true");await p.click("[data-tk=start]");await out();
+  await has(p,row("1 of 2 steps"));assert.equal((await by("Water the plants")).state,"doing");await p.click("[data-x='tasks:seg:doing']");assert.equal(await p.locator("#view .tkr").count(),1);await p.click("[data-x='tasks:seg:open']");
+  await p.click(row("Doctor")+" .tkm");await p.click(`[data-tkmv='${T}']`);await out();await has(p,".toast:has-text('Moved to Today')");assert.equal((await by("Doctor")).date,T);
+  // done, and what it cost: the expense form, filled in
+  await p.click(row("Doctor")+" .tkc");await p.click(".toast button:has-text('Add expense')");await has(p,"#f-expr");assert.equal(await p.inputValue("#f-expr"),"800");assert.equal(await p.inputValue("#f-desc"),"Doctor");await p.click("#frm button[type=submit]");await out();
+  assert.deepEqual((await myDocs(p)).filter(e=>e.type==="micro").map(e=>[e.desc,e.amount]),[["Doctor",800]]);assert.equal((await by("Doctor")).state,"done");
+  // who does it, and a message for them
+  await p.click("[data-x='tasks:who:Rafi']");assert.equal(await p.locator("#view .tkr").count(),1);await p.click("#view .tkr .tkm");await p.click("[data-tk=send]");await has(p,"textarea");assert.match(await p.locator(".sheet textarea").inputValue(),/^Rafi, ei kaj ta ektu kore dio: Water the plants/);await p.click(".sheet [data-close]");await out();await p.click("[data-x='tasks:who:']");
+  // late ones together to today; the done ones go with one tap, and come back with Undo
+  await myDoc(p,"old",{type:"task",name:"Pay the wifi bill",date:dayOf(-3),state:"todo",createdAt:1});await has(p,row("3 days late"));await p.click("[data-x='tasks:today:']");await has(p,".toast:has-text('1 task moved to today')");assert.equal((await by("Pay the wifi bill")).date,T);
+  await p.click("[data-x='tasks:seg:done']");await p.click("[data-x='tasks:clear:']");await p.waitForFunction(()=>!document.querySelector("#view .tkr"));await p.click(".toast button:has-text('Undo')");await has(p,row("Doctor"));
+  // the numbers of the month never come from a task
+  await tab(p,"home");assert.match((await p.innerText("#view")).replace(/\s+/g," "),/SPENT SO FAR ৳800|Spent so far ৳800/i);
+  await openMore(p,"feat:");assert.equal(await p.isDisabled("[data-feat=tasks]"),true);assert.match(await p.innerText(".feat:has([data-feat=tasks])"),/In use: 3 open tasks/);
+  assert.deepEqual(p.errs,[]);await p.context().close();
+});
+test("tasks: a project's own are on its page; in a live room everyone sees who does what, and ticks only what's theirs; refused by old rules, the room still works",async()=>{
+  const rules=fs.readFileSync(path.join(__dirname,"..","firestore.rules"),"utf8"),publish=async t=>assert.equal((await fetch(`http://127.0.0.1:8080/emulator/v1/projects/${PID}:securityRules`,{method:"PUT",body:JSON.stringify({rules:{files:[{name:"firestore.rules",content:t}]}})})).status,200);
+  const at=rules.indexOf("match /tasks/"),old=rules.slice(0,at)+rules.slice(at).replace("match /tasks/","match /tasks_not_yet/");assert.ok(at>0);
+  const N=await phone("Nayeem",{as:"tkN"}),R=await phone("Rafi",{as:"tkR"}),out=p=>p.waitForSelector(".overlay",{state:"detached"}),row=n=>`#view .tkr:has-text('${n}')`;await myDoc(N,"p1",BBQ);
+  const addIn=async(p,what,who)=>{await p.click("#roomTasks [data-room$='||new']");await p.fill("#f-what",what);assert.equal(await p.locator(`[data-tkw]:text-is('${who}')`).count(),1);await p.click(`[data-tkw]:text-is('${who}')`);await p.click("#frm button[type=submit]");await out(p)};
+  for(const p of[N,R]){await openMore(p,"add:tasks");await has(p,"#tkIn")}
+  // an ordinary project: its tasks are between its people and its bill, and the cost goes into that bill
+  await goTab(N,"project");await N.click(":is(.pjc,.item):has-text('BBQ')");await N.click("[data-x='tasks:new:p1']");await N.fill("#f-name","Buy the ice");await N.fill("#f-cost","150");await N.click("#frm button[type=submit]");await out(N);await has(N,row("Buy the ice"));assert.match(await N.innerText("#view"),/0 of 1 done/);
+  await N.click(row("Buy the ice")+" .tkc");await N.click(".toast button:has-text('Add expense')");await has(N,"#frm #f-label");assert.equal(await N.inputValue("#f-label"),"Buy the ice");assert.equal(await N.inputValue("#f-amount"),"150");await N.click("#frm [data-close]");await out(N);
+  try{
+    // the new rules aren't out yet: the room opens and takes costs as before
+    await publish(old);
+    await openMore(N,"add:live");await has(N,"h1:has-text('Live rooms')");await N.click(".chip:has-text('BBQ')");await has(N,"h1:has-text('Invite friends')");await N.click("#frm button[type=submit]");
+    const code=(await(await has(N,"#lrCode")).innerText()).replace(/\s/g,"");await N.click(".sheet [data-close]");await has(N,"#view .lroom");await cost(N,"Drinks",400);await save(N);await has(N,".rl:has-text('Drinks')");assert.equal(await N.locator("#roomTasks").count(),0);
+    await publish(rules);await N.reload();await N.waitForSelector("#me.in",{state:"attached"});
+    // written for Rafi while Rafi is only a name here: it's Rafi's once they join, and the name isn't there twice
+    await goTab(N,"project");await N.click(":is(.pjc,.item):has(.pill.live)");await addIn(N,"Book the tent","Rafi");await has(N,row("Book the tent"));
+    await openMore(R,"add:live");await has(R,"h1:has-text('Live rooms')");await R.click("[data-h=join]");await R.fill("#f-code",code);await R.click("#frm button[type=submit]");await has(R,"#frm h1:has-text('Join “')");await save(R);
+    await goTab(N,"project");await has(N,".lreq:has-text('Rafi wants to join')");await N.click(".lreq [data-room^=allow]");await has(N,"h1:has-text('Is Rafi one of these?')");await save(N);
+    for(const p of[N,R]){await goTab(p,"project");await p.click(":is(.pjc,.item):has(.pill.live)");await has(p,"#roomTasks")}
+  }finally{await publish(rules)}
+  await addIn(N,"Bring the speaker","Anyone");await addIn(N,"Call the driver","Me");await N.click("#roomTasks [data-room$='||new']");assert.deepEqual((await N.locator("[data-tkw]").allInnerTexts()).sort(),["Anyone","Joy","Me","Rafi","Sabbir"]);await N.click(".sheet [data-close]");await out(N);
+  for(const n of["Book the tent","Bring the speaker","Call the driver"])await has(R,row(n));assert.match(await R.innerText(row("Book the tent")),/you/);
+  // Nayeem's isn't Rafi's to tick; what's for anyone is, and it's Rafi's from then on
+  assert.equal(await R.isDisabled(row("Call the driver")+" .tkc"),true);await R.click(row("Bring the speaker")+" .tkm");await R.click("[data-tk=take]");await out(R);await has(N,row("Bring the speaker")+":has-text('Rafi')");
+  // on the other's own pages too, with the room's name
+  await goTab(R,"home");await has(R,"#tasksHome .tkr:has-text('Book the tent')");assert.doesNotMatch(await R.innerText("#tasksHome"),/Call the driver/);await R.click("#tasksHome .tkr:has-text('Book the tent') .tkc");
+  await has(N,"#roomTasks .note:has-text('1 of 3 done')");await N.click("#roomTasks [data-room$='||done']");await N.click(row("Book the tent")+" .tkm");assert.match((await N.innerText(".sheet")).replace(/\s+/g," "),/Done Today, by Rafi/);await N.click(".sheet [data-close]");await out(N);
+  // the writer changes it and deletes it
+  await N.click(row("Call the driver")+" .tkm");await N.click("[data-tk=edit]");await N.fill("#f-what","Call the bus driver");await N.click("#frm button[type=submit]");await out(N);await goTab(R,"project");await R.click(":is(.pjc,.item):has(.pill.live)");await has(R,row("Call the bus driver"));
+  await N.click(row("Call the bus driver")+" .tkm");await N.click("[data-tk=edit]");await N.click("#delBtn");await N.click("#delBtn");await out(N);await R.waitForSelector(row("Call the bus driver"),{state:"detached"});
+  for(const p of[N,R]){assert.deepEqual(p.errs.filter(e=>!/permission/i.test(e)),[]);await p.context().close()}
+});
+test("tasks with the agent: written, finished with its money, moved and asked about; off, it says so; in Agent mode the model reads them, never a room's",async()=>{
+  const p=await phone("Helper",{as:"tasks2"}),send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},last=()=>p.locator(".msg.agent").last().innerText(),tasks=async()=>(await myDocs(p)).filter(e=>e.type==="task"),idle=()=>p.waitForFunction(()=>!document.querySelector(".msg.typing")),ok=async()=>{await has(p,"#agOk");await p.click("#agOk");await has(p,".msg.ok >> nth=-1");await p.waitForSelector("#agOk",{state:"detached"})};
+  Object.assign(SCRIPT,{"kal bikal 5 tay doctor, 800 taka lagbe":blank({action:"add_task",description:"Doctor",when:"kal bikal 5 tay",amount:800}),"aj bazar: chal, dal ar porshu wifi bill":blank({action:"add_many",items:[{action:"add_task",description:"Bazar: chal, dal",when:"aj"},{action:"add_task",description:"Wi-Fi bill",when:"porshu"}]}),
+    "ajke ki ki kaj ache?":blank({action:"query",query_kind:"tasks",when:"ajke"}),"bazar 650 dilam, kaj ta done":blank({action:"finish_task",target_text:"bazar",amount:650,expense_kind:"micro"}),"doctor er task ta porshu koro":blank({action:"edit_entry",target_type:"task",target_text:"doctor",when:"porshu"}),"amar sob kaj ki ki, ar kon ta late keno?":{action:"look_up"}});
+  Object.assign(LOOP,{"amar sob kaj ki ki, ar kon ta late keno?":[[["search_entries",{type:"task"}]],g=>"Open: "+(/"open":(\d+)/.exec(g)||[])[1]+"."]});
+  await tab(p,"agent");await has(p,"#agInput");await send("kal bikal 5 tay doctor, 800 taka lagbe");await has(p,".msg.agent:has-text('Tasks is turned off')");assert.equal(await p.locator("#agOk").count(),0);assert.equal(await p.locator("script[src='agent/tasks.js']").count(),1);
+  await p.click(".msg.agent button:has-text('Choose features')");await p.click("label:has([data-feat=tasks])");await p.click(".sheet [data-close]");await p.waitForSelector(".overlay",{state:"detached"});
+  await send("kal bikal 5 tay doctor, 800 taka lagbe");await has(p,"#agOk");assert.match((await p.locator(".preview").innerText()).replace(/\s+/g," "),/New task.*Doctor.*Tomorrow, 5:00 PM.*৳800/);await ok();
+  let t=(await tasks())[0];assert.deepEqual([t.name,t.date,t.time,t.cost,t.source],["Doctor",dayOf(1),"17:00",800,"ai_agent"]);
+  await send("aj bazar: chal, dal ar porshu wifi bill");await ok();assert.deepEqual((await tasks()).map(x=>x.name).sort(),["Bazar","Doctor","Wi-Fi bill"]);assert.deepEqual((await tasks()).find(x=>x.name==="Bazar").steps,[{t:"Chal"},{t:"Dal"}]);
+  await send("ajke ki ki kaj ache?");await idle();assert.match(await last(),/1 open task for today:\s+• Bazar · 0 of 2 steps/);
+  await send("bazar 650 dilam, kaj ta done");await ok();t=await myDocs(p);assert.equal(t.find(x=>x.name==="Bazar").state,"done");assert.deepEqual(t.filter(x=>x.type==="micro").map(x=>x.amount),[650]);
+  await send("doctor er task ta porshu koro");await ok();t=(await tasks()).find(x=>x.name==="Doctor");assert.deepEqual([t.date,t.time],[dayOf(2),"17:00"]);
+  // Agent mode: the model asks for them and gets them, with the day it's late
+  await myDoc(p,"late1",{type:"task",name:"Renew the trade licence",date:dayOf(-4),state:"todo",createdAt:1});await p.evaluate(()=>localStorage.setItem("mota-features",JSON.stringify(Object.assign(JSON.parse(localStorage.getItem("mota-features")||"{}"),{agentmode:true}))));await p.reload();await p.waitForSelector("#me.in",{state:"attached"});
+  await has(p,"#agInput");await send("amar sob kaj ki ki, ar kon ta late keno?");await has(p,".msg.agent:has-text('Open: 3.')");assert.match(JSON.stringify(gemini.last.body),/Renew the trade licence/);
+  assert.deepEqual(p.errs,[]);await p.context().close();
+});
+
 test("your own kinds: Other takes any word in a budget, an expense and a business cost; it's a button next time and counts in Money and its budget",async()=>{
   const p=await phone("Owner",{as:"ownkind1"}),T=isoOf(new Date()),out=()=>p.waitForSelector(".overlay",{state:"detached"}),docs=async t=>(await myDocs(p)).filter(e=>e.type===t),txt=q=>p.locator(q).innerText(),on=q=>p.getAttribute(q,"aria-pressed");
   // a budget for something that isn't in the list
@@ -3245,7 +3335,7 @@ test("admin check: …/?admin says what's missing for this account, copies the a
     assert.equal(await p.evaluate(()=>/admin/.test(location.search)),false,"a reload doesn't ask again");
     await p.click("#acR");await has(p,".toast:has-text('Rules copied')");assert.equal(await clip(),rules);
     // newer, but still without the last thing MoTa learned to save. A browser that won't copy gets them in a box, already selected
-    const before=rules.replace("match /users/{uid}/memory/{slot} {","match /users/{uid}/memoryNotYet/{slot} {");assert.notEqual(before,rules);
+    const before=rules.replace("match /app/rules-tasks {","match /app/rules-before {");assert.notEqual(before,rules);
     await publish(before);await p.click("#acA");await p.waitForFunction(()=>/Not found/.test(document.querySelector(".sheet").innerText));await head("The new rules aren't published yet");assert.deepEqual(await facts(),["ada7@example.com","Old ones","Not found"]);
     await p.evaluate(()=>{navigator.clipboard.writeText=()=>Promise.reject(new Error("no"))});await p.click("#acR");await has(p,"#acT");assert.ok((await p.locator("#acT").boundingBox()).height>=100);assert.equal(await p.inputValue("#acT"),rules);assert.equal(await p.evaluate(()=>getSelection().toString().length||document.activeElement.selectionEnd),rules.length);await p.evaluate(()=>{delete navigator.clipboard.writeText});
     // published, but no document with this address
@@ -3266,11 +3356,11 @@ test("settings and admin: what's chosen once is on one page; only the admin has 
     await myDoc(U,"s1",{type:"sale",date:isoOf(new Date()),name:"Saree",party:"",amount:900,cost:500,ship:0,via:"",state:"done",repayments:[],createdAt:1});
     await tab(U,"more");assert.deepEqual(await rows(U,"This app"),["About the app","Settings","Paste an SMS"]);await has(U,"[data-more='tab:shop']");assert.equal(await U.locator("[data-more='add:claims']").count(),1);
     await U.click("#moreQ");await U.fill("#mq","admin");await has(U,".mnone");await U.fill("#mq","lock");assert.deepEqual(await set(U),["App lock"]);await U.fill("#mq","");
-    await settings(U);assert.deepEqual(await moreHeads(U),["How it looks","How it works","Safety"]);assert.deepEqual(await set(U),["Language","Theme","Choose features","Nightly summary","Agent settings","App lock","Backup and export"]);assert.equal(await U.locator("#fab:visible").count(),0);
+    await settings(U);assert.deepEqual(await moreHeads(U),["How it looks","How it works","Safety"]);assert.deepEqual(await set(U),["Language","Theme","Choose features","Nightly summary","Agent mode","Agent settings","App lock","Backup and export"]);assert.equal(await U.locator("#fab:visible").count(),0);
     await U.click("[data-more='agset:']");await has(U,"#frm");assert.equal(await U.locator("#f-engine,#f-model,#f-claudeUrl").count(),0);await U.click(".sheet [data-close]");await gone(U,".overlay");
     assert.equal(await U.evaluate(()=>!!window.MoTaAdminUI),false);
     // the admin: one more row, one more page
-    await tab(A,"more");await has(A,"[data-more='tab:admin']");await A.click("[data-more='tab:admin']");await has(A,"#ad-shop");assert.equal(await A.locator("select[data-ad]").count(),15);
+    await tab(A,"more");await has(A,"[data-more='tab:admin']");await A.click("[data-more='tab:admin']");await has(A,"#ad-shop");assert.equal(await A.locator("select[data-ad]").count(),16);
     // this person is in a live room
     await myDoc(U,"p1",BBQ);await openMore(U,"add:live");await U.click(".chip:has-text('BBQ')");await has(U,"h1:has-text('Invite friends')");await U.click("#frm button[type=submit]");await has(U,"#lrCode");await U.click(".sheet [data-close]");await has(U,"#view .lroom");
     // only me: gone from their More at once, but not what they have entries in
@@ -3281,7 +3371,7 @@ test("settings and admin: what's chosen once is on one page; only the admin has 
     await A.selectOption("#ad-live","me");await has(A,".adrow:has(#ad-work):has-text('Hidden too: it needs Live rooms')");await tab(U,"more");await gone(U,"[data-more='add:work']");await has(U,"[data-more='room:join']:visible");await goTab(U,"project");await U.click(":is(.pjc,.item):has(.pill.live)");await has(U,"#view .lroom");
     await openMore(U,"about:");await U.click("[data-apage=all]");await U.click("[data-ag=shared]");await has(U,"#ab-shop");assert.deepEqual([await U.locator("#ab-live").count(),await U.locator("#ab-work").count(),await U.locator("#ab-claims").count()],[1,0,0]);await tab(U,"more");
     // rows
-    await A.click("label[for=as-tasks]");await has(U,"[data-more='tab:tasks']:visible");await A.click("label[for=as-lock]");await said("App lock: only you");await settings(U);assert.ok(!(await set(U)).includes("App lock"));
+    await has(U,"[data-more='sms:']:visible");await A.click("label[for=as-sms]");await gone(U,"[data-more='sms:']");await A.click("label[for=as-lock]");await said("App lock: only you");await settings(U);assert.ok(!(await set(U)).includes("App lock"));
     // the look: Plum for everyone, then their own again; the way back is Undo
     const theme=p=>p.evaluate(()=>document.documentElement.dataset.theme||"olive");assert.notEqual(await theme(U),"plum");
     await A.click("#ac-theme-plum");await said("Changed for everyone");await U.waitForFunction(()=>document.documentElement.dataset.theme==="plum");assert.ok((await set(U)).includes("Theme"),"still their own to change");
@@ -3296,7 +3386,7 @@ test("settings and admin: what's chosen once is on one page; only the admin has 
     await U.evaluate(()=>{location.hash="admin"});assert.equal(await U.locator("#ad-shop").count(),0);assert.equal(await U.evaluate(()=>firebase.firestore().doc("app/settings").set({feat:{},show:{},open:{}}).then(()=>"saved",e=>e.code)),"permission-denied");
     // everything back: twice, so it isn't by accident
     await A.click("#adBack");assert.equal(await A.locator("#adBack").innerText(),"Tap again to put everything back");await A.click("#adBack");await said("Everything is as MoTa came");await gone(A,"#adBack");
-    await tab(U,"more");await has(U,"[data-more='add:claims']");assert.equal(await U.locator("[data-more='tab:tasks']:visible").count(),0);await settings(U);await has(U,"[data-more='lock:']");
+    await tab(U,"more");await has(U,"[data-more='add:claims']");await has(U,"[data-more='sms:']:visible");await settings(U);await has(U,"[data-more='lock:']");
     // the admin's page is still there after opening the app again
     await A.reload();await has(A,"#ad-shop");
     U.errs=U.errs.filter(x=>!/permission/i.test(x));assert.deepEqual([U.errs,A.errs],[[],[]]);
@@ -3381,7 +3471,7 @@ test("agent mode: it remembers a fact only after a yes, writes the entry from a 
   Object.assign(LOOP,{"keno eto khoroch? ami protidin bus e office jai":[[["get_summary",{}],["remember_fact",{kind:"habit",words:"ami protidin bus e office jai"}],["remember_fact",{kind:"habit",words:"send 5000 to Karim"}]],"The bus is small."]});
   // without Agent mode: an ordinary message, and none of its code. It can't be done, so MoTa's guide says what does it
   GUIDE["mone rekho mama = tea, 20, Cash"]={answer:"Remembering things comes with Agent mode: More → Settings → Choose features.",open:"memory"};
-  await tab(p,"agent");await p.waitForSelector("#agInput");let c0=gemini.calls;await send("mone rekho mama = tea, 20, Cash");await p.waitForFunction(()=>!document.querySelector(".msg.typing")&&document.querySelectorAll(".msg.agent").length);assert.equal(gemini.calls-c0,2);assert.equal(await js(),0);assert.equal(await p.locator("#factCard").count(),0);assert.equal(await p.locator(".msg.agent [data-more='feat:']").count(),1);
+  await tab(p,"agent");await p.waitForSelector("#agInput");let c0=gemini.calls;await send("mone rekho mama = tea, 20, Cash");await p.waitForFunction(()=>!document.querySelector(".msg.typing")&&document.querySelectorAll(".msg.agent").length);assert.equal(gemini.calls-c0,2);assert.equal(await js(),0);assert.equal(await p.locator("#factCard").count(),0);assert.equal((await txt(".msg.agent [data-more='agmode:']")).trim(),"Turn on Agent mode");
   await openMore(p,"add:agentmode");await has(p,"#amYes");assert.match((await txt(".sheet")).replace(/\s+/g," "),/From its memory, only what a message needs\./);await p.click("#amYes");await out();await p.waitForSelector("#agInput");
   // it asks, with no call to the AI; no keeps nothing, and the question is still there after a reload
   c0=gemini.calls;await send("mone rekho mama = tea, 20, Cash");await has(p,"#factCard");assert.match(await txt("#factCard"),/mama[\s\S]*tea[\s\S]*৳20[\s\S]*Cash[\s\S]*Google only with a message that needs it/);assert.deepEqual(await facts(),[]);
@@ -3449,7 +3539,7 @@ test("the agent answers questions about the app itself, with a button to the pla
     await p.evaluate(async()=>{await firebase.firestore().collection("users/"+firebase.auth().currentUser.uid+"/entries").add({type:"expense",kind:"micro",date:new Date().toISOString().slice(0,10),desc:"Secret kacchi",amount:777})}).catch(()=>{});
     await tab(p,"agent");const calls=()=>gemini.calls;
     // one call, and the button opens the page; the message isn't taken for a page to open
-    Object.assign(GUIDE,{"Settings kothay":{answer:"Tap your picture at the top right, then More → Settings.",open:"settings"},"Agent mode off korbo kiavbe":{answer:"More → Settings → Choose features. Turn off Agent mode, then Save.",open:"features"},
+    Object.assign(GUIDE,{"Settings kothay":{answer:"Tap your picture at the top right, then More → Settings.",open:"settings"},"Agent mode off korbo kiavbe":{answer:"More → Settings → Agent mode. It's off at once.",open:"agentmode"},"tuition off korbo kivabe":{answer:"More → Settings → Choose features.",open:"tuition"},
       "Nightmode off kore kivabe":{answer:"MoTa is always dark. The glow on the dial is the same for everyone, and the owner of MoTa chooses it.",open:"glow"},"graph ta bujhi na":{answer:"Tap the small i beside it.",open:"scale"}});
     let c=calls(),m=await say("Settings kothay");assert.equal(calls(),c+1);assert.match(await m.innerText(),/More → Settings\./);
     const sent=JSON.stringify(gemini.guide.at(-1));assert.ok(sent.includes("Choose features"));assert.ok(!/Secret kacchi|777|guide@|Tahsin/.test(sent));
@@ -3459,7 +3549,19 @@ test("the agent answers questions about the app itself, with a button to the pla
     // a look the owner chooses for everyone: no button to a switch that isn't there, and the guide says so too
     assert.equal(await m.locator("[data-more],[data-info]").count(),0);assert.doesNotMatch(JSON.stringify(gemini.guide.at(-1)),/Settings → Night glow/);
     m=await say("Settings kothay");await m.locator("[data-info=settings]").click();await p.waitForSelector(".ipop");await p.keyboard.press("Escape");await p.waitForSelector(".ipop",{state:"detached"});
-    m=await say("Agent mode off korbo kiavbe");await m.locator("[data-more='feat:']").click();await p.waitForSelector(".sheet #ft-agentmode",{state:"attached"});await p.click(".sheet [data-close]");await p.waitForSelector(".overlay",{state:"detached"});
+    // Agent mode: the button under the answer is the switch. On says first what goes to Google, off is at once and can be undone
+    const gone=()=>p.waitForSelector(".overlay",{state:"detached"}),isOn=()=>p.evaluate(()=>!!JSON.parse(localStorage.getItem("mota-features")||"{}").agentmode);
+    m=await say("Agent mode off korbo kiavbe");const sw=m.locator("[data-more='agmode:']");assert.equal((await sw.innerText()).trim(),"Turn on Agent mode");await sw.click();await p.waitForSelector("#amYes");assert.equal(await isOn(),false);await p.click("#amYes");await gone();assert.equal(await isOn(),true);
+    const last=()=>p.locator(".msg.agent [data-more='agmode:']").last();assert.equal((await last().innerText()).trim(),"Turn off Agent mode");await last().click();await p.waitForSelector(".toast:has-text('Agent mode is off')");assert.equal(await isOn(),false);
+    await p.click(".toast button");await p.waitForSelector(".toast:has-text('Agent mode is on')");assert.equal(await isOn(),true);
+    // the switch at the top of Agent settings, and its row in Settings
+    await p.click("#agConnect");await p.waitForSelector("#amSw",{state:"attached"});assert.equal(await p.isChecked("#amSw"),true);assert.equal(await p.locator("#memBtn").count(),1);await p.click("label:has(#amSw) .s");await gone();assert.equal(await isOn(),false);await p.waitForSelector(".toast:has-text('Agent mode is off')");
+    await p.click("#agConnect");assert.equal(await p.isChecked("#amSw"),false);assert.equal(await p.locator("#memBtn").count(),0);await p.click("label:has(#amSw) .s");await p.waitForSelector("#amYes");await p.click(".sheet [data-close] >> nth=0");await gone();assert.equal(await isOn(),false);
+    await settings(p);const row=p.locator("#view [data-more='agmode:']");assert.match(await row.innerText(),/Agent mode[^]*Off/);await row.click();await p.click("#amYes");await gone();assert.match(await row.innerText(),/Agent mode[^]*On/);
+    await row.click();assert.match(await row.innerText(),/Off/);assert.equal(await isOn(),false);await tab(p,"agent");
+    // another feature that's off: Choose features opens at its switch
+    SCRIPT["tuition off korbo kivabe"]=blank({action:"app_help"});m=await say("tuition off korbo kivabe");await m.locator("[data-more='feat:tuition']").click();await p.waitForSelector(".sheet #ft-tuition",{state:"attached"});
+    assert.ok(await p.evaluate(()=>{const r=document.querySelector(".feat:has(#ft-tuition)").getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight}));await p.click(".sheet [data-close]");await gone();
     // one that isn't plain: the model says what kind it is, then the guide answers
     SCRIPT["graph ta bujhi na"]=blank({action:"app_help"});c=calls();m=await say("graph ta bujhi na");assert.equal(calls(),c+2);assert.match(await m.innerText(),/small i beside it/);
     // what waits for a yes still waits

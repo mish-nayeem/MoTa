@@ -43,7 +43,7 @@ MoTa in your browser ──► agent service on your PC (127.0.0.1:8787) ──�
 
 ## Agent mode
 
-An add-on, **off for everyone until they turn it on** (More → *Add to MoTa* → **Agent mode**, or *Choose features*). It works with the Gemini engine. While it's off the agent works exactly as described above, and none of its code (`agent/mode.js`) is loaded.
+An add-on, **off for everyone until they turn it on** (More → *Add to MoTa* → **Agent mode**, or *Choose features*). To turn it off or on again: **More → Settings → Agent mode**, or the switch at the top of Agent settings (the sliders button on the Agent page). Off works at once and has an Undo; on always says first what goes to Google. It works with the Gemini engine. While it's off the agent works exactly as described above, and none of its code (`agent/mode.js`) is loaded.
 
 Ordinarily the model turns one message into one action. With Agent mode on, a message that needs looking up or more than one step is worked out in steps:
 
@@ -61,7 +61,7 @@ Ordinarily the model turns one message into one action. With Agent mode on, a me
 
   | Tool | Gives |
   |---|---|
-  | `search_entries` | Earnings, expenses, loans and transfers that match, at most 50, with only the date, kind, amount, words, person and account, and their totals |
+  | `search_entries` | Earnings, expenses, loans and transfers that match, at most 50, with only the date, kind, amount, words, person and account, and their totals. Asked for the type `task` (only while **Tasks** is on): your own tasks with their day, person, cost and steps, never a live room's |
   | `get_summary` | A period's totals and kinds of spending; or income sources, accounts, month by month, the forecast, what repeats, where to cut back |
   | `compare_periods` | A period against the one before |
   | `get_balances` | Accounts and net worth |
@@ -124,7 +124,7 @@ The score hasn't been measured yet, because that needs a key.
 - **How a question is known.** A plain one ("Settings kothay") is noticed on the phone (`isAppQuestion` in `agent/core.js`) and takes one AI call. For any other the model says `app_help`, and the second call answers. In Agent mode, a message that also asks about money gets the same guide through the `app_guide` tool.
 - **What goes to Google:** the question, the last two of this kind with their answers, and the guide. Nothing from your ledger.
 - **Nothing made up.** A way like *More → Settings → Theme* in an answer is checked against the names on the screens. One that isn't there is asked again once, and never shown.
-- **The button under the answer** opens the page, the form or Choose features. It never changes a setting by itself. *How it works* opens the feature's *i* card.
+- **The button under the answer** opens the page, the form or Choose features. It never changes a setting by itself; for Agent mode the button is its switch and says so (*Turn off Agent mode*). *How it works* opens the feature's *i* card.
 - **Without the AI** (Claude or Ollama engine, no internet for Gemini, the free limit used up) the feature is found by its words, and its own help is shown.
 - **What the owner chose for everyone:** a feature the [Admin page](README.md#admin-what-everyone-gets) hides isn't told about, and for Night glow or Moving light without a switch in Settings it says so; the owner is sent to *More → Admin*.
 - **Tests:** `tests/guide.test.js`, and one in `tests/e2e.test.js`.
@@ -359,6 +359,10 @@ The agent can add, change and delete everything in MoTa. Every change shows a pr
 | "amar jonno budget banao", "mash e 25000 er moddhe budget banao" | Budgets made for you from the last 3 whole months (or this month so far, from the 10th): one for each kind you spend ৳300 or more on a month, up to 6. Rent, bills, health, education and fees stay at what they cost; the rest are 10% lower (15% when you spend 80% of what you earn, 20% when you spend more than you earn). With a total, the rest are shared out to fit. A kind that already has a budget is updated; budgets you made yourself for other things stay |
 | "salary 45000 pelam, kivabe vag korbo?" | A plan for a salary: what's due before the next one (monthly bills, EMIs not on a card, card bills and loans you owe), each goal's share (its month for a dated goal, 10% shared by undated ones, at most half of what's left after bills), and what's left a day until the next salary (your monthly repeat's day, or 30 days). *Save* puts the goals' shares aside. With no goals it answers with a 10% saving suggestion. After you save a salary, in the chat or with the form, MoTa offers **Plan it** |
 | "rat 9 tay summary dio", "summary te amount dekhabe na", "rater summary bondho koro" | The nightly summary on this phone: its time (noon to 11 PM), amounts shown or hidden on the lock screen, or off. Turning it on the first time opens its sheet, because the browser only asks for notifications after a tap |
+| "kal bikal 5 tay doctor, 800 taka lagbe", "aj bazar: chal, dal, tel" | Adds a task (only while **Tasks** is on; otherwise it says so and offers *Choose features*): its day and time, what it may cost, its steps, who does it, a repeat or a project. The day is taken from your own words |
+| "doctor er kaj ta done", "bazar 650 dilam, kaj ta done", "ajker sob kaj done" | Ticks one task, or all of a day's. With an amount said, the expense and the done task are one list to save |
+| "doctor er task ta porshu koro", "ajker kaj gula kal e nao" | Changes a task, or moves many to another day |
+| "ajke ki ki kaj ache?", "late kaj ki ki?", "Rafi er kaj gula" | Lists tasks: open, late, a day's, a person's, a project's or done ones |
 | "cancel", "thak" | Drops the current draft |
 
 **Typing:** Enter starts a new line, so you can write one thing per line. Nothing is sent until you tap the round **↑** Send button (on a keyboard, Ctrl + Enter or ⌘ + Enter also sends). If a single entry would leave out an amount you wrote ("bhat 120, rickshaw 40" saved as only Bhat), the preview says "You also wrote Rickshaw ৳40, which isn't in this preview", so nothing is lost silently.
@@ -413,6 +417,7 @@ MoTa keeps the ledger in one collection, `users/{uid}/entries`, with a `type` fi
 | `project` | `name, date, members[], items[{cat,label,amount,paidBy}]` | Items added by the agent also carry the audit fields |
 | `budget` | new | `name, amount, createdAt`: a monthly limit; `name` is "All spending", a kind of spending, "Micro" or "Macro" |
 | `goal` | new | `name, amount, date ("" or the last day it's for), deposits[{date, amount, ...}], createdAt`: money put aside by the agent carries the audit fields in its deposit |
+| `task` | new | `name, date ("" or a day), time, state (todo/doing/done), doneOn, every (day/week/month), day, did[] (days a repeat was ticked), party, cost, projectId, steps[{t, ok}], desc, star, createdAt`. It never counts as money |
 | `recurring` | new | `name, amount, entryType (micro/macro/earning), day (1–31), date (first one), done[] ("YYYY-MM" months added or skipped), accountId, auto (adds itself), createdAt` |
 
 The agent also writes the app's own `account`, `transfer` (with its `_fee` expense), `emi` and mess entries (`split: "meals"`, `members[].days`, `payments[]`) exactly as the app's forms do.
@@ -457,7 +462,7 @@ Every entry the agent makes (and each project cost or payment it adds) also stor
 - **Ollama, same PC only:** a phone's `localhost` is the phone, not your PC. The agent works only in a browser on the PC running Ollama and the service. To use it from a phone you'd need a private encrypted network such as Tailscale, with `HOST` and `ALLOWED_HOSTS` set for it. That setup is not tested. **Never expose Ollama (port 11434) or the service to the internet.**
 - **PC must be on:** the PC and the service must be running. If the service is stopped, the Agent tab says so and the rest of MoTa works as normal.
 - **Reconnect after restart:** restarting the service forgets paired browsers, so Connect again with the new code.
-- **Not done by the agent:** interest, tasks, money others will pay you later (receivables) and statement matching. The agent explains this instead of guessing.
+- **Not done by the agent:** interest, a live room's tasks, money others will pay you later (receivables) and statement matching. The agent explains this instead of guessing.
 - **Only what you set up saves by itself:** a monthly repeat adds its entry only when you asked for that ("auto"); others wait for *Add* on Home. Budgets only warn; they never block a save. An account name it can't find is shown as a note and the entry is saved without one.
 - **Many at once:** at most 20 lines in one message, 100 entries in one change and 5000 in one delete. A transfer's fee isn't changed with "all expenses"; change the transfer instead.
 - **No alerts while MoTa is closed:** weekly reports, budget warnings and repeats that add themselves happen when you open MoTa. Push notifications while it's closed need a server that runs on a schedule (Firebase Cloud Functions), which needs the paid Blaze plan, plus sending the week's totals somewhere outside your phone. MoTa stays on the free Spark plan, so they aren't built.

@@ -9,7 +9,7 @@ const read=f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8");
 global.window={};
 require("../lib/info.js");
 const HOW=global.window.MoTaInfo.HOW;
-const app=read("index.html"),CODE=["lib/room-ui.js","lib/room-types-ui.js","lib/photo-ui.js","lib/tuition-ui.js","lib/claims-ui.js","lib/shop-ui.js","lib/shop.js","agent/core.js","agent/memory-ui.js"].map(read).join("\n")+app;
+const app=read("index.html"),CODE=["lib/room-ui.js","lib/room-types-ui.js","lib/photo-ui.js","lib/tuition-ui.js","lib/claims-ui.js","lib/shop-ui.js","lib/shop.js","lib/tasks-ui.js","lib/task-row.js","lib/room-tasks.js","agent/core.js","agent/memory-ui.js"].map(read).join("\n")+app;
 const all=h=>[h.lead,h.note,...h.steps.flat(),...h.manage.flat()];
 
 const INFO=new Function("return "+/const INFO=(\{[^}]*\})/.exec(app)[1])();   // the pages and tools; the add-ons are in FEATS

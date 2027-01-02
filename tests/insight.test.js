@@ -126,7 +126,7 @@ test("What I can do: every action and question is listed, each with a line about
   const ex=[];
   assert.deepEqual(A.ABILITIES.map(g=>g.key),["add","change","accounts","loans","projects","budgets","ask","plan","files"]);   // each has a colour and an icon in index.html
   for(const g of A.ABILITIES){assert.ok(g.group&&g.items.length);assert.ok(!g.feat||["acct","emi","mess"].includes(g.feat));
-    for(const i of g.items){assert.ok(i.t&&i.d.endsWith("."),i.t);assert.ok(i.ex.length||i.paste,i.t);assert.ok(!i.feat||["acct","emi","mess"].includes(i.feat));ex.push(...i.ex)}}
+    for(const i of g.items){assert.ok(i.t&&i.d.endsWith("."),i.t);assert.ok(i.ex.length||i.paste,i.t);assert.ok(!i.feat||["acct","emi","mess","tasks"].includes(i.feat));ex.push(...i.ex)}}
   assert.equal(new Set(ex).size,ex.length,"an example twice");
   // the examples the model was taught answer as listed
   const taught=new Map(P.EXAMPLES.map(([u,j])=>[u,JSON.parse(j)]));

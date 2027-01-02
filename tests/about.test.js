@@ -28,7 +28,7 @@ test("the ways lead somewhere, down the map, once each",()=>{
 test("the text is plain, short and in English, and names buttons that exist",()=>{
   const all=[...Object.values(N).flatMap(n=>[n.n,n.s||"",n.lead||"",...(n.steps||[]).flat(),...(n.T||[]).map(t=>t[1])]),...Object.values(G).flatMap(g=>g.slice(0,2)),...E.map(e=>e[3]),...W.flatMap(w=>[w[0],w[1][1],w[2][1],w[3]]),...A.VIEWS.flatMap(v=>v.slice(1)),...Object.keys(N).flatMap(k=>A.told(k).map(x=>x.t))];
   for(const x of all){assert.ok(x.length<=150,"too long: "+x);assert.ok(!/[\u0980-\u09ff]|\p{Extended_Pictographic}|\u2014/u.test(x),x);assert.ok(!/<(?!\/?b>)/.test(x),x)}
-  const code=["lib/room-ui.js","lib/room-types-ui.js","lib/tuition-ui.js","lib/shop-ui.js","lib/claims-ui.js"].map(read).join("\n")+app;
+  const code=["lib/room-ui.js","lib/room-types-ui.js","lib/tuition-ui.js","lib/shop-ui.js","lib/claims-ui.js","lib/tasks-ui.js"].map(read).join("\n")+app;
   for(const x of all)for(const m of x.matchAll(/<b>(.*?)<\/b>/g))if(!["expense","earning"].includes(m[1]))assert.ok(code.includes(m[1]),"no button called "+m[1]);
   for(const w of W){assert.ok(N[w[1][0]]&&N[w[2][0]],w[0]);assert.match(w[0],/\?$/)}
 });

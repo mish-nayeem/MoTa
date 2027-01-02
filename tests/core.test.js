@@ -122,7 +122,7 @@ test("plan: micro expression total, account note, future date warning",()=>{
   assert.match(r.draft.warnings.join(" "),/future/);
 });
 test("plan: unsupported requests explain instead of acting",()=>{
-  for(const k of["task","receivable","bulk","other"]){
+  for(const k of["receivable","bulk","other"]){
     const r=A.plan(I({action:"unsupported",unsupported_kind:k}),ctx([],["x"]));
     assert.equal(r.kind,"answer");assert.ok(r.text.length>20);
   }

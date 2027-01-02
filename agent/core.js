@@ -1,8 +1,8 @@
 /* MoTa agent core: intent schema, validation, drafts, queries and ledger writes.
    Pure functions shared by the app (browser global MoTaAgent) and the local agent service (Node).
    The model only ever produces an intent; everything that touches money is decided here. */
-(function(root,factory){if(typeof module==="object"&&module.exports)module.exports=factory(()=>require("../lib/project.js"),()=>require("../lib/accounts.js"));
-  else root.MoTaAgent=factory(()=>root.MoTaProject,()=>root.MoTaAccounts)})(this,function(getPJ,getAC){
+(function(root,factory){if(typeof module==="object"&&module.exports)module.exports=factory(()=>require("../lib/project.js"),()=>require("../lib/accounts.js"),()=>require("./tasks.js"));
+  else root.MoTaAgent=factory(()=>root.MoTaProject,()=>root.MoTaAccounts,()=>root.MoTaAgentTasks)})(this,function(getPJ,getAC,getTK){
 "use strict";
 
 /* ---------- money: integer poisha everywhere ---------- */
@@ -194,19 +194,19 @@ function dateIn(text,today){
 const ACTIONS=["add_earning","add_expense","add_loan_given","add_loan_taken","loan_repayment","add_project_cost","add_project_income",
   "add_transfer","add_account","set_balance","add_emi","add_project","add_meals","add_payment","mess_next_month","edit_entry","delete_entry",
   "add_many","set_budget","add_recurring","bulk_edit","bulk_delete","set_account_total","open_page","split_expense","undo_last","repeat_entry","offset_loans","download",
-  "add_goal","goal_deposit","plan_budgets","plan_salary","set_summary",
+  "add_goal","goal_deposit","plan_budgets","plan_salary","set_summary","add_task","finish_task",
   "query","cancel","help","app_help","unsupported"];
 const MORE_ACTIONS=["add_transfer","add_account","set_balance","add_emi","add_project","add_meals","add_payment","mess_next_month","edit_entry","delete_entry",
   "set_budget","add_recurring","bulk_edit","bulk_delete"];
 const PERIODS=["today","yesterday","this_week","last_week","this_month","last_month","last_3_months","last_6_months","this_year","all","custom"];
-const UNSUPPORTED=["task","receivable","bulk","other"];
+const UNSUPPORTED=["receivable","bulk","other"];
 const QUERY_KINDS=["summary","money_left","loans","project_profit","balances","emis","project_status","list","top_spending","compare","budget","upcoming","savings_plan",
-  "how_counted","forecast","person","trend","income_sources","duplicates","regulars","by_account","reminder_text","month_report","can_afford","last_time","spending_pattern","save_tips","goals"];
+  "how_counted","forecast","person","trend","income_sources","duplicates","regulars","by_account","reminder_text","month_report","can_afford","last_time","spending_pattern","save_tips","goals","tasks"];
 // pages the agent can open ("expense page khulo", "bKash er page dekhao")
-const PAGES=["home","earning","expense","loan","project","mess","accounts","history","settings","more"];
-const TARGET_KINDS=["earning","expense","loan","project_cost","transfer","emi","account","project","budget","recurring","goal","all"];
+const PAGES=["home","earning","expense","loan","project","mess","accounts","history","tasks","settings","more"];
+const TARGET_KINDS=["earning","expense","loan","project_cost","transfer","emi","account","project","budget","recurring","goal","task","all"];
 // what one line of a message with several entries can be ("lunch 120, rickshaw 40, Rahim ke 1000 dhar")
-const ITEM_ACTIONS=["add_expense","add_earning","add_loan_given","add_loan_taken","loan_repayment","add_project_cost","add_project_income","add_transfer"];
+const ITEM_ACTIONS=["add_expense","add_earning","add_loan_given","add_loan_taken","loan_repayment","add_project_cost","add_project_income","add_transfer","add_task","finish_task"];
 const MAX_ITEMS=20;
 const ITEM_FIELDS={
   action:{enum:ITEM_ACTIONS,required:true},
@@ -224,7 +224,8 @@ const ITEM_FIELDS={
   paid_by:{type:"string",max:80},
   loan_direction:{enum:["given","taken"]},
   repay_full:{type:"boolean"},
-  return_date:{type:"string",max:20}
+  return_date:{type:"string",max:20},
+  when:{type:"string",max:120}
 };
 const FIELDS={
   action:{enum:ACTIONS,required:true},
@@ -246,6 +247,7 @@ const FIELDS={
   fee:{type:"number"},
   months:{type:"number"},
   day:{type:"number"},
+  when:{type:"string",max:120},   // a task's day, time and repeat, in the user's own words (agent/tasks.js reads them)
   auto_add:{type:"boolean"},
   recurring_type:{enum:["expense","earning"]},
   people:{type:"string",max:400},
@@ -399,13 +401,13 @@ const Q={
   in_main:"Should it count in your main total?",
   goal_name:"What are you saving for? Like a laptop, Eid or an emergency fund.",
   goal:"Which goal? (কোন goal?)",
+  task_name:"What has to be done? (কী করতে হবে?)",
   format:"Excel (CSV) or a PDF statement?"
 };
 const dateChoices=today=>[{label:"Today",value:today},{label:"Yesterday",value:addDays(today,-1)}];
 const ask=(intent,field,extra)=>Object.assign({kind:"ask",field,question:Q[field],choices:[],intent},extra||{});
 
 const UNSUPPORTED_TEXT={
-  task:"The Tasks tab isn't built yet, so costs can't be attached to tasks. You can add it as a project cost instead.",
   receivable:"Say it like \"Karim er kach theke 2000 pai\" (Karim owes you) or \"Karim amar kache 2000 pabe\" (you owe Karim), and I'll add it as a loan.",
   bulk:"I won't change everything at once. Tell me which ones, like \"ei mash er sob Uber bKash theke\". Deleting works for anything: \"gotokal er sob khoroch delete koro\", \"sob loan delete koro\" or even \"sob data delete koro\", and I'll show it before anything changes.",
   other:"I can't do that. Say \"help\" to see what I can do."
@@ -468,6 +470,7 @@ const ABILITIES=[
     {t:"Can I afford it?",d:"How the month ends after it, what's in your accounts and what's due.",ex:["5000 takar jacket kinle ki hobe?"],do:["can_afford"]},
     {t:"Saving for something",d:"How much a month, and where it can come from.",ex:["6 mash e 50000 takar bike kinte chai, kivabe save korbo?"],do:["savings_plan"]},
     {t:"Savings goals",d:"Start one with a date if you like, put money aside, and see how close you are and how much a month it takes.",ex:["Laptop er jonno 80000 er goal, December 2027 er moddhe","Laptop goal e 2000 rakhlam","amar goal koto dur?"],do:["add_goal","goal_deposit","goals"]},
+    {t:"Tasks",feat:"tasks",d:"What has to be done, on its day, with a time, a repeat, who does it and what it may cost. Ask what's left, move it, or say it's done.",ex:["kal bikal 5 tay doctor, 800 taka lagbe","shukrobar bazar: chal, dal, tel","ajke ki ki kaj ache?","bazar er kaj ta done"],do:["add_task","finish_task","tasks"]},
     {t:"Plan your salary",d:"What has to be paid before the next one, your goals' share and what's left a day. Saving puts the goals' share aside.",ex:["salary 45000 pelam, kivabe vag korbo?"],do:["plan_salary"]},
     {t:"Where to spend less",d:"Small things that add up, eating out, subscriptions, weekends, with what each saves.",ex:["kivabe khoroch komabo?"],do:["save_tips"]}]},
   {group:"Pages and files",key:"files",items:[
@@ -486,6 +489,7 @@ const HELP_TEXT=["I can add, change and delete anything in MoTa. I always show a
   "• Loans: \"Karim er kach theke 2000 pai\", \"Rahul taka ferot dise\" (the money goes back into its account)",
   "• Budgets: \"Food e mash e 5000 budget\", \"budget koto baki?\", or made for you from what you spend: \"amar jonno budget banao\"",
   "• Savings goals: \"Laptop er jonno 80000 er goal, December er moddhe\", \"Laptop goal e 2000 rakhlam\", \"goal koto dur?\"",
+  "• Tasks: \"kal bikal 5 tay doctor\", \"ajke ki ki kaj ache?\", \"bazar er kaj ta done\"",
   "• Salary day: \"salary 45000 pelam, kivabe vag korbo?\" (bills due, your goals' share, and what's left a day)",
   "• Nightly summary: \"rat 9 tay summary dio\", \"summary bondho koro\"",
   "• Every month: \"proti mash er 1 tarikh e basa bhara 8000\". It shows up on Home when it's due, and you add it with one tap. Say \"auto\" and it adds itself",
@@ -539,6 +543,10 @@ function projectFor(intent,ctx,preferMess){
   return resolveProject(intent,entries,ctx.projectId);
 }
 
+// what agent/tasks.js works with; the app loads it with the first message that has a task in it
+const TH=()=>({ask,preview,plan,findTarget,resolveProject,fingerprint,fmtTk,toPoisha,amountMentioned,normDigits,validISO,blankIntent,allMentioned,matchByName,soundsLike,periodRange,accountMoves});
+const NO_TASKS={kind:"answer",text:"Couldn't open Tasks. Check your internet connection and try again."};
+const needsTasks=i=>!!i&&[i].concat(i.items||[]).some(x=>x&&(x.action==="add_task"||x.action==="finish_task"||x.query_kind==="tasks"||x.target_type==="task"));
 function planOne(intent,ctx){
   const{entries,today}=ctx,texts=ctx.texts||[];
   const a=intent.action;
@@ -576,6 +584,7 @@ function planOne(intent,ctx){
   if(a==="plan_budgets")return planBudgets(intent,ctx,base);
   if(a==="plan_salary")return planSalary(intent,ctx,base);
   if(a==="set_summary")return planSummary(intent,ctx);
+  if(a==="add_task"||a==="finish_task"){if(ctx.tasksOff)return{kind:"answer",text:ctx.tasksOff,off:"tasks"};const K=getTK();return K?K[a==="add_task"?"add":"finish"](intent,ctx,base,TH()):NO_TASKS}
 
   if(a==="add_earning"||a==="add_project_income"){
     let project=null;
@@ -740,10 +749,10 @@ function resolveMess(intent,entries,pickedId){
 
 /* what an edit or delete can point at */
 const TARGET_TYPES={earning:["earning"],expense:["micro","macro"],loan:["loanIn","loanOut"],transfer:["transfer"],emi:["emi"],account:["account"],project:["project"],
-  budget:["budget"],recurring:["recurring"],goal:["goal"]};
+  budget:["budget"],recurring:["recurring"],goal:["goal"],task:["task"]};
 const TARGET_NAME={earning:"earning",expense:"expense",loan:"loan",project_cost:"project cost",transfer:"transfer",emi:"EMI",account:"account",project:"project",
-  budget:"budget",recurring:"monthly repeat",goal:"savings goal"};
-const TARGET_CHOICES=Object.entries(TARGET_NAME).map(([v,l])=>({label:l[0].toUpperCase()+l.slice(1),value:v}));
+  budget:"budget",recurring:"monthly repeat",goal:"savings goal",task:"task"};
+const targetChoices=entries=>Object.entries(TARGET_NAME).filter(([v])=>v!=="task"||entries.some(e=>e.type==="task")).map(([v,l])=>({label:l[0].toUpperCase()+l.slice(1),value:v}));
 function targetsOf(type,entries,intent){
   if(type==="project_cost"){
     let projs=entries.filter(e=>e.type==="project"&&!e.live);
@@ -766,6 +775,7 @@ function candLabel(c,entries,today){
   if(e.type==="project")return e.name+(e.date?" · "+shortDay(e.date):"");
   if(e.type==="budget")return e.name+" budget · "+tkTaka(e.amount)+" a month";
   if(e.type==="recurring")return e.name+" · "+tkTaka(e.amount)+" every month on the "+ordinal(+e.day);
+  if(e.type==="task")return[e.name,e.date?shortDay(e.date):"",e.party,e.state==="done"?"done":""].filter(Boolean).join(" · ");
   if(e.type==="goal"){const g=goalStatus(e,today||localToday());return e.name+" goal · "+fmtTk(g.savedP)+" of "+fmtTk(g.targetP)}
   const what=e.type==="transfer"?nameOf(entries,e.from)+" → "+nameOf(entries,e.to):e.type==="loanIn"?"Loan from "+(e.party||"—"):e.claim?"Office claim: "+(e.desc||e.party||"—"):e.type==="loanOut"?"Loan to "+(e.party||"—")
     :e.type==="emi"?(e.name||"EMI")+" · "+tkTaka(e.amount)+"/month":(e.desc||e.party||TYPE_LABEL[e.type]||"Entry");
@@ -792,7 +802,7 @@ function findTarget(intent,ctx){
   return{many:list.slice(0,6),hinted};
 }
 // the fields that tell whether an entry changed between the preview and the save
-const FP_KEYS=["type","amount","date","name","desc","party","label","cat","paidBy","from","to","months","opening","kind","day","entryType","accountId"];
+const FP_KEYS=["type","amount","date","name","desc","party","label","cat","paidBy","from","to","months","opening","kind","day","entryType","accountId","state","time","every"];
 const fingerprint=e=>{const o={};FP_KEYS.forEach(k=>{if(e&&e[k]!==undefined)o[k]=e[k]});return o};
 const sameVal=(a,b)=>typeof a==="number"||typeof b==="number"?Math.round((+a||0)*100)===Math.round((+b||0)*100):JSON.stringify(a??null)===JSON.stringify(b??null);
 const matches=(cur,expect)=>Object.keys(expect||{}).every(k=>sameVal(cur[k],expect[k]));
@@ -818,6 +828,7 @@ const EDIT_LABEL={amount:"Amount",date:"Date",desc:"Description",party:"Person",
   day:"Day of month",entryType:"Saves as"};
 function planEdit(intent,c,ctx,base){
   const e=c.e,t=c.project?"project_cost":intent.target_type,texts=ctx.texts||[],entries=ctx.entries,set={},w=base.warnings;
+  if(t==="task"){const K=getTK();return K?K.edit(intent,c,ctx,base,TH()):NO_TASKS}
   const has=k=>intent[k]!==null&&intent[k]!==undefined;
   if(t==="account"&&mentionedPoisha(intent.amount,texts,true)!==null)return plan(Object.assign({},intent,{action:"set_balance"}),Object.assign({},ctx,{accountId:e.id}));
   const amt=base.amount;
@@ -1003,7 +1014,7 @@ function planMore(a,intent,ctx,base){
   }
   if(a==="delete_entry"&&intent.target_type==="all")return planBulk("bulk_delete",intent,ctx,base);
   if(a==="edit_entry"||a==="delete_entry"){
-    if(!intent.target_type||intent.target_type==="all")return ask(intent,"target_type",{choices:TARGET_CHOICES});
+    if(!intent.target_type||intent.target_type==="all")return ask(intent,"target_type",{choices:targetChoices(entries)});
     const f=findTarget(intent,ctx);
     if(f.none)return{kind:"answer",text:"I couldn't find "+(/^[aeiou]/i.test(TARGET_NAME[intent.target_type])?"an ":"a ")+TARGET_NAME[intent.target_type]+" like that. Tell me its date, amount or what it was for, or find it in its list and tap it."};
     if(f.many)return ask(intent,"target",{question:"Which one? (কোনটা?)",choices:f.many.map(c=>({label:candLabel(c,entries,today),value:c.key}))});
@@ -1457,7 +1468,7 @@ function intoList(list,one,at){
 
 /* ---------- several entries in one message: each line is planned like its own message, then saved together ---------- */
 const itemSig=it=>[it.action,it.amount,it.amount_expr,low(it.description)].join("|");
-const ITEM_WORD={add_expense:"Expense",add_earning:"Earning",add_loan_given:"Loan given",add_loan_taken:"Loan taken",loan_repayment:"Repayment",
+const ITEM_WORD={add_expense:"Expense",add_earning:"Earning",add_loan_given:"Loan given",add_loan_taken:"Loan taken",loan_repayment:"Repayment",add_task:"Task",finish_task:"Task",
   add_project_cost:"Project cost",add_project_income:"Project income",add_transfer:"Transfer"};
 // a line as the user wrote it; an amount only shows when it is in the message
 const itemName=(it,texts)=>(it.description||it.person||it.project||ITEM_WORD[it.action])+(it.amount!=null&&amountMentioned(toPoisha(it.amount),texts)?" "+tkTaka(it.amount):"");
@@ -1471,8 +1482,8 @@ function planMany(intent,ctx){
   const IX=ctx.itemExtras||{},drafts=[],left=[];
   for(let i=0;i<items.length;i++){
     const it=items[i],sig=itemSig(it),X=IX[sig]||{};
-    const sub=blankIntent(it);if(!sub.date)sub.date=intent.date;
-    const r=plan(sub,Object.assign({},ctx,ITEM_CTX,X,{confirmedDates:(ctx.confirmedDates||[]).concat(X.confirmedDates||[])}));
+    const sub=blankIntent(it);if(!sub.date)sub.date=intent.date;if(!sub.when)sub.when=intent.when;
+    const r=plan(sub,Object.assign({},ctx,ITEM_CTX,X,{inList:items.length>1,confirmedDates:(ctx.confirmedDates||[]).concat(X.confirmedDates||[])}));
     if(r.kind==="ask"){
       const mine=Object.assign({},X,r.extras||{},r.loanId?{loanId:r.loanId}:{});
       return Object.assign({},r,{intent,loanId:undefined,question:(items.length>1?itemName(it,ctx.texts||[])+" — ":"")+r.question,
@@ -1482,8 +1493,8 @@ function planMany(intent,ctx){
     else left.push(itemName(it,ctx.texts||[])+": "+(r.text||"can't be added."));
   }
   if(!drafts.length)return{kind:"answer",text:"I couldn't add any of these.\n"+left.join("\n")};
-  if(drafts.length===1&&!left.length){budgetCheck(drafts[0],ctx);return{kind:"preview",draft:drafts[0]}}
   const w=left.map(x=>"Left out — "+x);
+  if(drafts.length===1){const d=drafts[0];budgetCheck(d,ctx);if(w.length)d.warnings=w.concat(d.warnings||[]);return{kind:"preview",draft:d}}
   drafts.forEach(d=>(d.warnings||[]).forEach(x=>w.push(lineOf(d,false)+": "+x)));
   return preview({action:"add_many",type:"batch",items:drafts,amount:null,date:null,desc:"",warnings:w,moves:accountMoves(drafts,ctx)},ctx);
 }
@@ -1498,6 +1509,7 @@ function accountMoves(drafts,ctx){
 }
 function lineOf(x,withDate,mem){
   const t=x.type,acct=x.accountName?" · "+x.accountName:"";
+  if(t==="task"||t==="taskDone")return x.line;
   const what=t==="earning"?(x.desc||"Earning")+(x.party?" from "+x.party:""):t==="loanOut"?"To "+x.party+(x.desc?" · "+x.desc:""):t==="loanIn"?"From "+x.party+(x.desc?" · "+x.desc:"")
     :t==="repayment"?(x.loanType==="loanOut"?x.party+" paid you back":"You paid "+x.party+" back"):t==="projectItem"?x.projectName+" · "+x.label+(x.paidBy?", paid by "+x.paidBy:"")
     :t==="transfer"?x.fromName+" → "+x.toName+(x.fee?" (fee "+fmtTk(x.fee)+")":""):(x.desc||TYPE_LABEL[t]);
@@ -1529,7 +1541,7 @@ function opSteps(op){
    A change is narrowed by a day, a period, words or an amount (up to 100). A delete can also be all of one kind, or everything
    ("all"), but only when the user said "all" (sob, সব, everything…) or picked it from the question; it's two taps in the app. */
 const BULK_TYPES=["expense","earning","loan","transfer"];
-const DELETE_TYPES=["expense","earning","loan","transfer","project","project_cost","account","emi","budget","recurring","all"];
+const DELETE_TYPES=["expense","earning","loan","transfer","project","project_cost","account","emi","budget","recurring","task","all"];
 const MAX_BULK=100,MAX_BULK_DELETE=5000,BULK_CHUNK=200;
 const plural=(w,n)=>n===1?w:w==="entry"?"entries":w==="monthly repeat"?"monthly repeats":w+"s";
 const bulkName=t=>t==="all"?"entry":TARGET_NAME[t]||"entry";
@@ -1538,7 +1550,7 @@ const allMentioned=texts=>(texts||[]).some(t=>ALL_EN.test(String(t))||ALL_BN.tes
 const MONEY_KINDS=["expense","earning","loan","transfer","project","project_cost"];
 // what "everything" is made of, for the preview
 const KIND_GROUPS=[["Earnings",["earning"],1],["Expenses",["micro","macro"],1],["Loans",["loanIn","loanOut"],1],["Transfers",["transfer"],1],["Projects and mess months",["project"],0],
-  ["Accounts",["account"],0],["EMIs",["emi"],0],["Budgets",["budget"],0],["Monthly repeats",["recurring"],0],["Savings goals",["goal"],0],["Students",["student"],0],["Business sales and costs",["sale","shopcost","shopteam"],0]];
+  ["Accounts",["account"],0],["EMIs",["emi"],0],["Budgets",["budget"],0],["Monthly repeats",["recurring"],0],["Savings goals",["goal"],0],["Tasks",["task"],0],["Students",["student"],0],["Business sales and costs",["sale","shopcost","shopteam"],0]];
 function selectMany(intent,ctx,opt){
   const{entries,today}=ctx,texts=ctx.texts||[],f=[],all=!!(opt&&opt.all);
   let list=intent.target_type==="all"?entries.map(e=>({key:e.id,e,date:e.date||""})):targetsOf(intent.target_type,entries,intent);
@@ -1560,6 +1572,7 @@ const kindLabel=v=>v==="all"?"Everything":v==="recurring"?"Monthly repeats":v===
 function planBulk(a,intent,ctx,base){
   const{entries,today}=ctx,w=base.warnings,texts=ctx.texts||[],del=a==="bulk_delete";
   const okTypes=del?DELETE_TYPES:BULK_TYPES;
+  if(!del&&intent.target_type==="task"){const K=getTK();return K?K.move(intent,ctx,base,TH()):NO_TASKS}
   if(!intent.target_type)return ask(intent,"target_type",{question:"Which kind of entries?",choices:okTypes.map(v=>({label:kindLabel(v),value:v}))});
   if(!okTypes.includes(intent.target_type))return{kind:"answer",text:"I can change many earnings, expenses, loans or transfers at once. Other kinds go one at a time, like \"Cox trip project er nam bodlao\". Deleting works for any kind."};
   if(!del)return planBulkEdit(intent,ctx,base);
@@ -1674,8 +1687,8 @@ function planBulkEdit(intent,ctx,base){
 
 /* ---------- draft validation (runs on preview, after every edit, and again inside the write) ---------- */
 const DRAFT_TYPES=["earning","micro","macro","loanIn","loanOut","repayment","projectItem",
-  "transfer","account","balance","emi","project","meals","payment","nextMonth","edit","delete","batch","bulk","budget","recurring","goal","deposit","budgets","salaryPlan"];
-const ITEM_TYPES=["earning","micro","macro","loanIn","loanOut","repayment","projectItem","transfer"];
+  "transfer","account","balance","emi","project","meals","payment","nextMonth","edit","delete","batch","bulk","budget","recurring","goal","deposit","budgets","salaryPlan","task","taskDone"];
+const ITEM_TYPES=["earning","micro","macro","loanIn","loanOut","repayment","projectItem","transfer","task","taskDone"];
 const NEEDS_AMOUNT=["earning","micro","macro","loanIn","loanOut","repayment","projectItem","transfer","emi","payment","budget","recurring","goal","deposit","salaryPlan"];
 const NEEDS_DATE=["earning","micro","macro","loanIn","loanOut","repayment","transfer","emi","project","meals","payment","nextMonth","deposit","salaryPlan"];
 const okP=p=>Number.isInteger(p)&&p>0&&p<MAX_POISHA;
@@ -1701,6 +1714,12 @@ function validateDraft(d,ctx){
     }
     return e;
   }
+  if(t==="task"){
+    const k=d.task;if(!k||typeof k!=="object"||k.type!=="task"||!String(k.name||"").trim()||k.name.length>120)return["Say what has to be done."];
+    if(k.date&&!validISO(k.date))e.push("Pick a valid date.");if(ents&&k.projectId&&!ents.some(x=>x.id===k.projectId&&x.type==="project"))e.push("That project no longer exists.");
+    return e;
+  }
+  if(t==="taskDone"){const x=find(d.targetId);if(!d.set||ents&&(!x||x.type!=="task"))e.push("That task no longer exists.");return e}
   if(t==="budgets"){
     if(!Array.isArray(d.items)||!d.items.length||d.items.length>10)return["Nothing to set."];
     d.items.forEach(x=>{if(!x||!okP(x.amount))e.push("Amount must be above zero.");else if(typeof x.name!=="string"||!x.name.trim()||x.name.length>60)e.push("Give the budget a short name.");
@@ -1763,13 +1782,13 @@ function validateDraft(d,ctx){
   }
   if(t==="edit"){
     const s=d.set||{};
-    if(!Object.keys(s).length&&d.fee==null&&!d.retype)e.push("Nothing to change.");
+    if(!Object.keys(s).length&&d.fee==null&&!d.retype&&!(d.unset||[]).length)e.push("Nothing to change.");
     if(d.retype&&!["micro","macro"].includes(d.retype))e.push("Unknown entry type.");
     if("day" in s&&!(Number.isInteger(s.day)&&s.day>=1&&s.day<=31))e.push("The day of the month must be from 1 to 31.");
     if("entryType" in s&&!["micro","macro"].includes(s.entryType))e.push("Unknown entry type.");
     if("auto" in s&&typeof s.auto!=="boolean")e.push("Unknown setting.");
     if("amount" in s&&!(toPoisha(s.amount)>0&&toPoisha(s.amount)<MAX_POISHA))e.push("Amount must be above zero.");
-    if("date" in s&&!validISO(s.date))e.push("Pick a valid date.");
+    if("date" in s&&!validISO(s.date)&&!(d.targetType==="task"&&s.date===""))e.push("Pick a valid date.");
     if("returnDate" in s&&s.returnDate&&!validISO(s.returnDate))e.push("Return date isn't a valid date.");
     if("months" in s&&!(Number.isInteger(s.months)&&s.months>=1&&s.months<=600))e.push("Months must be a whole number from 1 to 600.");
     for(const k of["desc","party","name","label","cat","paidBy"])if(k in s&&(typeof s[k]!=="string"||s[k].length>200||(["name","label","cat"].includes(k)&&!s[k].trim())))e.push("A text field is empty or too long.");
@@ -1784,7 +1803,7 @@ function validateDraft(d,ctx){
 }
 const TYPE_LABEL={earning:"Earning",micro:"Micro expense",macro:"Macro expense",loanIn:"Loan received",loanOut:"Loan given",repayment:"Loan repayment",projectItem:"Project cost",
   transfer:"Transfer",account:"New account",balance:"Balance update",emi:"EMI",project:"New project",meals:"Meals",payment:"Payment",nextMonth:"Next mess month",edit:"Change",delete:"Delete",
-  batch:"Several entries",bulk:"Many entries",budget:"Budget",recurring:"Every month",goal:"Savings goal",deposit:"Put aside",budgets:"Budgets made for you",salaryPlan:"Salary plan"};
+  batch:"Several entries",bulk:"Many entries",budget:"Budget",recurring:"Every month",goal:"Savings goal",deposit:"Put aside",budgets:"Budgets made for you",salaryPlan:"Salary plan",task:"New task",taskDone:"Task done"};
 const sign=p=>(p<0?"−":"")+fmtTk(Math.abs(p));
 const moveText=(name,b,a)=>name+(b?" · "+balText(b)+" → "+balText(a):"");
 function editValue(k,v,d){
@@ -1825,6 +1844,7 @@ function describeDraft(d){
     return rows;
   }
   const t=d.type,rows=[["Type",t==="project"&&d.split==="meals"?"New mess month":t==="edit"||t==="delete"?TYPE_LABEL[t]+" "+(TARGET_NAME[d.targetType]||"entry"):TYPE_LABEL[t]]];
+  if(t==="task"||t==="taskDone")return rows.concat(d.rows);
   if(t==="budget"&&d.existingId)rows.push(["Budget for",d.name],["Each month",fmtTk(d.before)+" → "+fmtTk(d.amount)]);
   else if(t==="budget")rows.push(["Budget for",d.name],["Each month",fmtTk(d.amount)]);
   else if(NEEDS_AMOUNT.includes(t))rows.push([t==="emi"?"Each month":"Amount",fmtTk(d.amount)]);
@@ -1856,7 +1876,8 @@ function describeDraft(d){
   if(t==="nextMonth"){rows.push(["From",d.projectName],["New month",d.nextName],["Starts",d.date],["People",d.people.join(", ")||"—"]);
     if(d.bills.length)rows.push(["Bills copied",d.bills.join(" · ")]);
     rows.push(["Still owed",d.owed.length?d.owed.join(" · ")+" (carried over)":"Nothing"])}
-  if(t==="edit"){rows.push(["Entry",d.label]);
+  if(t==="edit"&&d.rows)rows.push(["Task",d.label],...d.rows);
+  else if(t==="edit"){rows.push(["Entry",d.label]);
     if(d.retype)rows.push(["Kind",TYPE_LABEL[d.entry.type]+" → "+TYPE_LABEL[d.retype]]);
     Object.keys(d.set).filter(k=>EDIT_LABEL[k]).forEach(k=>rows.push([EDIT_LABEL[k],editValue(k,d.before[k],d)+" → "+editValue(k,d.set[k],d)]));
     if(d.fee!=null)rows.push(["Fee",fmtTk(d.feeBefore)+" → "+fmtTk(d.fee)])}
@@ -1880,7 +1901,7 @@ function describeBatch(d){
   (d.moves||[]).forEach(m=>rows.push([m.name,balText({kind:m.kind,balP:m.before})+" → "+balText({kind:m.kind,balP:m.after})]));
   budgetLines(d,rows);
   d.items.filter(x=>x.recurring).forEach(x=>rows.push(["Repeats",(x.desc||TYPE_LABEL[x.type])+" counts as "+x.recurring.name+" for "+monthName(x.recurring.month)]));
-  rows.push(off?["Each side",fmtTk(each)+" less, no money moves"]:["Total",totalsText(d.items)]);
+  const sums=totalsText(d.items);if(off||sums)rows.push(off?["Each side",fmtTk(each)+" less, no money moves"]:["Total",sums]);
   return rows;
 }
 function describeBulk(d){
@@ -1896,6 +1917,8 @@ function describeBulk(d){
 // the chat line after a save
 function doneText(d){
   const t=d.type;
+  if(t==="task")return"Saved ✓ Task: "+d.task.name+(d.when?", "+d.when:"")+".";
+  if(t==="taskDone")return"Done ✓ "+d.name+(d.next?". Next: "+d.next:"")+"."+(d.cost?" It may have cost "+tkTaka(d.cost)+": say \u201c"+d.name+" "+d.cost+"\u201d to save it as an expense.":"");
   if(t==="transfer")return"Saved ✓ Transfer "+fmtTk(d.amount)+", "+d.fromName+" → "+d.toName+(d.fee?", fee "+fmtTk(d.fee):"")+".";
   if(t==="account")return"Saved ✓ "+d.name+" ("+KIND_NAME[d.kind]+") with "+(d.kind==="card"?"due ":"")+fmtTk(d.amount)+".";
   if(t==="balance")return"Saved ✓ "+d.name+" is now "+(d.kind==="card"?"due "+fmtTk(d.amount):fmtTk(d.amount))+".";
@@ -1930,6 +1953,8 @@ function draftToOp(d,{uid,opId,now}){
     return{kind:"appendItem",opId,docId:d.projectId,item}}
   if(t==="repayment")return{kind:"repay",opId,docId:d.loanId,repayment:Object.assign({date:d.date,amount},d.accountId?{accountId:d.accountId}:{},audit,{createdAt:now})};
   const steps=[],create=(id,data)=>steps.push({do:"create",id,data});
+  if(t==="task"){create(opId,Object.assign({},d.task,{createdAt:now},audit));return{kind:"steps",opId,docId:opId,steps}}
+  if(t==="taskDone")return{kind:"steps",opId,docId:d.targetId,steps:[{do:"update",id:d.targetId,set:d.set,expect:d.expect}]};
   // an entry saved again as the other kind of expense: new id, same fields, its own audit stamp
   const retyped=(e,set,type,id)=>{const x=Object.assign({},e,set,{type,source:"ai_agent",operationId:id,createdBy:uid});delete x.id;
     if(type==="micro")x.expr=set&&set.expr||String(x.amount);else delete x.expr;return x};
@@ -1982,7 +2007,7 @@ function draftToOp(d,{uid,opId,now}){
   else if(t==="nextMonth")steps.push({do:"nextMonth",id:d.projectId,newId:opId,name:d.nextName,date:d.date,today:d.today,owedSig:d.owedSig,now,audit});
   else if(t==="edit"){
     if(d.retype){const nid=hashId(opId+"#r");steps.push({do:"create",id:nid,data:retyped(d.entry,d.set,d.retype,nid)},{do:"delete",id:d.targetId,expect:d.expect})}
-    else if(Object.keys(d.set).length)steps.push(d.idx!=null?{do:"item",id:d.targetId,idx:d.idx,expect:d.expect,set:d.set}:{do:"update",id:d.targetId,set:d.set,expect:d.expect});
+    else if(Object.keys(d.set).length||(d.unset||[]).length)steps.push(d.idx!=null?{do:"item",id:d.targetId,idx:d.idx,expect:d.expect,set:d.set}:Object.assign({do:"update",id:d.targetId,set:d.set,expect:d.expect},(d.unset||[]).length?{unset:d.unset}:{}));
     const fd=d.feeData,fee=d.fee;
     if(fd&&d.feeDoc&&fee===0)steps.push({do:"delete",id:d.feeDoc.id,expect:d.feeDoc.expect});
     else if(fd&&d.feeDoc&&(fee!=null||d.set.date))steps.push({do:"update",id:d.feeDoc.id,expect:d.feeDoc.expect,
@@ -2023,9 +2048,9 @@ function applyStep(s,docs,op){
   if(s.do==="delete"){if(s.expect&&!matches(d,s.expect))throw new OpError("conflict",CHANGED);docs[s.id]={data:d,write:"delete"};return true}
   const put=nd=>{docs[s.id]={data:nd,write:"set"};return true};
   if(s.do==="update"){
-    if(Object.keys(s.set).length&&matches(d,s.set))return false;
+    if(Object.keys(s.set).length&&matches(d,s.set)&&!(s.unset||[]).some(k=>k in d))return false;
     if(s.expect&&!matches(d,s.expect))throw new OpError("conflict",CHANGED);
-    return put(Object.assign({},d,s.set));
+    const nd=Object.assign({},d,s.set);(s.unset||[]).forEach(k=>{delete nd[k]});return put(nd);
   }
   if(s.do==="addTo"){const list=Array.isArray(d[s.field])?d[s.field]:[];if(list.includes(s.value))return false;return put(Object.assign({},d,{[s.field]:list.concat([s.value]).slice(-600)}))}
   if(s.do==="repay"){
@@ -2577,11 +2602,11 @@ function personQuery(q,ctx){
   return{loans:[...gave,...took],text:L.join("\n"),basis:"Loans and earnings with "+andList(names.length?names:[name])+" as the person, expenses with “"+name+"” in the description, and projects they're in. Loan amounts are what's left after repayments; interest isn't tracked."};
 }
 /* ---------- opening a page ("expense page khulo", "bKash er page dekhao", "last month er history") ---------- */
-const PAGE_NAME={home:"Home",earning:"Earning",expense:"Expense",loan:"Loan",project:"Projects",mess:"Mess",accounts:"Accounts",history:"History",settings:"Settings",more:"More"};
+const PAGE_NAME={home:"Home",earning:"Earning",expense:"Expense",loan:"Loan",project:"Projects",mess:"Mess",accounts:"Accounts",history:"History",tasks:"Tasks",settings:"Settings",more:"More"};
 function planOpen(intent,ctx){
   const{entries,today}=ctx;
   let page=intent.page||(intent.account||ctx.accountId?"accounts":intent.project||ctx.projectId?"project":null);
-  if(!page)return{kind:"answer",text:"Which page? Home, Earning, Expense, Loan, Projects, Mess, Accounts, History or Settings."};
+  if(!page)return{kind:"answer",text:"Which page? Home, Earning, Expense, Loan, Projects, Mess, Accounts, History, Tasks or Settings."};
   const nav={tab:page};let what=PAGE_NAME[page];
   if(page==="accounts"&&(intent.account||ctx.accountId)){
     const accts=entries.filter(e=>e.type==="account");let acc=ctx.accountId?accts.find(a=>a.id===ctx.accountId)||null:null;
@@ -3056,6 +3081,7 @@ function runQuery(q,ctx){
   if(k==="month_report"){const r=monthReport(q,Object.assign({},ctx,{apart:null,entries:mainOnly(ctx.entries,ctx)}));if(r.basis)r.basis+=apartNote(ctx);return r}
   if(k==="last_time")return lastTime(q,ctx);
   if(k==="goals")return goalsQuery(q,ctx);
+  if(k==="tasks"){if(ctx.tasksOff)return{text:ctx.tasksOff,off:"tasks"};const K=getTK();return K?K.query(q,ctx,TH()):{text:NO_TASKS.text}}
   // the month's numbers leave out accounts kept apart; a named account's own spending is still answered in full
   const note=["summary","money_left","compare","budget","savings_plan","spending_pattern","save_tips"].includes(k)||(k==="top_spending"&&!q.account)?apartNote(ctx):"";
   if(note){const r=runQuery(q,Object.assign({},ctx,{apart:null,allEntries:ctx.entries,entries:mainOnly(ctx.entries,ctx)}));if(r.basis)r.basis+=note;return r}
@@ -3209,5 +3235,5 @@ return{oddSpend,runOut,opSteps,MAX_POISHA,toPoisha,entryPoisha,sumPoisha,parseEx
   plan,lineOf,ACTION_WORD,isEntryAction,pairsIn,phonKey,soundsLike,validateDraft,describeDraft,doneText,newOperationId,draftToOp,commitOp,OpError,periodRange,runQuery,TYPE_LABEL,KIND_NAME,guessKind,resolveAccount,
   blankIntent,latinName,smsOpId,fromSms,smsFollowUp,ITEM_FIELDS,ITEM_ACTIONS,hashId,spendCat,budgetName,budgetHits,budgetStatus,budgetWhat,goalStatus,
   recurringDue,recurringNext,recurringDraft,upcomingList,occId,skipOp,ordinal,monthName,itemSig,knownCat,myKinds,kindName,kindIn,recall,consensus,weekInsight,SPEND_CATS,
-  PAGES,QUERY_KINDS,mainOnly,apartOf,monthTotals,loanFlow,ABILITIES,isAppQuestion,salaryOffer,isSalary};
+  needsTasks,PAGES,QUERY_KINDS,mainOnly,apartOf,monthTotals,loanFlow,ABILITIES,isAppQuestion,salaryOffer,isSalary};
 });
