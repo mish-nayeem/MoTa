@@ -118,6 +118,17 @@ Add `--show` to see every answer, `--only 3,7` for some messages, `--bangla` for
 
 The score hasn't been measured yet, because that needs a key.
 
+## Questions about the app
+"settings kothay?", "night glow off korbo kivabe?", "office claim ki kaj kore?": the agent also knows MoTa itself (`agent/guide.js`, loaded at the first such question).
+- **One text for everything.** The guide is put together on the phone from what the app already says: the *i* cards (`lib/info.js`), About the app (`lib/about.js`), the rows of More and Settings with their way (*More → Settings → App lock*), and what the agent can do. Change one of those and the answers change too. Only `GENERAL` in `agent/guide.js`, a few facts no single card has, is written for this.
+- **How a question is known.** A plain one ("Settings kothay") is noticed on the phone (`isAppQuestion` in `agent/core.js`) and takes one AI call. For any other the model says `app_help`, and the second call answers. In Agent mode, a message that also asks about money gets the same guide through the `app_guide` tool.
+- **What goes to Google:** the question, the last two of this kind with their answers, and the guide. Nothing from your ledger.
+- **Nothing made up.** A way like *More → Settings → Theme* in an answer is checked against the names on the screens. One that isn't there is asked again once, and never shown.
+- **The button under the answer** opens the page, the form or Choose features. It never changes a setting by itself. *How it works* opens the feature's *i* card.
+- **Without the AI** (Claude or Ollama engine, no internet for Gemini, the free limit used up) the feature is found by its words, and its own help is shown.
+- **What the owner chose for everyone:** a feature the [Admin page](README.md#admin-what-everyone-gets) hides isn't told about, and for Night glow or Moving light without a switch in Settings it says so; the owner is sent to *More → Admin*.
+- **Tests:** `tests/guide.test.js`, and one in `tests/e2e.test.js`.
+
 ## Setup: Gemini (default, works on phone)
 
 1. Open the Firebase console → project **money-ledger-fdda7** → **AI Logic** (in the left menu, under the AI or Build group).
