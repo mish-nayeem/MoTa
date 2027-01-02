@@ -2337,6 +2337,7 @@ test("Home's recent list: a day cut short still says how many entries it has and
   add("micro","2027-01-01",20,"Water");E.at(-1).createdAt=0;add("micro","2027-01-01",5,"Sweets");E.at(-1).createdAt=0;
   await open(E);assert.deepEqual(await days(),[["3 entries +৳260",3],["6 entries +৳100",3]]);const more=p.locator(".hcol .sday [data-hday]");assert.equal(await more.innerText(),"3 more ›");
   await more.click();await p.waitForSelector(".sheet .ent");assert.equal(await p.locator(".sheet .ent").count(),6);assert.match((await p.locator(".sheet").innerText()).replace(/\s+/g," "),/6 entries/);
+  assert.deepEqual(await p.locator(".sheet-acts .btn").evaluateAll(l=>l.filter(b=>{const r=document.createRange();r.selectNodeContents(b);return r.getBoundingClientRect().right>b.getBoundingClientRect().right-12}).map(b=>b.textContent)),[],"the words stay inside their button");
   assert.deepEqual(errs,[]);await ctx.close();
 });
 test("day scale and day PDF: a tap or a swipe on the scale shows that day; its PDF has spending, income and loans; Money by kind; a reminder",async()=>{
