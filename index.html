@@ -5982,6 +5982,7 @@ function agentReset(){
   ag.busy=false;ag.retry=null;ag.status="unknown";
   ag.msgs=store.uid?agLoad("chat",[]):[];ag.pending=store.uid?agLoad("draft",null):null;ag.smsQ=store.uid?agLoad("smsq",[]):[];
   if(ag.pending&&ag.pending.stage==="saving")ag.pending.stage="preview"; // a reload during save: the same operation id makes a retry safe
+  if(ag.pending&&(A.needsTasks(ag.pending.intent)||ag.pending.list))agTaskJs();
 }
 function agSay(text,extra){ag.msgs.push(Object.assign({role:"agent",text},extra||{}));agSave()}
 function agentReady(){return !!(A&&store.fs&&store.col&&store.uid)}
@@ -6088,6 +6089,10 @@ function agGuideTalk(before){
     const a=ag.msgs.slice(i+1,before).find(x=>x.role!=="user"&&x.guide);if(!a)break;out.unshift({user:m.text.slice(0,500)},{model:a.text.slice(0,900)})}
   return out;
 }
+// what the agent needs for tasks: lib/tasks.js and its own part, with the first message about one (or a draft left from before)
+let agTkLoad=null;
+const agTaskJs=()=>window.MoTaAgentTasks?Promise.resolve():agTkLoad||(agTkLoad=(window.MoTaTasks?Promise.resolve():loadScript("lib/tasks.js")).then(()=>loadScript("agent/tasks.js")).catch(()=>{agTkLoad=null}));
+const agTasksOff=()=>featOn("tasks")?"":appHas("tasks")?"Tasks is turned off. Turn it on in More → Settings → Choose features, then send this again.":"Tasks isn't in MoTa right now.";
 const agInGuide=text=>guideJs().then(K=>!!K&&K.find(text,guideBook()).length>0);
 async function agGuide(text,used){
   const K=await guideJs();if(!K)throw new MoTaGemini.GeminiError("offline","Couldn't open MoTa's guide. Check your internet connection.");
@@ -6102,11 +6107,11 @@ async function agGuide(text,used){
 }
 const agFact=f=>agMemory().then(U=>{if(U)U[f]();else toast("Couldn't load that. Check your internet connection.",{err:true})});
 async function agLook(text,prev,used,mem){
-  const M=await agModeJs(),K=await guideJs(),addons=await agAddons(),c=agConn(),list=prev?prev.list?prev.list.items.map(x=>x.intent):[prev.intent]:[],small=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!==null));
+  await agTaskJs();const M=await agModeJs(),K=await guideJs(),addons=await agAddons(),c=agConn(),list=prev?prev.list?prev.list.items.map(x=>x.intent):[prev.intent]:[],small=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!==null));
   let at=ag.msgs.length-1;while(at>0&&ag.msgs[at].role!=="user")at--;
   const texts=(prev?prev.list?prev.list.texts:prev.texts:[]).concat([text]);ag.steps=[];
   const r=await M.run({ask:M.gemini(await agGemini(),c.model),text:A.normNumbers(text).slice(0,2000),history:agModeTalk(at),waiting:list.map(small),entries,isLive:agRoomCopy(),
-    today:today(),texts,apart:apartIds,loansInTotal:loansIn,lang:LANG?"bn":"en",addons,memory:mem?mem.memory(text):null,guide:K?q=>K.look(q,guideBook(),LANG?"bn":"en",LT):null,used,onStep:s=>{ag.steps.push(s);renderAgent()}});
+    today:today(),texts,apart:apartIds,loansInTotal:loansIn,tasksOff:agTasksOff(),lang:LANG?"bn":"en",addons,memory:mem?mem.memory(text):null,guide:K?q=>K.look(q,guideBook(),LANG?"bn":"en",LT):null,used,onStep:s=>{ag.steps.push(s);renderAgent()}});
   ag.status="ready";agKeepIntent(text,{action:"look_up"});
   // "Check the preview." by itself says nothing the list below doesn't
   const words=r.items.length&&r.text.length<90&&/preview|confirm|প্রিভিউ/i.test(r.text)&&!/৳/.test(r.text)?"":r.text;
@@ -6185,9 +6190,10 @@ async function agSend(text,isRetry,spoken){
       :c.engine==="claude"?(await agFetch("/parse",{claude:true,body:Object.assign({model:c.claudeModel},body)})).intent:await MoTaGemini.parseIntent(await agGemini(),body,c.model);
     ag.status="ready";
     // about the app, or something it can't do that is near something the guide tells about
-    if(intent.action==="app_help"||intent.action==="unsupported"&&!["task","bulk"].includes(intent.unsupported_kind)&&await agInGuide(text))return await agGuide(text,mode?used:0);
-    if(mode&&(intent.action==="look_up"||intent.action==="unsupported"&&["task","bulk"].includes(intent.unsupported_kind)))return await agLook(text,prev,used,mem);
+    if(intent.action==="app_help"||intent.action==="unsupported"&&intent.unsupported_kind!=="bulk"&&await agInGuide(text))return await agGuide(text,mode?used:0);
+    if(mode&&(intent.action==="look_up"||intent.action==="unsupported"&&intent.unsupported_kind==="bulk"))return await agLook(text,prev,used,mem);
     agKeepIntent(text,intent);
+    if(A.needsTasks(intent)||prev&&A.needsTasks(prev.intent))await agTaskJs();
     const from=ag.msgs.length;agApply(intent,text,prev,mem?mem.lib.marks(known):null);
     if(mode){const m=ag.msgs.slice(from).find(x=>x.role!=="user");if(m)m.calls=used}
   }catch(e){
@@ -6247,7 +6253,7 @@ function agSmsFollow(p,value){
   agPlan({intent,texts:p.texts,extras:{confirmedDates:[],accountId:F.accountId||null,balanceP:F.balanceP},from:ag.msgs.length-1,opId:null});
   if(!ag.pending)agSmsNext();
 }
-const agCtx=p=>Object.assign({entries:featOn("live")?entries.map(e=>e.type==="project"&&roomOf(e.id)?Object.assign({},e,{live:true}):e):entries,today:today(),texts:p.texts,apart:apartIds,loansInTotal:loansIn},p.extras);
+const agCtx=p=>Object.assign({tasksOff:agTasksOff(),entries:featOn("live")?entries.map(e=>e.type==="project"&&roomOf(e.id)?Object.assign({},e,{live:true}):e):entries,today:today(),texts:p.texts,apart:apartIds,loansInTotal:loansIn},p.extras);
 function agPlan(p,keep){
   // the answer to a question about one of several changes (Agent mode): it goes back to its place in the list, and a day goes to every one without its own
   if(p.list){const L=p.list,it=L.items[p.at];L.texts=p.texts;if(it){it.intent=p.intent;it.extras=p.extras;
@@ -6260,7 +6266,7 @@ function agPlan(p,keep){
     if(r.apply&&r.apply.notify){agNotify(r.apply.notify).then(t=>{agSay(t);agSave();renderAgent()});return}
     const off=r.nav&&agNavOff(r.nav);if(off){agSay(off);return}
     if(r.apply&&r.apply.apart)setApart(r.apply.apart.id,r.apply.apart.on);   // a setting on this device, not an entry
-    agSay(r.text,Object.assign({basis:r.basis},r.copy?{copy:r.copy}:{}));
+    agSay(r.text,Object.assign({basis:r.basis},r.copy?{copy:r.copy}:{},r.off&&appHas(r.off)?{go:{act:"feat:"+r.off,n:"Choose features"}}:{}));
     if(r.nav)agOpen(r.nav);
     return}
   if(r.loanId)p.extras.loanId=r.loanId;
@@ -6282,7 +6288,7 @@ async function agCopy(m){
 }
 // "expense page khulo": a page the agent opens, unless that feature is turned off
 function agNavOff(n){
-  const off=n.tab==="mess"&&!featOn("mess")?["Mess",appHas("mess")]:n.tab==="accounts"&&!anyAcct()&&!featOn("emi")?["Accounts",appHasAny("acct")||appHas("emi")]:null;
+  const off=n.tab==="mess"&&!featOn("mess")?["Mess",appHas("mess")]:n.tab==="accounts"&&!anyAcct()&&!featOn("emi")?["Accounts",appHasAny("acct")||appHas("emi")]:n.tab==="tasks"&&!featOn("tasks")?["Tasks",appHas("tasks")]:null;
   return !off?"":off[1]?off[0]+" is turned off. Turn it on in More → Settings → Choose features, and I'll open it.":off[0]+" isn't in MoTa right now.";
 }
 function agOpen(n){

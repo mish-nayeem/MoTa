@@ -106,7 +106,7 @@ async function talk(getModel,model,say,mode,waits,{more,lang}={}){
   for(const text of say){
     used=0;const t=A.normNumbers(text),messages=past.concat([{role:"user",text:t}]),texts=(pend?pend.texts:[]).concat([text]);let intent=null;
     if(!(mode&&M.surely(text)))intent=await G.parseIntent(getModel,Object.assign({today:TODAY,messages,pending:pend?pend.items.length>1?{list:pend.items.map(x=>x.intent)}:pend.items[0].intent:null},mode?{lookUp:Object.keys(addons)}:{},{onCall:()=>used++}),model,60000,waits);
-    if(mode&&(!intent||intent.action==="look_up"||intent.action==="unsupported"&&["task","bulk"].includes(intent.unsupported_kind))){
+    if(mode&&(!intent||intent.action==="look_up"||intent.action==="unsupported"&&intent.unsupported_kind==="bulk")){
       const small=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!==null));
       const r=await M.run({ask:M.gemini(getModel,model,60000,waits),text:t,history:told.slice(-8),waiting:pend?pend.items.map(x=>small(x.intent)):[],entries,today:TODAY,texts,used,lang,addons});
       out={text:r.text,ready:r.items.flatMap(x=>drafts(planned(x.intent,texts,Object.assign({many:true},x.extras)))),calls:r.calls,steps:r.steps};

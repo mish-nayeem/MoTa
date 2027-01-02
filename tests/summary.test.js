@@ -166,3 +166,9 @@ test("alerts: once mid-month, the day money runs out at this pace; not again tha
   await run({db:db2,send,now:at("2026-12-15",12),log:()=>{}});assert.equal(sent.length,1);assert.equal(ok.ben.notify.state.warnDay,"2026-12-15");
   reads.n=0;await run({db:db2,send,now:at("2026-12-15",13),log:()=>{}});assert.equal(reads.n,2,"checked already today");
 });
+test("tasks: what wasn't done and what's for tomorrow, by name; only how many when amounts are hidden",()=>{
+  const k=(id,name,date,x)=>Object.assign({id,type:"task",name,date,state:"todo"},x),es=[...base,k("a","Pay the wifi bill","2026-12-20"),k("b","Bazar",T,{time:"17:30",cost:500}),k("c","Call Rahim",T,{state:"doing"}),k("d","Doctor","2026-12-23"),k("e","Passport","2026-12-28"),k("f","Bike",""),k("g","Invoice",T,{state:"done",doneOn:T})];
+  const lines=S.daySummary(es,T).body.split("\n");assert.deepEqual(lines.slice(-2),["Tasks not done: Pay the wifi bill · Bazar and 1 more","Tasks for tomorrow: Doctor"]);
+  const h=S.daySummary(es,T,{hideAmounts:true}).body;assert.match(h,/3 tasks not done · 1 task for tomorrow\./);assert.ok(!/wifi|Bazar|Doctor|৳/.test(h));
+  assert.ok(!/task/i.test(S.daySummary(base,T).body));
+});
