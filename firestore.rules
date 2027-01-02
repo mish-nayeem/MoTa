@@ -186,7 +186,7 @@ service cloud.firestore {
     }
     // Which rules are these? Admin's check (lib/admin-check.js) looks here: only rules this new let it look. There is never
     // anything in it. Give it a new name whenever these rules learn to save something new
-    match /app/rules-rounds {
+    match /app/rules-pin {
       allow get: if request.auth != null;
     }
 
