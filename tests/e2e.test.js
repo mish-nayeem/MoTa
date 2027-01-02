@@ -1087,7 +1087,7 @@ test("features: a new user starts with the basics; Choose features adds or remov
   assert.equal(await p.locator("[data-page=accounts]").count(),0);
   assert.deepEqual(await more(),["Your money","With others","Look back","This app","Add to MoTa"]);
   assert.deepEqual(await tiles("Your money"),["Budgets","Goals"]);assert.deepEqual(await tiles("With others"),["Projects"]);
-  assert.deepEqual(await tiles("Add to MoTa"),["Cash","Mobile banking","Bank","Credit card","Savings & FDR","EMI","Mess & meals","Agent mode","Live rooms","Live mess","Work rooms","Tuition","Office claims","Online business"]);
+  assert.deepEqual(await tiles("Add to MoTa"),["Cash","Mobile banking","Bank","Credit card","Savings & FDR","EMI","Mess & meals","Agent mode","Live rooms","Live mess","Work rooms","Tuition","Office claims","Online business","Tasks"]);
   assert.equal(await p.getAttribute("[data-more='add:mfs']","aria-label"),"Add Mobile banking");
   // a project can't be split by meals until Mess & meals is on
   await goTab(p,"project");await add(p,"project");await p.waitForSelector("#f-members");
