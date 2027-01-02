@@ -3266,7 +3266,7 @@ test("settings and admin: what's chosen once is on one page; only the admin has 
     await myDoc(U,"s1",{type:"sale",date:isoOf(new Date()),name:"Saree",party:"",amount:900,cost:500,ship:0,via:"",state:"done",repayments:[],createdAt:1});
     await tab(U,"more");assert.deepEqual(await rows(U,"This app"),["About the app","Settings","Paste an SMS"]);await has(U,"[data-more='tab:shop']");assert.equal(await U.locator("[data-more='add:claims']").count(),1);
     await U.click("#moreQ");await U.fill("#mq","admin");await has(U,".mnone");await U.fill("#mq","lock");assert.deepEqual(await set(U),["App lock"]);await U.fill("#mq","");
-    await settings(U);assert.deepEqual(await moreHeads(U),["How it looks","How it works","Safety"]);assert.deepEqual(await set(U),["Language","Theme","Choose features","Nightly summary","Agent settings","App lock","Backup and export"]);assert.equal(await U.locator("#fab:visible").count(),0);
+    await settings(U);assert.deepEqual(await moreHeads(U),["How it looks","How it works","Safety"]);assert.deepEqual(await set(U),["Language","Theme","Choose features","Nightly summary","Agent mode","Agent settings","App lock","Backup and export"]);assert.equal(await U.locator("#fab:visible").count(),0);
     await U.click("[data-more='agset:']");await has(U,"#frm");assert.equal(await U.locator("#f-engine,#f-model,#f-claudeUrl").count(),0);await U.click(".sheet [data-close]");await gone(U,".overlay");
     assert.equal(await U.evaluate(()=>!!window.MoTaAdminUI),false);
     // the admin: one more row, one more page
