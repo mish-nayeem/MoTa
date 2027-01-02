@@ -52,7 +52,7 @@ Ordinarily the model turns one message into one action. With Agent mode on, a me
 - "60000 takar laptop kinte parbo? ar last kobe laptop kinsilam?" works out both.
 - "gotokal er lunch ta 260 koro, Uber ta delete koro ar aj dinner 480" becomes one list of three changes. Untick any you don't want, then save.
 
-**What goes to Google.** Turning it on says so first: the names, amounts and notes your question needs (with Tuition or Online business in use, also your students, their fees and classes, and your sales, couriers and customers who owe), and on Gemini's free tier Google may use them to improve its products. Of [what you asked it to remember](#memory), only what the message needs goes. **Never sent:** entries from live rooms (your share of a room, and the copy a project leaves when it becomes a room; other people are in them too), and the text of an SMS. An answer says how many room entries it left out. A project you shared as a room from another phone counts as a room here once this phone has seen your rooms.
+**What goes to Google.** Turning it on says so first: the names, amounts and notes your question needs (with Tuition or Online business in use, also your students, their fees, classes, class times and the minutes between homes, and your sales, couriers and customers who owe), and on Gemini's free tier Google may use them to improve its products. Of [what you asked it to remember](#memory), only what the message needs goes. **Never sent:** entries from live rooms (your share of a room, and the copy a project leaves when it becomes a room; other people are in them too), and the text of an SMS. An answer says how many room entries it left out. A project you shared as a room from another phone counts as a room here once this phone has seen your rooms.
 
 **How it works** (`agent/mode.js`):
 
@@ -69,7 +69,7 @@ Ordinarily the model turns one message into one action. With Agent mode on, a me
   | `get_budgets_and_goals` | Budgets, savings goals and what's due in 30 days |
   | `get_project` | A project, split bill or mess month (never a live room) |
   | `analyze` | The ready-made answers an ordinary message gets one at a time: **can_afford** (this month after it, your accounts, what's due), **last_time** (and how often), **spending_pattern**, **duplicates**, **savings_plan** and **how_counted**. A price or a goal has to be yours or a tool's, or MoTa asks for it |
-  | `get_tuition` | Only while **Tuition** is on: who paid a month's fee, who is late, classes taught and planned; or one student. Never a guardian's number or a note |
+  | `get_tuition` | Only while **Tuition** is on: who paid a month's fee, who is late, classes taught and planned, and for a fee that comes after a number of classes the count now and the finished ones that aren't paid; or one student, or a day's timetable with the way in between and the clashes; or, with the map on, how long the way takes now (`way_now`: minutes, kilometres and when to leave). Never where a student lives, the name of a road, a point on the map, a guardian's number or a note |
   | `get_business` | Only while **Online business** is on: a period's sales, costs and profit, what each courier still has to pay, and which customers owe |
   | `propose_action` | Prepares one entry or change for you to check. It goes through the same checks as an ordinary message and **saves nothing** |
   | `remember_fact` | Offers to remember something you just said. It only puts the question on your screen, and only with your own words |
@@ -363,6 +363,14 @@ The agent can add, change and delete everything in MoTa. Every change shows a pr
 | "doctor er kaj ta done", "bazar 650 dilam, kaj ta done", "ajker sob kaj done" | Ticks one task, or all of a day's. With an amount said, the expense and the done task are one list to save |
 | "doctor er task ta porshu koro", "ajker kaj gula kal e nao" | Changes a task, or moves many to another day |
 | "ajke ki ki kaj ache?", "late kaj ki ki?", "Rafi er kaj gula" | Lists tasks: open, late, a day's, a person's, a project's or done ones |
+| "Anika ke ajke poraisi", "1 ar 3 tarikh e Mim er class nisi", "ajker sob class nisi" | Counts a class (only while **Tuition** is on; otherwise it says so). Without a name it's the student who has a class that day, or it asks. The preview shows the count before and after; a day that's already counted isn't counted twice |
+| "gotokal Anika r class hoy nai, remove koro", "ajke Anika ke porabo na, cancel koro" | Takes a class off the count, or takes one that's planned off that day. The other weeks stay |
+| "Anika ke shoni shom budh bikal 5 tay porai, dedh ghonta", "kal Mim er class 7 tay" | Sets class days and times, for every week or one day (it asks when it can be either). It says with whom it clashes and which times are free |
+| "Anika theke Mim er basa 20 minute", "amar basa theke Rafi 3 km", "Anika r basa Mirpur 10 e" | How far the homes are, and where. It says if a class clashes because of it |
+| "Anika r basay jete ekhn kotokkhon lagbe?", "ajke kokhon ber hobo?", "rastay jam kemon?", "Anika theke Mim er basay jete koto somoy lagbe?" | How long the way takes now with the traffic, and when to leave. MoTa asks Google Maps from your phone, with your own key (*Tuition* → *How long is the way now?*); the AI only reads your question. Without the map it tells what you wrote |
+| "kal Anika, Mim ar Rafi ke porabo 4 ta theke rat 9 tar moddhe, time ta thik koro" | Puts a day's classes in the order with the least time on the way, with the times and when to leave home. It says what doesn't fit and which distance it doesn't know |
+| "kal kar kar class ache?", "Anika r koyta class hoise?", "kono clash ache?" | A day's classes, a student's count and next class, the week, clashes, and who owes a fee |
+| "Anika beton 5000 dilo" | An ordinary earning; while Tuition is on it also counts as that student's fee |
 | "cancel", "thak" | Drops the current draft |
 
 **Typing:** Enter starts a new line, so you can write one thing per line. Nothing is sent until you tap the round **↑** Send button (on a keyboard, Ctrl + Enter or ⌘ + Enter also sends). If a single entry would leave out an amount you wrote ("bhat 120, rickshaw 40" saved as only Bhat), the preview says "You also wrote Rickshaw ৳40, which isn't in this preview", so nothing is lost silently.

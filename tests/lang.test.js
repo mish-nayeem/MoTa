@@ -18,6 +18,7 @@ test("names people know stay in English, and what isn't known stays as it was",(
   assert.match(t("Continue with Google"),/Google/);
 });
 test("money, numbers, dates and times in Bangla",()=>{
+  assert.deepEqual([t("2 h"),t("1 h 30 min"),t("45 min")],["২ ঘণ্টা","১ ঘণ্টা ৩০ মিনিট","৪৫ মিনিট"]);
   assert.equal(L.digits("1,20,450.50"),"১,২০,৪৫০.৫০");assert.equal(L.ascii("২৫০"),"250");
   assert.equal(t("৳1,250"),"৳১,২৫০");assert.equal(t("5 Jan"),"৫ জানু");assert.equal(t("30 December 2026"),"৩০ ডিসেম্বর ২০২৬");assert.equal(t("2026-12-05"),"৫ ডিসে ২০২৬");assert.equal(t("Wednesday"),"বুধবার");
   assert.equal(t("10 PM"),"রাত ১০টা");assert.equal(t("8:30 AM"),"সকাল ৮:৩০");assert.equal(t("3 PM"),"বিকেল ৩টা");assert.equal(t("12 PM"),"দুপুর ১২টা");
@@ -84,6 +85,6 @@ test("Wrapped: every little thing it counts, and the lines around it, have their
   assert.equal(t("৳5,000 in 2 parts, over 1 month"),"৳৫,০০০, ২ কিস্তিতে, ১ মাসে");
 });
 test("English loads none of it: the two files are only asked for when the phone is set to Bangla",()=>{
-  assert.equal((app.match(/<script src="lib\/(?:bn|lang)\.js">/g)||[]).length,2);
+  assert.equal((app.match(/MOTA_JS\(\["lib\/bn\.js","lib\/lang\.js"\]\)/g)||[]).length,1);
   assert.match(app,/if\(localStorage\.getItem\("mota-lang"\)!=="bn"\)return;/);assert.ok(!/bn\.js|lang\.js/.test(read("sw.js")));
 });

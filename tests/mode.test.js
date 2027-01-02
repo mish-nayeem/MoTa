@@ -147,6 +147,13 @@ test("Tuition and Online business: a tool each, only while the add-on is on, tha
   // one student, an earlier month, and a name nobody has
   const one=a=>M.runTool("get_tuition",a,{entries:more,today,addons:on});assert.deepEqual(one({student:"rafi"}).result.taught_on,["2026-12-01","2026-12-06"]);assert.equal(one({student:"rafi"}).step,"Checking Rafi");assert.equal(one({month:"2026-11"}).result.received,"৳3,000");assert.deepEqual(one({student:"Zed"}).result.students,["Rafi","Tania"]);
 });
+test("Tuition: for a fee that comes after a number of classes the agent reads the count and the finished ones, never a month that's late",()=>{
+  const d=(a,b)=>Array.from({length:b-a+1},(_,i)=>"2026-12-"+String(a+i).padStart(2,"0")),st=x=>Object.assign({type:"student",name:"Anika",amount:5000,date:"2026-10-01",days:[],rounds:[{from:"",per:4}],createdAt:1},x),get=(a,l)=>M.runTool("get_tuition",a,{entries:l,today,addons:on}).result;
+  const l=[st({id:"s1",classes:d(1,6)})],o=get({},l).students[0];
+  assert.deepEqual([o.fee,o.count_now,o.finished_and_not_paid,o.late,o.monthly_fee],["৳5,000 after every 4 classes, not every month","2 of 4 classes",["4 classes, 2026-12-01 to 2026-12-04: ৳5,000"],undefined,undefined]);
+  const paid=l.concat({id:"f1",type:"earning",amount:5000,date:"2026-12-05",studentId:"s1",forMonth:"2026-12",createdAt:2}),one=get({student:"anika"},paid);
+  assert.deepEqual([one.finished_counts,one.finished_and_not_paid,one.last_six_months],[["4 classes, 2026-12-01 to 2026-12-04: paid on 2026-12-05"],undefined,[]]);
+});
 // ---------- the six answers that stood alone ----------
 test("analyze: can_afford, last_time, spending_pattern, duplicates, savings_plan and how_counted are the ordinary answers, reached from Agent mode",()=>{
   const says=["60000 takar laptop kinte parbo? 6 mash e 50000"],ctx=()=>({entries:L,today,texts:says,seen:new Set(),dates:new Set(),items:[],turn:1}),go=(a,c)=>M.runTool("analyze",a,c||ctx()),plain=(k,o)=>A.runQuery(A.blankIntent(Object.assign({query_kind:k},o)),{entries:L,today,texts:says}).text;

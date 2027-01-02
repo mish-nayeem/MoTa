@@ -3012,7 +3012,7 @@ test("work rooms: the boss gives an advance, costs with a photo wait for the bos
   await N.click("[data-room=advance]");await N.click("[data-to]:has-text('Rafi')");await N.fill("#f-amount","2000");await save(N);await has(R,"[data-room^=got]");await R.click("[data-room^=got]");
   await has(R,".pjdial :text('You have left'), .dl:has-text('You have left'), #view:has-text('You have left')");await R.waitForFunction(()=>/1,200/.test(document.querySelector("#view").innerText));
   // workers don't see each other's: the list, the log and the database all keep to it
-  await N.click(".pjed:has-text('Edit')");await N.check("[name=hide]");await save(N);await J.waitForFunction(()=>!/Bus to Sylhet/.test(document.querySelector("#view").innerText));
+  await N.click(".pjed:has-text('Edit')");await N.check("[name=hide]");await save(N);await J.waitForFunction(()=>{const t=document.querySelector("#view").innerText;return/Permit/.test(t)&&!/Bus to Sylhet/.test(t)});
   assert.match(await J.locator("#view").innerText(),/Permit/,"the boss's own stay");assert.match(await R.locator("#view").innerText(),/Bus to Sylhet/);
   const all=await J.evaluate(async()=>{const id=(await firebase.firestore().collection("rooms").where("uids","array-contains",firebase.auth().currentUser.uid).get()).docs[0].id;try{await firebase.firestore().collection("rooms/"+id+"/entries").get();return"read"}catch(e){return e.code}});assert.equal(all,"permission-denied");
   await J.click("[data-room=log]");await has(J,".sheet:has-text('Everything you did in this room')");await J.waitForTimeout(500);assert.doesNotMatch(await J.locator(".sheet").innerText(),/Bus to Sylhet/);await J.click(".sheet [data-close]");
@@ -3107,6 +3107,40 @@ test("tuition: Student ticks a set that can be changed before saving; classes by
   await openMore(p,"feat:");assert.equal(await p.isDisabled("[data-feat=tuition]"),true);assert.match(await p.innerText(".feat:has([data-feat=tuition])"),/In use: 2 students/);await p.click(".sheet [data-close]");await p.waitForSelector(".overlay",{state:"detached"});
   await openMore(p,"tab:tuition");await p.click(".pjc:has-text('Rafi')");await p.click("[data-x^='tuition:edit']");await p.click("#delBtn");await p.click("#delBtn");await p.waitForSelector(".pjc:has-text('Rafi')",{state:"detached"});
   assert.equal((await myDocs(p)).filter(e=>e.type==="earning").length,2);assert.deepEqual(p.errs,[]);await p.context().close();
+});
+
+test("tuition by classes: 16 a month, a tap for each day whatever the month, the payment when they're done, and the PDF of the dates",async()=>{
+  const p=await phone("Tutor",{as:"tutor2"}),d=new Date(),T=isoOf(d),ago=n=>isoOf(new Date(d.getFullYear(),d.getMonth(),d.getDate()-n)),out=()=>p.waitForSelector(".overlay",{state:"detached"}),one=async()=>(await myDocs(p)).find(e=>e.type==="student"&&e.name==="Anika");
+  await openMore(p,"feat:");await p.click("label:has([data-feat=tuition])");await p.click(".sheet [data-close]");await out();
+  // no days to choose: only how many. Another number can be written, and a wrong one is said
+  await openMore(p,"tab:tuition");await p.click("[data-x^='tuition:new']");await p.fill("#f-name","Anika");await p.fill("#f-amount","5000");assert.match(await p.innerText("#perH"),/every month/);
+  await p.click("[data-per=other]");await p.click("#frm button[type=submit]");assert.match(await p.innerText("#ferr"),/1 to 60/);await p.fill("#f-per","10");assert.match(await p.innerText("#perH"),/After 10 classes/);
+  await p.click("[data-per='16']");assert.equal(await p.locator("#f-per").isVisible(),false);assert.equal(await p.locator("#f-from").count(),0,"a new student counts from the first day");await p.click("#frm button[type=submit]");
+  await has(p,".tcnt:has-text('of 16 classes')");let s=await one();assert.deepEqual([s.rounds,s.days,s.classes],[[{from:"",per:16}],[],[]]);
+  // a tap is one, and no month's fee is asked for
+  await p.click(".tcal .now");await p.waitForSelector(".tcells .on",{state:"attached"});assert.equal(await p.locator(".tcells .on").count(),1);assert.equal(await p.locator(".tfee,.tdue").count(),0);await p.click(".tcal .now");await p.waitForSelector(".tcal .now:not(.on)");
+  // fifteen on other days, in the month before too: the sixteenth fills it
+  const id=s.id;delete s.id;const old=Array.from({length:15},(_,i)=>ago(45-3*i));await myDoc(p,id,Object.assign(s,{date:ago(50),classes:old}));await has(p,".tcnt b:has-text('15')");
+  await p.click("[data-back]");await has(p,".tday:has-text('15 of 16 classes')");await p.click(".tday .took");
+  await has(p,".toast:has-text('Anika: 16 classes done. Collect the payment.')");await has(p,".pjc:has-text('Anika') .pill:has-text('Collect payment')");assert.match(await p.innerText(".pjc:has-text('Anika')"),/16 classes done\s+৳\s*5,000/);
+  // Home says it too, and its row opens the student
+  await tab(p,"home");await has(p,"#tuition .tgo:has-text('16 classes done')");await p.click("#tuition .tgo");await has(p,".tdue:has-text('16 classes done. Collect the payment.')");
+  assert.match(await p.innerText(".tcnt"),/The next count\s+0\s*of 16 classes/);
+  // the PDF, with its dates in its name, and the message
+  await p.click(".tpdf [data-x^='tuition:pdf']");await has(p,".pdfv img",20000);const[dl]=await Promise.all([p.waitForEvent("download"),p.click("[data-pdf=save]")]);
+  assert.match(dl.suggestedFilename(),/^MoTa Anika 16 classes \d{1,2} [A-Z][a-z]{2}\.pdf$/);assert.equal(fs.readFileSync(await dl.path()).subarray(0,5).toString(),"%PDF-");await p.click(".sheet [data-close]");await out();
+  await p.click(".tpdf [data-x^='tuition:remind']");assert.match(await p.inputValue("#rmTxt"),/^Assalamu alaikum\. Anika er 16 ta class shesh hoyeche, .* theke .* porjonto\. Tuition fee ৳5,000 ekhono baki ache\./);await p.click(".sheet [data-close]");await out();
+  // collected: an ordinary earning; the count that's done is paid, and the next one is at nought
+  await p.click(".tdue .paidbtn");assert.deepEqual([await p.inputValue("#f-amount"),await p.inputValue("#f-desc")],["5000","Tuition fee, 16 classes"]);await p.click("#frm button[type=submit]");await out();await p.waitForSelector(".tdue",{state:"detached"});
+  const fee=(await myDocs(p)).filter(e=>e.type==="earning");assert.deepEqual(fee.map(e=>[e.amount,e.studentId,e.forMonth,e.party]),[[5000,id,T.slice(0,7),"Anika"]]);
+  assert.match(await p.innerText("section:has(h2:has-text('Finished'))"),/16 classes, paid/);assert.equal(await p.innerText(".tcnt b").then(x=>x.trim()[0]),"0");
+  // another number later on: the sixteen that are done stay as they were
+  await p.click("[data-x^='tuition:edit']");assert.equal(await p.getAttribute("[data-per='16']","aria-pressed"),"true");await p.click("[data-per='12']");await p.click("#frm button[type=submit]");await out();await has(p,".tcnt:has-text('of 12 classes')");
+  s=await one();assert.deepEqual([s.rounds.map(r=>r.per),s.classes.length],[[16,12],16]);assert.match(await p.innerText("section:has(h2:has-text('Finished'))"),/16 classes, paid/);
+  // someone with a monthly fee who changes to classes: it asks from when, and the month that isn't paid stays
+  await myDoc(p,"s9",{type:"student",name:"Joy",amount:4000,date:ago(70),days:[],classes:[],createdAt:2});await p.click("[data-back]");await p.click(".pjc:has-text('Joy')");await p.click("[data-x^='tuition:edit']");assert.equal(await p.locator("#perF").isVisible(),false);
+  await p.click("[data-per='8']");assert.equal(await p.locator("#perF").isVisible(),true);await p.fill("#f-from",T.slice(0,8)+"01");await p.click("#frm button[type=submit]");await out();await has(p,".tcnt:has-text('of 8 classes')");await has(p,"h2:has-text('Not paid yet')");
+  assert.deepEqual(p.errs,[]);await p.context().close();
 });
 
 test("office claims: an expense the office pays back isn't your spending; its photo, the money coming back, and your own cost after all",async()=>{
@@ -3216,12 +3250,95 @@ test("tasks: a project's own are on its page; in a live room everyone sees who d
   await N.click(row("Call the bus driver")+" .tkm");await N.click("[data-tk=edit]");await N.click("#delBtn");await N.click("#delBtn");await out(N);await R.waitForSelector(row("Call the bus driver"),{state:"detached"});
   for(const p of[N,R]){assert.deepEqual(p.errs.filter(e=>!/permission/i.test(e)),[]);await p.context().close()}
 });
+test("tuition schedule: class times every week and on one day, a clash said before saving, the way between homes, and a day put in order",async()=>{
+  const p=await phone("Planner",{as:"tutor3"}),d=new Date(),wd=(d.getDay()+1)%7,T1=dayOf(1),out=()=>p.waitForSelector(".overlay",{state:"detached"}),one=async n=>(await myDocs(p)).find(e=>e.type==="student"&&e.name===n),txt=q=>p.locator(q).innerText().then(x=>x.replace(/\s+/g," ")),save=async()=>{await p.click("#frm button[type=submit]");await out()};
+  // tomorrow can be in the next week
+  const toDay=async()=>{const b=p.locator(`[data-x='tuition:s-day:${T1}']`);if(!await b.count())await p.click(".tnav button:last-child");await b.click();await p.waitForSelector(`[data-x='tuition:s-day:${T1}'][aria-pressed=true]`)};
+  const S=(name,n)=>({type:"student",name,amount:5000,date:dayOf(-3),days:[],classes:[],createdAt:n});await myDoc(p,"s1",S("Anika",1));await myDoc(p,"s2",S("Mim",2));await myDoc(p,"s3",S("Rafi",3));
+  await openMore(p,"tab:tuition");   // in use, so it's on
+  await has(p,".tgoplan:has-text('Set who you teach, on which day, at what time')");await p.click(".tgoplan");await p.waitForSelector(".twk");await toDay();
+  await has(p,"p:has-text('No class this day')");
+  // every week: who, the day, the time, how long; each thing that's missing is said
+  await p.click(".pjed");await p.waitForSelector("#f-time");await p.click("#frm button[type=submit]");assert.match(await txt("#ferr"),/Pick the student/);await p.click("[data-who=s1]");await p.click("#frm button[type=submit]");assert.match(await txt("#ferr"),/Pick the time/);
+  assert.equal(await p.getAttribute(`[data-wd='${wd}']`,"aria-pressed"),"true","the day that was open");await p.fill("#f-time","17:00");await p.click("[data-len='90']");await save();
+  await has(p,".tcls:has-text('5:00 – 6:30 PM')");let s=await one("Anika");assert.deepEqual([s.days,s.slots],[[wd],[{d:wd,t:"17:00",m:90}]]);
+  // a second one on top of it: said at once, with the times that are free, and a tap takes one
+  await p.click(".pjed");await p.click("[data-who=s2]");await p.fill("#f-time","18:00");await has(p,".tclash:has-text('Clashes with Anika, 5:00 – 6:30 PM')");await p.click("#frm button[type=submit]");await out();
+  await has(p,".tcls.bad:has-text('Mim')");await has(p,".tleg.warn:has-text(\"Starts 30 min before Anika's class is over\")");assert.match(await p.getAttribute(`[data-x='tuition:s-day:${T1}']`,"aria-label"),/2 classes, clash/);
+  await p.click("[data-back]");await has(p,".tgoplan .warn:has-text('A clash on')");await p.click(".tgoplan");await toDay();
+  await p.click("[data-x^='tuition:s-class:s2']");await p.waitForSelector(".tfree [data-at='18:30']");await p.click("[data-at='18:30']");await p.waitForSelector(".tclash",{state:"detached"});await save();await p.waitForSelector(".tcls.bad",{state:"detached"});
+  // how far it is: minutes or kilometres; now half an hour isn't enough, and nothing else changes
+  await p.click("[data-x^='tuition:s-home:s2']");await p.fill("#f-place","Mirpur 10");await p.fill("[data-to=s1]","kache");await p.click("#frm button[type=submit]");assert.match(await txt("#ferr"),/minutes or kilometres/);await p.fill("[data-to=s1]","20 min");await p.fill("[data-to=home]","3 km");await save();
+  await has(p,".tleg.warn:has-text('0 min to get there, the way takes 20')");s=await one("Mim");assert.deepEqual([s.place,s.ways,s.amount],["Mirpur 10",[{to:"home",km:3}],5000]);assert.deepEqual((await one("Anika")).ways,[{to:"s2",min:20}],"the way between two is kept once");
+  // put in order, with Rafi too; only that day, so the week stays
+  await p.click("[data-x^='tuition:s-arrange']");await p.waitForSelector(".tres");assert.match(await txt(".tres"),/Anika.*Mim was 6:30 PM 20 min on the way/);await p.click("[data-add=s3]");await has(p,".tres:has-text('Rafi')");await save();
+  await p.waitForSelector(".tleg.warn",{state:"detached"});await has(p,".tcls:has-text('Rafi')");s=await one("Mim");assert.deepEqual(s.slots,[{d:wd,t:"18:30",m:60}]);assert.equal(s.once.length,1);assert.equal(s.once[0].on,T1);assert.ok(s.once[0].t>="18:50",s.once[0].t);assert.equal((await one("Rafi")).once[0].on,T1);assert.equal((await one("Anika")).once,undefined,"what fits stays");
+  // no class that day: off that one day, the count stays
+  await p.click("[data-x^='tuition:s-class:s3']");await p.click("[data-out=day]");await out();await p.waitForSelector(".tcls:has-text('Rafi')",{state:"detached"});assert.deepEqual((await one("Rafi")).classes,[]);
+  // the student's own page has it in words
+  await p.click("[data-back]");await p.click(".pjc:has-text('Anika')");await has(p,".pmeta:has-text('at 5:00 PM')");await has(p,".tset:has-text('Change class time')");
+  assert.deepEqual(p.errs,[]);await p.context().close();
+});
+
+test("tuition map: with location on, the next class says how long the way takes with the traffic; a day's roads, a home's point, no key, a bad key, and the agent",async()=>{
+  const p=await phone("Rider",{as:"tutor5"}),c=p.context(),out=()=>p.waitForSelector(".overlay",{state:"detached"}),one=async n=>(await myDocs(p)).find(e=>e.type==="student"&&e.name===n),txt=q=>p.locator(q).innerText().then(x=>x.replace(/\s+/g," ")),save=async()=>{await p.click("#frm button[type=submit]");await out()};
+  const wd=new Date().getDay(),T1=dayOf(1),wd1=(wd+1)%7,roads=[];const min=27.4;
+  await p.route("https://routes.googleapis.com/**",r=>{const q=r.request(),H={"access-control-allow-origin":"*","access-control-allow-headers":"*"};if(q.method()==="OPTIONS")return r.fulfill({status:204,headers:H});const key=q.headers()["x-goog-api-key"];roads.push({key,b:JSON.parse(q.postData())});
+    return key.startsWith("BAD")?r.fulfill({status:400,headers:H,json:{error:{message:"API key not valid. Please pass a valid API key."}}}):r.fulfill({status:200,headers:H,json:{routes:[{duration:min*60+"s",staticDuration:"1080s",distanceMeters:6230,description:"Mirpur Rd"}]}})});
+  const S=(name,n,x)=>Object.assign({type:"student",name,amount:5321,date:dayOf(-3),days:[],classes:[],createdAt:n},x);await myDoc(p,"s1",S("Anika",1,{days:[wd1],slots:[{d:wd1,t:"17:00",m:60}]}));await myDoc(p,"s2",S("Mim",2,{days:[wd1],slots:[{d:wd1,t:"18:20",m:60}],place:"Kazipara"}));
+  await openMore(p,"tab:tuition");await has(p,"[data-x='tuition:m-open:']:has-text('How long is the way now?')");assert.equal(roads.length,0);
+  // on, without a key: a button opens Google Maps, and nothing is asked
+  await p.click("[data-x='tuition:m-open:']");await p.waitForSelector("#f-key");assert.equal(await p.getAttribute(".tkey a:has-text('Get a free key')","href"),"https://developers.google.com/maps/demo-key");await save();await has(p,".tway:has-text('Pick whose home')");await p.click("[data-x='tuition:m-pick:s2']");assert.equal(await p.getAttribute(".tway a.btn","href"),"https://www.google.com/maps/dir/?api=1&destination=Kazipara&travelmode=driving");assert.equal(roads.length,0);
+  // a key Google doesn't take is said before it's saved
+  await p.click("[data-x='tuition:m-open:']");await p.fill("#f-key","BAD4567890123456789012345");await p.click("#frm button[type=submit]");await has(p,"#ferr:has-text(\"Google didn't accept this key\")");
+  await p.fill("#f-key","GOOD567890123456789012345");await p.fill("#f-home","Mirpur");await p.click("#frm button[type=submit]");await has(p,"#ferr:has-text('two numbers')");await p.fill("#f-home","23.75, 90.39");await c.setGeolocation({latitude:23.78,longitude:90.4,accuracy:15});await c.grantPermissions(["geolocation"]);await save();
+  // location is on: the time is there by itself
+  await has(p,".tway .big:has-text('28 min')");assert.match(await txt(".tway"),/To Mim's home.*the traffic is heavy.*Without traffic 18 min, 6\.2 km, by Mirpur Rd, to somewhere in Kazipara.*if you leave now/);
+  const last=roads[roads.length-1];assert.equal(last.key,"GOOD567890123456789012345");assert.deepEqual([last.b.origin.location.latLng,last.b.destination,last.b.travelMode],[{latitude:23.78,longitude:90.4},{address:"Kazipara"},"DRIVE"]);assert.doesNotMatch(JSON.stringify(roads),/Mim|Anika|5321/);
+  // the point of a home: where the phone is, kept with the student; then the user is there
+  await p.click(".tgoplan");await p.waitForSelector(".twk");await p.click("[data-x^='tuition:s-home:s1']");await p.fill("#f-place","Mirpur 10, Dhaka");await p.evaluate(()=>document.querySelector(".sheet [data-find]").addEventListener("click",e=>e.preventDefault()));await p.click(".sheet [data-find]");assert.equal(await p.getAttribute(".sheet [data-find]","href"),"https://www.google.com/maps/search/?api=1&query=Mirpur%2010%2C%20Dhaka");await p.fill("#f-place","");await p.click("[data-here=f-pin]");await p.waitForFunction(()=>document.querySelector("#f-pin").value==="23.78, 90.4");await save();assert.deepEqual((await one("Anika")).pin,{lat:23.78,lng:90.4});assert.deepEqual((await one("Anika")).slots,[{d:wd1,t:"17:00",m:60}]);
+  await p.click("[data-x='tuition:m-pick:s1']");await has(p,".tway:has-text(\"You're there\")");
+  // the phone's Location is off: it says so; turned on from the phone's panel, the time comes by itself
+  await c.setGeolocation(null);await p.waitForTimeout(5100);await p.click("[data-x='tuition:m-look:s1']");await has(p,".tway .bad:has-text('Turn on Location and try again')");await p.waitForTimeout(3100);await c.setGeolocation({latitude:23.75,longitude:90.38,accuracy:15});await p.evaluate(()=>window.dispatchEvent(new Event("focus")));await has(p,".tway .big:has-text('28 min')");await c.setGeolocation({latitude:23.78,longitude:90.4,accuracy:15});
+  // tomorrow's roads, at the hour of each class: twenty minutes between them aren't enough, and nothing of it is saved
+  const b=p.locator(`[data-x='tuition:s-day:${T1}']`);if(!await b.count())await p.click(".tnav button:last-child");await b.click();let n=roads.length;await p.click("[data-x^='tuition:m-day']");await has(p,".tleg.warn:has-text('20 min to get there, the way takes 28')");await has(p,".tleg:has-text('Leave home at 4:32 PM, 28 min, 6.2 km')");
+  assert.equal(roads.length-n,3);assert.ok(roads.slice(n).every(r=>r.b.departureTime>new Date().toISOString()));assert.equal((await one("Anika")).ways,undefined);assert.equal((await one("Mim")).ways,undefined);
+  await p.click("[data-x^='tuition:s-arrange']");n=roads.length;await p.click("[data-roads]");await has(p,".tres:has-text('28 min, 6.2 km on the way')");assert.equal(roads.length,n,"known already");await p.click(".sheet [data-close]");await out();
+  // the agent: the same answer, and the model only got the question
+  Object.assign(SCRIPT,{"Mim er basay jete ekhn kotokkhon lagbe?":blank({action:"query",query_kind:"classes",person:"Mim"}),"Anika theke Mim er basay jete kotokkhon?":blank({action:"set_travel",person:"Anika",to_person:"Mim"})});
+  await tab(p,"agent");await has(p,"#agInput");const ask=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn");await p.waitForFunction(()=>!document.querySelector(".msg.typing"))};
+  await ask("Mim er basay jete ekhn kotokkhon lagbe?");await has(p,".msg.agent:has-text(\"min to Mim's home now\")");await ask("Anika theke Mim er basay jete kotokkhon?");await has(p,".msg.agent:has-text(\"28 min to Mim's home from Anika's now, the traffic is heavy\")");assert.doesNotMatch(JSON.stringify(gemini.last.body),/Mirpur Rd|23\.78|GOOD567/);
+  // the key is on this phone only
+  assert.doesNotMatch(JSON.stringify(await myDocs(p)),/GOOD567/);
+  assert.deepEqual(p.errs.filter(e=>!/400/.test(e)),[]);await c.close();
+});
+
+test("the agent and Tuition: a class given is counted and one that wasn't comes off; times with the clash, the way, the day put in order; off, it says so",async()=>{
+  const p=await phone("Tutor",{as:"tutor4"}),T=dayOf(0),wd=(new Date().getDay()+1)%7,WN=["robi","shom","mongol","budh","brihoshpoti","shukro","shoni"][wd]+"bar",send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},last=()=>p.locator(".msg.agent").last().innerText(),idle=()=>p.waitForFunction(()=>!document.querySelector(".msg.typing")),ok=async()=>{await has(p,"#agOk");await p.click("#agOk");await has(p,".msg.ok >> nth=-1");await p.waitForSelector("#agOk",{state:"detached"})},one=async n=>(await myDocs(p)).find(e=>e.type==="student"&&e.name===n),pv=()=>p.locator(".preview").last().innerText().then(x=>x.replace(/\s+/g," "));
+  const week="proti "+WN+" Anika ke bikal 5 tay porai, dedh ghonta",week2="proti "+WN+" Mim ke shondha 6 tay porai";
+  Object.assign(SCRIPT,{"Anika ke poraisi":blank({action:"class_taken",person:"Anika"}),"Anika r ajker class ta hoy nai, remove koro":blank({action:"class_off",person:"Anika",when:"ajker"}),[week]:blank({action:"set_class_time",person:"Anika",when:"proti "+WN+" bikal 5 tay dedh ghonta"}),[week2]:blank({action:"set_class_time",person:"Mim",when:"proti "+WN+" shondha 6 tay"}),
+    "Anika theke Mim er basa 20 minute":blank({action:"set_travel",person:"Anika",to_person:"Mim",when:"20 minute"}),"kalker tuition gula shajao":blank({action:"plan_day",when:"kalker"}),"kal ki ki class ache?":blank({action:"query",query_kind:"classes",when:"kal"})});
+  await tab(p,"agent");await has(p,"#agInput");await send("Anika ke poraisi");await has(p,".msg.agent:has-text('Tuition is turned off')");assert.equal(await p.locator("#agOk").count(),0);
+  await p.click(".msg.agent button:has-text('Choose features')");await p.click("label:has([data-feat=tuition])");await p.click(".sheet [data-close]");await p.waitForSelector(".overlay",{state:"detached"});
+  await myDoc(p,"s1",{type:"student",name:"Anika",amount:5321,date:dayOf(-9),days:[],classes:[dayOf(-3)],rounds:[{from:"",per:4}],createdAt:1});await myDoc(p,"s2",{type:"student",name:"Mim",amount:4321,date:dayOf(-9),days:[],classes:[],createdAt:2});
+  await send("Anika ke poraisi");await has(p,"#agOk");assert.match(await pv(),/Class given.*Anika.*Today.*1 → 2 of 4/);assert.deepEqual((await one("Anika")).classes,[dayOf(-3)],"nothing before a yes");await ok();assert.deepEqual((await one("Anika")).classes,[dayOf(-3),T]);assert.match(await p.locator(".msg.ok").last().innerText(),/Counted\s+✓\s+Anika, today: 2 of 4 classes\./);
+  // the same again isn't counted twice; and it comes off
+  await send("Anika ke poraisi");await idle();assert.match(await last(),/The class today is counted already/);await send("Anika r ajker class ta hoy nai, remove koro");await has(p,"#agOk");assert.match(await pv(),/2 → 1 of 4/);await ok();assert.deepEqual((await one("Anika")).classes,[dayOf(-3)]);
+  // the schedule: a clash is said before it's saved, then the way, then the day in order
+  await send(week);await ok();assert.deepEqual((await one("Anika")).slots,[{d:wd,t:"17:00",m:90}]);await send(week2);await has(p,"#agOk");assert.match(await pv(),/Clash\. Every .*Mim \(6:00 PM – 7:00 PM\) starts before Anika \(5:00 PM – 6:30 PM\) is over/);await ok();
+  await send("Anika theke Mim er basa 20 minute");await ok();assert.ok((await myDocs(p)).some(e=>(e.ways||[]).some(w=>w.min===20)));
+  await send("kalker tuition gula shajao");await has(p,"#agOk");assert.match(await pv(),/Mim 6:50 PM – 7:50 PM, was 6:00 PM/);await ok();const m=await one("Mim");assert.deepEqual([m.once.map(o=>[o.on,o.t]),m.slots[0].t],[[[dayOf(1),"18:50"]],"18:00"]);
+  await send("kal ki ki class ache?");await idle();assert.match(await last(),/2 classes tomorrow[^]*5:00 PM – 6:30 PM[^]*Anika[^]*6:50 PM – 7:50 PM[^]*Mim/);
+  // the model never saw a fee, a class or a place
+  assert.doesNotMatch(JSON.stringify(gemini.last.body),/5321|5,321|4321|4,321|slots/);assert.deepEqual(p.errs,[]);await p.context().close();
+});
+
 test("tasks with the agent: written, finished with its money, moved and asked about; off, it says so; in Agent mode the model reads them, never a room's",async()=>{
   const p=await phone("Helper",{as:"tasks2"}),send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},last=()=>p.locator(".msg.agent").last().innerText(),tasks=async()=>(await myDocs(p)).filter(e=>e.type==="task"),idle=()=>p.waitForFunction(()=>!document.querySelector(".msg.typing")),ok=async()=>{await has(p,"#agOk");await p.click("#agOk");await has(p,".msg.ok >> nth=-1");await p.waitForSelector("#agOk",{state:"detached"})};
   Object.assign(SCRIPT,{"kal bikal 5 tay doctor, 800 taka lagbe":blank({action:"add_task",description:"Doctor",when:"kal bikal 5 tay",amount:800}),"aj bazar: chal, dal ar porshu wifi bill":blank({action:"add_many",items:[{action:"add_task",description:"Bazar: chal, dal",when:"aj"},{action:"add_task",description:"Wi-Fi bill",when:"porshu"}]}),
     "ajke ki ki kaj ache?":blank({action:"query",query_kind:"tasks",when:"ajke"}),"bazar 650 dilam, kaj ta done":blank({action:"finish_task",target_text:"bazar",amount:650,expense_kind:"micro"}),"doctor er task ta porshu koro":blank({action:"edit_entry",target_type:"task",target_text:"doctor",when:"porshu"}),"amar sob kaj ki ki, ar kon ta late keno?":{action:"look_up"}});
   Object.assign(LOOP,{"amar sob kaj ki ki, ar kon ta late keno?":[[["search_entries",{type:"task"}]],g=>"Open: "+(/"open":(\d+)/.exec(g)||[])[1]+"."]});
-  await tab(p,"agent");await has(p,"#agInput");await send("kal bikal 5 tay doctor, 800 taka lagbe");await has(p,".msg.agent:has-text('Tasks is turned off')");assert.equal(await p.locator("#agOk").count(),0);assert.equal(await p.locator("script[src='agent/tasks.js']").count(),1);
+  await tab(p,"agent");await has(p,"#agInput");await send("kal bikal 5 tay doctor, 800 taka lagbe");await has(p,".msg.agent:has-text('Tasks is turned off')");assert.equal(await p.locator("#agOk").count(),0);assert.equal(await p.locator("script[src^='agent/tasks.js']").count(),1);
   await p.click(".msg.agent button:has-text('Choose features')");await p.click("label:has([data-feat=tasks])");await p.click(".sheet [data-close]");await p.waitForSelector(".overlay",{state:"detached"});
   await send("kal bikal 5 tay doctor, 800 taka lagbe");await has(p,"#agOk");assert.match((await p.locator(".preview").innerText()).replace(/\s+/g," "),/New task.*Doctor.*Tomorrow, 5:00 PM.*৳800/);await ok();
   let t=(await tasks())[0];assert.deepEqual([t.name,t.date,t.time,t.cost,t.source],["Doctor",dayOf(1),"17:00",800,"ai_agent"]);
@@ -3350,7 +3467,7 @@ test("admin check: …/?admin says what's missing for this account, copies the a
     assert.equal(await p.evaluate(()=>/admin/.test(location.search)),false,"a reload doesn't ask again");
     await p.click("#acR");await has(p,".toast:has-text('Rules copied')");assert.equal(await clip(),rules);
     // newer, but still without the last thing MoTa learned to save. A browser that won't copy gets them in a box, already selected
-    const before=rules.replace("match /app/rules-tasks {","match /app/rules-before {");assert.notEqual(before,rules);
+    const before=rules.replace("match /app/rules-pin {","match /app/rules-before {");assert.notEqual(before,rules);
     await publish(before);await p.click("#acA");await p.waitForFunction(()=>/Not found/.test(document.querySelector(".sheet").innerText));await head("The new rules aren't published yet");assert.deepEqual(await facts(),["ada7@example.com","Old ones","Not found"]);
     await p.evaluate(()=>{navigator.clipboard.writeText=()=>Promise.reject(new Error("no"))});await p.click("#acR");await has(p,"#acT");assert.ok((await p.locator("#acT").boundingBox()).height>=100);assert.equal(await p.inputValue("#acT"),rules);assert.equal(await p.evaluate(()=>getSelection().toString().length||document.activeElement.selectionEnd),rules.length);await p.evaluate(()=>{delete navigator.clipboard.writeText});
     // published, but no document with this address
@@ -3411,7 +3528,7 @@ test("settings and admin: what's chosen once is on one page; only the admin has 
 /* ---------- Agent mode ---------- */
 test("agent mode: off changes nothing; it says what goes to Google first; real steps, several changes in one list, the limit halfway, and rooms and SMS stay on the phone",async()=>{
   const p=await phone("Mode",{as:"mode1"}),d=new Date(),ago=n=>isoOf(new Date(d.getFullYear(),d.getMonth(),d.getDate()-n)),T=ago(0),txt=q=>p.locator(q).last().innerText(),out=()=>p.waitForSelector(".overlay",{state:"detached"});
-  const modeJs=()=>p.locator("script[src='agent/mode.js']").count(),send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},docs=async()=>myDocs(p),sent=()=>JSON.stringify(gemini.last.body),idle=()=>p.waitForFunction(()=>!document.querySelector(".msg.typing"));
+  const modeJs=()=>p.locator("script[src^='agent/mode.js']").count(),send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},docs=async()=>myDocs(p),sent=()=>JSON.stringify(gemini.last.body),idle=()=>p.waitForFunction(()=>!document.querySelector(".msg.typing"));
   const E=(id,o)=>myDoc(p,id,Object.assign({createdAt:1,expr:String(o.amount)},o));
   await E("lap",{type:"macro",desc:"Xenon laptop",amount:55000,date:T});await E("lunch",{type:"micro",desc:"Lunch",amount:220,date:ago(1)});await E("uber",{type:"micro",desc:"Uber",amount:350,date:ago(2)});
   await E("rah",{type:"loanOut",party:"Rahim",amount:3000,date:ago(20),repayments:[{amount:1000,date:ago(3)}]});await E("share-r9",{type:"micro",desc:"Sylhet room, my share",amount:4321,date:T});
@@ -3457,8 +3574,8 @@ test("agent mode: Tuition and Online business are read only while they're on, an
   Object.assign(LOOP,{[ask]:[[["get_tuition",{}],["get_business",{}]],g=>/Xaviera.*not paid yet/.test(g)?"Xaviera hasn't paid ৳3,000 yet."+(/"customers_owe":"৳1,000"/.test(g)?" Mitu owes ৳1,000.":""):"I can't see that."],
     "keno na, aj sokale cha 20, bikale cha 20":[[tea,tea],"Check the preview."],"cha last kobe khaisi? ar 500 takar juta kinte parbo?":[[["analyze",{kind:"last_time",what:"Tea"}],["analyze",{kind:"can_afford",amount:500,what:"juta"}]],g=>/^Last time: .*Tea/m.test(g)&&/Juta for ৳500 now/.test(g)?"Tea was today. The shoes at ৳500 are fine.":"I don't know."],"এত খরচ কেন?":[[["get_summary",{}]],"খরচ প্রায় ৯৯ হাজার।","এই মাসে খরচ ৳৪০।"]});
   // both off: the sheet says it all the same, for later; the model gets no tool for them, and none of their code is loaded
-  await openMore(p,"add:agentmode");await has(p,"#amYes");assert.match((await txt(".sheet")).replace(/\s+/g," "),/With Tuition or Online business: also your students, fees, classes, sales, couriers and customers who owe\./);await p.click("#amYes");await out();await p.waitForSelector("#agInput");
-  await send(ask);await said(/can't see that/);assert.deepEqual(tools(),[]);assert.equal(await p.locator("script[src='lib/tuition.js'],script[src='lib/shop.js']").count(),0);
+  await openMore(p,"add:agentmode");await has(p,"#amYes");assert.match((await txt(".sheet")).replace(/\s+/g," "),/With Tuition or Online business: also your students, fees, classes with their times and the minutes on the way, sales, couriers and customers who owe\./);await p.click("#amYes");await out();await p.waitForSelector("#agInput");
+  await send(ask);await said(/can't see that/);assert.deepEqual(tools(),[]);assert.equal(await p.locator("script[src^='lib/tuition.js'],script[src^='lib/shop.js']").count(),0);
   // in use: a tool each, and real answers from them
   await myDoc(p,"st1",{type:"student",name:"Xaviera",amount:3000,expr:"3000",date:m+"-01",days:[0,1,2,3,4,5,6],classes:[m+"-01"],createdAt:1});await myDoc(p,"sa1",{type:"sale",name:"Saree",party:"Mitu",amount:1500,cost:900,ship:0,via:"",state:"done",date:T,repayments:[{amount:500,date:T}],createdAt:2});
   await send(ask);await said(/Xaviera hasn't paid ৳3,000 yet\. Mitu owes ৳1,000\./);assert.deepEqual(tools(),["get_tuition","get_business"]);

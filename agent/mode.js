@@ -43,8 +43,8 @@ const TOOLS=[
 
 // only while the add-on is on. Both read; nothing in them can be changed from here
 const MORE_TOOLS={
-  tuition:{name:"get_tuition",description:"The user's tuition students in one month: who paid, who hasn't yet, who is late and for which months, classes taught and planned, and who has a class today. With a student: also their last six months and the days they were taught.",
-    parameters:obj({month:str("The month as YYYY-MM. Leave it out for this month"),student:str("One student's name")})},
+  tuition:{name:"get_tuition",description:"The user's tuition students in one month: who paid, who hasn't yet, who is late and for which months, classes taught and planned, who has a class today, and the clashes in the next 7 days. With a student: also their last six months, the days they were taught, their class times and the minutes to their home (never where it is). With a day: that day's classes in order, the way in between, clashes and when to leave home. With way_now: how long the way to that student's home (or to the next class) takes from where the user is right now, with the traffic.",
+    parameters:obj({month:str("The month as YYYY-MM. Leave it out for this month"),student:str("One student's name"),day:str("One day as YYYY-MM-DD, for its timetable"),way_now:{type:"boolean",description:"true only when the user asks how long the way takes now, about the traffic, or when to leave"}})},
   shop:{name:"get_business",description:"The user's Online business in a period: what was sold, its costs and the profit. Also, as it is now: the money couriers still have to pay, by courier, and the customers who owe. Kept apart from the user's own earnings and spending.",
     parameters:obj(Object.assign({},PERIOD))}};
 // offering to remember something: it only puts a question on the screen, and only with words the user wrote
@@ -220,21 +220,48 @@ function analyze(a,ctx,ask,name1){
   return{result:r,step:ANALYZE[kind]({p,what:what?quote(what):category,account:account&&clean(account,30),type,when:when(a,ctx.today,"last_3_months")})};
 }
 const tk=p=>(p<0?"−":"")+A.fmtTk(Math.abs(p));
-/* Tuition: the counting is lib/tuition.js. A student's name, fee, months and class days go; a guardian's number or a note never does */
+/* Tuition: the counting is lib/tuition.js, the schedule lib/tuition-plan.js (addons.plan). A student's name, fee, months, class days and
+   times and the minutes on the way go; the area they live in, a guardian's number or a note never does */
+const WD=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],hm=(P,n)=>n==null?null:P.clock(n);
+function dayOf(P,list,d){
+  const D=P.day(list,d),nm=x=>clean(x.s.name,40);
+  return Object.assign({day:d+", "+WD[new Date(d+"T00:00:00Z").getUTCDay()],classes:D.timed.map(x=>Object.assign({student:nm(x),from:hm(P,x.a),to:hm(P,x.b)},x.took?{given:true}:{},x.way?{way_there:x.way.min+" min from "+(x.prev?nm(x.prev):"home")}:x.prev?{way_there:"not known"}:{},x.clash?{clash:x.clash==="over"?"starts before "+nm(x.prev)+" is over":"only "+x.gap+" min to get there"}:{})).concat(D.none.map(x=>({student:nm(x),time:"not set"})))},
+    D.timed[0]&&D.timed[0].leave!=null?{leave_home_at:hm(P,D.timed[0].leave)}:{},D.back!=null?{home_by:hm(P,D.back)}:{});
+}
+function placeOf(P,s,list){
+  const ways=[[P.HOME,"home"]].concat(list.filter(x=>x!==s).map(x=>[x.id,clean(x.name,40)])).map(([id,n])=>[n,P.way(list,s.id,id)]).filter(x=>x[1]).map(([n,w])=>n+": "+w.min+" min"+(w.km?", "+w.km+" km":""));
+  return Object.assign({},(s.slots||[]).some(x=>x.t)?{class_times:s.slots.filter(x=>x.t&&(s.days||[]).includes(x.d)).map(x=>WD[x.d]+" "+P.clock(x.t)+", "+P.lenText(x.m||60))}:{},ways.length?{way_from:ways}:{});
+}
+/* the way to a student's home now: addons.road asks the map. What goes back is minutes and kilometres: never the place, nor a road's name */
+async function wayNow(list,ctx,who){
+  const P=ctx.addons.plan,step="Looking at the road"+(who?" to "+clean(who,40)+"'s home":"");let s=null;
+  if(who){const f=A.matchByName(list,who,x=>x.name);if(f.status!=="one")return{result:{error:f.status==="many"?"More than one matches":"No student called that",students:(f.status==="many"?f.matches:list).slice(0,MAX_ENTRIES).map(x=>clean(x.name,40))},step};s=f.item}
+  const x=ctx.addons.road?await ctx.addons.road(s?s.id:"",{}):{code:"off",s},w=x.s&&P?P.way(list,P.HOME,x.s.id):null,old=w?{written_by_the_user:w.min+" min from home"}:{},nm=x.s?{student:clean(x.s.name,40)}:{};
+  if(x.code)return{step,result:Object.assign(nm,old,{error:{none:"No class is left today. Ask whose home.",off:"The map isn't on. The user can turn it on in Tuition: How long is the way now?",noplace:"MoTa doesn't know where this home is. The user can write it in Tuition, Schedule, Homes and the way."}[x.code]||x.text||"The map couldn't answer."})};
+  if(x.r.here)return{step,result:Object.assign(nm,{the_user_is_there_already:true})};
+  const hm1=n=>P?P.clock(n):"";
+  return{step,result:Object.assign(nm,{minutes_now:x.r.min,minutes_without_traffic:x.r.usual,km:x.r.km,heavy_traffic:!!x.heavy,there_if_leaving_now:hm1(x.c.there)},x.x?{class_at:hm1(x.x.a)}:{},x.x?x.c.late?{late_by_minutes:x.c.late}:{leave_by:hm1(x.c.leave)}:{},x.w&&x.w.about?{note:"The home is only known by its area, so this is about."}:{})};
+}
 function tuition(T,a,ctx,who){
   const{entries,today}=ctx,all=entries.filter(e=>e.type==="student"),m=/^\d{4}-(?:0[1-9]|1[0-2])$/.test(a.month||"")&&a.month<=today.slice(0,7)?a.month:today.slice(0,7),now=m===today.slice(0,7);
   const name=s=>clean(s.name,40),month=x=>T.monthName(x,today),step=who?"Checking "+clean(who,40):"Reading your students"+(now?"":", "+month(m));
   if(!all.length)return{result:"There are no students yet.",step};
+  if(a.way_now===true)return wayNow(all.filter(s=>!(s.till&&s.till<today)),ctx,who);
+  const P2=ctx.addons.plan,now1=all.filter(s=>!(s.till&&s.till<today));
+  if(P2&&/^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/.test(a.day||""))return{result:dayOf(P2,now1,a.day),step:"Checking the classes on "+(a.day===today?"today":A.shortDay(a.day))};
   const paid=x=>x.state==="paid"?"paid"+(x.paidOn?" on "+x.paidOn:""):x.state==="part"?"paid "+tk(x.gotP)+", "+tk(x.leftP)+" left":x.state==="free"?"no fee that month":x.state==="due"?x.m===today.slice(0,7)?"not paid yet":"not paid":"not taught then";
-  const S=T.summary(all,entries,today),row=r=>{const x=now?r.now:T.month(r.s,m,entries,today),o={name:name(r.s),monthly_fee:tk(T.feeP(r.s,m)),fee:paid(x),classes_taught:x.taught,classes_planned:x.plan};
-    if(r.late.length)o.late=r.late.map(l=>month(l.m)+": "+tk(l.leftP));if((r.s.days||[]).length)o.class_days=T.daysText(r.s);if(!r.going)o.stopped=r.s.till;return{o,x}};
+  const S=T.summary(all,entries,today),row=r=>{const x=now?r.now:T.month(r.s,m,entries,today),per=T.perIn(r.s,m),o=Object.assign({name:name(r.s)},per?{fee:tk(T.feeP(r.s,m))+" after every "+per+" classes, not every month",classes_taught:x.taught}:{monthly_fee:tk(T.feeP(r.s,m)),fee:paid(x),classes_taught:x.taught,classes_planned:x.plan});
+    if(now&&r.round)o.count_now=r.round.taught+" of "+r.round.per+" classes";
+    const done=r.owed.filter(l=>l.full),late=r.late.filter(l=>!l.full);if(done.length)o.finished_and_not_paid=done.map(l=>l.taught+" classes, "+l.from+" to "+l.to+": "+tk(l.leftP));
+    if(late.length)o.late=late.map(l=>month(l.m)+": "+tk(l.leftP));if((r.s.days||[]).length)o.class_days=T.daysText(r.s);if(!r.going)o.stopped=r.s.till;return{o,x}};
   if(who){
     const f=A.matchByName(all,who,s=>s.name);if(f.status!=="one")return{result:{error:f.status==="many"?"More than one matches":"No student called that",students:(f.status==="many"?f.matches:all).slice(0,MAX_ENTRIES).map(name)},step};
-    const r=S.rows.find(x=>x.s===f.item),{o,x}=row(r),last=[];for(let i=-5;i<=0;i++){const y=T.month(f.item,T.addMonth(today.slice(0,7),i),entries,today);if(y.state)last.push(month(y.m)+": "+paid(y))}
-    return{result:Object.assign({month:month(m)},o,{taught_on:x.days.filter(d=>d.took).map(d=>d.d),last_six_months:last},f.item.date?{since:f.item.date}:{}),step:"Checking "+name(f.item)};
+    const r=S.rows.find(x=>x.s===f.item),{o,x}=row(r),last=[];for(let i=-5;i<=0;i++){const y=T.month(f.item,T.addMonth(today.slice(0,7),i),entries,today);if(y.state&&y.state!=="count")last.push(month(y.m)+": "+paid(y))}
+    const counts=T.rounds(f.item,entries,today).filter(y=>y.full).slice(-6).map(y=>y.taught+" classes, "+y.from+" to "+y.to+": "+(y.leftP?tk(y.leftP)+" not paid":"paid"+(y.paidOn?" on "+y.paidOn:"")));
+    return{result:Object.assign({month:month(m)},o,{taught_on:x.days.filter(d=>d.took).map(d=>d.d),last_six_months:last},counts.length?{finished_counts:counts}:{},f.item.date?{since:f.item.date}:{},P2?placeOf(P2,f.item,now1):{}),step:"Checking "+name(f.item)};
   }
   const rows=S.rows.map(r=>Object.assign(row(r),{r})).filter(y=>now?y.r.going||y.r.lateP||y.r.now.leftP:y.x.state),sum=f=>rows.reduce((t,y)=>t+f(y.x),0),lateP=rows.reduce((t,y)=>t+y.r.lateP,0);
-  return{step,result:Object.assign({month:month(m),fees:tk(sum(x=>x.feeP)),received:tk(sum(x=>x.gotP)),still_to_come:tk(sum(x=>x.leftP)),late_from_earlier_months:tk(lateP),students:rows.slice(0,MAX_ENTRIES).map(y=>y.o)},now?{class_today:S.today.map(r=>name(r.s))}:{},rows.length>MAX_ENTRIES?{shown:MAX_ENTRIES}:{})};
+  return{step,result:Object.assign({month:month(m),fees:tk(sum(x=>x.feeP)),received:tk(sum(x=>x.gotP)),still_to_come:tk(sum(x=>x.leftP)),late_from_earlier_months:tk(lateP),students:rows.slice(0,MAX_ENTRIES).map(y=>y.o)},now?Object.assign({class_today:S.today.map(r=>name(r.s))},P2?{clashes_next_7_days:P2.daysFrom(today,7).flatMap(d=>P2.day(now1,d).clashes.map(x=>d+": "+name(x.prev.s)+" and "+name(x.s)))}:{}):{},rows.length>MAX_ENTRIES?{shown:MAX_ENTRIES}:{})};
 }
 /* Online business: the counting is lib/shop.js. addons.courierDays(name): how many days that courier usually takes to pay */
 function business(S,a,ctx){
@@ -289,9 +316,9 @@ const NOTE="(Not a figure from your entries: ";
 /* ask({system,turns,final,tools}) -> {text, calls:[{name,args}], turn}: one model call. turns: {user} | {turn} | {results:[{call,result}]}
    used: calls this message already took. lang: "bn" for answers in Bangla. addons: {tuition: MoTaTuition, shop: MoTaShop}, only those
    that are on. Errors from ask pass through, with how many calls were made */
-async function run({ask,text,history,waiting,entries,isLive,today,texts,apart,loansInTotal,tasksOff,lang,addons,memory,guide,used=0,max=MAX_CALLS,onStep}){
+async function run({ask,text,history,waiting,entries,isLive,today,texts,apart,loansInTotal,tasksOff,tuitionOff,now,lang,addons,memory,guide,used=0,max=MAX_CALLS,onStep}){
   const own=entries.filter(e=>!fromRoom(e,isLive)),left=entries.length-own.length;
-  const ctx={entries:own,today,texts:texts||[text],before:(history||[]).filter(h=>h.user).map(h=>h.user),apart,loansInTotal,tasksOff,addons,memory,guide,facts:[],seen:new Set(),dates:new Set(),items:[],turn:0};
+  const ctx={entries:own,today,texts:texts||[text],before:(history||[]).filter(h=>h.user).map(h=>h.user),apart,loansInTotal,tasksOff,tuitionOff,now,addons,memory,guide,facts:[],seen:new Set(),dates:new Set(),items:[],turn:0};
   const sent=memory?(memory.send||[]).map(f=>memory.lib.forModel(f,own)):null,system=systemText(today,waiting,lang,sent,guide),tools=toolsFor(addons,memory,guide),year=+today.slice(0,4),turns=(history||[]).concat([{user:text}]),steps=[];let calls=used,said="",checked=false;
   // what an answer may say: what the tools gave, what the user wrote, and what an earlier answer said (that one was checked too)
   const nums=new Set(),pcts=new Set(),key=f=>f.kind+f.v,told=new Set((history||[]).filter(h=>h.model&&!h.model.includes(NOTE)).flatMap(h=>figures(h.model,year)).map(key));
@@ -305,12 +332,13 @@ async function run({ask,text,history,waiting,entries,isLive,today,texts,apart,lo
     calls++;
     if(r.calls&&r.calls.length&&!final){
       ctx.turn++;
-      const results=r.calls.slice(0,8).map(c=>{let o;try{o=runTool(c.name,c.args,ctx)}catch(e){o={result:{error:"That couldn't be read."}}}
+      const results=[];
+      for(const c of r.calls.slice(0,8)){let o;try{o=await runTool(c.name,c.args,ctx)}catch(e){o={result:{error:"That couldn't be read."}}}
         const t=typeof o.result==="string"?o.result:JSON.stringify(o.result);
         // the guide's amounts are only examples: they can be said again, but an entry with one still asks how much
         if(o.plain)(A.normDigits(t).match(RX(NUM,"gu"))||[]).forEach(n=>nums.add(val(n)));else{take(t);datesIn(t).forEach(d=>ctx.dates.add(d))}
         if(o.step&&!steps.includes(o.step)){steps.push(o.step);if(onStep)onStep(o.step,calls)}
-        return{call:c,result:o.result}});
+        results.push({call:c,result:o.result})}
       r.calls.slice(8).forEach(c=>results.push({call:c,result:{error:"Too many at once. Ask for fewer."}}));
       turns.push({turn:r.turn},{results});continue;
     }
