@@ -203,7 +203,7 @@ const UNSUPPORTED=["receivable","bulk","other"];
 const QUERY_KINDS=["summary","money_left","loans","project_profit","balances","emis","project_status","list","top_spending","compare","budget","upcoming","savings_plan",
   "how_counted","forecast","person","trend","income_sources","duplicates","regulars","by_account","reminder_text","month_report","can_afford","last_time","spending_pattern","save_tips","goals","tasks","classes"];
 // pages the agent can open ("expense page khulo", "bKash er page dekhao")
-const PAGES=["home","earning","expense","loan","project","mess","accounts","history","tasks","settings","more"];
+const PAGES=["home","earning","expense","loan","project","mess","accounts","history","tasks","settings","more","tuition","schedule","shop","claims","live","work"];
 const TARGET_KINDS=["earning","expense","loan","project_cost","transfer","emi","account","project","budget","recurring","goal","task","all"];
 // what one line of a message with several entries can be ("lunch 120, rickshaw 40, Rahim ke 1000 dhar")
 const ITEM_ACTIONS=["add_expense","add_earning","add_loan_given","add_loan_taken","loan_repayment","add_project_cost","add_project_income","add_transfer","add_task","finish_task","class_taken","class_off","set_class_time","set_travel"];
@@ -402,9 +402,20 @@ const Q={
   in_main:"Should it count in your main total?",
   goal_name:"What are you saving for? Like a laptop, Eid or an emergency fund.",
   goal:"Which goal? (কোন goal?)",
+  sale:"Is this a business sale, or your own earning? (ব্যবসার বিক্রি, নাকি নিজের আয়?)",
   task_name:"What has to be done? (কী করতে হবে?)",
   format:"Excel (CSV) or a PDF statement?"
 };
+const SALE_CHOICES=[{label:"Business sale",value:"business"},{label:"My own earning",value:"own"}];
+// "1500 takay bikri korlam": the words of a sale, and the ones that only look like it ("sale e kinlam")
+const LTR="[\\p{L}\\p{M}\\d]",SALE=new RegExp("(?<!"+LTR+")(?:bikk?r[iy]\\S{0,3}|bikro[iy]\\S*|be(?:ch|c)(?:lam|si|chi|chhi|echi|eche|echilam|te|a(?!ra))\\S*|sold|sell(?:ing)?|sales?)(?!"+LTR+")|(?<!"+LTR+")(?:বিক্রি|বিক্রয়|বিক্রয়|বেচ)","iu"),
+  BOUGHT=/\b(?:on|at|in|from)\s+(?:an?\s+|the\s+)?(?:\w+\s+)?sale\b|\bsale\s*(?:theke|e|er|r|te)?\s+(?:\S+\s+){0,4}k(?:in|en)|\bbought\b.*\bsale\b/iu;
+// the part of the message that holds this amount, when it's about something sold. The label the model wrote counts too
+function saleClause(intent,texts,amount){
+  const own=String(intent.description||"").normalize("NFC"),parts=texts.flatMap(t=>normNumbers(String(t).normalize("NFC")).split(/[;\n।]|,(?!\d)|\.(?!\d)|\s(?:ar|and|plus|tarpor|then)\s|\sআর\s/iu)).filter(x=>x.trim());
+  const at=parts.filter(x=>numbersIn(x).length&&amountMentioned(amount,[x])),look=at.length?at:parts,hit=look.find(x=>SALE.test(x)&&!BOUGHT.test(x));
+  return hit?hit.trim():SALE.test(own)&&!BOUGHT.test(texts.join(" "))?(look[0]||own).trim():"";
+}
 const dateChoices=today=>[{label:"Today",value:today},{label:"Yesterday",value:addDays(today,-1)}];
 const ask=(intent,field,extra)=>Object.assign({kind:"ask",field,question:Q[field],choices:[],intent},extra||{});
 
@@ -484,6 +495,7 @@ const ABILITIES=[
   {group:"Pages and files",key:"files",items:[
     {t:"How MoTa works",d:"Where something is, how to turn it on or off, and what it does.",ex:["settings kothay?","night glow off korbo kivabe?","budget kothay set korbo?"],do:["app_help"]},
     {t:"Open a page",d:"Any page, account, project, or History for a period.",ex:["bKash er page khulo","last month er expense dekhao"],do:["open_page"]},
+    {t:"Anything else in MoTa",d:"What I can't do myself yet, I open for you: its own form, filled in with what you said. Nothing is saved until you check it and tap Save.",ex:["notun student Tuba, beton 3000","saree 1500 takay bikri korlam","office claim lunch 300"],do:[]},
     {t:"Download a statement",d:"Excel (CSV) or a PDF, for any period and type.",ex:["ei mash er hisab CSV file e dao","last month er PDF statement dao"],do:["download"]}]}];
 
 const HELP_TEXT=["I can add, change and delete anything in MoTa. I always show a preview first and save only when you confirm. I remember what you chose before for the same place, like Bashundhara → macro, from bKash.",
@@ -603,6 +615,8 @@ function planOne(intent,ctx){
     let project=null;
     if(a==="add_project_income"){const pr=resolveProject(intent,entries,ctx.projectId);if(pr.ask)return pr.ask;project=pr.project}
     if(amount===null)return ask(intent,"amount");
+    // with Online business on, a sale is the business's: it's never an earning of one's own unless the user says so
+    if(!project&&ctx.shopOn&&!ctx.saleOwn&&!ctx.sms&&saleClause(intent,texts,amount))return ask(intent,"sale",{choices:SALE_CHOICES});
     if(!date)return ask(intent,"date",{choices:dateChoices(today)});
     const mem=recall(entries,(intent.description||"")+" "+(intent.person||""),["earning"]);
     const acc=linkAccount(intent,ctx,true,warnings,mem);if(acc.ask)return acc.ask;
@@ -685,7 +699,7 @@ function resolveProject(intent,entries,pickedId){
   const choices=list=>list.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,6).map(p=>({label:p.name,value:p.id}));
   if(!projects.length)return{ask:{kind:"answer",text:"You don't have any projects yet. Say \"notun project Cox trip, Nayeem, Noman\" and I'll make one."}};
   // live: it became a live room, and what's left here is a copy to read. The agent never sees or changes a room
-  const found=p=>p.live?{ask:{kind:"answer",text:"\""+p.name+"\" is a live room now. Open it in Projects to add a cost or see who pays whom. I can't see or change rooms."}}:{project:p};
+  const found=p=>p.live?{ask:{kind:"answer",text:"\""+p.name+"\" is a live room now. Open it in Projects to add a cost or see who pays whom. I can't see or change rooms.",room:{id:p.id,name:p.name}}}:{project:p};
   if(pickedId){const p=projects.find(x=>x.id===pickedId);if(p)return found(p)}
   if(!intent.project)return projects.every(p=>p.live)?found(projects[0]):{ask:ask(intent,"project",{choices:choices(projects.filter(p=>!p.live))})};
   const m=matchByName(projects,intent.project,p=>p.name);
@@ -2627,12 +2641,15 @@ function personQuery(q,ctx){
   return{loans:[...gave,...took],text:L.join("\n"),basis:"Loans and earnings with "+andList(names.length?names:[name])+" as the person, expenses with “"+name+"” in the description, and projects they're in. Loan amounts are what's left after repayments; interest isn't tracked."};
 }
 /* ---------- opening a page ("expense page khulo", "bKash er page dekhao", "last month er history") ---------- */
-const PAGE_NAME={home:"Home",earning:"Earning",expense:"Expense",loan:"Loan",project:"Projects",mess:"Mess",accounts:"Accounts",history:"History",tasks:"Tasks",settings:"Settings",more:"More"};
+const PAGE_NAME={home:"Home",earning:"Earning",expense:"Expense",loan:"Loan",project:"Projects",mess:"Mess",accounts:"Accounts",history:"History",tasks:"Tasks",settings:"Settings",more:"More",
+  tuition:"Tuition",schedule:"Schedule",shop:"Online business",claims:"Office claims",live:"Live rooms",work:"Work rooms"};
+// those that aren't a page of their own: the schedule is a part of Tuition, and the rooms open from Projects
+const PAGE_AT={schedule:{tab:"tuition",project:"~plan"},live:{tab:"project",room:"home"},work:{tab:"project",room:"workhome"}};
 function planOpen(intent,ctx){
   const{entries,today}=ctx;
   let page=intent.page||(intent.account||ctx.accountId?"accounts":intent.project||ctx.projectId?"project":null);
-  if(!page)return{kind:"answer",text:"Which page? Home, Earning, Expense, Loan, Projects, Mess, Accounts, History, Tasks or Settings."};
-  const nav={tab:page};let what=PAGE_NAME[page];
+  if(!page)return{kind:"answer",text:"Which page? Home, Earning, Expense, Loan, Projects, Mess, Accounts, History, Tasks, Settings, Tuition, Schedule, Online business, Office claims, Live rooms or Work rooms."};
+  const nav=Object.assign({tab:page},PAGE_AT[page]);let what=PAGE_NAME[page];
   if(page==="accounts"&&(intent.account||ctx.accountId)){
     const accts=entries.filter(e=>e.type==="account");let acc=ctx.accountId?accts.find(a=>a.id===ctx.accountId)||null:null;
     if(!acc){const r=resolveAccount(entries,intent.account);
@@ -3185,7 +3202,7 @@ function runQuery(q,ctx){
   if(q.query_kind==="balances"){
     const AC=getAC(),s=AC.summarize(entries,today);
     if(!s.rows.length)return{text:"You haven't added any accounts yet. Say \"bKash account khulo, balance 5000\" and I'll add one."};
-    const row=r=>"• "+r.name+": "+(r.kind==="card"?"due "+fmtTk(r.dueP)+(r.availP!=null?" · "+sign(r.availP)+" available":""):sign(r.balP));
+    const row=r=>"• "+r.name+": "+(r.kind==="card"?"due "+fmtTk(r.dueP)+(r.availP!=null?" · "+sign(r.availP)+" available":""):sign(r.balP)+(r.kind==="savings"&&(x=>x&&x.maturity?" · matures on "+shortDay(x.maturity)+" "+x.maturity.slice(0,4):"")(entries.find(e=>e.id===r.id))||""));
     if(q.account){
       const m=resolveAccount(entries,q.account);
       if(m.status==="none")return{text:"There's no account called \""+q.account+"\". Your accounts: "+s.rows.map(r=>r.name).join(", ")+"."};
@@ -3261,5 +3278,5 @@ return{oddSpend,runOut,opSteps,MAX_POISHA,toPoisha,entryPoisha,sumPoisha,parseEx
   plan,lineOf,ACTION_WORD,isEntryAction,pairsIn,phonKey,soundsLike,validateDraft,describeDraft,doneText,newOperationId,draftToOp,commitOp,OpError,periodRange,runQuery,TYPE_LABEL,KIND_NAME,guessKind,resolveAccount,
   blankIntent,latinName,smsOpId,fromSms,smsFollowUp,ITEM_FIELDS,ITEM_ACTIONS,hashId,spendCat,budgetName,budgetHits,budgetStatus,budgetWhat,goalStatus,
   recurringDue,recurringNext,recurringDraft,upcomingList,occId,skipOp,ordinal,monthName,itemSig,knownCat,myKinds,kindName,kindIn,recall,consensus,weekInsight,SPEND_CATS,
-  needsTasks,needsTuition,shortDay,PAGES,QUERY_KINDS,mainOnly,apartOf,monthTotals,loanFlow,ABILITIES,isAppQuestion,salaryOffer,isSalary};
+  needsTasks,needsTuition,shortDay,PAGES,QUERY_KINDS,mainOnly,apartOf,monthTotals,loanFlow,ABILITIES,isAppQuestion,asksHow:t=>APP_ASK.test(String(t||"").normalize("NFC").toLowerCase()),salaryOffer,isSalary,SALE,BOUGHT,saleClause};
 });

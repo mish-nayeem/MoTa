@@ -4935,7 +4935,7 @@ async function deleteWithUndo(docs,msg){
   toast(msg,{label:"Undo",run:async()=>{if(await safe(async()=>{for(const[id,c]of snaps)await store.put(id,c)}))toast("Restored")}});
   return true;
 }
-function openAccount(existing,kind){
+function openAccount(existing,kind,pre){
   let k=existing?existing.kind:kind||ACCT_KINDS.find(featOn)||"cash";
   const r=existing&&acctSum().rows.find(x=>x.id===existing.id);
   const now=r?(k==="card"?r.dueP:r.balP)/100:"";
@@ -4945,7 +4945,7 @@ function openAccount(existing,kind){
     <div class="field"><label>Type</label><div class="qchips" role="group" aria-label="Account type">${AC.KINDS.filter(([v])=>v===k||featOn(v)).map(([v,l])=>`<button type="button" class="chip" data-kind="${v}" aria-pressed="${v===k}" ${existing&&v!==k?"disabled":""}>${l}</button>`).join("")}</div></div>
     <div class="field"><label for="f-name">Name</label><input id="f-name" name="name" value="${escT(existing?.name||"")}" autocomplete="off"><div class="qchips" id="names" role="group" aria-label="Names"></div></div>
     <div class="field"><label for="f-now" id="nowLbl"></label><input id="f-now" name="now" inputmode="decimal" autocomplete="off" value="${esc(String(now))}" placeholder="0"><div class="hint" id="nowHint"></div></div>
-    <div data-for="card" class="grid2"><div class="field"><label for="f-limit">Credit limit</label><input id="f-limit" name="limit" inputmode="decimal" autocomplete="off" value="${esc(existing?.limit??"")}" placeholder="e.g. 100000"></div>
+    <div data-for="card" class="grid2"><div class="field"><label for="f-limit">Credit limit</label><input id="f-limit" name="limit" inputmode="decimal" autocomplete="off" value="${esc((pre&&pre.limit)||(existing?.limit??""))}" placeholder="e.g. 100000"></div>
       <div class="field"><label for="f-billDay">Bill date (day)</label><input id="f-billDay" name="billDay" inputmode="numeric" autocomplete="off" value="${esc(existing?.billDay??"")}" placeholder="1–31, e.g. 5"></div>
       <div class="field"><label for="f-dueDay">Pay by (day)</label><input id="f-dueDay" name="dueDay" inputmode="numeric" autocomplete="off" value="${esc(existing?.dueDay??"")}" placeholder="1–31, e.g. 25"></div></div>
     <div data-for="card" class="hint muted" style="font-size:12.5px;margin-top:-4px">The statement comes on the bill date each month; pay by the pay-by date. MoTa shows a reminder on Home in the last 7 days.</div>
@@ -6094,10 +6094,9 @@ let agTuLoad=null;
 // what it does with Tuition (agent/tuition.js): loaded with the first message about it, or about money while there are students
 const agTuJs=()=>window.MoTaAgentTuition?Promise.resolve():agTuLoad||(agTuLoad=[["MoTaTasks","lib/tasks.js"],["MoTaTuition","lib/tuition.js"],["MoTaTuitionPlan","lib/tuition-plan.js"],["MoTaAgentTuition","agent/tuition.js"]].reduce((p,[w,src])=>p.then(()=>window[w]||loadScript(src)),Promise.resolve()).catch(()=>{agTuLoad=null}));
 const agTuWants=i=>A.needsTuition(i)||featOn("tuition")&&ofType("student").length>0&&[i].concat(i.items||[]).some(x=>x&&x.action==="add_earning");
-const agTuitionOff=()=>featOn("tuition")?"":appHas("tuition")?"Tuition is turned off. Turn it on in More → Settings → Choose features, then send this again.":"Tuition isn't in MoTa right now.";
+const agTuitionOff=()=>featOn("tuition")?"":appHas("tuition")?"Tuition is turned off. Turn it on, and I'll go on with this.":"Tuition isn't available in MoTa yet.";
 const agNow=()=>{const d=new Date();return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
-const agTasksOff=()=>featOn("tasks")?"":appHas("tasks")?"Tasks is turned off. Turn it on in More → Settings → Choose features, then send this again.":"Tasks isn't in MoTa right now.";
-const agInGuide=text=>guideJs().then(K=>!!K&&K.find(text,guideBook()).length>0);
+const agTasksOff=()=>featOn("tasks")?"":appHas("tasks")?"Tasks is turned off. Turn it on, and I'll go on with this.":"Tasks isn't available in MoTa yet.";
 async function agGuide(text,used){
   const K=await guideJs();if(!K)throw new MoTaGemini.GeminiError("offline","Couldn't open MoTa's guide. Check your internet connection.");
   const b=guideBook(),c=agConn(),near=K.find(text,b);let at=ag.msgs.length-1;while(at>0&&ag.msgs[at].role!=="user")at--;
@@ -6109,6 +6108,53 @@ async function agGuide(text,used){
   agSay(r&&r.text?r.text:k?K.card(k,b,LT):LT("I couldn't find that in MoTa's guide. About the app, in More, shows every feature."),
     {free:true,guide:true,calls:agMode()?used:0,go:act||(k||r&&r.text||!rowHere("about:")?null:{act:"about:",n:"About the app"}),how:i||null});
 }
+/* what the agent can't carry out by itself never ends at "I can't": agent/opens.js works out, here on the phone, which feature the message
+   is about, and that feature's own form opens with what was understood filled in, or its page. Saving is the user's own tap */
+let opLoad=null;
+const agOpensJs=()=>window.MoTaOpens?Promise.resolve(MoTaOpens):opLoad||(opLoad=loadScript("agent/opens.js").then(()=>MoTaOpens).catch(()=>{opLoad=null;return null}));
+const agLabel=k=>(FEATS.find(f=>f[0]===k)||["",k])[1];
+async function agOpensCtx(text){
+  // the names of the live rooms, to open one that's named. They stay on the phone
+  let rooms=[];if(featOn("live")&&roomsSeen().n){const m=await Promise.race([roomsSync(),new Promise(r=>setTimeout(r,3000))]);
+    for(let i=0;m&&i<10&&!(rooms=m.rooms().filter(r=>r.open)).length;i++)await new Promise(r=>setTimeout(r,100))}
+  if(featOn("shop")&&/courier|kuriar|কুরিয়ার/iu.test(text.normalize("NFC"))){extra("shop");if(exLoad.shop)await exLoad.shop}
+  const K=await guideJs();
+  return{entries:agCtx({texts:[]}).entries,today:today(),on:featOn,has:appHas,rooms,couriers:()=>window.MoTaShop?MoTaShop.couriers(entries,today()).filter(c=>c.P>0):[],
+    topic:t=>{if(!K)return null;const b=guideBook(),k=K.find(t,b)[0],o=k&&K.open(k,b,featOn);return k?{act:o?o.act:"",n:!o?"":o.act.startsWith("feat:")?agLabel(b.topics[k].feat):o.n,feat:b.topics[k].feat||""}:null}};
+}
+const AG_GO={
+  "shop:page":()=>goPage("shop"),"shop:new":r=>exRun("shop",U=>U.add(r.pre)),"shop:cost":r=>exRun("shop",U=>U.cost(r.pre)),"shop:team":()=>exRun("shop",U=>U.act("team")),"shop:took":r=>exRun("shop",U=>U.own("took",r.pre)),"shop:put":r=>exRun("shop",U=>U.own("put",r.pre)),
+  "shop:sale":r=>exRun("shop",U=>U.act("open",r.id)),"shop:pay":r=>exRun("shop",U=>U.pay(r.id)),
+  "claims:page":()=>goPage("claims"),"claims:new":r=>exRun("claims",U=>U.add(Object.assign({},r.pre,r.pre.amount?{expr:String(r.pre.amount)}:{}))),"claims:got":r=>exRun("claims",U=>U.act("receive",r.id)),"claims:open":r=>exRun("claims",U=>U.act("open",r.id)),
+  "tuition:page":()=>goPage("tuition"),"tuition:plan":()=>{goPage("tuition");st.project="~plan";render()},"tuition:one":r=>exRun("tuition",U=>U.act("open",r.id)),"tuition:new":r=>exRun("tuition",U=>U.add(r.pre)),"tuition:edit":r=>exRun("tuition",U=>U.edit(r.id,r.pre)),
+  "live:home":()=>moreGo("room:home"),"work:home":()=>moreGo("room:workhome"),"livemess:home":()=>moreGo("room:messhome"),"room:open":r=>roomsSync().then(m=>{if(m)m.open(r.id)}),"room:cost":r=>roomsSync().then(m=>{if(m)m.addCost(r.id,r.pre)}),
+  "acct:edit":r=>{const e=entries.find(x=>x.id===r.id);if(e)openAccount(e,null,r.pre)},"entry:new":r=>openForm(r.id,null,Object.assign({},r.pre,{expr:String(r.pre.amount)})),"entry:open":r=>openEntry(entries.find(x=>x.id===r.id)),"goal:open":r=>{const e=entries.find(x=>x.id===r.id);if(e)openGoal(e)},"project:open":r=>{const e=entries.find(x=>x.id===r.id);if(e)agOpen({tab:e.split==="meals"?"mess":"project",project:e.id})},"project:edit":r=>{const e=entries.find(x=>x.id===r.id);if(e)openForm("project",e)},
+  more:r=>moreGo(r.id),add:r=>moreGo(FEAT_GO[r.id]),nav:r=>agOpen(r.nav)};
+// the reply shows first; then it opens. Tapping its button (now) opens it at once
+function agOpenIt(r,now){
+  const run=()=>{if(AG_GO[r.go])AG_GO[r.go](r)};if(now)return run();
+  setTimeout(()=>{if(st.tab==="agent"&&!$("#modal").firstChild)run()},motionOff()?0:450);
+}
+// r: what agent/opens.js found. more: what else goes with the message
+function agHit(r,more){
+  const O=window.MoTaOpens,l=agLabel(r.feat);
+  if(r.off){const on=r.off==="on";return agSay(O.offLine(r,l),on?{on:r.feat,open:Object.assign({},r,{off:undefined})}:{})}
+  agSay(O.line(r),Object.assign({open:r},more));agOpenIt(r);
+}
+// a feature that's off: what to say, and a button that turns it on and goes on from there
+const agOffSay=(k,again,nav)=>{const l=agLabel(k);if(appHas(k))agSay(l+" is turned off. Turn it on, and I'll "+(again?"go on with this.":"open it."),Object.assign({on:k},again?{again}:{open:{feat:k,go:"nav",n:l,nav}}));else agSay(l+" isn't available in MoTa yet.")};
+function agTurnOn(m){
+  const k=m.on;if(!k||ag.busy)return;if(!appHas(k))return toast(agLabel(k)+" isn't available in MoTa yet.");
+  const go=()=>{const was=featsOn();setFeat(k,true);m.on=null;agSave();renderAgent();toast(agLabel(k)+" is on. "+featCame(k,was),{ok:true});if(m.again){const x=m.again;m.again=null;agAgain(x)}else if(m.open)agOpenIt(m.open,true)};
+  if(k==="agentmode")askAgentMode(go);else go();
+}
+// goes on with a message as it was understood: after a feature is turned on, or "It's my own earning"
+async function agAgain(x){
+  if(ag.busy)return;await agOpensJs();if(A.needsTasks(x.intent))await agTaskJs();if(agTuWants(x.intent))await agTuJs();
+  agPlan({intent:x.intent,texts:x.texts,extras:Object.assign({confirmedDates:[]},x.extras),from:ag.msgs.length-1,opId:null});
+  if(ag.road){const p=ag.road;ag.road=null;await p}agSave();renderAgent();
+}
+function agMine(m){if(!m.own||ag.busy)return;const x=m.own;m.own=null;ag.msgs.push({role:"user",text:LT(x.n)});agAgain(x)}
 const agFact=f=>agMemory().then(U=>{if(U)U[f]();else toast("Couldn't load that. Check your internet connection.",{err:true})});
 async function agLook(text,prev,used,mem){
   await agTaskJs();if(featOn("tuition"))await agTuJs();const M=await agModeJs(),K=await guideJs(),addons=await agAddons(),c=agConn(),list=prev?prev.list?prev.list.items.map(x=>x.intent):[prev.intent]:[],small=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!==null));
@@ -6119,6 +6165,8 @@ async function agLook(text,prev,used,mem){
   ag.status="ready";agKeepIntent(text,{action:"look_up"});
   // "Check the preview." by itself says nothing the list below doesn't
   const words=r.items.length&&r.text.length<90&&/preview|confirm|প্রিভিউ/i.test(r.text)&&!/৳/.test(r.text)?"":r.text;
+  // it looked nothing up and has nothing to save: when the message is about something with a form, that's opened
+  const O=!r.items.length&&!r.steps.length&&!(r.facts&&r.facts.length)?await agOpensJs():null,hit=O&&O.find(text,{action:"look_up"},await agOpensCtx(text));if(hit&&!hit.ask)return agHit(hit,{calls:r.calls});
   if(words)agSay(words,{free:r.free,steps:r.steps,calls:r.calls,basis:r.left?plural(r.left,"entry","entries")+" from live rooms left out: they're never sent.":null});
   const offer=()=>{if(mem&&r.facts&&r.facts.length)mem.offers(r.facts)};
   if(!r.items.length)return offer();   // a question: what was waiting stays
@@ -6187,16 +6235,28 @@ async function agSend(text,isRetry,spoken){
     // plainly about the app itself: MoTa's own guide answers, and what was waiting stays
     if(A.isAppQuestion(text)&&!(prev&&prev.stage==="ask"))return await agGuide(text,0);
     // Agent mode is on and the message is plainly more than one thing: straight to looking things up
+    const O=await agOpensJs(),where=O?await agOpensCtx(text):null,open=prev&&prev.stage==="ask";
     const known=mem?mem.facts(text):[],mixed=mem&&(mem.lib.read(text)||{}).do==="mixed";
-    if(mode&&((await agModeJs()).surely(text)||mixed)&&!(prev&&prev.stage==="ask"))return await agLook(text,prev,0,mem);
+    if(mode&&((await agModeJs()).surely(text)||mixed)&&!open){
+      // why-questions are looked up; a form is opened for the rest
+      const r=O&&O.find(text,{action:"look_up"},where);if(r&&!r.ask&&(r.pre||r.off)){agKeepIntent(text,{action:"opened"});return agHit(r)}
+      return await agLook(text,prev,0,mem)}
     const body=Object.assign({today:today(),messages:agContext(),pending:prev?prev.stage==="list"?mode?{list:prev.list.items.map(x=>x.intent)}:null:prev.intent:null},mode?{lookUp:agMore(),onCall:()=>used++}:{},known.length?{facts:mem.own(known)}:{});
     let intent=c.engine==="ollama"?(await agFetch("/parse",{body})).intent
       :c.engine==="claude"?(await agFetch("/parse",{claude:true,body:Object.assign({model:c.claudeModel},body)})).intent:await MoTaGemini.parseIntent(await agGemini(),body,c.model);
     ag.status="ready";
     // "how long is the way to Anika's?", when it was read as something else
     if(featOn("tuition")&&ofType("student").length){await agTuJs();if(window.MoTaAgentTuition)intent=MoTaAgentTuition.wayIntent(intent,text)}
-    // about the app, or something it can't do that is near something the guide tells about
-    if(intent.action==="app_help"||intent.action==="unsupported"&&intent.unsupported_kind!=="bulk"&&await agInGuide(text))return await agGuide(text,mode?used:0);
+    // about the app, or something it can't do by itself: a form or a page is opened, the guide answers, or the nearest thing is named
+    const same=open&&prev.intent&&prev.intent.action===intent.action&&(prev.field==="amount"||!O||!O.money(A.normNumbers(text)).length);   // the answer to what was asked, not a message of its own
+    const w=O&&!same?O.route(text,intent,where):{do:intent.action==="app_help"?"guide":"plan"};
+    if(w.intent)intent=w.intent;
+    if(w.do==="open"&&!(mode&&w.r.ask&&!w.r.off&&!w.r.pre&&!w.r.go.startsWith("room:"))){   // (Agent mode looks a question up, but never in a room)
+      agKeepIntent(text,{action:"opened"});
+      return agHit(w.r,w.r.own&&intent.action==="add_"+w.r.own?{own:{n:w.r.own==="earning"?"It's my own earning":"It's my own expense",intent,texts:[text],extras:{saleOwn:true}}}:{})}
+    if(w.do==="guide")return await agGuide(text,mode?used:0);
+    if(w.do==="near"){agKeepIntent(text,intent);return agSay(w.r.text,w.r.go?{go:w.r.go}:w.r.all?{all:true}:{})}
+    if(w.do==="open")return await agLook(text,prev,used,mem);
     if(mode&&(intent.action==="look_up"||intent.action==="unsupported"&&intent.unsupported_kind==="bulk"))return await agLook(text,prev,used,mem);
     agKeepIntent(text,intent);
     if(A.needsTasks(intent)||prev&&A.needsTasks(prev.intent))await agTaskJs();if(agTuWants(intent)||prev&&prev.intent&&agTuWants(prev.intent))await agTuJs();
@@ -6260,7 +6320,7 @@ function agSmsFollow(p,value){
   agPlan({intent,texts:p.texts,extras:{confirmedDates:[],accountId:F.accountId||null,balanceP:F.balanceP},from:ag.msgs.length-1,opId:null});
   if(!ag.pending)agSmsNext();
 }
-const agCtx=p=>Object.assign({tasksOff:agTasksOff(),tuitionOff:agTuitionOff(),now:agNow(),entries:featOn("live")?entries.map(e=>e.type==="project"&&roomOf(e.id)?Object.assign({},e,{live:true}):e):entries,today:today(),texts:p.texts,apart:apartIds,loansInTotal:loansIn},p.extras);
+const agCtx=p=>Object.assign({tasksOff:agTasksOff(),tuitionOff:agTuitionOff(),shopOn:featOn("shop"),now:agNow(),entries:featOn("live")?entries.map(e=>e.type==="project"&&roomOf(e.id)?Object.assign({},e,{live:true}):e):entries,today:today(),texts:p.texts,apart:apartIds,loansInTotal:loansIn},p.extras);
 // how long the way takes now: Tuition asks the map, from where the phone is. Without one, what the user wrote is the answer
 async function agRoad(r){
   const w=r.apply.road;let x=null;
@@ -6279,9 +6339,11 @@ function agPlan(p,keep){
     // "rat 9 tay summary dio": a setting on this phone
     if(r.apply&&r.apply.notify){agNotify(r.apply.notify).then(t=>{agSay(t);agSave();renderAgent()});return}
     if(r.apply&&r.apply.road){ag.road=agRoad(r);return}
-    const off=r.nav&&agNavOff(r.nav);if(off){agSay(off);return}
+    const off=r.nav&&agNavOff(r.nav);if(off){if(off.k)agOffSay(off.k,null,r.nav);else agSay(off.text,off.has?{go:{act:"feat:",n:"Choose features"}}:{});return}
+    if(r.room&&window.MoTaOpens)return agHit({feat:"live",go:"room:open",id:r.room.id,n:r.room.name});
+    if(r.off)return agOffSay(r.off,{intent:p.intent,texts:p.texts,extras:p.extras});
     if(r.apply&&r.apply.apart)setApart(r.apply.apart.id,r.apply.apart.on);   // a setting on this device, not an entry
-    agSay(r.text,Object.assign({basis:r.basis},r.copy?{copy:r.copy}:{},r.off&&appHas(r.off)?{go:{act:"feat:"+r.off,n:"Choose features"}}:{}));
+    agSay(r.text,Object.assign({basis:r.basis},r.copy?{copy:r.copy}:{}));
     if(r.nav)agOpen(r.nav);
     return}
   if(r.loanId)p.extras.loanId=r.loanId;
@@ -6302,14 +6364,16 @@ async function agCopy(m){
   toast(ok?"Message copied":"Couldn't copy. Press and hold the message to copy it.",ok?{ok:true}:undefined);
 }
 // "expense page khulo": a page the agent opens, unless that feature is turned off
+// the page that was asked for belongs to a feature that's off: {k, the feature} or, for Accounts, which has several, what to say
 function agNavOff(n){
-  const off=n.tab==="mess"&&!featOn("mess")?["Mess",appHas("mess")]:n.tab==="accounts"&&!anyAcct()&&!featOn("emi")?["Accounts",appHasAny("acct")||appHas("emi")]:n.tab==="tasks"&&!featOn("tasks")?["Tasks",appHas("tasks")]:null;
-  return !off?"":off[1]?off[0]+" is turned off. Turn it on in More → Settings → Choose features, and I'll open it.":off[0]+" isn't in MoTa right now.";
+  const k=n.room?n.room==="workhome"?"work":"live":["mess","tasks","tuition","shop","claims"].includes(n.tab)?n.tab:"";
+  if(k)return featOn(k)?null:{k};if(n.tab!=="accounts"||anyAcct()||featOn("emi"))return null;
+  const has=appHasAny("acct")||appHas("emi");return{has,text:has?"Accounts is turned off. Turn on the ones you have, and I'll open it.":"Accounts isn't available in MoTa yet."};
 }
 function agOpen(n){
   // the reply shows first; then the page opens, and Back comes back here
   setTimeout(()=>{
-    if(st.tab!=="agent")return;
+    if(st.tab!=="agent")return;if(n.room)return moreGo("room:"+n.room);
     go(PAGE_ORDER.indexOf(n.tab)<PAGE_ORDER.indexOf(st.tab)?"back":"next");
     st.tab=n.tab;st.project=n.project||null;st.account=n.account||null;
     if(n.month)st.month=n.month;
@@ -6334,6 +6398,14 @@ function agMoveLine(X,from,to){
   X.itemExtras=Object.assign({},X.itemExtras,{[b]:X.itemExtras[a]});delete X.itemExtras[a];
 }
 // the answer to the open question: a chip's value, or a number or date the app read from what was typed (typed = that text)
+// "Business sale": that line leaves what was waiting and gets the sale form, filled in; the other lines go on
+async function agSale(p){
+  const O=await agOpensJs(),X=p.extras,L=p.list,i=X.askItem,items=!L&&i!=null&&p.intent.items,it=items?items[i]:p.intent,P=A.toPoisha(it.amount),whole=p.texts.join("\n");delete X.askItem;
+  const r=O?O.sale(isNaN(P)?whole:A.saleClause(it,p.texts,P)||whole,it,await agOpensCtx(whole),whole):{feat:"shop",go:"shop:new",n:"New sale",pre:{}};
+  if(L)L.items.splice(p.at,1);else if(items)p.intent=Object.assign({},p.intent,{items:items.filter((_,j)=>j!==i)});
+  ag.pending=null;if(!O||!(L?L.items.length:items&&items.length>1))return O?agHit(r):agOpenIt(r);
+  agSay(O.apartLine(r),{open:r});if(L)agList(L);else agPlan(p);
+}
 function agAnswer(p,value,typed){
   const f=p.field;
   // a chip answers the question with a value the app made, and a typed answer is read on this device, so nothing here comes from the model
@@ -6345,6 +6417,7 @@ function agAnswer(p,value,typed){
     else agPlan({intent:p.intent,texts:p.texts,extras:p.extras,from:ag.msgs.length-1,opId:null});
     agSave();return renderAgent();
   }
+  if(f==="sale"&&value==="business"){agSale(p).then(()=>{agSave();renderAgent()});return}
   if(typed)p.texts=p.texts.concat([typed]);
   // a question about one line of several: the answer belongs to that line only (a date goes to every line without its own)
   const i=X.askItem;delete X.askItem;
@@ -6355,7 +6428,8 @@ function agAnswer(p,value,typed){
     set=o=>{const was=items[i];items[i]=Object.assign({},was,o);agMoveLine(X,was,items[i]);p.intent=Object.assign({},p.intent,{items})};
     if(f==="date"){p.intent=Object.assign({},p.intent,{date:value});(X.confirmedDates=X.confirmedDates||[]).push(value)}
   }
-  if(f==="date"){set({date:value});(T.confirmedDates=T.confirmedDates||[]).push(value)}
+  if(f==="sale")T.saleOwn=true;   // their own earning: it goes on as one
+  else if(f==="date"){set({date:value});(T.confirmedDates=T.confirmedDates||[]).push(value)}
   else if(f==="amount"&&typed)set({amount:num,amount_expr:null,repay_full:null});
   else if(f==="project")T.projectId=value;
   else if(f==="loan")T.loanId=value;
@@ -6829,6 +6903,7 @@ function renderAgent(){
       if(b.dataset.choice!=null)agChoose(b.dataset.choice,b.textContent);
       else if(b.id==="agOk")agConfirm();else if(b.id==="agBackup"){const name=backupName();backupFacts().then(f=>{downloadFile(name,backupJson(f),"application/json");toast("Downloaded "+name+noFacts(f),{ok:true})})}else if(b.id==="agEditBtn")agEdit();else if(b.id==="agNo")agCancel();
       else if(b.id==="agRetry")agSend(ag.retry,true);else if(b.dataset.example)agSend(b.dataset.example);
+      else if(b.dataset.agopen)agOpenIt(ag.msgs[+b.dataset.agopen].open,true);else if(b.dataset.agon)agTurnOn(ag.msgs[+b.dataset.agon]);else if(b.dataset.agown)agMine(ag.msgs[+b.dataset.agown]);
       else if(b.dataset.copy!=null)agCopy(ag.msgs[+b.dataset.copy]);
       else if(b.dataset.speak!=null){const i=+b.dataset.speak;if(ag.speaking===i)hush();else if(ag.msgs[i])speak(ag.msgs[i].text,i)}
       else if(b.dataset.share!=null){const m=ag.msgs[+b.dataset.share];if(m&&m.copy)navigator.share({text:LT(m.copy)}).catch(e=>{if(!(e&&e.name==="AbortError"))agCopy(m)})}
@@ -6850,7 +6925,7 @@ function renderAgent(){
   // the AI's own words are never put into Bangla piece by piece: only a Bangla line of them is tidied (its digits and dates)
   const escM=m=>m.role!=="agent"?esc(m.text):m.free?m.text.split("\n").map(l=>/[\u0980-\u09F1]|^\(Not a figure/.test(l)?escA(l):esc(l)).join("\n"):escA(m.text),okText=m=>isOk(m)?escM(m).replace("✓",OKC.replace("</svg></span>",'</svg><span class="vh">✓</span></span>')):escM(m);
   const lastAg=canSpeak()?ag.msgs.reduce((k,m,i)=>m.role!=="user"?i:k,-1):-1;
-  let html=ag.msgs.map((m,i)=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}${isOk(m)?" ok":""}">${okText(m)}${i===lastAg?`<button type="button" class="msgspk" data-speak="${i}" aria-pressed="false" aria-label="Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dt" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>`:""}${m.copy?`<span class="msgacts"><button class="chip" data-copy="${i}">Copy</button>${navigator.share?`<button class="chip" data-share="${i}">Share</button>`:""}</span>`:""}${m.go||m.how?`<span class="msgacts">${m.go?`<button type="button" class="chip" data-more="${escA(m.go.act)}">${m.go.act==="agmode:"?featOn("agentmode")?"Turn off Agent mode":"Turn on Agent mode":"Open "+escA(m.go.n)}</button>`:""}${m.how?`<button type="button" class="chip" data-info="${escA(m.how)}">How it works</button>`:""}</span>`:""}${m.basis?`<span class="basis">${escA(m.basis)}</span>`:""}${m.calls?agHow(m):""}</div>`).join("");
+  let html=ag.msgs.map((m,i)=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}${isOk(m)?" ok":""}">${okText(m)}${i===lastAg?`<button type="button" class="msgspk" data-speak="${i}" aria-pressed="false" aria-label="Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dt" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>`:""}${m.copy?`<span class="msgacts"><button class="chip" data-copy="${i}">Copy</button>${navigator.share?`<button class="chip" data-share="${i}">Share</button>`:""}</span>`:""}${m.go||m.how||m.open||m.on||m.own||m.all?`<span class="msgacts">${m.on?`<button type="button" class="chip" data-agon="${i}">Turn on ${escA(agLabel(m.on))}</button>`:m.open?`<button type="button" class="chip" data-agopen="${i}">Open ${escA(m.open.n)}</button>`:""}${m.own?`<button type="button" class="chip" data-agown="${i}">${escA(m.own.n)}</button>`:""}${m.all?`<button type="button" class="chip" data-abilities>What I can do</button>`:""}${m.go?`<button type="button" class="chip" data-more="${escA(m.go.act)}">${m.go.act==="agmode:"?featOn("agentmode")?"Turn off Agent mode":"Turn on Agent mode":"Open "+escA(m.go.n)}</button>`:""}${m.how?`<button type="button" class="chip" data-info="${escA(m.how)}">How it works</button>`:""}</span>`:""}${m.basis?`<span class="basis">${escA(m.basis)}</span>`:""}${m.calls?agHow(m):""}</div>`).join("");
   if(!ag.msgs.length)html=`<div class="ag-hello"><p class="ag-ask">What happened today?</p><p class="ag-mo">Bangla, Banglish or English${infoBtn("agent")}</p>${agMode()?`<p class="ag-mo">Agent mode is on${infoBtn("agentmode")}</p>`:""}
     <div class="examples">${[["aj lunch 250, rickshaw 60","add"],["Rahim ke 500 dilam","loan"],["e mashe khabare koto gelo?","ask"],["Food e mash e 5000 budget","budget"]].concat(agMode()?[["ei mashe eto khoroch keno holo?","look up"]]:[]).map(([x,k])=>[LT(x),k]).map(([x,k])=>`<button type="button" class="sug" data-example="${esc(x)}"><span>${esc(x)}</span><small>${k}</small></button>`).join("")}
     ${appShows("sms")?`<button type="button" class="sug" data-paste><span>Paste a bKash, Nagad or bank SMS</span><small>SMS</small></button>`:""}<button type="button" class="sug" data-abilities><span>See everything I can do</span><small aria-hidden="true">›</small></button></div></div>`;

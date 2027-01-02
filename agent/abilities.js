@@ -174,11 +174,11 @@ const ROWS=[
 
 /* ---------- Tuition ---------- */
 {n:"Students",feat:["tuition"],kind:["student"],ask:[Q("classes",["Rafi r ki khobor?","Rafi-র কী খবর?","how is Rafi doing?"],{person:"Rafi"},/Rafi/)],
-  add:[gap("3a","A new student is written by hand today: Tuition → New.")],change:[gap("3a","The fee, the name and how many classes make a fee are changed by hand today, in the student's form.")],delete:[gap("3a","Stop teaching is a button in the student's form today.")],
+  add:[gap("3b","A new student is written by hand today: Tuition → New.")],change:[gap("3b","The fee, the name and how many classes make a fee are changed by hand today, in the student's form.")],delete:[gap("3b","Stop teaching is a button in the student's form today.")],
   explain:[how("tuition",["tuition er page kothay?","টিউশন কীভাবে কাজ করে?","how does Tuition work?"])]},
 {n:"Tuition fees",part:["skip","was","rounds"],ask:[Q("classes",["tuition er beton ke ke ekhono dey nai?","টিউশনের বেতন কে কে এখনো দেয়নি?","who hasn't paid the tuition fee yet?"],{},/Tania/)],
   add:[can("add_earning",["Rafi beton 3000 dilo aj","Rafi আজ বেতন ৩০০০ দিল","Rafi paid the 3000 tuition fee today"],{amount:3000,person:"Rafi",description:"Tuition fee",date:"today"},"earning")],
-  change:[can("edit_entry",["Tania r beton 2500 na, 2600 hobe","Tania-র বেতন ২৫০০ না, ২৬০০ হবে","Tania's fee was 2600, not 2500"],{target_type:"earning",target_text:"Tania",amount:2600},"edit"),gap("3a","No fee this month is a button on the student's page today.")],
+  change:[can("edit_entry",["Tania r beton 2500 na, 2600 hobe","Tania-র বেতন ২৫০০ না, ২৬০০ হবে","Tania's fee was 2600, not 2500"],{target_type:"earning",target_text:"Tania",amount:2600},"edit"),gap("3b","No fee this month is a button on the student's page today.")],
   delete:[can("delete_entry",["Tania r beton er entry ta delete koro","Tania-র বেতনের এন্ট্রিটা মুছে দাও","delete Tania's fee"],{target_type:"earning",target_text:"Tania"},"delete")],
   explain:[how("tuition",["tuition er beton kivabe likhbo?","টিউশনের বেতন কীভাবে লিখব?","how do I write a tuition fee?"])]},
 {n:"Classes given",part:["classes"],ask:[Q("classes",["Rafi r koyta class hoise?","Rafi-র কয়টা ক্লাস হয়েছে?","how many classes has Rafi had?"],{person:"Rafi"},/6/)],
@@ -192,26 +192,26 @@ const ROWS=[
     can("plan_day",["kal Rafi ar Tania ke porabo 4 ta theke rat 9 tar moddhe, time ta thik koro","কাল Rafi আর Tania-কে পড়াব ৪টা থেকে রাত ৯টার মধ্যে, সময় ঠিক করো","I teach Rafi and Tania tomorrow from 4 pm to 9 pm, arrange the times"],{person:"Rafi, Tania",when:["kal 4 ta theke rat 9 tar moddhe","কাল ৪টা থেকে রাত ৯টার মধ্যে","tomorrow from 4 pm to 9 pm"]},"tuition")],
   delete:[can("class_off",["porshu Rafi ke porabo na, class cancel","পরশু Rafi-কে পড়াবো না, ক্লাস ক্যান্সেল","cancel Rafi's class on Thursday"],{person:"Rafi",when:["porshu","পরশু","Thursday"]},"tuition"),gap("","Not asked for yet. A weekly day is taken away by hand, in Tuition → Schedule.")],
   explain:[how("tuitionplan",["tuition er class routine kothay?","টিউশনের রুটিন কোথায়?","where is the class routine?"])]},
-{n:"Homes and the way",part:["ways","pin"],ask:[seen("classes",["Rafi r basay jete ekhn kotokkhon lagbe?","Rafi-র বাসায় যেতে এখন কতক্ষণ লাগবে?","how long does it take to get to Rafi's home now?"],"tuition-agent.test.js: agent: how long the way takes is a question for the map: to whom, from where, which day; and what's written when there's none"),gap("3a","Where a student lives, and the list of all the homes.")],
+{n:"Homes and the way",part:["ways","pin"],ask:[seen("classes",["Rafi r basay jete ekhn kotokkhon lagbe?","Rafi-র বাসায় যেতে এখন কতক্ষণ লাগবে?","how long does it take to get to Rafi's home now?"],"tuition-agent.test.js: agent: how long the way takes is a question for the map: to whom, from where, which day; and what's written when there's none"),gap("3b","Where a student lives, and the list of all the homes.")],
   add:[can("set_travel",["Rafi theke Tania r basa 20 minute","Rafi থেকে Tania-র বাসা ২০ মিনিট","Tania's home is 20 minutes from Rafi's"],{person:"Rafi",to_person:"Tania",when:["20 minute","২০ মিনিট","20 minutes"]},"tuition")],
   change:[can("set_travel",["Rafi r basa Mirpur 10 e","Rafi-র বাসা Mirpur 10","Rafi lives in Mirpur 10"],{person:"Rafi",description:"Mirpur 10"},"tuition")],
   delete:[gap("",HAND+"empty the field in Tuition → Schedule → Homes and the way.")],
   explain:[how("tuitionmap",["Google map e rasta kivabe dekhbo?","ম্যাপে রাস্তা কীভাবে দেখব?","how does the map show the traffic?"])]},
 
 /* ---------- Office claims ---------- */
-{n:"Office claims",feat:["claims"],claim:true,ask:[gap("3b","A claim shows among the loans today. What's still to come, and how long the oldest waits, isn't answered yet.")],
-  add:[gap("3b","Written by hand today: Office claims → New.")],change:[gap("3b","Received and my own cost are buttons on the claim today.")],
+{n:"Office claims",feat:["claims"],claim:true,ask:[gap("3c","A claim shows among the loans today. What's still to come, and how long the oldest waits, isn't answered yet.")],
+  add:[gap("3c","Written by hand today: Office claims → New.")],change:[gap("3c","Received and my own cost are buttons on the claim today.")],
   delete:[can("delete_entry",["Taxi r office claim ta delete koro","Taxi-র অফিস ক্লেইমটা মুছে দাও","delete the Taxi office claim"],{target_type:"loan",target_text:"Taxi"},"delete")],
   explain:[how("claims",["office claim kivabe kore?","অফিস ক্লেইম কীভাবে করে?","how do office claims work?"])]},
 
 /* ---------- Online business ---------- */
-{n:"Sales",feat:["shop"],kind:["sale"],ask:[seen("look_up",["ei mashe online business e lav koto?","এই মাসে অনলাইন ব্যবসায় লাভ কত?","what is my business profit this month?"],"mode.test.js: Tuition and Online business: a tool each, only while the add-on is on, that reads and never saves"),gap("3c","Only Agent mode answers it today; the ordinary path doesn't.")],
-  add:[gap("3c","A new sale is written by hand today.")],change:[gap("3c","Delivered, came back and courier paid are buttons on the sale today.")],delete:[gap("","Not in step 3c. A sale is deleted by hand, from its page.")],
+{n:"Sales",feat:["shop"],kind:["sale"],ask:[seen("look_up",["ei mashe online business e lav koto?","এই মাসে অনলাইন ব্যবসায় লাভ কত?","what is my business profit this month?"],"mode.test.js: Tuition and Online business: a tool each, only while the add-on is on, that reads and never saves"),gap("3a","Only Agent mode answers it today; the ordinary path doesn't.")],
+  add:[gap("3a","A new sale is written by hand today.")],change:[gap("3a","Delivered, came back and courier paid are buttons on the sale today.")],delete:[gap("","Not in step 3a. A sale is deleted by hand, from its page.")],
   explain:[how("shop",["online business e sale kivabe likhbo?","অনলাইন ব্যবসা কীভাবে কাজ করে?","how does Online business work?"])]},
-{n:"Business costs",kind:["shopcost"],ask:[seen("look_up",["ei mashe ads e koto gelo?","এই মাসে বিজ্ঞাপনে কত গেল?","what did my business spend on ads this month?"],"mode.test.js: Tuition and Online business: a tool each, only while the add-on is on, that reads and never saves"),gap("3c","Only Agent mode answers it today; the ordinary path doesn't.")],
-  add:[gap("3c","Written by hand today.")],change:[gap("","Not in step 3c. A cost is changed by hand, from its page.")],delete:[gap("","Not in step 3c. A cost is deleted by hand, from its page.")],
+{n:"Business costs",kind:["shopcost"],ask:[seen("look_up",["ei mashe ads e koto gelo?","এই মাসে বিজ্ঞাপনে কত গেল?","what did my business spend on ads this month?"],"mode.test.js: Tuition and Online business: a tool each, only while the add-on is on, that reads and never saves"),gap("3a","Only Agent mode answers it today; the ordinary path doesn't.")],
+  add:[gap("3a","Written by hand today.")],change:[gap("","Not in step 3a. A cost is changed by hand, from its page.")],delete:[gap("","Not in step 3a. A cost is deleted by hand, from its page.")],
   explain:[how("shop",["business er khoroch kothay likhbo?","ব্যবসার খরচ কোথায় লিখব?","where do I write a business cost?"])]},
-{n:"Business partners",kind:["shopteam"],ask:[gap("","Not in step 3c. Who gets how much is on the Partners page.")],add:[gap("","Not in step 3c. The partners and their percents are written by hand.")],change:[gap("","Not in step 3c. Changed by hand on the Partners page.")],delete:[gap("","Not in step 3c. Done by hand on the Partners page.")],
+{n:"Business partners",kind:["shopteam"],ask:[gap("","Not in step 3a. Who gets how much is on the Partners page.")],add:[gap("","Not in step 3a. The partners and their percents are written by hand.")],change:[gap("","Not in step 3a. Changed by hand on the Partners page.")],delete:[gap("","Not in step 3a. Done by hand on the Partners page.")],
   explain:[how("shop",["business partner er vag kivabe hoy?","ব্যবসার পার্টনারের ভাগ কীভাবে হয়?","how do business partners share the profit?"])]},
 
 /* ---------- rooms ---------- */
@@ -257,16 +257,37 @@ const ROWS=[
 ];
 
 /* ---------- the same list as a table ---------- */
+// where a gap takes the user today: a message, and what the agent opens for it (agent/opens.js). tests/opens.test.js sends every one
+const OPENS={
+"Money paid back on a loan":{change:[["Rahim er ferot deya 500 ta bhul, 600 hobe","entry:open"]],delete:[["Rahim je 500 ferot dise oita delete koro","entry:open"]]},
+"Money put aside for a goal":{change:[["Bike goal er deposit ta bhul, 3000 hobe","goal:open"]],delete:[["Bike goal er 2000 deposit ta bhul chilo, muche dao","goal:open"]]},
+"Credit card":{change:[["card er bill day 5 tarikh koro","acct:edit"]]},"Savings & FDR":{change:[["DPS er maturity date 1 January 2030 koro","acct:edit"]]},
+"People in a project or mess":{add:[["Picnic project e Karim ke add koro","project:edit"]],change:[["Picnic e Noman er share 40 percent koro","project:edit"]],delete:[["Picnic theke Noman ke bad dao","project:edit"]]},
+"Deposits and settle-up payments":{change:[["Picnic er settle up payment ta bhul, 300 hobe","project:open"]],delete:[["Picnic er settle up payment ta delete koro","project:open"]]},
+"Students":{add:[["notun student Tuba, beton 3000","tuition:new"]],change:[["Rafi r beton 4500 koro","tuition:edit"]],delete:[["Rafi ke ar porabo na","tuition:edit"]]},
+"Tuition fees":{change:[["Rafi r ei mash er beton lagbe na","tuition:one"]]},
+"Class days and times":{delete:[["Rafi r shombar er class ta ekebare bad dao","tuition:edit"]]},
+"Homes and the way":{ask:[["sob student er basar address dao","tuition:plan"]],delete:[["Rafi r basar thikana muche dao","tuition:plan"]]},
+"Office claims":{ask:[["office theke koto pabo?","claims:page"]],add:[["office claim lunch 300","claims:new"]],change:[["claim er taka ta office ar dibe na, amar nijer khoroch","claims:page"]]},
+"Sales":{ask:[["aj koto bikri holo?","shop:page"]],add:[["1500 takay saree bikri korlam","shop:new"]],change:[["Kurti ta ferot ashse","shop:sale"]],delete:[["Kurti r sale ta delete koro","shop:sale"]]},
+"Business costs":{ask:[["business e koto khoroch holo?","shop:page"]],add:[["boosting e 500 khoroch","shop:cost"]],change:[["boosting er khoroch ta bhul, 600 hobe","shop:page"]],delete:[["boosting er khoroch ta delete koro","shop:page"]]},
+"Business partners":{ask:[["partner der moddhe ke koto pabe?","shop:team"]],add:[["business partner Mitu add koro","shop:team"]],change:[["business partner Mitu 40 percent koro","shop:team"]],delete:[["business partner Mitu ke bad dao","shop:team"]]},
+"Live rooms":{ask:[["BBQ Night e ke koto dibe?","room:open"]]},
+"Costs in a room":{ask:[["BBQ Night e koto khoroch holo?","room:open"]],add:[["BBQ Night e 800 takar coal kinlam","room:cost"]],change:[["BBQ Night er coal er dam bhul likhsi","room:open"]],delete:[["BBQ Night er coal er khoroch ta delete koro","room:open"]]},
+"Live mess":{ask:[["Flat 5B te ke koto dibe?","room:open"]],add:[["Flat 5B te bazar 650 dilam","room:cost"],["Flat 5B te aj amar 2 ta meal","room:open"]],change:[["Flat 5B te amar kal er meal ta change koro","room:open"]],delete:[["Flat 5B te amar meal off","room:open"]]},
+"Work rooms":{ask:[["work room e koto khoroch holo?","work:home"]],add:[["work room e cement 1200 kinlam","work:home"]]},
+"Tasks in a room":{ask:[["BBQ Night e ki ki kaj baki?","room:open"]],add:[["work room e ekta task dao: ceiling paint","work:home"]],change:[["work room er task ta done","work:home"]],delete:[["work room er task ta delete koro","work:home"]]}};
+for(const r of ROWS)for(const v of VERBS)r[v].filter(x=>"step" in x).forEach((x,k)=>{const o=(OPENS[r.n]&&OPENS[r.n][v]||[])[k];if(o){x.open=o[0];x.go=o[1]}});
 const MARK=x=>x.no?x.step?"\u2192 "+x.step:"step" in x?"by hand":"no":"yes",cellMark=c=>[...new Set(c.map(MARK))].join(", ");
 const cap=s=>s[0].toUpperCase()+s.slice(1);
 function counts(){const n={yes:0,part:0,next:0,hand:0,no:0};for(const r of ROWS)for(const v of VERBS){const m=r[v].map(MARK);n[m.includes("yes")?m.length>1&&m.some(x=>x!=="yes")?"part":"yes":m.some(x=>x[0]==="\u2192")?"next":m.includes("by hand")?"hand":"no"]++}return n}
 function table(){
   const n=counts(),all=ROWS.length*VERBS.length,L=["# What the agent can do","",
     "Written by `node agent/abilities.js` from the list in `agent/abilities.js`; don't change it here. `tests/abilities.test.js` runs every message in it.","",
-    "- **yes**: the agent does it. It shows a preview first and saves only after Confirm.","- **\u2192 3a**: not yet; that step of the plan builds it.","- **by hand**: not possible yet, and no step of the plan builds it.","- **no**: it never will, for the reason written below.","",
+    "- **yes**: the agent does it. It shows a preview first and saves only after Confirm.","- **\u2192 3a**: not yet; that step of the plan builds it.","- **by hand**: not possible yet, and no step of the plan builds it.","- **no**: it never will, for the reason written below.","","For the second and the third the agent opens the feature's own form with what it understood filled in, or its page, and the user taps Save there. Every one has a message below that does.","",
     "Of "+all+" cells: "+n.yes+" yes, "+n.part+" in part, "+n.next+" in a coming step, "+n.hand+" by hand, "+n.no+" no.","",
     "| | "+VERBS.map(cap).join(" | ")+" |","|---|"+VERBS.map(()=>"---").join("|")+"|",...ROWS.map(r=>"| "+r.n+" | "+VERBS.map(v=>cellMark(r[v])).join(" | ")+" |"),"","## Each one, with a message to try",""];
-  for(const r of ROWS){L.push("### "+r.n,"");for(const v of VERBS)for(const x of r[v])L.push("- **"+cap(v)+"**: "+(x.no?(x.step?"step "+x.step+". ":"step" in x?"by hand. ":"no. ")+x.no:x.say.map(s=>"\u201c"+s+"\u201d").join(" \u00b7 ")+" (`"+x.act+"`)"));L.push("")}
+  for(const r of ROWS){L.push("### "+r.n,"");for(const v of VERBS)for(const x of r[v])L.push("- **"+cap(v)+"**: "+(x.no?(x.step?"step "+x.step+". ":"step" in x?"by hand. ":"no. ")+x.no+(x.open?" \u201c"+x.open+"\u201d opens it.":""):x.say.map(s=>"\u201c"+s+"\u201d").join(" \u00b7 ")+" (`"+x.act+"`)"));L.push("")}
   return L.join("\n");
 }
 // what one message should come out as: the intent's fields in that language

@@ -112,7 +112,7 @@ It asks for the key ([Google AI Studio](https://aistudio.google.com/apikey) → 
 | `node agent/eval.js after` | the 50 messages with Agent mode, about 13 minutes on the free tier |
 | `node agent/eval.js before` | the same ones the ordinary way, about 6 minutes |
 | `node agent/eval.js old` | the older 44 messages with Agent mode off and on, about 9 minutes |
-| `node agent/eval.js list` | every message in the list of abilities, 522 of them, about 52 minutes |
+| `node agent/eval.js list` | every message in the list of abilities and the everyday ones, 646 of them, about 65 minutes |
 | `node agent/eval.js` | the first three |
 
 Add `--show` to see every answer, `--only 3,7` for some messages, `--bangla` for answers in Bangla, `--rpm 5` if the limit a minute runs out often. If the day's free limit runs out it stops and says the command to go on with. The last lines are the score.
@@ -123,6 +123,18 @@ The score hasn't been measured yet, because that needs a key.
 [`ABILITIES.md`](ABILITIES.md) has every feature and every kind of record, and how the agent does each of ask, add, change, delete and explain, with a message to try in Banglish, Bangla and English. Where it can't, the reason is written. The list itself is `agent/abilities.js`; the app doesn't load it. After changing it, run `node agent/abilities.js` to write the table again.
 
 `tests/abilities.test.js` (part of `npm test`) reads the features, the kinds of record and the actions from the app, the database rules and the engine, and fails when one of them isn't in the list, when a line has no message, no test or no reason, or when a message doesn't do on the phone what the list says.
+
+## When the agent can't do it itself
+It never ends at "I can't do that" for something MoTa can do. `agent/opens.js` works out on the phone which feature the message is about, and then:
+1. **It opens that feature's own form** with what was understood filled in (name, amount, date, person), or its page when it has no form, and says in one line what it opened. Nothing is saved: the user checks it and taps Save.
+2. **The feature is off:** it offers a button to turn it on, and then opens the same form. If the [Admin page](README.md#admin-what-everyone-gets) keeps it from people, it says it isn't available yet and offers nothing.
+3. **MoTa really can't do it** (send real money, read a photo, call someone, give advice on shares): it says so and names the nearest thing it can do.
+
+**A business sale is never an ordinary earning by itself.** With Online business on, "1500 takay bikri korlam" opens the sale form; under it, *It's my own earning* goes the ordinary way. When it could be either ("purono phone bikri korlam 8000") it asks. In a message with several entries only that line is asked about. Without Online business nothing changes: a sale is an earning, as before.
+
+Nothing about what was opened goes to the AI, and the names in a room or of a student are matched on the phone.
+
+**Tests.** `agent/everyday.js` has three ordinary messages for every feature, in Banglish, Bangla and English. `tests/opens.test.js` runs all of them as the app does: with what the AI should make of them, with the AI not understanding them, in Agent mode, with the feature off, and with it kept back. [`EVERYDAY.md`](EVERYDAY.md) is the table of what each ends with; `node tests/everyday-run.js` writes it again.
 
 ## Questions about the app
 "settings kothay?", "night glow off korbo kivabe?", "office claim ki kaj kore?": the agent also knows MoTa itself (`agent/guide.js`, loaded at the first such question).
@@ -490,7 +502,7 @@ Every entry the agent makes (and each project cost or payment it adds) also stor
 
 ```bash
 npm install
-npm test                 # 313 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, Claude server, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages, month-by-month trends, income sources, entries written twice, monthly regulars, split bills, taking back the last save, money by account, loan reminder messages, several people's loans in one message, amounts left out of a preview, month reports, can I afford it, the last time, adding an entry again, the shape of spending, where to spend less, loans cut against each other, statement downloads, names in Bangla letters, deleting many projects, the What I can do list, a project cost paid by several people, deleting all of a kind or everything, numbers in words, replies read on the phone, Gemini's busy servers, savings goals, budgets made for you, salary plans, the nightly summary, budget alerts and the mid-month heads-up on the phone, an entry written twice, a day far above usual, the day money runs out, Wrapped
+npm test                 # 390 unit tests: schema, guards, drafts, writes, queries, local service, Gemini adapter, Claude server, history, projects and the mess, accounts, backup and CSV, SMS, several entries, budgets, monthly repeats, many at once, memory, savings plans, repayments into accounts, weekly alerts, accounts kept apart, what counts, month forecast, a person's summary, opening pages, month-by-month trends, income sources, entries written twice, monthly regulars, split bills, taking back the last save, money by account, loan reminder messages, several people's loans in one message, amounts left out of a preview, month reports, can I afford it, the last time, adding an entry again, the shape of spending, where to spend less, loans cut against each other, statement downloads, names in Bangla letters, deleting many projects, the What I can do list, a project cost paid by several people, deleting all of a kind or everything, numbers in words, replies read on the phone, Gemini's busy servers, savings goals, budgets made for you, salary plans, the nightly summary, budget alerts and the mid-month heads-up on the phone, an entry written twice, a day far above usual, the day money runs out, Wrapped
 npm run test:firebase    # 120 tests on the Firebase emulators: rules, user isolation, transactions, browser end-to-end
 ```
 

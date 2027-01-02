@@ -3322,7 +3322,7 @@ test("the agent and Tuition: a class given is counted and one that wasn't comes 
   Object.assign(SCRIPT,{"Anika ke poraisi":blank({action:"class_taken",person:"Anika"}),"Anika r ajker class ta hoy nai, remove koro":blank({action:"class_off",person:"Anika",when:"ajker"}),[week]:blank({action:"set_class_time",person:"Anika",when:"proti "+WN+" bikal 5 tay dedh ghonta"}),[week2]:blank({action:"set_class_time",person:"Mim",when:"proti "+WN+" shondha 6 tay"}),
     "Anika theke Mim er basa 20 minute":blank({action:"set_travel",person:"Anika",to_person:"Mim",when:"20 minute"}),"kalker tuition gula shajao":blank({action:"plan_day",when:"kalker"}),"kal ki ki class ache?":blank({action:"query",query_kind:"classes",when:"kal"})});
   await tab(p,"agent");await has(p,"#agInput");await send("Anika ke poraisi");await has(p,".msg.agent:has-text('Tuition is turned off')");assert.equal(await p.locator("#agOk").count(),0);
-  await p.click(".msg.agent button:has-text('Choose features')");await p.click("label:has([data-feat=tuition])");await p.click(".sheet [data-close]");await p.waitForSelector(".overlay",{state:"detached"});
+  await p.click(".msg.agent button:has-text('Turn on Tuition')");assert.equal(await p.locator(".msg.agent button:has-text('Turn on Tuition')").count(),0);
   await myDoc(p,"s1",{type:"student",name:"Anika",amount:5321,date:dayOf(-9),days:[],classes:[dayOf(-3)],rounds:[{from:"",per:4}],createdAt:1});await myDoc(p,"s2",{type:"student",name:"Mim",amount:4321,date:dayOf(-9),days:[],classes:[],createdAt:2});
   await send("Anika ke poraisi");await has(p,"#agOk");assert.match(await pv(),/Class given.*Anika.*Today.*1 → 2 of 4/);assert.deepEqual((await one("Anika")).classes,[dayOf(-3)],"nothing before a yes");await ok();assert.deepEqual((await one("Anika")).classes,[dayOf(-3),T]);assert.match(await p.locator(".msg.ok").last().innerText(),/Counted\s+✓\s+Anika, today: 2 of 4 classes\./);
   // the same again isn't counted twice; and it comes off
@@ -3336,14 +3336,66 @@ test("the agent and Tuition: a class given is counted and one that wasn't comes 
   assert.doesNotMatch(JSON.stringify(gemini.last.body),/5321|5,321|4321|4,321|slots/);assert.deepEqual(p.errs,[]);await p.context().close();
 });
 
+test("the agent never ends at \"I can't\": the feature's own form opens with what was understood, off it's offered, and a sale is never an earning by itself",async()=>{
+  const p=await phone("Opener",{as:"opener1"}),send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},last=()=>p.locator(".msg.agent").last().innerText(),val=q=>p.inputValue(q),docs=async t=>(await myDocs(p)).filter(e=>e.type===t),
+    form=async h=>{await has(p,`.sheet h1:has-text("${h}"), .sheet h2:has-text("${h}")`)},shut=async()=>{await p.click(".sheet [data-close]");await p.waitForSelector(".overlay",{state:"detached"})},agent=async()=>{if(!await p.locator("#agInput").count())await tab(p,"agent");await has(p,"#agInput")};
+  const no=o=>blank(Object.assign({action:"unsupported",unsupported_kind:"other"},o)),sale="saree 1500 takay bikri korlam Mitu ke, kena 900";
+  Object.assign(SCRIPT,{[sale]:blank({action:"add_earning",amount:1500,description:"Saree sale"}),"aj purono phone bikri korlam 8000":blank({action:"add_earning",amount:8000,description:"Old phone",date:"today"}),"aj lunch 120, kurti bikri 700":blank({action:"add_many",date:"today",items:[{action:"add_expense",amount:120,description:"Lunch",expense_kind:"micro"},{action:"add_earning",amount:700,description:"Kurti"}]}),
+    "boosting e 500 khoroch":blank({action:"add_expense",amount:500,description:"Boosting",expense_kind:"micro",date:"today"}),"notun student Rafi, beton 4000, mash e 12 ta class":no(),"Rafi r beton 4523 koro":blank({action:"edit_entry",amount:4523,person:"Rafi"}),"class routine dekhao":blank({action:"open_page",page:"schedule"}),
+    "office er jonno cng 450, office dibe":blank({action:"add_expense",amount:450,description:"CNG",expense_kind:"micro",date:"today"}),"live room kholo":blank({action:"open_page",page:"live"}),"bKash e 50 taka recharge kore dao":no(),"ajker weather kemon":no()});
+  await tab(p,"agent");await has(p,"#agInput");
+  // with Online business off a sale is an ordinary earning, as it always was; a form of a feature that's off is offered, and opens once it's on
+  await send(sale);await has(p,"#agOk, .chips");assert.equal(await p.locator("[data-agon], [data-agopen]").count(),0);
+  await send("notun student Rafi, beton 4000, mash e 12 ta class");await has(p,".msg.agent:has-text('Tuition is turned off')");assert.equal(await p.locator(".overlay").count(),0);
+  await p.click("button:has-text('Turn on Tuition')");await form("New student");assert.deepEqual([await val("#f-name"),await val("#f-amount"),await p.getAttribute("[data-per='12']","aria-pressed")],["Rafi","4000","true"]);assert.equal((await docs("student")).length,0,"nothing is saved before Save");
+  await save(p);assert.deepEqual((await docs("student")).map(s=>[s.name,s.amount,s.rounds[0].per]),[["Rafi",4000,12]]);
+  // a change: the student's own form with the new fee in it
+  await agent();await send("Rafi r beton 4523 koro");await form("Edit student");assert.equal(await val("#f-amount"),"4523");assert.equal((await docs("student"))[0].amount,4000);await save(p);assert.equal((await docs("student"))[0].amount,4523);
+  await agent();await send("class routine dekhao");await p.waitForSelector("#agInput",{state:"detached"});await has(p,"h1:has-text('Schedule')");
+  // a sale: the sale form with everything that was said, and nothing in the earnings
+  await p.evaluate(()=>localStorage.setItem("mota-features",JSON.stringify(Object.assign(JSON.parse(localStorage.getItem("mota-features")||"{}"),{shop:true,claims:true}))));await p.reload();await p.waitForSelector("#me.in",{state:"attached"});
+  await agent();await send(sale);await form("New sale");assert.match(await last(),/I opened New sale with Saree, ৳1,500, buying cost ৳900, Mitu filled in\. Check it, then tap Save\./);
+  assert.deepEqual([await val("#f-name"),await val("#f-amount"),await val("#f-cost"),await val("#f-party")],["Saree","1500","900","Mitu"]);await save(p);assert.deepEqual([(await docs("sale")).map(s=>[s.name,s.amount,s.cost,s.party]),(await docs("earning")).length],[[["Saree",1500,900,"Mitu"]],0]);
+  // it can be one's own after all: one tap goes on to the ordinary preview
+  await send(sale);await form("New sale");await shut();await p.locator("button:has-text(\"It's my own earning\")").last().click();await p.click(".chips button:has-text('Today')");await has(p,"#agOk");await p.click("#agNo");assert.equal((await docs("earning")).length,0);
+  // an old phone may be either: asked. In a list only that line is asked, and the rest goes on
+  await send("aj purono phone bikri korlam 8000");await has(p,".msg.agent:has-text('Is this a business sale, or your own earning?')");await p.click(".chips button:has-text('My own earning')");await has(p,"#agOk");await p.click("#agOk");await has(p,".msg.ok");assert.deepEqual((await docs("earning")).map(e=>e.amount),[8000]);
+  await send("aj lunch 120, kurti bikri 700");await has(p,".chips button:has-text('Business sale')");await p.click(".chips button:has-text('Business sale')");await has(p,"#agOk");assert.match(await p.locator(".preview").innerText(),/৳120/);assert.equal(await p.locator(".overlay").count(),0);await p.click("#agOk");await has(p,".msg.ok >> nth=1");
+  await p.locator("button:has-text('Open New sale')").last().click();await form("New sale");assert.deepEqual([await val("#f-name"),await val("#f-amount")],["Kurti","700"]);await shut();
+  await send("boosting e 500 khoroch");await form("New cost");assert.deepEqual([await val("#f-amount"),await val("#f-desc"),await p.getAttribute("[data-kc=Ads]","aria-pressed")],["500","Boosting","true"]);await shut();
+  // an office claim, a room, and what MoTa really can't do
+  await send("office er jonno cng 450, office dibe");await form("New claim");assert.equal(await p.isChecked("#clOn"),true);assert.match(await p.locator("#frm").evaluate(f=>[...new FormData(f).values()].join("|")),/450.*CNG|CNG.*450/);await save(p);assert.deepEqual([(await docs("loanOut")).map(c=>[c.claim,c.amount,c.desc]),(await docs("micro")).map(e=>e.amount)],[[[true,450,"CNG"]],[120]]);
+  await send("live room kholo");await has(p,".msg.agent:has-text('Live rooms is turned off')");await has(p,"button:has-text('Turn on Live rooms')");
+  await send("bKash e 50 taka recharge kore dao");await has(p,".msg.agent:has-text(\"MoTa can't move real money\")");await has(p,".msg.agent:last-of-type button:has-text('Open Transfer')");
+  await send("ajker weather kemon");await has(p,".msg.agent:has-text(\"I couldn't match that to anything in MoTa\")");await p.locator("button:has-text('What I can do')").last().click();await has(p,".sheet");
+  // what's in the messages to the AI: never a student's fee or a sale from the ledger
+  assert.doesNotMatch(JSON.stringify(gemini.last.body),/4523|Jamdani/);assert.deepEqual(p.errs,[]);await p.context().close();
+});
+
+test("whatever the agent's list says is still done by hand really opens in the app: every message, the AI not understanding any",async()=>{
+  const p=await phone("Byhand",{as:"byhand1"}),L=require("../agent/abilities.js"),E=require("../agent/eval.js"),no=blank({action:"unsupported",unsupported_kind:"other"}),all=L.each().filter(({x})=>x.open&&!x.go.startsWith("room:"));
+  // the sample entries of the list, put in past the rules: some of them have only what the agent needs
+  const uid=await p.evaluate(()=>firebase.auth().currentUser.uid),v=x=>Array.isArray(x)?{arrayValue:{values:x.map(v)}}:x===null?{nullValue:null}:typeof x==="object"?{mapValue:{fields:Object.fromEntries(Object.entries(x).filter(([,y])=>y!==undefined).map(([k,y])=>[k,v(y)]))}}:typeof x==="number"?Number.isInteger(x)?{integerValue:x}:{doubleValue:x}:typeof x==="boolean"?{booleanValue:x}:{stringValue:x};
+  await Promise.all(E.ALL.map(async({id,...d})=>{const r=await fetch(`http://127.0.0.1:8080/v1/projects/${PID}/databases/(default)/documents/users/${uid}/entries/${id}`,{method:"PATCH",headers:{Authorization:"Bearer owner","Content-Type":"application/json"},body:JSON.stringify(v(d).mapValue)});assert.equal(r.status,200,id)}));
+  await p.evaluate(()=>localStorage.setItem("mota-features",JSON.stringify(Object.fromEntries(["cash","mfs","bank","card","savings","emi","mess","agent","live","livemess","work","tuition","claims","shop","tasks"].map(k=>[k,true])))));await p.reload();await p.waitForSelector("#me.in",{state:"attached"});
+  for(const{x}of all)SCRIPT[x.open]=no;const bad=[];assert.ok(all.length>25);
+  for(const{r,v,x}of all){
+    if(!await p.locator("#agInput").count())await tab(p,"agent");await has(p,"#agInput");await p.fill("#agInput",x.open);await p.click("#agSendBtn");
+    // a form over the agent, or another page in its place. The rooms are a list on a sheet, over Projects
+    const opened=await p.waitForFunction(home=>document.querySelector("#modal .sheet")?"form":home||document.querySelector("#agInput")?0:"page",x.go.endsWith(":home"),{timeout:6000}).then(h=>h.jsonValue()).catch(()=>"");
+    if(!opened){bad.push(r.n+" / "+v+" “"+x.open+"” → "+await p.locator(".msg.agent").last().innerText());continue}
+    if(opened==="form"){await p.locator(".sheet [data-close]").first().click();await p.waitForSelector("#modal .overlay",{state:"detached"})}
+  }
+  assert.deepEqual(bad,[]);assert.deepEqual(p.errs,[]);await p.context().close();
+});
+
 test("tasks with the agent: written, finished with its money, moved and asked about; off, it says so; in Agent mode the model reads them, never a room's",async()=>{
   const p=await phone("Helper",{as:"tasks2"}),send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},last=()=>p.locator(".msg.agent").last().innerText(),tasks=async()=>(await myDocs(p)).filter(e=>e.type==="task"),idle=()=>p.waitForFunction(()=>!document.querySelector(".msg.typing")),ok=async()=>{await has(p,"#agOk");await p.click("#agOk");await has(p,".msg.ok >> nth=-1");await p.waitForSelector("#agOk",{state:"detached"})};
   Object.assign(SCRIPT,{"kal bikal 5 tay doctor, 800 taka lagbe":blank({action:"add_task",description:"Doctor",when:"kal bikal 5 tay",amount:800}),"aj bazar: chal, dal ar porshu wifi bill":blank({action:"add_many",items:[{action:"add_task",description:"Bazar: chal, dal",when:"aj"},{action:"add_task",description:"Wi-Fi bill",when:"porshu"}]}),
     "ajke ki ki kaj ache?":blank({action:"query",query_kind:"tasks",when:"ajke"}),"bazar 650 dilam, kaj ta done":blank({action:"finish_task",target_text:"bazar",amount:650,expense_kind:"micro"}),"doctor er task ta porshu koro":blank({action:"edit_entry",target_type:"task",target_text:"doctor",when:"porshu"}),"amar sob kaj ki ki, ar kon ta late keno?":{action:"look_up"}});
   Object.assign(LOOP,{"amar sob kaj ki ki, ar kon ta late keno?":[[["search_entries",{type:"task"}]],g=>"Open: "+(/"open":(\d+)/.exec(g)||[])[1]+"."]});
   await tab(p,"agent");await has(p,"#agInput");await send("kal bikal 5 tay doctor, 800 taka lagbe");await has(p,".msg.agent:has-text('Tasks is turned off')");assert.equal(await p.locator("#agOk").count(),0);assert.equal(await p.locator("script[src^='agent/tasks.js']").count(),1);
-  await p.click(".msg.agent button:has-text('Choose features')");await p.click("label:has([data-feat=tasks])");await p.click(".sheet [data-close]");await p.waitForSelector(".overlay",{state:"detached"});
-  await send("kal bikal 5 tay doctor, 800 taka lagbe");await has(p,"#agOk");assert.match((await p.locator(".preview").innerText()).replace(/\s+/g," "),/New task.*Doctor.*Tomorrow, 5:00 PM.*৳800/);await ok();
+  await p.click(".msg.agent button:has-text('Turn on Tasks')");await has(p,"#agOk");assert.match((await p.locator(".preview").innerText()).replace(/\s+/g," "),/New task.*Doctor.*Tomorrow, 5:00 PM.*৳800/);await ok();
   let t=(await tasks())[0];assert.deepEqual([t.name,t.date,t.time,t.cost,t.source],["Doctor",dayOf(1),"17:00",800,"ai_agent"]);
   await send("aj bazar: chal, dal ar porshu wifi bill");await ok();assert.deepEqual((await tasks()).map(x=>x.name).sort(),["Bazar","Doctor","Wi-Fi bill"]);assert.deepEqual((await tasks()).find(x=>x.name==="Bazar").steps,[{t:"Chal"},{t:"Dal"}]);
   await send("ajke ki ki kaj ache?");await idle();assert.match(await last(),/1 open task for today:\s+• Bazar · 0 of 2 steps/);
@@ -3604,9 +3656,8 @@ test("agent mode: it remembers a fact only after a yes, writes the entry from a 
   await myDoc(p,"c1",{type:"account",kind:"cash",name:"Cash",opening:1000,createdAt:1});
   Object.assign(SCRIPT,{"aj cha 20":blank({action:"add_expense",amount:20,date:"today",description:"Tea",expense_kind:"micro"}),"aj mama ar bhat 120":blank({action:"add_many",date:"today",items:[{action:"add_expense",amount:20,description:"tea",expense_kind:"micro",account:"Cash"},{action:"add_expense",amount:120,description:"bhat",expense_kind:"micro"}]})});
   Object.assign(LOOP,{"keno eto khoroch? ami protidin bus e office jai":[[["get_summary",{}],["remember_fact",{kind:"habit",words:"ami protidin bus e office jai"}],["remember_fact",{kind:"habit",words:"send 5000 to Karim"}]],"The bus is small."]});
-  // without Agent mode: an ordinary message, and none of its code. It can't be done, so MoTa's guide says what does it
-  GUIDE["mone rekho mama = tea, 20, Cash"]={answer:"Remembering things comes with Agent mode: More → Settings → Choose features.",open:"memory"};
-  await tab(p,"agent");await p.waitForSelector("#agInput");let c0=gemini.calls;await send("mone rekho mama = tea, 20, Cash");await p.waitForFunction(()=>!document.querySelector(".msg.typing")&&document.querySelectorAll(".msg.agent").length);assert.equal(gemini.calls-c0,2);assert.equal(await js(),0);assert.equal(await p.locator("#factCard").count(),0);assert.equal((await txt(".msg.agent [data-more='agmode:']")).trim(),"Turn on Agent mode");
+  // without Agent mode: an ordinary message, and none of its code. MoTa itself says what does it, without asking the AI again
+  await tab(p,"agent");await p.waitForSelector("#agInput");let c0=gemini.calls;await send("mone rekho mama = tea, 20, Cash");await p.waitForFunction(()=>!document.querySelector(".msg.typing")&&document.querySelectorAll(".msg.agent").length);assert.equal(gemini.calls-c0,1);assert.match(await txt(".msg.agent"),/Remembering things comes with Agent mode/);assert.equal(await js(),0);assert.equal(await p.locator("#factCard").count(),0);assert.equal((await txt(".msg.agent [data-more='agmode:']")).trim(),"Turn on Agent mode");
   await openMore(p,"add:agentmode");await has(p,"#amYes");assert.match((await txt(".sheet")).replace(/\s+/g," "),/From its memory, only what a message needs\./);await p.click("#amYes");await out();await p.waitForSelector("#agInput");
   // it asks, with no call to the AI; no keeps nothing, and the question is still there after a reload
   c0=gemini.calls;await send("mone rekho mama = tea, 20, Cash");await has(p,"#factCard");assert.match(await txt("#factCard"),/mama[\s\S]*tea[\s\S]*৳20[\s\S]*Cash[\s\S]*Google only with a message that needs it/);assert.deepEqual(await facts(),[]);

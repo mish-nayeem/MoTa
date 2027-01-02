@@ -7,6 +7,8 @@ Written by `node agent/abilities.js` from the list in `agent/abilities.js`; don'
 - **by hand**: not possible yet, and no step of the plan builds it.
 - **no**: it never will, for the reason written below.
 
+For the second and the third the agent opens the feature's own form with what it understood filled in, or its page, and the user taps Save there. Every one has a message below that does.
+
 Of 215 cells: 146 yes, 8 in part, 16 in a coming step, 25 by hand, 20 no.
 
 | | Ask | Add | Change | Delete | Explain |
@@ -33,14 +35,14 @@ Of 215 cells: 146 yes, 8 in part, 16 in a coming step, 25 by hand, 20 no.
 | Mess & meals | yes | yes | yes | yes | yes |
 | Deposits and settle-up payments | yes | yes | by hand | by hand | yes |
 | Tasks | yes | yes | yes | yes | yes |
-| Students | yes | → 3a | → 3a | → 3a | yes |
-| Tuition fees | yes | yes | yes, → 3a | yes | yes |
+| Students | yes | → 3b | → 3b | → 3b | yes |
+| Tuition fees | yes | yes | yes, → 3b | yes | yes |
 | Classes given | yes | yes | yes | yes | yes |
 | Class days and times | yes | yes | yes | yes, by hand | yes |
-| Homes and the way | yes, → 3a | yes | yes | by hand | yes |
-| Office claims | → 3b | → 3b | → 3b | yes | yes |
-| Sales | yes, → 3c | → 3c | → 3c | by hand | yes |
-| Business costs | yes, → 3c | → 3c | by hand | by hand | yes |
+| Homes and the way | yes, → 3b | yes | yes | by hand | yes |
+| Office claims | → 3c | → 3c | → 3c | yes | yes |
+| Sales | yes, → 3a | → 3a | → 3a | by hand | yes |
+| Business costs | yes, → 3a | → 3a | by hand | by hand | yes |
 | Business partners | by hand | by hand | by hand | by hand | yes |
 | Live rooms | → 3d | no | no | no | yes |
 | Costs in a room | → 3d | → 3d | by hand | by hand | yes |
@@ -119,8 +121,8 @@ Of 215 cells: 146 yes, 8 in part, 16 in a coming step, 25 by hand, 20 no.
 
 - **Ask**: “Rahim koto ferot dise?” · “রহিম কত ফেরত দিয়েছে?” · “how much has Rahim paid back?” (`person`)
 - **Add**: “Sabbir 500 ferot dise aj” · “সাব্বির আজ ৫০০ ফেরত দিয়েছে” · “Sabbir paid back 500 today” (`loan_repayment`)
-- **Change**: by hand. Not asked for yet. Today it's done by hand: open the loan and tap the payment.
-- **Delete**: by hand. Not asked for yet. Today it's done by hand: open the loan and tap the payment.
+- **Change**: by hand. Not asked for yet. Today it's done by hand: open the loan and tap the payment. “Rahim er ferot deya 500 ta bhul, 600 hobe” opens it.
+- **Delete**: by hand. Not asked for yet. Today it's done by hand: open the loan and tap the payment. “Rahim je 500 ferot dise oita delete koro” opens it.
 - **Explain**: “loan er taka ferot pele ki korbo?” · “লোনের টাকা ফেরত পেলে কী করব?” · “a loan came back, what do I do?” (`app_help`)
 
 ### Monthly repeats
@@ -152,8 +154,8 @@ Of 215 cells: 146 yes, 8 in part, 16 in a coming step, 25 by hand, 20 no.
 
 - **Ask**: “Bike er jonno koto jomlo?” · “Bike-এর জন্য কত জমল?” · “how much have I saved for the Bike?” (`goals`)
 - **Add**: “Bike goal e 2000 rakhlam” · “Bike গোলে ২০০০ রাখলাম” · “put 2000 into the Bike goal” (`goal_deposit`)
-- **Change**: by hand. Not asked for yet. Today it's done by hand: open the goal and take the line away, then add it again.
-- **Delete**: by hand. Not asked for yet. Today it's done by hand: open the goal and take the line away with ✕.
+- **Change**: by hand. Not asked for yet. Today it's done by hand: open the goal and take the line away, then add it again. “Bike goal er deposit ta bhul, 3000 hobe” opens it.
+- **Delete**: by hand. Not asked for yet. Today it's done by hand: open the goal and take the line away with ✕. “Bike goal er 2000 deposit ta bhul chilo, muche dao” opens it.
 - **Explain**: “goal e taka kivabe rakhbo?” · “গোলে টাকা কীভাবে রাখব?” · “how do I put money into a goal?” (`app_help`)
 
 ### Cash
@@ -187,7 +189,7 @@ Of 215 cells: 146 yes, 8 in part, 16 in a coming step, 25 by hand, 20 no.
 - **Ask**: “Visa card e koto due?” · “Visa কার্ডে কত বাকি?” · “how much do I owe on the Visa card?” (`balances`)
 - **Add**: “Amex credit card add koro, 3000 due” · “Amex ক্রেডিট কার্ড যোগ করো, ৩০০০ বাকি” · “add an Amex credit card, 3000 owed” (`add_account`)
 - **Change**: “Visa card e ekhon 6000 due” · “Visa কার্ডে এখন ৬০০০ বাকি” · “the Visa card has 6000 due now” (`set_balance`)
-- **Change**: by hand. Not asked for yet. Today it's done by hand: the card's limit, its bill day and its pay-by day are on the card's page.
+- **Change**: by hand. Not asked for yet. Today it's done by hand: the card's limit, its bill day and its pay-by day are on the card's page. “card er bill day 5 tarikh koro” opens it.
 - **Delete**: “Visa card ta delete koro” · “Visa কার্ডটা মুছে দাও” · “delete the Visa card” (`delete_entry`)
 - **Explain**: “credit card er bill er hisab kivabe rakhbo?” · “ক্রেডিট কার্ডের বিলের হিসাব কীভাবে রাখব?” · “how does a credit card work here?” (`app_help`)
 
@@ -196,7 +198,7 @@ Of 215 cells: 146 yes, 8 in part, 16 in a coming step, 25 by hand, 20 no.
 - **Ask**: “DPS e koto jomse?” · “DPS-এ কত জমেছে?” · “how much is in my DPS?” (`balances`)
 - **Add**: “Sonchoypotro FDR khulo, 100000 ache” · “Sonchoypotro FDR খোলো, ১০০০০০ আছে” · “add an FDR called Sonchoypotro with 100000” (`add_account`)
 - **Change**: “DPS e ekhon 12000 ache” · “DPS-এ এখন ১২০০০ আছে” · “the DPS has 12000 now” (`set_balance`)
-- **Change**: by hand. Not asked for yet. Today it's done by hand: the maturity date is on the account's page.
+- **Change**: by hand. Not asked for yet. Today it's done by hand: the maturity date is on the account's page. “DPS er maturity date 1 January 2030 koro” opens it.
 - **Delete**: “DPS account ta delete koro” · “DPS অ্যাকাউন্টটা মুছে দাও” · “delete the DPS account” (`delete_entry`)
 - **Explain**: “FDR ba DPS kivabe likhbo?” · “FDR বা DPS কীভাবে লিখব?” · “how do I write an FDR or DPS?” (`app_help`)
 
@@ -237,9 +239,9 @@ Of 215 cells: 146 yes, 8 in part, 16 in a coming step, 25 by hand, 20 no.
 ### People in a project or mess
 
 - **Ask**: “Picnic e ke ke ache?” · “Picnic-এ কে কে আছে?” · “who is in the Picnic?” (`project_status`)
-- **Add**: by hand. Not asked for yet. The people are named when it starts; someone who joins later is added by hand on the project's page.
-- **Change**: by hand. Not asked for yet. Today it's done by hand: names and percents are on the project's page.
-- **Delete**: by hand. Not asked for yet. Today it's done by hand: open the project and take the person out. Their costs have to go to someone else first.
+- **Add**: by hand. Not asked for yet. The people are named when it starts; someone who joins later is added by hand on the project's page. “Picnic project e Karim ke add koro” opens it.
+- **Change**: by hand. Not asked for yet. Today it's done by hand: names and percents are on the project's page. “Picnic e Noman er share 40 percent koro” opens it.
+- **Delete**: by hand. Not asked for yet. Today it's done by hand: open the project and take the person out. Their costs have to go to someone else first. “Picnic theke Noman ke bad dao” opens it.
 - **Explain**: “project e manush kivabe add korbo?” · “প্রজেক্টে মানুষ কীভাবে যোগ করব?” · “how do I add people to a project?” (`app_help`)
 
 ### Mess & meals
@@ -256,8 +258,8 @@ Of 215 cells: 146 yes, 8 in part, 16 in a coming step, 25 by hand, 20 no.
 
 - **Ask**: “mess e ke koto joma dise?” · “মেসে কে কত জমা দিয়েছে?” · “who has paid the mess manager?” (`project_status`)
 - **Add**: “Sabbir Rafi ke 2000 dise mess e aj” · “মেসে আজ Sabbir Rafi কে ২০০০ দিয়েছে” · “Sabbir gave Rafi 2000 for the mess today” (`add_payment`)
-- **Change**: by hand. Not asked for yet. Today it's done by hand: open the project and tap the payment.
-- **Delete**: by hand. Not asked for yet. Today it's done by hand: open the project and tap the payment.
+- **Change**: by hand. Not asked for yet. Today it's done by hand: open the project and tap the payment. “Picnic er settle up payment ta bhul, 300 hobe” opens it.
+- **Delete**: by hand. Not asked for yet. Today it's done by hand: open the project and tap the payment. “Picnic er settle up payment ta delete koro” opens it.
 - **Explain**: “mess e deposit kivabe likhbo?” · “মেসে জমা কীভাবে লিখব?” · “how do I write a mess deposit?” (`app_help`)
 
 ### Tasks
@@ -272,9 +274,9 @@ Of 215 cells: 146 yes, 8 in part, 16 in a coming step, 25 by hand, 20 no.
 ### Students
 
 - **Ask**: “Rafi r ki khobor?” · “Rafi-র কী খবর?” · “how is Rafi doing?” (`classes`)
-- **Add**: step 3a. A new student is written by hand today: Tuition → New.
-- **Change**: step 3a. The fee, the name and how many classes make a fee are changed by hand today, in the student's form.
-- **Delete**: step 3a. Stop teaching is a button in the student's form today.
+- **Add**: step 3b. A new student is written by hand today: Tuition → New. “notun student Tuba, beton 3000” opens it.
+- **Change**: step 3b. The fee, the name and how many classes make a fee are changed by hand today, in the student's form. “Rafi r beton 4500 koro” opens it.
+- **Delete**: step 3b. Stop teaching is a button in the student's form today. “Rafi ke ar porabo na” opens it.
 - **Explain**: “tuition er page kothay?” · “টিউশন কীভাবে কাজ করে?” · “how does Tuition work?” (`app_help`)
 
 ### Tuition fees
@@ -282,7 +284,7 @@ Of 215 cells: 146 yes, 8 in part, 16 in a coming step, 25 by hand, 20 no.
 - **Ask**: “tuition er beton ke ke ekhono dey nai?” · “টিউশনের বেতন কে কে এখনো দেয়নি?” · “who hasn't paid the tuition fee yet?” (`classes`)
 - **Add**: “Rafi beton 3000 dilo aj” · “Rafi আজ বেতন ৩০০০ দিল” · “Rafi paid the 3000 tuition fee today” (`add_earning`)
 - **Change**: “Tania r beton 2500 na, 2600 hobe” · “Tania-র বেতন ২৫০০ না, ২৬০০ হবে” · “Tania's fee was 2600, not 2500” (`edit_entry`)
-- **Change**: step 3a. No fee this month is a button on the student's page today.
+- **Change**: step 3b. No fee this month is a button on the student's page today. “Rafi r ei mash er beton lagbe na” opens it.
 - **Delete**: “Tania r beton er entry ta delete koro” · “Tania-র বেতনের এন্ট্রিটা মুছে দাও” · “delete Tania's fee” (`delete_entry`)
 - **Explain**: “tuition er beton kivabe likhbo?” · “টিউশনের বেতন কীভাবে লিখব?” · “how do I write a tuition fee?” (`app_help`)
 
@@ -301,55 +303,55 @@ Of 215 cells: 146 yes, 8 in part, 16 in a coming step, 25 by hand, 20 no.
 - **Change**: “kal Rafi r class 7 tay” · “কাল Rafi-র ক্লাস ৭টায়” · “Rafi's class tomorrow is at 7 pm” (`set_class_time`)
 - **Change**: “kal Rafi ar Tania ke porabo 4 ta theke rat 9 tar moddhe, time ta thik koro” · “কাল Rafi আর Tania-কে পড়াব ৪টা থেকে রাত ৯টার মধ্যে, সময় ঠিক করো” · “I teach Rafi and Tania tomorrow from 4 pm to 9 pm, arrange the times” (`plan_day`)
 - **Delete**: “porshu Rafi ke porabo na, class cancel” · “পরশু Rafi-কে পড়াবো না, ক্লাস ক্যান্সেল” · “cancel Rafi's class on Thursday” (`class_off`)
-- **Delete**: by hand. Not asked for yet. A weekly day is taken away by hand, in Tuition → Schedule.
+- **Delete**: by hand. Not asked for yet. A weekly day is taken away by hand, in Tuition → Schedule. “Rafi r shombar er class ta ekebare bad dao” opens it.
 - **Explain**: “tuition er class routine kothay?” · “টিউশনের রুটিন কোথায়?” · “where is the class routine?” (`app_help`)
 
 ### Homes and the way
 
 - **Ask**: “Rafi r basay jete ekhn kotokkhon lagbe?” · “Rafi-র বাসায় যেতে এখন কতক্ষণ লাগবে?” · “how long does it take to get to Rafi's home now?” (`classes`)
-- **Ask**: step 3a. Where a student lives, and the list of all the homes.
+- **Ask**: step 3b. Where a student lives, and the list of all the homes. “sob student er basar address dao” opens it.
 - **Add**: “Rafi theke Tania r basa 20 minute” · “Rafi থেকে Tania-র বাসা ২০ মিনিট” · “Tania's home is 20 minutes from Rafi's” (`set_travel`)
 - **Change**: “Rafi r basa Mirpur 10 e” · “Rafi-র বাসা Mirpur 10” · “Rafi lives in Mirpur 10” (`set_travel`)
-- **Delete**: by hand. Not asked for yet. Today it's done by hand: empty the field in Tuition → Schedule → Homes and the way.
+- **Delete**: by hand. Not asked for yet. Today it's done by hand: empty the field in Tuition → Schedule → Homes and the way. “Rafi r basar thikana muche dao” opens it.
 - **Explain**: “Google map e rasta kivabe dekhbo?” · “ম্যাপে রাস্তা কীভাবে দেখব?” · “how does the map show the traffic?” (`app_help`)
 
 ### Office claims
 
-- **Ask**: step 3b. A claim shows among the loans today. What's still to come, and how long the oldest waits, isn't answered yet.
-- **Add**: step 3b. Written by hand today: Office claims → New.
-- **Change**: step 3b. Received and my own cost are buttons on the claim today.
+- **Ask**: step 3c. A claim shows among the loans today. What's still to come, and how long the oldest waits, isn't answered yet. “office theke koto pabo?” opens it.
+- **Add**: step 3c. Written by hand today: Office claims → New. “office claim lunch 300” opens it.
+- **Change**: step 3c. Received and my own cost are buttons on the claim today. “claim er taka ta office ar dibe na, amar nijer khoroch” opens it.
 - **Delete**: “Taxi r office claim ta delete koro” · “Taxi-র অফিস ক্লেইমটা মুছে দাও” · “delete the Taxi office claim” (`delete_entry`)
 - **Explain**: “office claim kivabe kore?” · “অফিস ক্লেইম কীভাবে করে?” · “how do office claims work?” (`app_help`)
 
 ### Sales
 
 - **Ask**: “ei mashe online business e lav koto?” · “এই মাসে অনলাইন ব্যবসায় লাভ কত?” · “what is my business profit this month?” (`look_up`)
-- **Ask**: step 3c. Only Agent mode answers it today; the ordinary path doesn't.
-- **Add**: step 3c. A new sale is written by hand today.
-- **Change**: step 3c. Delivered, came back and courier paid are buttons on the sale today.
-- **Delete**: by hand. Not in step 3c. A sale is deleted by hand, from its page.
+- **Ask**: step 3a. Only Agent mode answers it today; the ordinary path doesn't. “aj koto bikri holo?” opens it.
+- **Add**: step 3a. A new sale is written by hand today. “1500 takay saree bikri korlam” opens it.
+- **Change**: step 3a. Delivered, came back and courier paid are buttons on the sale today. “Kurti ta ferot ashse” opens it.
+- **Delete**: by hand. Not in step 3a. A sale is deleted by hand, from its page. “Kurti r sale ta delete koro” opens it.
 - **Explain**: “online business e sale kivabe likhbo?” · “অনলাইন ব্যবসা কীভাবে কাজ করে?” · “how does Online business work?” (`app_help`)
 
 ### Business costs
 
 - **Ask**: “ei mashe ads e koto gelo?” · “এই মাসে বিজ্ঞাপনে কত গেল?” · “what did my business spend on ads this month?” (`look_up`)
-- **Ask**: step 3c. Only Agent mode answers it today; the ordinary path doesn't.
-- **Add**: step 3c. Written by hand today.
-- **Change**: by hand. Not in step 3c. A cost is changed by hand, from its page.
-- **Delete**: by hand. Not in step 3c. A cost is deleted by hand, from its page.
+- **Ask**: step 3a. Only Agent mode answers it today; the ordinary path doesn't. “business e koto khoroch holo?” opens it.
+- **Add**: step 3a. Written by hand today. “boosting e 500 khoroch” opens it.
+- **Change**: by hand. Not in step 3a. A cost is changed by hand, from its page. “boosting er khoroch ta bhul, 600 hobe” opens it.
+- **Delete**: by hand. Not in step 3a. A cost is deleted by hand, from its page. “boosting er khoroch ta delete koro” opens it.
 - **Explain**: “business er khoroch kothay likhbo?” · “ব্যবসার খরচ কোথায় লিখব?” · “where do I write a business cost?” (`app_help`)
 
 ### Business partners
 
-- **Ask**: by hand. Not in step 3c. Who gets how much is on the Partners page.
-- **Add**: by hand. Not in step 3c. The partners and their percents are written by hand.
-- **Change**: by hand. Not in step 3c. Changed by hand on the Partners page.
-- **Delete**: by hand. Not in step 3c. Done by hand on the Partners page.
+- **Ask**: by hand. Not in step 3a. Who gets how much is on the Partners page. “partner der moddhe ke koto pabe?” opens it.
+- **Add**: by hand. Not in step 3a. The partners and their percents are written by hand. “business partner Mitu add koro” opens it.
+- **Change**: by hand. Not in step 3a. Changed by hand on the Partners page. “business partner Mitu 40 percent koro” opens it.
+- **Delete**: by hand. Not in step 3a. Done by hand on the Partners page. “business partner Mitu ke bad dao” opens it.
 - **Explain**: “business partner er vag kivabe hoy?” · “ব্যবসার পার্টনারের ভাগ কীভাবে হয়?” · “how do business partners share the profit?” (`app_help`)
 
 ### Live rooms
 
-- **Ask**: step 3d. The room is known, but what's in it isn't answered yet: MoTa will look it up on the phone, and none of it goes to the AI.
+- **Ask**: step 3d. The room is known, but what's in it isn't answered yet: MoTa will look it up on the phone, and none of it goes to the AI. “BBQ Night e ke koto dibe?” opens it.
 - **Add**: no. A room gives other people a way in, so it's started and its link is shared only by your own tap.
 - **Change**: no. Who may join, who leaves and closing the room decide what other people can see, so they're changed only in the room, by its owner.
 - **Delete**: no. Closing or leaving a room can't be undone for the others, so it's done only in the room.
@@ -357,35 +359,35 @@ Of 215 cells: 146 yes, 8 in part, 16 in a coming step, 25 by hand, 20 no.
 
 ### Costs in a room
 
-- **Ask**: step 3d. Only what you can see in the room yourself, looked up on the phone.
-- **Add**: step 3d. A cost of your own, with the room's approval rules.
-- **Change**: by hand. Not asked for yet: step 3d is answering and adding a cost. Everyone in the room sees the change, so it's made in the room, and it may need approval again.
-- **Delete**: by hand. Not asked for yet: step 3d is answering and adding a cost. Everyone in the room sees the change, so it's made in the room.
+- **Ask**: step 3d. Only what you can see in the room yourself, looked up on the phone. “BBQ Night e koto khoroch holo?” opens it.
+- **Add**: step 3d. A cost of your own, with the room's approval rules. “BBQ Night e 800 takar coal kinlam” opens it.
+- **Change**: by hand. Not asked for yet: step 3d is answering and adding a cost. Everyone in the room sees the change, so it's made in the room, and it may need approval again. “BBQ Night er coal er dam bhul likhsi” opens it.
+- **Delete**: by hand. Not asked for yet: step 3d is answering and adding a cost. Everyone in the room sees the change, so it's made in the room. “BBQ Night er coal er khoroch ta delete koro” opens it.
 - **Explain**: “live room e cost kivabe add korbo?” · “লাইভ রুমে খরচ কীভাবে যোগ করব?” · “how do I add a cost in a live room?” (`app_help`)
 
 ### Live mess
 
-- **Ask**: step 3d. Only what you can see in the room yourself, looked up on the phone.
-- **Add**: step 3d. A cost of your own, with the mess's approval rules.
-- **Add**: by hand. Not in step 3d: your own meals and a payment are written in the mess.
-- **Change**: by hand. Not asked for yet: step 3d is answering and adding a cost. Everyone in the room sees the change, so it's made in the mess. After the cut-off time the manager has to allow it.
-- **Delete**: by hand. Not asked for yet: step 3d is answering and adding a cost. Everyone in the room sees the change, so it's made in the mess.
+- **Ask**: step 3d. Only what you can see in the room yourself, looked up on the phone. “Flat 5B te ke koto dibe?” opens it.
+- **Add**: step 3d. A cost of your own, with the mess's approval rules. “Flat 5B te bazar 650 dilam” opens it.
+- **Add**: by hand. Not in step 3d: your own meals and a payment are written in the mess. “Flat 5B te aj amar 2 ta meal” opens it.
+- **Change**: by hand. Not asked for yet: step 3d is answering and adding a cost. Everyone in the room sees the change, so it's made in the mess. After the cut-off time the manager has to allow it. “Flat 5B te amar kal er meal ta change koro” opens it.
+- **Delete**: by hand. Not asked for yet: step 3d is answering and adding a cost. Everyone in the room sees the change, so it's made in the mess. “Flat 5B te amar meal off” opens it.
 - **Explain**: “live mess kivabe kaj kore?” · “লাইভ মেস কীভাবে কাজ করে?” · “how does Live mess work?” (`app_help`)
 
 ### Work rooms
 
-- **Ask**: step 3d. Only what you can see in the job yourself, looked up on the phone.
-- **Add**: step 3d. A cost of your own, with the boss's approval. Its photo is added by hand.
+- **Ask**: step 3d. Only what you can see in the job yourself, looked up on the phone. “work room e koto khoroch holo?” opens it.
+- **Add**: step 3d. A cost of your own, with the boss's approval. Its photo is added by hand. “work room e cement 1200 kinlam” opens it.
 - **Change**: no. Approving, declining and the advance are the boss's decisions about other people's money, so they're made only in the room.
 - **Delete**: no. A job's costs are its record for everyone in it, so they're taken back only in the room.
 - **Explain**: “work room kivabe kaj kore?” · “ওয়ার্ক রুম কীভাবে কাজ করে?” · “how do work rooms work?” (`app_help`)
 
 ### Tasks in a room
 
-- **Ask**: by hand. Not in step 3d. They're in Tasks and in the room.
-- **Add**: by hand. Not in step 3d. Everyone in the room gets it, so it's written there.
-- **Change**: by hand. Not in step 3d. Done in Tasks or in the room.
-- **Delete**: by hand. Not in step 3d. Done in the room.
+- **Ask**: by hand. Not in step 3d. They're in Tasks and in the room. “BBQ Night e ki ki kaj baki?” opens it.
+- **Add**: by hand. Not in step 3d. Everyone in the room gets it, so it's written there. “work room e ekta task dao: ceiling paint” opens it.
+- **Change**: by hand. Not in step 3d. Done in Tasks or in the room. “work room er task ta done” opens it.
+- **Delete**: by hand. Not in step 3d. Done in the room. “work room er task ta delete koro” opens it.
 - **Explain**: “room er task kivabe kaj kore?” · “রুমের টাস্ক কীভাবে কাজ করে?” · “how do tasks in a room work?” (`app_help`)
 
 ### Agent & voice

@@ -168,8 +168,9 @@ const askKey=()=>new Promise(done=>{
   i.on("data",on);
 });
 // the messages of agent/abilities.js that go to the model, with what it has to make of them. The ones known on the phone aren't asked
-const listed=()=>{const L=require("./abilities.js");return L.each().filter(({x})=>!x.no&&!x.test).flatMap(({x})=>x.say.map((text,k)=>{const i=x.topic?{action:"app_help"}:L.intentOf(x,k);
-  return{text,want:Object.fromEntries(["action","query_kind","amount","page","enabled"].filter(f=>i[f]!=null).map(f=>[f,i[f]]))}})).filter(c=>!A.isAppQuestion(c.text))};
+// the list of abilities, and the three everyday messages for every feature (agent/everyday.js)
+const listed=()=>{const L=require("./abilities.js"),D=require("./everyday.js"),want=i=>Object.fromEntries(["action","query_kind","amount","page","enabled"].filter(f=>i[f]!=null).map(f=>[f,i[f]]));return L.each().filter(({x})=>!x.no&&!x.test).flatMap(({x})=>x.say.map((text,k)=>{const i=x.topic?{action:"app_help"}:L.intentOf(x,k);
+  return{text,want:want(i)}})).concat(D.each().filter(m=>!["look_up","unsupported"].includes(m.intent.action)).map(m=>({text:m.text,want:want(m.intent)}))).filter((c,n,l)=>l.findIndex(x=>x.text===c.text)===n).filter(c=>!A.isAppQuestion(c.text))};
 module.exports={listed,TODAY,LEDGER,MORE,ALL,NEW,talk,judge,drafts,amountOf,whyStop};
 
 if(require.main===module)(async()=>{
