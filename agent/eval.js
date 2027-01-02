@@ -31,6 +31,14 @@ const MORE=LEDGER.concat([
   {id:"sa1",type:"sale",name:"Jamdani saree",party:"Shila",amount:1800,cost:1000,ship:110,via:"Pathao",state:"done",date:"2026-12-03",doneOn:"2026-12-06"},{id:"sa2",type:"sale",name:"Kurti",party:"Nipa",amount:1200,cost:700,ship:110,via:"Steadfast",state:"sent",date:"2026-12-14"},
   {id:"sa3",type:"sale",name:"Shawl",party:"Mitu",amount:1500,cost:900,ship:0,via:"",state:"done",date:"2026-12-09",repayments:[{amount:500,date:"2026-12-09"}]},{id:"sc1",type:"shopcost",cat:"Ads",amount:400,date:"2026-12-07"}
 ].map((e,i)=>Object.assign({createdAt:100+i},e)));
+// for the list of abilities (agent/abilities.js): one of every other kind of record as well
+const ALL=MORE.concat([
+  {id:"city",type:"account",name:"City Bank",kind:"bank",opening:20000},{id:"visa",type:"account",name:"Visa card",kind:"card",opening:5000,limit:50000,billDay:5,dueDay:20},{id:"dps",type:"account",name:"DPS",kind:"savings",opening:10000,maturity:"2029-01-01"},
+  {id:"em1",type:"emi",name:"Phone",amount:2500,months:12,date:"2026-09-05"},{id:"rc1",type:"recurring",name:"House rent",amount:13000,entryType:"macro",day:5,date:"2026-11-05",done:["2026-12"]},{id:"tr1",type:"transfer",from:"bk",to:"cash",amount:1000,date:"2026-12-11"},
+  {id:"ms1",type:"project",split:"meals",name:"Basa December",date:"2026-12-01",members:[{name:"Rafi",meals:4,days:{"2026-12-12":4}},{name:"Sabbir",meals:3,days:{"2026-12-12":3}},{name:"Nayeem",meals:0}],items:[{cat:"Bazar",label:"Bazar",amount:2100,paidBy:"Rafi"}],payments:[{from:"Sabbir",to:"Rafi",amount:700,date:"2026-12-10"}]},
+  {id:"tk1",type:"task",name:"Doctor",date:"2026-12-16",time:"17:00",state:"todo"},{id:"tk2",type:"task",name:"Bazar list",date:"2026-12-15",state:"todo",steps:[{t:"Rice"},{t:"Oil"}]},{id:"cl1",type:"loanOut",claim:true,party:"Office",desc:"Taxi",cat:"Transport",amount:800,date:"2026-12-04",repayments:[]},
+  {id:"l4",type:"loanIn",party:"Rahim",amount:700,date:"2026-12-07"},{id:"ag1",type:"micro",desc:"Tea",amount:30,date:"2026-12-15",source:"ai_agent",operationId:"op1"}
+].map((e,i)=>Object.assign({createdAt:200+i},e)));
 
 /* ---------- the messages: has = what the answer must contain, saves = exactly what must be ready to confirm,
    calls = at most this many AI calls, more = asked with Tuition and Online business on. An array of messages is a conversation; the last one is judged ---------- */
@@ -159,10 +167,13 @@ const askKey=()=>new Promise(done=>{
     s=c==="\x7f"||c==="\b"?s.slice(0,-1):/[\x21-\x7e]/.test(c)?s+c:s}};
   i.on("data",on);
 });
-module.exports={TODAY,LEDGER,MORE,NEW,talk,judge,drafts,amountOf,whyStop};
+// the messages of agent/abilities.js that go to the model, with what it has to make of them. The ones known on the phone aren't asked
+const listed=()=>{const L=require("./abilities.js");return L.each().filter(({x})=>!x.no&&!x.test).flatMap(({x})=>x.say.map((text,k)=>{const i=x.topic?{action:"app_help"}:L.intentOf(x,k);
+  return{text,want:Object.fromEntries(["action","query_kind","amount","page","enabled"].filter(f=>i[f]!=null).map(f=>[f,i[f]]))}})).filter(c=>!A.isAppQuestion(c.text))};
+module.exports={listed,TODAY,LEDGER,MORE,ALL,NEW,talk,judge,drafts,amountOf,whyStop};
 
 if(require.main===module)(async()=>{
-  const a=process.argv.slice(2),opt=k=>{const i=a.indexOf("--"+k);return i<0?null:a[i+1]},which=["before","after","old"].find(x=>a.includes(x)),key=process.env.GEMINI_API_KEY||await askKey();
+  const a=process.argv.slice(2),opt=k=>{const i=a.indexOf("--"+k);return i<0?null:a[i+1]},which=["before","after","old","list"].find(x=>a.includes(x)),key=process.env.GEMINI_API_KEY||await askKey();
   if(!key){console.error("It needs your own Gemini API key from Google AI Studio. Run it in a terminal and paste the key when it asks.");process.exit(2)}
   let over="",at=0,doing="";const model=opt("model")||G.DEFAULT_MODEL,rpm=+opt("rpm")||10,getModel=rest(key,rpm,why=>{over=why}),list1=opt("only")&&opt("only").split(",").map(Number),from=+opt("from")||1,skip=n=>over||n<from||list1&&!list1.includes(n),show=a.includes("--show"),lang=a.includes("--bangla")?"bn":"en",score={};
   // the free tier's limit a minute: wait it out twice before giving up on a message
@@ -170,7 +181,7 @@ if(require.main===module)(async()=>{
   console.log("Model "+model+", at most "+rpm+" calls a minute. Ctrl+C stops it.\n");
   const line=(name,n,bad,calls,label,got)=>{const s=score[name]=score[name]||{pass:0,of:0,calls:0};s.of++;s.calls+=calls||0;if(!bad.length)s.pass++;
     console.log((bad.length?"FAIL ":"ok   ")+n+". "+label+(calls?"  ("+calls+")":"")+(bad.length?"\n       "+bad.join("; "):"")+(show&&got?"\n       → "+got.text.replace(/\n/g,"\n         ")+(got.ready.length?"\n       ready: "+got.ready.map(d=>d.type+" "+(amountOf(d)||"")).join(", "):""):""))};
-  for(const mode of which==="old"?[]:which?[which]:["before","after"]){
+  for(const mode of which==="old"||which==="list"?[]:which?[which]:["before","after"]){
     if(over)break;doing=mode;console.log("\n"+(mode==="before"?"One action a message, as it is without Agent mode":"With Agent mode")+"\n");
     for(const[i,[say,want]]of NEW.entries()){if(skip(i+1))continue;const list=[].concat(say);let got=null,bad;
       try{got=await patient(()=>talk(getModel,model,list,mode==="after",undefined,{more:want.more,lang}));bad=judge(want,got,lang)}catch(e){if(over){at=i+1;continue}bad=[(e.message||"")+(e.detail?" "+e.detail:"")]}
@@ -182,6 +193,13 @@ if(require.main===module)(async()=>{
       for(const[i,[text,want]]of sample.CASES.entries()){if(skip(i+1))continue;let bad;
         try{bad=sample.wrong(want,await patient(()=>G.parseIntent(getModel,{today:TODAY,messages:[{role:"user",text:A.normNumbers(text)}],lookUp},model)))}catch(e){if(over){at=i+1;continue}bad=[(e.message||"")+(e.detail?" "+e.detail:"")]}
         line(lookUp?"older, Agent mode on":"older",i+1,bad,1,text)}}
+  }
+  if(which==="list"){
+    // every message in the list of abilities: does the model make of it what the list says? (what MoTa then does with it is in npm test)
+    doing="list";console.log("\nEvery message in agent/abilities.js\n");
+    for(const[i,{text,want}]of listed().entries()){if(skip(i+1))continue;let bad;
+      try{bad=sample.wrong(want,await patient(()=>G.parseIntent(getModel,{today:TODAY,messages:[{role:"user",text:A.normNumbers(text)}]},model)))}catch(e){if(over){at=i+1;continue}bad=[(e.message||"")+(e.detail?" "+e.detail:"")]}
+      line("list",i+1,bad,1,text)}
   }
   if(over)console.log("\nStopped at message "+at+" ("+doing+"): "+over+(/limit/.test(over)?" Go on tomorrow with: node agent/eval.js "+doing+" --from "+at:""));
   if(!Object.keys(score).length)return;

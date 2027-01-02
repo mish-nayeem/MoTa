@@ -112,11 +112,17 @@ It asks for the key ([Google AI Studio](https://aistudio.google.com/apikey) → 
 | `node agent/eval.js after` | the 50 messages with Agent mode, about 13 minutes on the free tier |
 | `node agent/eval.js before` | the same ones the ordinary way, about 6 minutes |
 | `node agent/eval.js old` | the older 44 messages with Agent mode off and on, about 9 minutes |
-| `node agent/eval.js` | all of it |
+| `node agent/eval.js list` | every message in the list of abilities, 522 of them, about 52 minutes |
+| `node agent/eval.js` | the first three |
 
 Add `--show` to see every answer, `--only 3,7` for some messages, `--bangla` for answers in Bangla, `--rpm 5` if the limit a minute runs out often. If the day's free limit runs out it stops and says the command to go on with. The last lines are the score.
 
 The score hasn't been measured yet, because that needs a key.
+
+## Everything it can do, in one list
+[`ABILITIES.md`](ABILITIES.md) has every feature and every kind of record, and how the agent does each of ask, add, change, delete and explain, with a message to try in Banglish, Bangla and English. Where it can't, the reason is written. The list itself is `agent/abilities.js`; the app doesn't load it. After changing it, run `node agent/abilities.js` to write the table again.
+
+`tests/abilities.test.js` (part of `npm test`) reads the features, the kinds of record and the actions from the app, the database rules and the engine, and fails when one of them isn't in the list, when a line has no message, no test or no reason, or when a message doesn't do on the phone what the list says.
 
 ## Questions about the app
 "settings kothay?", "night glow off korbo kivabe?", "office claim ki kaj kore?": the agent also knows MoTa itself (`agent/guide.js`, loaded at the first such question).
