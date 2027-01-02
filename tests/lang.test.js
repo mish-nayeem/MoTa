@@ -84,6 +84,6 @@ test("Wrapped: every little thing it counts, and the lines around it, have their
   assert.equal(t("৳5,000 in 2 parts, over 1 month"),"৳৫,০০০, ২ কিস্তিতে, ১ মাসে");
 });
 test("English loads none of it: the two files are only asked for when the phone is set to Bangla",()=>{
-  assert.equal((app.match(/<script src="lib\/(?:bn|lang)\.js">/g)||[]).length,2);
+  assert.equal((app.match(/MOTA_JS\(\["lib\/bn\.js","lib\/lang\.js"\]\)/g)||[]).length,1);
   assert.match(app,/if\(localStorage\.getItem\("mota-lang"\)!=="bn"\)return;/);assert.ok(!/bn\.js|lang\.js/.test(read("sw.js")));
 });

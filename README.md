@@ -92,11 +92,14 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
   2. Workers write what they spend: bus, food, tickets or anything else, paid from the team's money or their own. The boss can make a photo required for every cost, and approves them.
   3. Everyone sees the advance, what's approved, what waits, and the cash left or owed. The boss can choose that workers don't see each other's costs; then the database doesn't give them out either.
   4. **Job PDF** has the totals, each person, every approved cost and its photo.
-- **Tuition** (add-on; More → *Tuition*) – for students who teach. Add each student with the monthly fee, the day you started and the class days:
+- **Tuition** (add-on; More → *Tuition*) – for students who teach. Add each student with the monthly fee, the day you started and how many classes you teach a month:
   1. **One tap for a class**, on the page, on the month's calendar or on Home's Tuition card. A second tap takes it off.
-  2. **Got it** on the fee opens an earning that's already filled in; choose the account and save. It's an ordinary earning, so nothing is counted twice, and deleting it makes the month unpaid again. A part of the fee works too.
-  3. A month before this one that isn't paid shows as late, with **Send a reminder**: a polite message to change, copy or share. MoTa sends nothing by itself.
-  4. A new fee counts from this month; earlier months keep the old one. **No fee this month** is for a break, and *Not teaching now* (under Edit) ends the fees but keeps what's still owed.
+  2. **Classes a month** (8, 12, 16, 20 or your own number): the days don't have to be fixed. Tap each day you teach; the count goes on over the month's end until they're all done. Then the student's card says **Collect payment**, Home shows it too, and the count starts again. A fee that comes early waits for its count.
+  3. **Classes PDF** has every date that was taught, in order and on a calendar, with the fee and what's left to pay. **Share** sends it on WhatsApp or anywhere else. It's made on the phone.
+  4. Without a number the fee is due every month, as before, and *Class days* can be set if they're fixed. Someone you already teach can be changed under *Edit*: you pick the day the count starts, and the months before it stay as they were.
+  5. **Got it** on the fee opens an earning that's already filled in; choose the account and save. It's an ordinary earning, so nothing is counted twice, and deleting it makes the month unpaid again. A part of the fee works too.
+  6. A month before this one that isn't paid shows as late, with **Send a reminder**: a polite message to change, copy or share. MoTa sends nothing by itself.
+  7. A new fee counts from this month; earlier months keep the old one. **No fee this month** is for a break, and *Not teaching now* (under Edit) ends the fees but keeps what's still owed.
 - **Office claims** (add-on; More → *Office claims*) – for what you pay for the office and get back:
   1. On an expense, tick **Office will pay back** and add a photo of the receipt. It leaves the account you paid from, but it isn't counted as your spending, in your budgets or in the calendar. An expense you already wrote can be turned into a claim the same way.
   2. The page and Home show what's still to come and how long the oldest one waits. **Send the list** writes the claims and the total as a message to copy or share.

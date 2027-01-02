@@ -289,6 +289,14 @@ test("tuition: a student and a fee received are saved; anything else with their 
   const c=col(dbFor("tutor"),"tutor"),s={type:"student",name:"Rafi",amount:5000,date:"2026-10-01",days:[6,1,3],classes:["2026-12-05"],createdAt:1};
   await assertSucceeds(c.doc("s1").set(s));
   await assertSucceeds(c.doc("s1").set(Object.assign({},s,{amount:6000,was:[{until:"2026-11",amount:5000}],skip:["2026-03"],till:"2026-12-31"})));
+  await assertSucceeds(c.doc("s1").set(Object.assign({},s,{days:[],rounds:[{from:"",per:16},{from:"2026-12-01",per:12}]})),"the fee after 16 classes");
+  const week={slots:[{d:6,t:"17:00",m:90},{d:1,t:"17:00",m:90}],once:[{on:"2026-12-08",off:true},{on:"2026-12-09",t:"19:00",m:60}],place:"Mirpur 10",ways:[{to:"home",min:25},{to:"s2",min:15,km:2.5}]};
+  await assertSucceeds(c.doc("s1").set(Object.assign({},s,{rounds:[{from:"",per:16}]},week)),"and a schedule, with the way there");
+  for(const x of[{slots:"17:00"},{slots:Array(31).fill({d:1,t:"17:00",m:60})},{once:{}},{once:Array(201).fill({on:"2026-12-08",off:true})},{place:"x".repeat(81)},{place:5},{ways:25},{ways:Array(61).fill({to:"home",min:5})}])await assertFails(c.doc("s2").set(Object.assign({},s,x)),JSON.stringify(x).slice(0,60));
+  await assertFails(c.doc("e1").set({type:"macro",amount:50,date:"2026-12-02",place:"Mirpur"}));
+  await assertFails(c.doc("s2").set(Object.assign({},s,{rounds:16})));
+  await assertFails(c.doc("s2").set(Object.assign({},s,{rounds:Array(101).fill({from:"",per:16})})));
+  await assertFails(c.doc("e1").set({type:"macro",amount:50,date:"2026-12-02",rounds:[]}));
   await assertSucceeds(c.doc("f1").set({type:"earning",amount:5000,date:"2026-12-02",desc:"Tuition fee",party:"Rafi",studentId:"s1",forMonth:"2026-12",createdAt:1}));
   await assertFails(c.doc("s2").set(Object.assign({},s,{name:""})),"a student needs a name");
   await assertFails(c.doc("s2").set(Object.assign({},s,{amount:0})),"and a fee");

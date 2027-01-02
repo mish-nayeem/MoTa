@@ -13,8 +13,13 @@
 (function(){var t;try{t=localStorage.getItem("mota-theme-now")||localStorage.getItem("mota-theme")}catch(e){}if(t==="glass")t="plum";var c={plum:"#171017",orange:"#0E0D0D"}[t];if(!c)return;
 document.documentElement.setAttribute("data-theme",t);var m=function(n,v){document.querySelector('meta[name="'+n+'"]').content=v};m("theme-color",c)})();
 (function(){try{if(localStorage.getItem("mota-lock"))document.documentElement.classList.add("locked")}catch(e){}})();
+/* MoTa's own scripts are asked for with the version that belongs to this page: the day and time it was published, which the
+   server sends along. Without that a phone could keep an older script from its cache beside a newer page for some minutes after
+   an update, and something the page needs wasn't in it yet */
+window.MOTA_V="?v="+((Date.parse(document.lastModified)||0)/1000).toString(36);
+window.MOTA_JS=function(l){document.write(l.map(function(f){return'<script src="'+f+MOTA_V+'"><\/script>'}).join(""))};
 /* Bangla (Settings, Language): its words come before anything is drawn. In English none of this is loaded */
-(function(){try{if(localStorage.getItem("mota-lang")!=="bn")return;document.documentElement.lang="bn";document.write('<script src="lib/bn.js"><\/script><script src="lib/lang.js"><\/script>')}catch(e){}})();</script>
+(function(){try{if(localStorage.getItem("mota-lang")!=="bn")return;document.documentElement.lang="bn";MOTA_JS(["lib/bn.js","lib/lang.js"])}catch(e){}})();</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=3">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=3">
@@ -2192,19 +2197,7 @@ button.stat small,button.stat b{display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="lib/appset.js"></script>
-<script src="agent/core.js"></script>
-<script src="lib/history.js"></script>
-<script src="lib/project.js"></script>
-<script src="lib/splitview.js"></script>
-<script src="lib/accounts.js"></script>
-<script src="lib/sms.js"></script>
-<script src="lib/backup.js"></script>
-<script src="lib/summary.js"></script>
-<script src="lib/wrapped.js"></script>
-<script src="lib/daypdf.js"></script>
-<script src="agent/prompt.js"></script>
-<script src="agent/gemini.js"></script>
+<script>MOTA_JS(["lib/appset.js","agent/core.js","lib/history.js","lib/project.js","lib/splitview.js","lib/accounts.js","lib/sms.js","lib/backup.js","lib/summary.js","lib/wrapped.js","lib/daypdf.js","agent/prompt.js","agent/gemini.js"])</script>
 <script>
 (function(){
 const $=s=>document.querySelector(s);
@@ -3080,7 +3073,7 @@ let roomsMem={k:"",v:{n:0,from:{}}};
 function roomsSeen(){const k=store.uid?roomsKey():"";if(roomsMem.k!==k){let v=null;try{v=k&&JSON.parse(localStorage.getItem(k)||"null")}catch(e){}roomsMem={k,v:v||{n:0,from:{}}}}return roomsMem.v}
 function setRoomsSeen(v){if(!store.uid)return;roomsMem={k:roomsKey(),v};lsSet(roomsKey(),JSON.stringify(v))}
 const roomOf=pid=>roomsSeen().from[pid]||"";   // the live room a project became ("" when it's an ordinary project)
-const loadScript=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no(new Error("load"))};document.head.appendChild(s)});
+const loadScript=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src+MOTA_V;s.onload=ok;s.onerror=()=>{s.remove();no(new Error("load"))};document.head.appendChild(s)});
 function roomsSync(){
   if(!featOn("live")){if(LR)LR.user(null);return Promise.resolve(null)}
   if(!rmLoad)rmLoad=(window.MoTaRoom?Promise.resolve():loadScript("lib/room.js")).then(()=>loadScript("lib/room-ui.js")).then(()=>{
@@ -3103,7 +3096,7 @@ function extra(k){
 }
 // run something of an extra, once its code is here
 const exRun=(k,fn)=>{const U=extra(k);if(U)fn(U);else if(exLoad[k])exLoad[k].then(()=>{if(exUI[k])fn(exUI[k])})};
-const EX=()=>({infoBtn,esc,escA,escT,tk,tk2,shortD,today,st,store,toast,showSheet,closeSheet,formHead,delBtnHtml,armed,safe,go,goPage,navUp,render,plural,openForm,openEntry,openMessage,deleteWithUndo,steelCoin,pjRing,pjMetal,PJ_BACK,figSize,parseAmt,ofType,entries:()=>entries,banner,emptyBox,acctNameOr,impact,motionOff,featOn,loadScript,openItem,roomOf,roomTasks,roomList:()=>featOn("live")&&LR?LR.taskRooms():[],roomTask:(rid,pre)=>LR&&LR.addTask(rid,pre),catOf:e=>A?A.spendCat(Object.assign({},e,{type:"micro"})):"",claimIc:e=>kindIc(A?A.spendCat(Object.assign({},e,{type:"micro"})):"Other")});
+const EX=()=>({infoBtn,esc,escA,escT,tk,tk2,shortD,today,st,store,toast,showSheet,closeSheet,formHead,delBtnHtml,armed,safe,go,goPage,navUp,render,plural,openForm,openEntry,openMessage,deleteWithUndo,steelCoin,pjRing,pjMetal,PJ_BACK,figSize,parseAmt,ofType,entries:()=>entries,banner,emptyBox,acctNameOr,impact,motionOff,featOn,loadScript,openItem,roomOf,openPdf,pdfFile,stamp,roomTasks,roomList:()=>featOn("live")&&LR?LR.taskRooms():[],roomTask:(rid,pre)=>LR&&LR.addTask(rid,pre),catOf:e=>A?A.spendCat(Object.assign({},e,{type:"micro"})):"",claimIc:e=>kindIc(A?A.spendCat(Object.assign({},e,{type:"micro"})):"Other")});
 // Tasks: the ones in live rooms that are mine or nobody's yet. The rooms are only asked for when there are some
 function roomTasks(){if(!featOn("live")||!store.user||!roomsSeen().n)return[];
   if(rmUser!==store.user.uid){const u=rmUser=store.user.uid;roomsSync().then(l=>{if(!l)rmUser="";else if(rmUser===u&&["home","tasks"].includes(st.tab))render()});return[]}return LR?LR.tasks():[]}

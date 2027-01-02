@@ -69,7 +69,7 @@ Ordinarily the model turns one message into one action. With Agent mode on, a me
   | `get_budgets_and_goals` | Budgets, savings goals and what's due in 30 days |
   | `get_project` | A project, split bill or mess month (never a live room) |
   | `analyze` | The ready-made answers an ordinary message gets one at a time: **can_afford** (this month after it, your accounts, what's due), **last_time** (and how often), **spending_pattern**, **duplicates**, **savings_plan** and **how_counted**. A price or a goal has to be yours or a tool's, or MoTa asks for it |
-  | `get_tuition` | Only while **Tuition** is on: who paid a month's fee, who is late, classes taught and planned; or one student. Never a guardian's number or a note |
+  | `get_tuition` | Only while **Tuition** is on: who paid a month's fee, who is late, classes taught and planned, and for a fee that comes after a number of classes the count now and the finished ones that aren't paid; or one student. Never a guardian's number or a note |
   | `get_business` | Only while **Online business** is on: a period's sales, costs and profit, what each courier still has to pay, and which customers owe |
   | `propose_action` | Prepares one entry or change for you to check. It goes through the same checks as an ordinary message and **saves nothing** |
   | `remember_fact` | Offers to remember something you just said. It only puts the question on your screen, and only with your own words |

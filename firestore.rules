@@ -64,13 +64,19 @@ service cloud.firestore {
       return v is string && v.matches('^[0-9]{4}-[0-9]{2}$');
     }
     // Tuition: a student (name, monthly fee, class days, the dates taught), and a fee received: an earning that names
-    // the student and the month
+    // the student and the month. rounds: how many classes make one fee, when it isn't due every month. slots: the week's
+    // schedule; once: one day's own time, or a class that's off; place and ways: where the student lives, and how far from others
     function validTuition(d) {
       return (d.type != 'student' || (d.name is string && d.name.size() > 0 && d.name.size() <= 60 && d.date is string && d.date.size() == 10))
-        && (!d.keys().hasAny(['days', 'classes', 'was', 'skip', 'till']) || (d.type == 'student'
+        && (!d.keys().hasAny(['days', 'classes', 'was', 'skip', 'till', 'rounds', 'slots', 'once', 'place', 'ways']) || (d.type == 'student'
             && (!('days' in d) || (d.days is list && d.days.size() <= 7))
             && (!('classes' in d) || (d.classes is list && d.classes.size() <= 4000))
             && (!('was' in d) || (d.was is list && d.was.size() <= 100))
+            && (!('rounds' in d) || (d.rounds is list && d.rounds.size() <= 100))
+            && (!('slots' in d) || (d.slots is list && d.slots.size() <= 30))
+            && (!('once' in d) || (d.once is list && d.once.size() <= 200))
+            && (!('place' in d) || (d.place is string && d.place.size() <= 80))
+            && (!('ways' in d) || (d.ways is list && d.ways.size() <= 60))
             && (!('skip' in d) || (d.skip is list && d.skip.size() <= 400))
             && (!('till' in d) || isDate(d.till))))
         && (!d.keys().hasAny(['studentId', 'forMonth']) || (d.type == 'earning' && isId(d.studentId) && isMonth(d.forMonth)));
@@ -127,7 +133,7 @@ service cloud.firestore {
           'settled', 'name', 'members', 'items', 'projectId', 'repayments', 'source', 'operationId', 'createdBy',
           'accountId', 'kind', 'opening', 'limit', 'billDay', 'dueDay', 'maturity', 'from', 'to', 'transferId', 'cardId', 'months',
           'split', 'payments', 'day', 'entryType', 'done', 'auto', 'cat', 'deposits',
-          'days', 'classes', 'was', 'skip', 'till', 'studentId', 'forMonth', 'claim', 'photo', 'shop'])
+          'days', 'classes', 'was', 'skip', 'till', 'rounds', 'slots', 'once', 'place', 'ways', 'studentId', 'forMonth', 'claim', 'photo', 'shop'])
         && d.type in ['earning', 'micro', 'macro', 'loanIn', 'loanOut', 'project', 'account', 'transfer', 'emi', 'budget', 'recurring', 'goal', 'student']
         && (d.type in ['project', 'account'] || isAmount(d.amount))
         && (!('date' in d) || isDate(d.date))
@@ -177,7 +183,7 @@ service cloud.firestore {
     }
     // Which rules are these? Admin's check (lib/admin-check.js) looks here: only rules this new let it look. There is never
     // anything in it. Give it a new name whenever these rules learn to save something new
-    match /app/rules-tasks {
+    match /app/rules-rounds {
       allow get: if request.auth != null;
     }
 

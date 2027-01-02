@@ -3109,6 +3109,40 @@ test("tuition: Student ticks a set that can be changed before saving; classes by
   assert.equal((await myDocs(p)).filter(e=>e.type==="earning").length,2);assert.deepEqual(p.errs,[]);await p.context().close();
 });
 
+test("tuition by classes: 16 a month, a tap for each day whatever the month, the payment when they're done, and the PDF of the dates",async()=>{
+  const p=await phone("Tutor",{as:"tutor2"}),d=new Date(),T=isoOf(d),ago=n=>isoOf(new Date(d.getFullYear(),d.getMonth(),d.getDate()-n)),out=()=>p.waitForSelector(".overlay",{state:"detached"}),one=async()=>(await myDocs(p)).find(e=>e.type==="student"&&e.name==="Anika");
+  await openMore(p,"feat:");await p.click("label:has([data-feat=tuition])");await p.click(".sheet [data-close]");await out();
+  // no days to choose: only how many. Another number can be written, and a wrong one is said
+  await openMore(p,"tab:tuition");await p.click("[data-x^='tuition:new']");await p.fill("#f-name","Anika");await p.fill("#f-amount","5000");assert.match(await p.innerText("#perH"),/every month/);
+  await p.click("[data-per=other]");await p.click("#frm button[type=submit]");assert.match(await p.innerText("#ferr"),/1 to 60/);await p.fill("#f-per","10");assert.match(await p.innerText("#perH"),/After 10 classes/);
+  await p.click("[data-per='16']");assert.equal(await p.locator("#f-per").isVisible(),false);assert.equal(await p.locator("#f-from").count(),0,"a new student counts from the first day");await p.click("#frm button[type=submit]");
+  await has(p,".tcnt:has-text('of 16 classes')");let s=await one();assert.deepEqual([s.rounds,s.days,s.classes],[[{from:"",per:16}],[],[]]);
+  // a tap is one, and no month's fee is asked for
+  await p.click(".tcal .now");await has(p,".tcnt b:has-text('1')");assert.equal(await p.locator(".tcells .on").count(),1);assert.equal(await p.locator(".tfee,.tdue").count(),0);await p.click(".tcal .now");await p.waitForSelector(".tcal .now:not(.on)");
+  // fifteen on other days, in the month before too: the sixteenth fills it
+  const id=s.id;delete s.id;const old=Array.from({length:15},(_,i)=>ago(45-3*i));await myDoc(p,id,Object.assign(s,{date:ago(50),classes:old}));await has(p,".tcnt b:has-text('15')");
+  await p.click("[data-back]");await has(p,".tday:has-text('15 of 16 classes')");await p.click(".tday .took");
+  await has(p,".toast:has-text('Anika: 16 classes done. Collect the payment.')");await has(p,".pjc:has-text('Anika') .pill:has-text('Collect payment')");assert.match(await p.innerText(".pjc:has-text('Anika')"),/16 classes done\s+৳\s*5,000/);
+  // Home says it too, and its row opens the student
+  await tab(p,"home");await has(p,"#tuition .tgo:has-text('16 classes done')");await p.click("#tuition .tgo");await has(p,".tdue:has-text('16 classes done. Collect the payment.')");
+  assert.match(await p.innerText(".tcnt"),/The next count\s+0\s*of 16 classes/);
+  // the PDF, with its dates in its name, and the message
+  await p.click(".tpdf [data-x^='tuition:pdf']");await has(p,".pdfv img",20000);const[dl]=await Promise.all([p.waitForEvent("download"),p.click("[data-pdf=save]")]);
+  assert.match(dl.suggestedFilename(),/^MoTa Anika 16 classes \d{1,2} [A-Z][a-z]{2}\.pdf$/);assert.equal(fs.readFileSync(await dl.path()).subarray(0,5).toString(),"%PDF-");await p.click(".sheet [data-close]");await out();
+  await p.click(".tpdf [data-x^='tuition:remind']");assert.match(await p.inputValue("#rmTxt"),/^Assalamu alaikum\. Anika er 16 ta class shesh hoyeche, .* theke .* porjonto\. Tuition fee ৳5,000 ekhono baki ache\./);await p.click(".sheet [data-close]");await out();
+  // collected: an ordinary earning; the count that's done is paid, and the next one is at nought
+  await p.click(".tdue .paidbtn");assert.deepEqual([await p.inputValue("#f-amount"),await p.inputValue("#f-desc")],["5000","Tuition fee, 16 classes"]);await p.click("#frm button[type=submit]");await out();await p.waitForSelector(".tdue",{state:"detached"});
+  const fee=(await myDocs(p)).filter(e=>e.type==="earning");assert.deepEqual(fee.map(e=>[e.amount,e.studentId,e.forMonth,e.party]),[[5000,id,T.slice(0,7),"Anika"]]);
+  assert.match(await p.innerText("section:has(h2:has-text('Finished'))"),/16 classes, paid/);assert.equal(await p.innerText(".tcnt b").then(x=>x.trim()[0]),"0");
+  // another number later on: the sixteen that are done stay as they were
+  await p.click("[data-x^='tuition:edit']");assert.equal(await p.getAttribute("[data-per='16']","aria-pressed"),"true");await p.click("[data-per='12']");await p.click("#frm button[type=submit]");await out();await has(p,".tcnt:has-text('of 12 classes')");
+  s=await one();assert.deepEqual([s.rounds.map(r=>r.per),s.classes.length],[[16,12],16]);assert.match(await p.innerText("section:has(h2:has-text('Finished'))"),/16 classes, paid/);
+  // someone with a monthly fee who changes to classes: it asks from when, and the month that isn't paid stays
+  await myDoc(p,"s9",{type:"student",name:"Joy",amount:4000,date:ago(70),days:[],classes:[],createdAt:2});await p.click("[data-back]");await p.click(".pjc:has-text('Joy')");await p.click("[data-x^='tuition:edit']");assert.equal(await p.locator("#perF").isVisible(),false);
+  await p.click("[data-per='8']");assert.equal(await p.locator("#perF").isVisible(),true);await p.fill("#f-from",T.slice(0,8)+"01");await p.click("#frm button[type=submit]");await out();await has(p,".tcnt:has-text('of 8 classes')");await has(p,"h2:has-text('Not paid yet')");
+  assert.deepEqual(p.errs,[]);await p.context().close();
+});
+
 test("office claims: an expense the office pays back isn't your spending; its photo, the money coming back, and your own cost after all",async()=>{
   const p=await phone("Worker",{as:"worker1"}),T=isoOf(new Date()),out=()=>p.waitForSelector(".overlay",{state:"detached"}),claims=async()=>(await myDocs(p)).filter(e=>e.claim),bal=async()=>{await tab(p,"home");return(await p.innerText("[data-acct=bk],.acard:has-text('City Bank')")).replace(/\s+/g," ")};
   await myDoc(p,"bk",{type:"account",kind:"bank",name:"City Bank",opening:10000,createdAt:1});
@@ -3350,7 +3384,7 @@ test("admin check: …/?admin says what's missing for this account, copies the a
     assert.equal(await p.evaluate(()=>/admin/.test(location.search)),false,"a reload doesn't ask again");
     await p.click("#acR");await has(p,".toast:has-text('Rules copied')");assert.equal(await clip(),rules);
     // newer, but still without the last thing MoTa learned to save. A browser that won't copy gets them in a box, already selected
-    const before=rules.replace("match /app/rules-tasks {","match /app/rules-before {");assert.notEqual(before,rules);
+    const before=rules.replace("match /app/rules-rounds {","match /app/rules-before {");assert.notEqual(before,rules);
     await publish(before);await p.click("#acA");await p.waitForFunction(()=>/Not found/.test(document.querySelector(".sheet").innerText));await head("The new rules aren't published yet");assert.deepEqual(await facts(),["ada7@example.com","Old ones","Not found"]);
     await p.evaluate(()=>{navigator.clipboard.writeText=()=>Promise.reject(new Error("no"))});await p.click("#acR");await has(p,"#acT");assert.ok((await p.locator("#acT").boundingBox()).height>=100);assert.equal(await p.inputValue("#acT"),rules);assert.equal(await p.evaluate(()=>getSelection().toString().length||document.activeElement.selectionEnd),rules.length);await p.evaluate(()=>{delete navigator.clipboard.writeText});
     // published, but no document with this address
@@ -3411,7 +3445,7 @@ test("settings and admin: what's chosen once is on one page; only the admin has 
 /* ---------- Agent mode ---------- */
 test("agent mode: off changes nothing; it says what goes to Google first; real steps, several changes in one list, the limit halfway, and rooms and SMS stay on the phone",async()=>{
   const p=await phone("Mode",{as:"mode1"}),d=new Date(),ago=n=>isoOf(new Date(d.getFullYear(),d.getMonth(),d.getDate()-n)),T=ago(0),txt=q=>p.locator(q).last().innerText(),out=()=>p.waitForSelector(".overlay",{state:"detached"});
-  const modeJs=()=>p.locator("script[src='agent/mode.js']").count(),send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},docs=async()=>myDocs(p),sent=()=>JSON.stringify(gemini.last.body),idle=()=>p.waitForFunction(()=>!document.querySelector(".msg.typing"));
+  const modeJs=()=>p.locator("script[src^='agent/mode.js']").count(),send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},docs=async()=>myDocs(p),sent=()=>JSON.stringify(gemini.last.body),idle=()=>p.waitForFunction(()=>!document.querySelector(".msg.typing"));
   const E=(id,o)=>myDoc(p,id,Object.assign({createdAt:1,expr:String(o.amount)},o));
   await E("lap",{type:"macro",desc:"Xenon laptop",amount:55000,date:T});await E("lunch",{type:"micro",desc:"Lunch",amount:220,date:ago(1)});await E("uber",{type:"micro",desc:"Uber",amount:350,date:ago(2)});
   await E("rah",{type:"loanOut",party:"Rahim",amount:3000,date:ago(20),repayments:[{amount:1000,date:ago(3)}]});await E("share-r9",{type:"micro",desc:"Sylhet room, my share",amount:4321,date:T});
@@ -3458,7 +3492,7 @@ test("agent mode: Tuition and Online business are read only while they're on, an
     "keno na, aj sokale cha 20, bikale cha 20":[[tea,tea],"Check the preview."],"cha last kobe khaisi? ar 500 takar juta kinte parbo?":[[["analyze",{kind:"last_time",what:"Tea"}],["analyze",{kind:"can_afford",amount:500,what:"juta"}]],g=>/^Last time: .*Tea/m.test(g)&&/Juta for ৳500 now/.test(g)?"Tea was today. The shoes at ৳500 are fine.":"I don't know."],"এত খরচ কেন?":[[["get_summary",{}]],"খরচ প্রায় ৯৯ হাজার।","এই মাসে খরচ ৳৪০।"]});
   // both off: the sheet says it all the same, for later; the model gets no tool for them, and none of their code is loaded
   await openMore(p,"add:agentmode");await has(p,"#amYes");assert.match((await txt(".sheet")).replace(/\s+/g," "),/With Tuition or Online business: also your students, fees, classes, sales, couriers and customers who owe\./);await p.click("#amYes");await out();await p.waitForSelector("#agInput");
-  await send(ask);await said(/can't see that/);assert.deepEqual(tools(),[]);assert.equal(await p.locator("script[src='lib/tuition.js'],script[src='lib/shop.js']").count(),0);
+  await send(ask);await said(/can't see that/);assert.deepEqual(tools(),[]);assert.equal(await p.locator("script[src^='lib/tuition.js'],script[src^='lib/shop.js']").count(),0);
   // in use: a tool each, and real answers from them
   await myDoc(p,"st1",{type:"student",name:"Xaviera",amount:3000,expr:"3000",date:m+"-01",days:[0,1,2,3,4,5,6],classes:[m+"-01"],createdAt:1});await myDoc(p,"sa1",{type:"sale",name:"Saree",party:"Mitu",amount:1500,cost:900,ship:0,via:"",state:"done",date:T,repayments:[{amount:500,date:T}],createdAt:2});
   await send(ask);await said(/Xaviera hasn't paid ৳3,000 yet\. Mitu owes ৳1,000\./);assert.deepEqual(tools(),["get_tuition","get_business"]);

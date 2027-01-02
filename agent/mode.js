@@ -226,12 +226,15 @@ function tuition(T,a,ctx,who){
   const name=s=>clean(s.name,40),month=x=>T.monthName(x,today),step=who?"Checking "+clean(who,40):"Reading your students"+(now?"":", "+month(m));
   if(!all.length)return{result:"There are no students yet.",step};
   const paid=x=>x.state==="paid"?"paid"+(x.paidOn?" on "+x.paidOn:""):x.state==="part"?"paid "+tk(x.gotP)+", "+tk(x.leftP)+" left":x.state==="free"?"no fee that month":x.state==="due"?x.m===today.slice(0,7)?"not paid yet":"not paid":"not taught then";
-  const S=T.summary(all,entries,today),row=r=>{const x=now?r.now:T.month(r.s,m,entries,today),o={name:name(r.s),monthly_fee:tk(T.feeP(r.s,m)),fee:paid(x),classes_taught:x.taught,classes_planned:x.plan};
-    if(r.late.length)o.late=r.late.map(l=>month(l.m)+": "+tk(l.leftP));if((r.s.days||[]).length)o.class_days=T.daysText(r.s);if(!r.going)o.stopped=r.s.till;return{o,x}};
+  const S=T.summary(all,entries,today),row=r=>{const x=now?r.now:T.month(r.s,m,entries,today),per=T.perIn(r.s,m),o=Object.assign({name:name(r.s)},per?{fee:tk(T.feeP(r.s,m))+" after every "+per+" classes, not every month",classes_taught:x.taught}:{monthly_fee:tk(T.feeP(r.s,m)),fee:paid(x),classes_taught:x.taught,classes_planned:x.plan});
+    if(now&&r.round)o.count_now=r.round.taught+" of "+r.round.per+" classes";
+    const done=r.owed.filter(l=>l.full),late=r.late.filter(l=>!l.full);if(done.length)o.finished_and_not_paid=done.map(l=>l.taught+" classes, "+l.from+" to "+l.to+": "+tk(l.leftP));
+    if(late.length)o.late=late.map(l=>month(l.m)+": "+tk(l.leftP));if((r.s.days||[]).length)o.class_days=T.daysText(r.s);if(!r.going)o.stopped=r.s.till;return{o,x}};
   if(who){
     const f=A.matchByName(all,who,s=>s.name);if(f.status!=="one")return{result:{error:f.status==="many"?"More than one matches":"No student called that",students:(f.status==="many"?f.matches:all).slice(0,MAX_ENTRIES).map(name)},step};
-    const r=S.rows.find(x=>x.s===f.item),{o,x}=row(r),last=[];for(let i=-5;i<=0;i++){const y=T.month(f.item,T.addMonth(today.slice(0,7),i),entries,today);if(y.state)last.push(month(y.m)+": "+paid(y))}
-    return{result:Object.assign({month:month(m)},o,{taught_on:x.days.filter(d=>d.took).map(d=>d.d),last_six_months:last},f.item.date?{since:f.item.date}:{}),step:"Checking "+name(f.item)};
+    const r=S.rows.find(x=>x.s===f.item),{o,x}=row(r),last=[];for(let i=-5;i<=0;i++){const y=T.month(f.item,T.addMonth(today.slice(0,7),i),entries,today);if(y.state&&y.state!=="count")last.push(month(y.m)+": "+paid(y))}
+    const counts=T.rounds(f.item,entries,today).filter(y=>y.full).slice(-6).map(y=>y.taught+" classes, "+y.from+" to "+y.to+": "+(y.leftP?tk(y.leftP)+" not paid":"paid"+(y.paidOn?" on "+y.paidOn:"")));
+    return{result:Object.assign({month:month(m)},o,{taught_on:x.days.filter(d=>d.took).map(d=>d.d),last_six_months:last},counts.length?{finished_counts:counts}:{},f.item.date?{since:f.item.date}:{}),step:"Checking "+name(f.item)};
   }
   const rows=S.rows.map(r=>Object.assign(row(r),{r})).filter(y=>now?y.r.going||y.r.lateP||y.r.now.leftP:y.x.state),sum=f=>rows.reduce((t,y)=>t+f(y.x),0),lateP=rows.reduce((t,y)=>t+y.r.lateP,0);
   return{step,result:Object.assign({month:month(m),fees:tk(sum(x=>x.feeP)),received:tk(sum(x=>x.gotP)),still_to_come:tk(sum(x=>x.leftP)),late_from_earlier_months:tk(lateP),students:rows.slice(0,MAX_ENTRIES).map(y=>y.o)},now?{class_today:S.today.map(r=>name(r.s))}:{},rows.length>MAX_ENTRIES?{shown:MAX_ENTRIES}:{})};
