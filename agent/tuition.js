@@ -276,7 +276,7 @@ function roadText(x,w,today){
   const n=x.s&&x.s.name,ON="For the time with the traffic, turn on the map: Tuition → How long is the way now?",old=w.written?w.written+" ":"",go={act:"tab:tuition",n:"Tuition"};
   if(x.code==="none")return{text:"No class is left today. Say whose home, like \u201cAnika r basay jete kotokkhon lagbe?\u201d."};
   if(x.code==="off")return{text:old+ON,go};
-  if(x.code==="noplace")return{text:old+"I don't know where "+n+" lives. Write the area or the point on the map: Tuition → Schedule → Homes and the way.",go};
+  if(x.code==="noplace")return{text:old+"I don't know where "+n+" lives. Write the area or the exact spot: Tuition → Schedule → Homes and the way.",go};
   if(x.code)return{text:old+(x.text||"Google Maps couldn't answer right now. Try again."),err:!old};
   if(x.r.here)return{text:"You're at "+n+"'s home already."};
   const r=x.r,foot=x.mode==="WALK",from=x.from==="here"?"":x.from==="home"?" from your home":" from "+x.from+"'s",L=[(x.d?"About ":"")+P.lenText(r.min)+" to "+n+"'s home"+from+(x.d?" "+on(x.d,today)+" around "+clk(x.at):" now")+(foot?", on foot":x.heavy?", the traffic is heavy":", with the traffic")+"."];
