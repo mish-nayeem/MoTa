@@ -3270,7 +3270,7 @@ test("settings and admin: what's chosen once is on one page; only the admin has 
     await U.click("[data-more='agset:']");await has(U,"#frm");assert.equal(await U.locator("#f-engine,#f-model,#f-claudeUrl").count(),0);await U.click(".sheet [data-close]");await gone(U,".overlay");
     assert.equal(await U.evaluate(()=>!!window.MoTaAdminUI),false);
     // the admin: one more row, one more page
-    await tab(A,"more");await has(A,"[data-more='tab:admin']");await A.click("[data-more='tab:admin']");await has(A,"#ad-shop");assert.equal(await A.locator("select[data-ad]").count(),15);
+    await tab(A,"more");await has(A,"[data-more='tab:admin']");await A.click("[data-more='tab:admin']");await has(A,"#ad-shop");assert.equal(await A.locator("select[data-ad]").count(),16);
     // this person is in a live room
     await myDoc(U,"p1",BBQ);await openMore(U,"add:live");await U.click(".chip:has-text('BBQ')");await has(U,"h1:has-text('Invite friends')");await U.click("#frm button[type=submit]");await has(U,"#lrCode");await U.click(".sheet [data-close]");await has(U,"#view .lroom");
     // only me: gone from their More at once, but not what they have entries in
@@ -3281,7 +3281,7 @@ test("settings and admin: what's chosen once is on one page; only the admin has 
     await A.selectOption("#ad-live","me");await has(A,".adrow:has(#ad-work):has-text('Hidden too: it needs Live rooms')");await tab(U,"more");await gone(U,"[data-more='add:work']");await has(U,"[data-more='room:join']:visible");await goTab(U,"project");await U.click(":is(.pjc,.item):has(.pill.live)");await has(U,"#view .lroom");
     await openMore(U,"about:");await U.click("[data-apage=all]");await U.click("[data-ag=shared]");await has(U,"#ab-shop");assert.deepEqual([await U.locator("#ab-live").count(),await U.locator("#ab-work").count(),await U.locator("#ab-claims").count()],[1,0,0]);await tab(U,"more");
     // rows
-    await A.click("label[for=as-tasks]");await has(U,"[data-more='tab:tasks']:visible");await A.click("label[for=as-lock]");await said("App lock: only you");await settings(U);assert.ok(!(await set(U)).includes("App lock"));
+    await has(U,"[data-more='sms:']:visible");await A.click("label[for=as-sms]");await gone(U,"[data-more='sms:']");await A.click("label[for=as-lock]");await said("App lock: only you");await settings(U);assert.ok(!(await set(U)).includes("App lock"));
     // the look: Plum for everyone, then their own again; the way back is Undo
     const theme=p=>p.evaluate(()=>document.documentElement.dataset.theme||"olive");assert.notEqual(await theme(U),"plum");
     await A.click("#ac-theme-plum");await said("Changed for everyone");await U.waitForFunction(()=>document.documentElement.dataset.theme==="plum");assert.ok((await set(U)).includes("Theme"),"still their own to change");
@@ -3296,7 +3296,7 @@ test("settings and admin: what's chosen once is on one page; only the admin has 
     await U.evaluate(()=>{location.hash="admin"});assert.equal(await U.locator("#ad-shop").count(),0);assert.equal(await U.evaluate(()=>firebase.firestore().doc("app/settings").set({feat:{},show:{},open:{}}).then(()=>"saved",e=>e.code)),"permission-denied");
     // everything back: twice, so it isn't by accident
     await A.click("#adBack");assert.equal(await A.locator("#adBack").innerText(),"Tap again to put everything back");await A.click("#adBack");await said("Everything is as MoTa came");await gone(A,"#adBack");
-    await tab(U,"more");await has(U,"[data-more='add:claims']");assert.equal(await U.locator("[data-more='tab:tasks']:visible").count(),0);await settings(U);await has(U,"[data-more='lock:']");
+    await tab(U,"more");await has(U,"[data-more='add:claims']");await has(U,"[data-more='sms:']:visible");await settings(U);await has(U,"[data-more='lock:']");
     // the admin's page is still there after opening the app again
     await A.reload();await has(A,"#ad-shop");
     U.errs=U.errs.filter(x=>!/permission/i.test(x));assert.deepEqual([U.errs,A.errs],[[],[]]);

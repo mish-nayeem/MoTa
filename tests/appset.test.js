@@ -8,13 +8,13 @@ const none=S.clean(null);
 test("nothing written: everything is as MoTa came",()=>{
   for(const x of[null,undefined,[],"x",{},{feat:null,show:[],open:"all",theme:5}]){const c=S.clean(x);assert.deepEqual(c,{feat:{},show:{},open:{}});assert.equal(S.isEmpty(c),true)}
   for(const k of S.FEATS){assert.equal(S.offered(none,k,false),true);assert.equal(S.starts(none,k),k==="agent")}
-  assert.deepEqual(Object.keys(S.SHOW).filter(k=>!S.shown(none,k,false)),["tasks"]);assert.equal(S.shown(none,"tasks",true),true);
+  assert.ok(Object.keys(S.SHOW).every(k=>S.shown(none,k,false)));
   // a phone keeps the look it had until the admin writes one
   assert.equal(S.look(none,"glow","off","auto"),"off");assert.equal(S.look(none,"glow",null,"auto"),"auto");assert.equal(S.look(none,"theme","plum","olive"),"plum");
 });
 test("only what may be there is kept, and what's the same as it came isn't written",()=>{
   const c=S.clean({feat:{shop:"me",mfs:"on",cash:"add",agent:"on",boat:"me",emi:"maybe",agentmode:"on"},show:{lock:false,about:true,tasks:true,x:false},open:{theme:false,glow:false,light:true},theme:"plum",glow:"green",light:"off",model:"gemini-3.5-flash-lite",note:"hi"});
-  assert.deepEqual(c,{feat:{shop:"me",mfs:"on"},show:{lock:false,tasks:true},open:{theme:false,light:true},theme:"plum",light:"off",model:"gemini-3.5-flash-lite"});assert.equal(S.isEmpty(c),false);
+  assert.deepEqual(c,{feat:{shop:"me",mfs:"on"},show:{lock:false},open:{theme:false,light:true},theme:"plum",light:"off",model:"gemini-3.5-flash-lite"});assert.equal(S.isEmpty(c),false);
   for(const m of["","a b","<b>x</b>","x".repeat(80),"../x"])assert.equal(S.clean({model:m}).model,undefined,m);
 });
 test("only me: hidden from people, with what can't work without it, and never from the admin",()=>{

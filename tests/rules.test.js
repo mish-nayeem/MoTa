@@ -638,3 +638,42 @@ test("the agent's memory: only the owner, only whole facts, and never more than 
   const bob=dbFor("bob"),anon=env.unauthenticatedContext().firestore();
   for(const d of [bob,anon]){await assertFails(d.doc("users/alice/memory/1").get());await assertFails(d.collection("users/alice/memory").get());await assertFails(d.doc("users/alice/memory/2").set(F));await assertFails(d.doc("users/alice/memory/1").delete())}
 });
+test("tasks: your own, in their own shape; the agent signs its own; the rest of the entries are as before",async()=>{
+  const db=dbFor("alice"),c=col(db,"alice"),T=(id,x)=>c.doc(id).set(Object.assign({type:"task",createdAt:1,name:"Bazar",date:"2027-01-05",state:"todo"},x));
+  await assertSucceeds(T("a"));await assertSucceeds(T("b",{date:""}));
+  await assertSucceeds(T("c",{time:"17:30",state:"doing",party:"Rafi",cost:500.5,projectId:"p1",steps:[{t:"Chal"},{t:"Dal",ok:true}],desc:"Karwan bazar",star:true}));
+  await assertSucceeds(T("d",{every:"month",day:31,did:["2026-12-31"]}));await assertSucceeds(T("e",{state:"done",doneOn:"2027-01-05"}));await assertSucceeds(T("f",{every:"day"}));
+  const op="ag_"+"a".repeat(24);await assertFails(T(op,{source:"ai_agent",operationId:op,createdBy:"bob"}));await assertSucceeds(T(op,{source:"ai_agent",operationId:op,createdBy:"alice"}));
+  for(const[i,x]of [{name:""},{name:"x".repeat(121)},{date:"kal"},{date:null},{state:"maybe"},{time:"25:00"},{time:"9:00"},{time:"17:00",date:""},{every:"year"},{every:"day",date:""},{every:"week",state:"done"},{day:5},{every:"week",day:5},{every:"month",day:32},
+    {did:["2026-12-31"]},{cost:0},{cost:-5},{cost:"500"},{amount:500},{doneOn:"2027-01-05"},{steps:Array(31).fill({t:"a"})},{steps:"a"},{star:false},{party:5},{desc:"x".repeat(501)},{projectId:""},{createdAt:"1"},{secret:1}].entries())await assertFails(T("x"+i,x),JSON.stringify(x));
+  await assertSucceeds(c.doc("a").update({state:"done",doneOn:"2027-01-05"}));await assertFails(c.doc("a").update({state:"todo"}),"a day it was done stays only on a done one");await assertSucceeds(c.doc("a").update({state:"todo",doneOn:FV.delete()}));
+  await assertSucceeds(c.doc("d").update({date:"2027-02-28",did:["2026-12-31","2027-01-31"]}));await assertSucceeds(c.doc("b").delete());
+  await assertFails(dbFor("bob").doc("users/alice/entries/a").get());await assertFails(dbFor("bob").doc("users/alice/entries/a").update({state:"doing"}));
+  // no other kind of entry becomes looser
+  await assertFails(c.doc("z").set({type:"micro",createdAt:1,date:"2027-01-05",name:"x",state:"todo"}));
+});
+test("a room's tasks: any member adds one and sees them all; whoever it's for moves it, its writer and the owner change it",async()=>{
+  const{N,Ra}=await roomWithRafi(),S=dbFor("sabbir"),X=dbFor("tania"),anon=env.unauthenticatedContext().firestore();
+  await assertSucceeds(ask(S,"r1","sabbir"));await assertSucceeds(letIn(N,"r1","sabbir"));
+  const at=(db,id)=>db.doc("rooms/r1/tasks/"+id),K=(who,x)=>Object.assign({what:"Tent book",who:"",date:"2027-01-05",state:"todo",createdBy:who,createdAt:T0},x);
+  const up=(db,id,who,x)=>at(db,id).update(Object.assign({updatedBy:who,updatedAt:T0+1},x));
+  await assertSucceeds(at(Ra,"a").set(K("rafi",{who:"sabbir",time:"10:00",note:"Coleman"})));await assertSucceeds(at(N,"b").set(K("nayeem")));await assertSucceeds(at(Ra,"n").set(K("rafi",{who:"nayeem",date:""})));
+  for(const db of[N,Ra,S])assert.equal((await db.collection("rooms/r1/tasks").get()).size,3);
+  for(const db of[X,anon]){await assertFails(db.collection("rooms/r1/tasks").get());await assertFails(at(db,"z").set(K("tania")));await assertFails(at(db,"a").update({state:"doing",updatedBy:"tania",updatedAt:1}))}
+  const people=(await N.doc("rooms/r1").get()).data().people,name=Object.keys(people).find(k=>!["nayeem","rafi","sabbir"].includes(k));await assertSucceeds(at(N,"c").set(K("nayeem",{who:name})));   // for someone without MoTa
+  for(const[i,x]of [{what:""},{what:"x".repeat(121)},{who:"ghost"},{who:5},{date:"kal"},{time:"9"},{time:"10:00",date:""},{state:"done",doneBy:"rafi",doneOn:"2027-01-05"},{createdBy:"nayeem"},{createdAt:"1"},{gone:true},{updatedBy:"rafi",updatedAt:1},{amount:500},{note:"x".repeat(501)},{doneBy:"rafi"}].entries())await assertFails(at(Ra,"x"+i).set(K("rafi",x)),JSON.stringify(x));
+  // whoever does it: starts it, ticks it in their own name, and can't rewrite it or pass it on
+  await assertSucceeds(up(S,"a","sabbir",{state:"doing"}));await assertFails(up(S,"a","sabbir",{what:"Other"}));await assertFails(up(S,"a","sabbir",{who:"rafi"}));await assertFails(up(S,"a","rafi",{state:"todo"}),"signed as someone else");
+  await assertFails(up(S,"a","sabbir",{state:"done",doneOn:"2027-01-05",doneBy:"rafi"}));await assertFails(up(S,"a","sabbir",{state:"done"}),"done says who");await assertFails(up(S,"a","sabbir",{gone:true}));
+  await assertSucceeds(up(S,"a","sabbir",{state:"done",doneOn:"2027-01-05",doneBy:"sabbir"}));await assertSucceeds(up(S,"a","sabbir",{state:"todo",doneOn:FV.delete(),doneBy:FV.delete()}));
+  // someone else's: not theirs to touch, unless they wrote it or own the room
+  await assertFails(up(S,"n","sabbir",{state:"doing"}));await assertSucceeds(up(Ra,"n","rafi",{what:"Tent and mats",date:"2027-01-06"}));await assertSucceeds(up(N,"a","nayeem",{who:"rafi",note:"Two of them"}));await assertFails(up(Ra,"a","rafi",{createdBy:"nayeem"}));await assertFails(up(Ra,"a","rafi",{createdAt:5}));
+  // nobody's yet: anyone takes it, for themselves only. One for a name without MoTa: anyone ticks it
+  await assertFails(up(S,"b","sabbir",{who:"rafi"}));await assertSucceeds(up(S,"b","sabbir",{who:"sabbir",state:"doing"}));await assertFails(up(Ra,"b","rafi",{state:"todo"}));await assertSucceeds(up(S,"c","sabbir",{state:"done",doneOn:"2027-01-05",doneBy:"sabbir"}));
+  // the owner changes a done one and it still says who did it
+  await assertSucceeds(up(N,"c","nayeem",{note:"Thanks"}));await assertFails(up(N,"c","nayeem",{doneBy:"rafi"}));
+  // gone is only marked, and stays gone; nobody deletes the document
+  await assertFails(at(N,"n").delete());await assertSucceeds(up(Ra,"n","rafi",{gone:true}));await assertFails(up(Ra,"n","rafi",{gone:false}));
+  await assertSucceeds(change(N,"r1","nayeem",N.doc("rooms/r1"),{status:"closed",closedAt:T0+90},"close",{update:true}));
+  await assertFails(up(N,"a","nayeem",{state:"doing"}));await assertFails(at(N,"late").set(K("nayeem")));await assertSucceeds(N.collection("rooms/r1/tasks").get());
+});

@@ -101,8 +101,26 @@ service cloud.firestore {
       return d.keys().hasOnly(['type', 'createdAt', 'date', 'members', 'payments']) && d.createdAt is number && isDate(d.date) && d.date != ''
         && d.members is list && d.members.size() >= 2 && d.members.size() <= 20 && d.payments is list && d.payments.size() <= 1000;
     }
+    function isClock(v) {
+      return v is string && v.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+    // Tasks: what has to be done, by when and by whom, and what it may cost (`cost` is a guess: no total counts it). A repeating
+    // one (every) is never done; the days it was done are in `did`
+    function validTask(d, uid) {
+      return d.keys().hasOnly(['type', 'createdAt', 'name', 'date', 'time', 'state', 'doneOn', 'every', 'day', 'did', 'party', 'cost', 'projectId',
+          'steps', 'desc', 'star', 'source', 'operationId', 'createdBy'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 120 && isDate(d.date) && d.createdAt is number
+        && d.state in ['todo', 'doing', 'done'] && isDate(d.get('doneOn', '')) && (!('doneOn' in d) || d.state == 'done')
+        && (!('time' in d) || (isClock(d.time) && d.date != ''))
+        && (!('every' in d) || (d.every in ['day', 'week', 'month'] && d.date != '' && d.state != 'done'))
+        && (!('day' in d) || (isDay(d, 'day') && d.get('every', '') == 'month'))
+        && (!('did' in d) || ('every' in d && d.did is list && d.did.size() <= 400))
+        && isText(d, 'party') && isText(d, 'desc') && (!('cost' in d) || isAmount(d.cost)) && (!('projectId' in d) || isId(d.projectId))
+        && (!('steps' in d) || (d.steps is list && d.steps.size() <= 30)) && (!('star' in d) || d.star == true)
+        && validAudit(d, uid);
+    }
     function validEntry(d, uid) {
-      return d.type == 'shopteam' ? validTeam(d) : d.type in ['sale', 'shopcost'] ? validShop(d) : validOwn(d, uid);
+      return d.type == 'task' ? validTask(d, uid) : d.type == 'shopteam' ? validTeam(d) : d.type in ['sale', 'shopcost'] ? validShop(d) : validOwn(d, uid);
     }
     function validOwn(d, uid) {
       return d.keys().hasOnly(['type', 'createdAt', 'date', 'amount', 'desc', 'party', 'expr', 'returnDate',
@@ -567,6 +585,41 @@ service cloud.firestore {
                 : here(resource.data.to) ? resource.data.to == me()
                 : (resource.data.createdBy == me() || roomAfter(r).ownerUid == me()))
               && logged(r, id, ['pay_no']) && logLine(r).before.amount == resource.data.amount));
+      }
+
+      // the room's tasks: what has to be done and who does it. Everyone in the room sees them all, and there's no money in them, so
+      // they have no line in the log: each says who wrote it, who changed it last and who did it.
+      // Any member adds one. Whoever it's for moves it along (start, done), and one that's nobody's yet can be taken; its writer and the
+      // room's owner can change everything else. Deleting only marks it
+      match /tasks/{id} {
+        function t() {
+          return request.resource.data;
+        }
+        function validWork(d) {
+          return d.keys().hasOnly(['what', 'who', 'date', 'time', 'state', 'note', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt', 'doneOn', 'doneBy', 'gone'])
+            && isShort(d.what, 120) && d.who is string && (d.who == '' || d.who in roomAfter(r).people) && isDate(d.date)
+            && (!('time' in d) || (isClock(d.time) && d.date != '')) && d.state in ['todo', 'doing', 'done'] && isText(d, 'note')
+            && d.createdAt is int && (!('updatedAt' in d) || d.updatedAt is int) && (!('gone' in d) || d.gone is bool)
+            && (d.state == 'done' ? 'doneBy' in d && isDate(d.get('doneOn', '')) : !d.keys().hasAny(['doneOn', 'doneBy']));
+        }
+        function changed(keys) {
+          return t().diff(resource.data).affectedKeys().hasOnly(keys);
+        }
+        // done is signed by whoever ticked it
+        function signed() {
+          return t().get('doneBy', '') == resource.data.get('doneBy', '') || t().get('doneBy', me()) == me();
+        }
+        function movesIt() {
+          let who = resource.data.who;
+          return changed(['state', 'doneOn', 'doneBy', 'who', 'updatedBy', 'updatedAt'])
+            && (who == me() || !(who in roomAfter(r).uids)) && (t().who == who || (who == '' && t().who == me()));
+        }
+        allow read: if inRoom(r);
+        allow create: if canWriteIn(r) && validWork(t()) && t().createdBy == me() && t().state != 'done'
+          && !t().keys().hasAny(['gone', 'updatedBy', 'updatedAt']);
+        allow update: if canWriteIn(r) && validWork(t()) && t().updatedBy == me() && signed() && !resource.data.get('gone', false)
+          && (movesIt() || ((resource.data.createdBy == me() || roomAfter(r).ownerUid == me())
+            && changed(['what', 'who', 'date', 'time', 'state', 'note', 'updatedBy', 'updatedAt', 'doneOn', 'doneBy', 'gone'])));
       }
 
       // the log: added together with the change it tells about, then never changed or deleted

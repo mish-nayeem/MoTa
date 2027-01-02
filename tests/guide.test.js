@@ -15,7 +15,7 @@ const KW=new Function("return "+/const FEAT_KW=(\{[^]*?\});/.exec(app)[1])(),INF
 // (every other name in them, like how a row stands now, is a stand-in)
 const list=(n,SETTINGS)=>new Function("env","with(env)return ("+new RegExp("const "+n+"=(\\(\\)=>\\[[^]*?\\]\\]\\]\\]);").exec(app)[1]+")()")(new Proxy({FEAT_KW:KW,SETTINGS,LANG:null},{has:(o,k)=>typeof k==="string",get:(o,k)=>k in o?o[k]:k===Symbol.unscopables?undefined:()=>""}));
 const SET=list("SETTINGS"),MORE=list("MORE",()=>SET),TOP=new Function("return "+/const MORE_TOP=(\[[^]*?\]\]);/.exec(app)[1])();
-const sets=SET.flatMap(([,l])=>l),rows=[...sets.map(t=>[t[1],t[2],t[3],true]),...MORE.flatMap(([,l])=>l).filter(t=>!sets.some(x=>x[2]===t[2])&&!["tab:tasks","tab:admin"].includes(t[2])).map(t=>[t[1],t[2],t[3],false]),...TOP.slice(0,3).map(t=>[t[1],t[2],"",false])];
+const sets=SET.flatMap(([,l])=>l),rows=[...sets.map(t=>[t[1],t[2],t[3],true]),...MORE.flatMap(([,l])=>l).filter(t=>!sets.some(x=>x[2]===t[2])&&!["tab:admin"].includes(t[2])).map(t=>[t[1],t[2],t[3],false]),...TOP.slice(0,3).map(t=>[t[1],t[2],"",false])];
 const make=(gone,more)=>K.book(Object.assign({HOW,N:ABOUT.N,W:ABOUT.W,names:Object.assign(Object.fromEntries(FEATS.map(f=>[f[0],f[1]])),INFO),rows,feats:FEATS,gone:gone||(()=>false),abilities:A.ABILITIES},more)),B=make(),on=()=>true;
 
 test("a plain question about the app is known without asking the model, and money never is one",()=>{
@@ -25,7 +25,7 @@ test("a plain question about the app is known without asking the model, and mone
 test("the feature a question is about is found on the phone",()=>{
   const first=(q,k)=>assert.equal(K.find(q,B)[0],k,q+" -> "+K.find(q,B).slice(0,4));
   for(const[q,k]of [["Agent mode off korbo kiavbe","agentmode"],["Settings kothay","settings"],["Settings option ta kothay","settings"],["Nightmode off kore kivabe","glow"],["app lock off korbo kivabe","lock"],["backup nibo kivabe","backup"],["theme change korbo kivabe","theme"],["language bangla korbo kivabe","lang"],["budget kothay set korbo","budget"],
-    ["savings goal kivabe banabo","goal"],["tuition er page kothay","tuition"],["নাইট মোড বন্ধ করব কীভাবে","glow"],["সেটিংস কোথায়","settings"],["sign out korbo kivabe","signin"],["cash out er fee kivabe likhbo","cashout"],["wrapped kothay pabo","wrapped"],["EMI kivabe add korbo","emi"],["memory delete korbo kivabe","memory"],["office claim kivabe kore","claims"],["more kothay","more"]])first(q,k);
+    ["savings goal kivabe banabo","goal"],["tuition er page kothay","tuition"],["task kivabe add korbo","tasks"],["to do list kothay","tasks"],["নাইট মোড বন্ধ করব কীভাবে","glow"],["সেটিংস কোথায়","settings"],["sign out korbo kivabe","signin"],["cash out er fee kivabe likhbo","cashout"],["wrapped kothay pabo","wrapped"],["EMI kivabe add korbo","emi"],["memory delete korbo kivabe","memory"],["office claim kivabe kore","claims"],["more kothay","more"]])first(q,k);
   assert.deepEqual(K.find("mama kemon acho",B),[]);assert.deepEqual(K.find("",B),[]);
   for(const k in B.topics)assert.ok(K.find(B.topics[k].n,B).includes(k),k+" isn't found by its own name");
 });
