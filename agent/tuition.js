@@ -255,11 +255,43 @@ function plan(intent,ctx,base,h){
 
 /* ---------- asking ---------- */
 const dayLines=(D,t)=>D.timed.map(x=>"• "+slotT(x)+" · "+x.s.name+(x.took?" · given":"")+(x.clash?" · clash":x.way?" · "+x.way.min+" min "+(x.prev?"from "+x.prev.s.name+"\u2019s":"from home"):"")).concat(D.none.map(x=>"• "+x.s.name+(x.took?" · given":" · no time yet")));
+/* ---------- the way now ---------- */
+/* "Anika r basay jete ekhn kotokkhon lagbe?", "rastay jam kemon?", "kokhon ber hobo?": a question for the map (lib/tuition-map.js). Only
+   the screen can ask it, so the answer goes back with what to look for (apply.road) and, in case there's no map, what's written */
+const LONG=has("k[ou]to\\s*k?kh?[oa]?n|kotok?kh?[oa]n|koto\\s*(?:somoy|shomoy|time|minute?s?|minit|ghonta|deri)|how long|how many minutes|কত\\s*ক্ষ[ণন]|কত\\s*(?:সময়|মিনিট|ঘণ্টা|ঘন্টা|দেরি)"),
+  GO=has("jete|jaite|jabo|jawar|pouch\\w*|powch\\w*|rasta\\w*|basa\\w*|bari\\w*|reach|get (?:to|there)|drive|the way|যেতে|যাইতে|যাব|যাবো|যাওয়ার|পৌঁছ[^\\s]*|পৌছ[^\\s]*|রাস্তা[^\\s]*|বাসা[^\\s]*|বাড়ি[^\\s]*"),
+  JAM=has("traffic|jam|jaam|jame|ট্রাফিক|জ্যাম[^\\s]*|যানজট[^\\s]*"),OUT=has("(?:kokhon|koytay|kotay|kokhn|when)\\s*(?:\\S+\\s+){0,2}(?:ber|rowna|rawna|leave|baher)(?:\\s*ho\\w*)?|(?:কখন|কয়টায়)\\s*(?:\\S+\\s+){0,2}(?:বের|রওনা)");
+const isWay=t=>LONG(t)&&GO(t)||JAM(t)||OUT(t);
+// the model may have read it as a distance to write down, or as something MoTa can't do
+const wayIntent=(i,text)=>isWay(text)&&!distance(text)&&(["unsupported","app_help","help"].includes(i.action)||i.action==="set_travel"&&!i.when)?Object.assign({},i,{action:"query",query_kind:"classes",person:[i.person,i.to_person].filter(Boolean).join(", ")||null}):i;
+function road(q,ctx,h,W,d,list){
+  const t=last(ctx);if(!isWay(t)||d&&d<ctx.today)return null;const[a,b]=W.s,pair=!!b&&re("theke|thika|from|থেকে").test(flat(t)),s=pair?b:a;
+  // whoever is named before "theke" is where it starts; after an English "from", whoever comes first
+  let from=pair?a:null,to=s;if(pair){const f=flat(t).toLowerCase(),at=x=>f.indexOf(String(x.name).toLowerCase()),eng=/\bfrom\b/.test(f),i=f.search(re("theke|thika|from|থেকে")),pa=at(a),pb=at(b);if(pb>=0&&(eng?pb>i&&(pa<i||pb<pa):pb<i&&(pa>i||pa<0))){from=b;to=a}}
+  const w=to&&P.way(list,from?from.id:P.HOME,to.id);
+  return{id:to?to.id:"",from:from?from.id:"",d:d&&d>ctx.today?d:"",out:OUT(t),written:w?"You wrote "+P.lenText(w.min)+(w.about?" (about, "+w.km+" km)":"")+" from "+(from?from.name+"'s home":"home")+" to "+to.name+"'s.":""};
+}
+/* x: what the map said ({s, r, x, c, from, mode, heavy} or {code}). In words. No road and no place is named to the model: this is for the screen */
+function roadText(x,w,today){
+  const n=x.s&&x.s.name,ON="For the time with the traffic, turn on the map: Tuition → How long is the way now?",old=w.written?w.written+" ":"",go={act:"tab:tuition",n:"Tuition"};
+  if(x.code==="none")return{text:"No class is left today. Say whose home, like \u201cAnika r basay jete kotokkhon lagbe?\u201d."};
+  if(x.code==="off")return{text:old+ON,go};
+  if(x.code==="noplace")return{text:old+"I don't know where "+n+" lives. Write the area or the point on the map: Tuition → Schedule → Homes and the way.",go};
+  if(x.code)return{text:old+(x.text||"Google Maps couldn't answer right now. Try again."),err:!old};
+  if(x.r.here)return{text:"You're at "+n+"'s home already."};
+  const r=x.r,foot=x.mode==="WALK",from=x.from==="here"?"":x.from==="home"?" from your home":" from "+x.from+"'s",L=[(x.d?"About ":"")+P.lenText(r.min)+" to "+n+"'s home"+from+(x.d?" "+on(x.d,today)+" around "+clk(x.at):" now")+(foot?", on foot":x.heavy?", the traffic is heavy":", with the traffic")+"."];
+  L.push((r.min!==r.usual&&!foot?"Without traffic it's "+P.lenText(r.usual)+". ":"")+r.km+" km"+(r.via?", by "+r.via:"")+"."+(x.w&&x.w.about?" I only know the area, "+x.w.area+", so this is about.":""));
+  if(x.x&&!w.from)L.push("The class is at "+clk(x.x.a)+". "+(x.c.late&&!x.d?"Leave now: you'd be "+P.lenText(x.c.late)+" late.":!x.d&&x.c.leave-(x.c.there-r.min)<=5?"Leave now.":"Leave by "+clk(x.c.leave)+"."));
+  else if(!x.d)L.push("You'd be there by "+clk(x.c.there)+".");
+  return{text:L.join("\n"),basis:"Google Maps, just now. Traffic changes, so ask again before you leave."};
+}
+
 function query(q,ctx,h){
   const list=going(ctx),t=ctx.today,words=last(ctx),basis="Your Tuition page: the classes you tapped, the class days and times you set. Travel times are the ones you told MoTa.";if(!list.length)return{text:NONE.text};
   const W=who(q.person||q.target_text,q,ctx,h);if(W.r)return{text:W.r.text||W.r.question+" "+W.r.choices.map(c=>c.label).join(", ")};
-  const r=q.when?read(q.when,t,false):read(words,t,false),d=r.dates[0]||(q.period==="today"?t:""),week=WEEKS(words)||q.period==="this_week",late=list.map(s=>({s,o:T.owed(s,ctx.entries,t)})).filter(x=>x.o.length);
+  const r=q.when?read(q.when,t,false):read(words,t,false),d=r.dates[0]||(q.period==="today"?t:""),week=WEEKS(words)||q.period==="this_week",to=road(q,ctx,h,W,d,list),late=list.map(s=>({s,o:T.owed(s,ctx.entries,t)})).filter(x=>x.o.length);
   const due=x=>x.s.name+" · "+x.o.map(y=>h.fmtTk(y.leftP)+" for "+(y.full?y.taught+" classes ("+dayT(y.from,t)+" to "+dayT(y.to,t)+")":T.monthName(y.m,t))).join(", ");
+  if(to){const t1=to.written||(to.id?"I don't know how long the way to "+list.find(s=>s.id===to.id).name+"'s home takes.":"");return{basis,text:t1||"I don't know how long the way takes.",apply:{road:to}}}
   if(CLASH(words)){
     const ds=d?[d]:P.daysFrom(t,7),bad=troubles(list,ds,W.s.length?W.s.map(s=>s.id):null,t),D=ds.map(x=>P.day(list,x)),un=D.reduce((n,x)=>n+x.unknown,0);
     return{basis,text:(bad.length?(bad.length===1?"One clash":bad.length+" clashes")+" "+(d?on(d,t):"in the next 7 days")+":\n"+bad.slice(0,8).map(x=>"• "+x.text).join("\n")+"\nSay \u201c"+say(bad[0].d,t,1)+" tuition gula shajao\u201d and I'll fit them.":"No clash "+(d?on(d,t):"in the next 7 days")+".")+(un?"\nI don't know "+(un===1?"one of the ways":un+" of the ways")+" between their homes, so those aren't checked.":"")};
@@ -289,5 +321,5 @@ function fee(draft,intent,ctx,h){
   draft.party=s.name;if(!draft.desc)draft.desc="Tuition fee";if(x.leftP&&draft.amount<x.leftP)draft.warnings.push(h.fmtTk(x.leftP-draft.amount)+" of "+s.name+"\u2019s fee will still be left.");
   return draft;
 }
-return{taken,off,time,travel,plan,query,fee,after,read,length,distance,times,KEYS,troubles};
+return{taken,off,time,travel,plan,query,fee,after,read,length,distance,times,KEYS,troubles,isWay,wayIntent,roadText};
 });

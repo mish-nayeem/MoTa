@@ -292,8 +292,10 @@ test("tuition: a student and a fee received are saved; anything else with their 
   await assertSucceeds(c.doc("s1").set(Object.assign({},s,{days:[],rounds:[{from:"",per:16},{from:"2026-12-01",per:12}]})),"the fee after 16 classes");
   const week={slots:[{d:6,t:"17:00",m:90},{d:1,t:"17:00",m:90}],once:[{on:"2026-12-08",off:true},{on:"2026-12-09",t:"19:00",m:60}],place:"Mirpur 10",ways:[{to:"home",min:25},{to:"s2",min:15,km:2.5}]};
   await assertSucceeds(c.doc("s1").set(Object.assign({},s,{rounds:[{from:"",per:16}]},week)),"and a schedule, with the way there");
-  for(const x of[{slots:"17:00"},{slots:Array(31).fill({d:1,t:"17:00",m:60})},{once:{}},{once:Array(201).fill({on:"2026-12-08",off:true})},{place:"x".repeat(81)},{place:5},{ways:25},{ways:Array(61).fill({to:"home",min:5})}])await assertFails(c.doc("s2").set(Object.assign({},s,x)),JSON.stringify(x).slice(0,60));
+  await assertSucceeds(c.doc("s1").set(Object.assign({},s,week,{pin:{lat:23.8069,lng:90.3687}})),"and the home as a point on the map");
+  for(const x of[{slots:"17:00"},{slots:Array(31).fill({d:1,t:"17:00",m:60})},{once:{}},{once:Array(201).fill({on:"2026-12-08",off:true})},{place:"x".repeat(81)},{place:5},{ways:25},{ways:Array(61).fill({to:"home",min:5})},{pin:"23.8, 90.3"},{pin:{lat:23.8}},{pin:{lat:91,lng:90}},{pin:{lat:23,lng:181}},{pin:{lat:"23",lng:"90"}},{pin:{lat:23.8,lng:90.3,name:"Anika"}}])await assertFails(c.doc("s2").set(Object.assign({},s,x)),JSON.stringify(x).slice(0,60));
   await assertFails(c.doc("e1").set({type:"macro",amount:50,date:"2026-12-02",place:"Mirpur"}));
+  await assertFails(c.doc("e1").set({type:"macro",amount:50,date:"2026-12-02",pin:{lat:23.8,lng:90.3}}));
   await assertFails(c.doc("s2").set(Object.assign({},s,{rounds:16})));
   await assertFails(c.doc("s2").set(Object.assign({},s,{rounds:Array(101).fill({from:"",per:16})})));
   await assertFails(c.doc("e1").set({type:"macro",amount:50,date:"2026-12-02",rounds:[]}));

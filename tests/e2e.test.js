@@ -3280,6 +3280,39 @@ test("tuition schedule: class times every week and on one day, a clash said befo
   assert.deepEqual(p.errs,[]);await p.context().close();
 });
 
+test("tuition map: with location on, the next class says how long the way takes with the traffic; a day's roads, a home's point, no key, a bad key, and the agent",async()=>{
+  const p=await phone("Rider",{as:"tutor5"}),c=p.context(),out=()=>p.waitForSelector(".overlay",{state:"detached"}),one=async n=>(await myDocs(p)).find(e=>e.type==="student"&&e.name===n),txt=q=>p.locator(q).innerText().then(x=>x.replace(/\s+/g," ")),save=async()=>{await p.click("#frm button[type=submit]");await out()};
+  const wd=new Date().getDay(),T1=dayOf(1),wd1=(wd+1)%7,roads=[];const min=27.4;
+  await p.route("https://routes.googleapis.com/**",r=>{const q=r.request(),H={"access-control-allow-origin":"*","access-control-allow-headers":"*"};if(q.method()==="OPTIONS")return r.fulfill({status:204,headers:H});const key=q.headers()["x-goog-api-key"];roads.push({key,b:JSON.parse(q.postData())});
+    return key.startsWith("BAD")?r.fulfill({status:400,headers:H,json:{error:{message:"API key not valid. Please pass a valid API key."}}}):r.fulfill({status:200,headers:H,json:{routes:[{duration:min*60+"s",staticDuration:"1080s",distanceMeters:6230,description:"Mirpur Rd"}]}})});
+  const S=(name,n,x)=>Object.assign({type:"student",name,amount:5321,date:dayOf(-3),days:[],classes:[],createdAt:n},x);await myDoc(p,"s1",S("Anika",1,{days:[wd1],slots:[{d:wd1,t:"17:00",m:60}]}));await myDoc(p,"s2",S("Mim",2,{days:[wd1],slots:[{d:wd1,t:"18:20",m:60}],place:"Kazipara"}));
+  await openMore(p,"tab:tuition");await has(p,"[data-x='tuition:m-open:']:has-text('How long is the way now?')");assert.equal(roads.length,0);
+  // on, without a key: a button opens Google Maps, and nothing is asked
+  await p.click("[data-x='tuition:m-open:']");await p.waitForSelector("#f-key");await save();await has(p,".tway:has-text('Pick whose home')");await p.click("[data-x='tuition:m-pick:s2']");assert.equal(await p.getAttribute(".tway a.btn","href"),"https://www.google.com/maps/dir/?api=1&destination=Kazipara&travelmode=driving");assert.equal(roads.length,0);
+  // a key Google doesn't take is said before it's saved
+  await p.click("[data-x='tuition:m-open:']");await p.fill("#f-key","BAD4567890123456789012345");await p.click("#frm button[type=submit]");await has(p,"#ferr:has-text(\"Google didn't accept this key\")");
+  await p.fill("#f-key","GOOD567890123456789012345");await p.fill("#f-home","Mirpur");await p.click("#frm button[type=submit]");await has(p,"#ferr:has-text('two numbers')");await p.fill("#f-home","23.75, 90.39");await c.setGeolocation({latitude:23.78,longitude:90.4,accuracy:15});await c.grantPermissions(["geolocation"]);await save();
+  // location is on: the time is there by itself
+  await has(p,".tway .big:has-text('28 min')");assert.match(await txt(".tway"),/To Mim's home.*the traffic is heavy.*Without traffic 18 min, 6\.2 km, by Mirpur Rd, to somewhere in Kazipara.*if you leave now/);
+  const last=roads[roads.length-1];assert.equal(last.key,"GOOD567890123456789012345");assert.deepEqual([last.b.origin.location.latLng,last.b.destination,last.b.travelMode],[{latitude:23.78,longitude:90.4},{address:"Kazipara"},"DRIVE"]);assert.doesNotMatch(JSON.stringify(roads),/Mim|Anika|5321/);
+  // the point of a home: where the phone is, kept with the student; then the user is there
+  await p.click(".tgoplan");await p.waitForSelector(".twk");await p.click("[data-x^='tuition:s-home:s1']");await p.click("[data-here=f-pin]");await p.waitForFunction(()=>document.querySelector("#f-pin").value==="23.78, 90.4");await save();assert.deepEqual((await one("Anika")).pin,{lat:23.78,lng:90.4});assert.deepEqual((await one("Anika")).slots,[{d:wd1,t:"17:00",m:60}]);
+  await p.click("[data-x='tuition:m-pick:s1']");await has(p,".tway:has-text(\"You're there\")");
+  // the phone's Location is off: it says so; turned on from the phone's panel, the time comes by itself
+  await c.setGeolocation(null);await p.waitForTimeout(5100);await p.click("[data-x='tuition:m-look:s1']");await has(p,".tway .bad:has-text('Turn on Location and try again')");await p.waitForTimeout(3100);await c.setGeolocation({latitude:23.75,longitude:90.38,accuracy:15});await p.evaluate(()=>window.dispatchEvent(new Event("focus")));await has(p,".tway .big:has-text('28 min')");await c.setGeolocation({latitude:23.78,longitude:90.4,accuracy:15});
+  // tomorrow's roads, at the hour of each class: twenty minutes between them aren't enough, and nothing of it is saved
+  const b=p.locator(`[data-x='tuition:s-day:${T1}']`);if(!await b.count())await p.click(".tnav button:last-child");await b.click();let n=roads.length;await p.click("[data-x^='tuition:m-day']");await has(p,".tleg.warn:has-text('20 min to get there, the way takes 28')");await has(p,".tleg:has-text('Leave home at 4:32 PM, 28 min, 6.2 km')");
+  assert.equal(roads.length-n,3);assert.ok(roads.slice(n).every(r=>r.b.departureTime>new Date().toISOString()));assert.equal((await one("Anika")).ways,undefined);assert.equal((await one("Mim")).ways,undefined);
+  await p.click("[data-x^='tuition:s-arrange']");n=roads.length;await p.click("[data-roads]");await has(p,".tres:has-text('28 min, 6.2 km on the way')");assert.equal(roads.length,n,"known already");await p.click(".sheet [data-close]");await out();
+  // the agent: the same answer, and the model only got the question
+  Object.assign(SCRIPT,{"Mim er basay jete ekhn kotokkhon lagbe?":blank({action:"query",query_kind:"classes",person:"Mim"}),"Anika theke Mim er basay jete kotokkhon?":blank({action:"set_travel",person:"Anika",to_person:"Mim"})});
+  await tab(p,"agent");await has(p,"#agInput");const ask=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn");await p.waitForFunction(()=>!document.querySelector(".msg.typing"))};
+  await ask("Mim er basay jete ekhn kotokkhon lagbe?");await has(p,".msg.agent:has-text(\"min to Mim's home now\")");await ask("Anika theke Mim er basay jete kotokkhon?");await has(p,".msg.agent:has-text(\"28 min to Mim's home from Anika's now, the traffic is heavy\")");assert.doesNotMatch(JSON.stringify(gemini.last.body),/Mirpur Rd|23\.78|GOOD567/);
+  // the key is on this phone only
+  assert.doesNotMatch(JSON.stringify(await myDocs(p)),/GOOD567/);
+  assert.deepEqual(p.errs.filter(e=>!/400/.test(e)),[]);await c.close();
+});
+
 test("the agent and Tuition: a class given is counted and one that wasn't comes off; times with the clash, the way, the day put in order; off, it says so",async()=>{
   const p=await phone("Tutor",{as:"tutor4"}),T=dayOf(0),wd=(new Date().getDay()+1)%7,WN=["robi","shom","mongol","budh","brihoshpoti","shukro","shoni"][wd]+"bar",send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},last=()=>p.locator(".msg.agent").last().innerText(),idle=()=>p.waitForFunction(()=>!document.querySelector(".msg.typing")),ok=async()=>{await has(p,"#agOk");await p.click("#agOk");await has(p,".msg.ok >> nth=-1");await p.waitForSelector("#agOk",{state:"detached"})},one=async n=>(await myDocs(p)).find(e=>e.type==="student"&&e.name===n),pv=()=>p.locator(".preview").last().innerText().then(x=>x.replace(/\s+/g," "));
   const week="proti "+WN+" Anika ke bikal 5 tay porai, dedh ghonta",week2="proti "+WN+" Mim ke shondha 6 tay porai";

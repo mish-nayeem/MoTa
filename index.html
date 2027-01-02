@@ -3050,7 +3050,7 @@ const featsOn=()=>new Set(FEATS.map(f=>f[0]).filter(featOn));
    are called what they're called in FEATS; these are the rest ---------- */
 const INFO={home:"The dial",scale:"Day by day",week:"This week",runout:"Money running out",due:"Due and coming up",earning:"Earning",expense:"Expense",loan:"Loans",budget:"Budgets",goal:"Savings goals",
   accounts:"Accounts",transfer:"Transfer",cashout:"Cash out",paybill:"Pay card bill",project:"Projects",history:"Full history",backup:"Backup and export",wrapped:"MoTa Wrapped",lock:"App lock",notify:"Nightly summary",memory:"What I remember",
-  theme:"Theme",glow:"Night glow",light:"Moving light",sms:"Paste an SMS",settings:"Settings",features:"Choose features",tuitionplan:"Tuition schedule"};
+  theme:"Theme",glow:"Night glow",light:"Moving light",sms:"Paste an SMS",settings:"Settings",features:"Choose features",tuitionplan:"Tuition schedule",tuitionmap:"Map and traffic"};
 const infoFeat=k=>FEATS.find(f=>f[0]===k),infoName=k=>INFO[k]||infoFeat(k)[1];
 const infoBtn=k=>`<button type="button" class="ibtn" data-info="${k}" aria-label="${escA(infoName(k))}: how it works" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11.200v5M12 7.700h.01"/></svg></button>`;
 // a heading with its "i" after it
@@ -3085,7 +3085,7 @@ function roomsSync(){
 /* ---------- extras: Tuition, Office claims, Online business and Tasks. Off until it's turned on, and while it's off none of its code is loaded: lib/<name>.js has the
    counting and lib/<name>-ui.js the screens. Each hands back {page, home, add, act, addWord}; here are the places they plug into.
    Something that's open in one (a student) uses st.project, so back and the + work as they do in a project ---------- */
-const EXTRAS={tuition:["lib/tuition.js","lib/tuition-plan.js","lib/tuition-plan-ui.js","lib/tuition-ui.js","MoTaTuitionUI"],claims:["lib/claims.js","lib/photo-ui.js","lib/extra-ui.js","lib/claims-ui.js","MoTaClaimsUI"],
+const EXTRAS={tuition:["lib/tuition.js","lib/tuition-plan.js","lib/tuition-map.js","lib/tuition-map-ui.js","lib/tuition-plan-ui.js","lib/tuition-ui.js","MoTaTuitionUI"],claims:["lib/claims.js","lib/photo-ui.js","lib/extra-ui.js","lib/claims-ui.js","MoTaClaimsUI"],
   shop:["lib/shop.js","lib/extra-ui.js","lib/shop-ui.js","MoTaShopUI"],tasks:["lib/tasks.js","lib/task-row.js","lib/tasks-ui.js","MoTaTasksUI"]};
 const exUI={},exLoad={};let exFail=0;
 function extra(k){
@@ -6055,6 +6055,7 @@ async function agAddons(){
   }
   for(const k of on){extra(k);if(exLoad[k])await exLoad[k];const M=window[{tuition:"MoTaTuition",shop:"MoTaShop"}[k]];if(M)out[k]=M}
   if(out.tuition&&window.MoTaTuitionPlan)out.plan=MoTaTuitionPlan;
+  if(out.tuition&&exUI.tuition)out.road=exUI.tuition.road;
   if(out.shop&&exUI.shop)out.courierDays=exUI.shop.after;
   return out;
 }
@@ -6189,15 +6190,18 @@ async function agSend(text,isRetry,spoken){
     const known=mem?mem.facts(text):[],mixed=mem&&(mem.lib.read(text)||{}).do==="mixed";
     if(mode&&((await agModeJs()).surely(text)||mixed)&&!(prev&&prev.stage==="ask"))return await agLook(text,prev,0,mem);
     const body=Object.assign({today:today(),messages:agContext(),pending:prev?prev.stage==="list"?mode?{list:prev.list.items.map(x=>x.intent)}:null:prev.intent:null},mode?{lookUp:agMore(),onCall:()=>used++}:{},known.length?{facts:mem.own(known)}:{});
-    const intent=c.engine==="ollama"?(await agFetch("/parse",{body})).intent
+    let intent=c.engine==="ollama"?(await agFetch("/parse",{body})).intent
       :c.engine==="claude"?(await agFetch("/parse",{claude:true,body:Object.assign({model:c.claudeModel},body)})).intent:await MoTaGemini.parseIntent(await agGemini(),body,c.model);
     ag.status="ready";
+    // "how long is the way to Anika's?", when it was read as something else
+    if(featOn("tuition")&&ofType("student").length){await agTuJs();if(window.MoTaAgentTuition)intent=MoTaAgentTuition.wayIntent(intent,text)}
     // about the app, or something it can't do that is near something the guide tells about
     if(intent.action==="app_help"||intent.action==="unsupported"&&intent.unsupported_kind!=="bulk"&&await agInGuide(text))return await agGuide(text,mode?used:0);
     if(mode&&(intent.action==="look_up"||intent.action==="unsupported"&&intent.unsupported_kind==="bulk"))return await agLook(text,prev,used,mem);
     agKeepIntent(text,intent);
     if(A.needsTasks(intent)||prev&&A.needsTasks(prev.intent))await agTaskJs();if(agTuWants(intent)||prev&&prev.intent&&agTuWants(prev.intent))await agTuJs();
     const from=ag.msgs.length;agApply(intent,text,prev,mem?mem.lib.marks(known):null);
+    if(ag.road){const p=ag.road;ag.road=null;await p}
     if(mode){const m=ag.msgs.slice(from).find(x=>x.role!=="user");if(m)m.calls=used}
   }catch(e){
     if(e.code==="not_paired"){const c=agConn();c.token=null;try{localStorage.setItem(agKey("conn"),JSON.stringify(c))}catch(_){}ag.status="not_paired"}
@@ -6257,6 +6261,13 @@ function agSmsFollow(p,value){
   if(!ag.pending)agSmsNext();
 }
 const agCtx=p=>Object.assign({tasksOff:agTasksOff(),tuitionOff:agTuitionOff(),now:agNow(),entries:featOn("live")?entries.map(e=>e.type==="project"&&roomOf(e.id)?Object.assign({},e,{live:true}):e):entries,today:today(),texts:p.texts,apart:apartIds,loansInTotal:loansIn},p.extras);
+// how long the way takes now: Tuition asks the map, from where the phone is. Without one, what the user wrote is the answer
+async function agRoad(r){
+  const w=r.apply.road;let x=null;
+  try{extra("tuition");if(exLoad.tuition)await exLoad.tuition;if(exUI.tuition)x=await exUI.tuition.road(w.id,w)}catch(e){}
+  const o=x?MoTaAgentTuition.roadText(x,w,today()):{text:r.text,basis:r.basis};
+  agSay(o.text,Object.assign({},o.basis?{basis:o.basis}:{},o.go?{go:o.go}:{},o.err?{err:true}:{}));
+}
 function agPlan(p,keep){
   // the answer to a question about one of several changes (Agent mode): it goes back to its place in the list, and a day goes to every one without its own
   if(p.list){const L=p.list,it=L.items[p.at];L.texts=p.texts;if(it){it.intent=p.intent;it.extras=p.extras;
@@ -6267,6 +6278,7 @@ function agPlan(p,keep){
   if(r.kind==="answer"){ag.pending=keep||null;
     // "rat 9 tay summary dio": a setting on this phone
     if(r.apply&&r.apply.notify){agNotify(r.apply.notify).then(t=>{agSay(t);agSave();renderAgent()});return}
+    if(r.apply&&r.apply.road){ag.road=agRoad(r);return}
     const off=r.nav&&agNavOff(r.nav);if(off){agSay(off);return}
     if(r.apply&&r.apply.apart)setApart(r.apply.apart.id,r.apply.apart.on);   // a setting on this device, not an entry
     agSay(r.text,Object.assign({basis:r.basis},r.copy?{copy:r.copy}:{},r.off&&appHas(r.off)?{go:{act:"feat:"+r.off,n:"Choose features"}}:{}));

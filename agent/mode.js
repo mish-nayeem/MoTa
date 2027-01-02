@@ -43,8 +43,8 @@ const TOOLS=[
 
 // only while the add-on is on. Both read; nothing in them can be changed from here
 const MORE_TOOLS={
-  tuition:{name:"get_tuition",description:"The user's tuition students in one month: who paid, who hasn't yet, who is late and for which months, classes taught and planned, who has a class today, and the clashes in the next 7 days. With a student: also their last six months, the days they were taught, their class times and the minutes to their home (never where it is). With a day: that day's classes in order, the way in between, clashes and when to leave home.",
-    parameters:obj({month:str("The month as YYYY-MM. Leave it out for this month"),student:str("One student's name"),day:str("One day as YYYY-MM-DD, for its timetable")})},
+  tuition:{name:"get_tuition",description:"The user's tuition students in one month: who paid, who hasn't yet, who is late and for which months, classes taught and planned, who has a class today, and the clashes in the next 7 days. With a student: also their last six months, the days they were taught, their class times and the minutes to their home (never where it is). With a day: that day's classes in order, the way in between, clashes and when to leave home. With way_now: how long the way to that student's home (or to the next class) takes from where the user is right now, with the traffic.",
+    parameters:obj({month:str("The month as YYYY-MM. Leave it out for this month"),student:str("One student's name"),day:str("One day as YYYY-MM-DD, for its timetable"),way_now:{type:"boolean",description:"true only when the user asks how long the way takes now, about the traffic, or when to leave"}})},
   shop:{name:"get_business",description:"The user's Online business in a period: what was sold, its costs and the profit. Also, as it is now: the money couriers still have to pay, by courier, and the customers who owe. Kept apart from the user's own earnings and spending.",
     parameters:obj(Object.assign({},PERIOD))}};
 // offering to remember something: it only puts a question on the screen, and only with words the user wrote
@@ -232,10 +232,21 @@ function placeOf(P,s,list){
   const ways=[[P.HOME,"home"]].concat(list.filter(x=>x!==s).map(x=>[x.id,clean(x.name,40)])).map(([id,n])=>[n,P.way(list,s.id,id)]).filter(x=>x[1]).map(([n,w])=>n+": "+w.min+" min"+(w.km?", "+w.km+" km":""));
   return Object.assign({},(s.slots||[]).some(x=>x.t)?{class_times:s.slots.filter(x=>x.t&&(s.days||[]).includes(x.d)).map(x=>WD[x.d]+" "+P.clock(x.t)+", "+P.lenText(x.m||60))}:{},ways.length?{way_from:ways}:{});
 }
+/* the way to a student's home now: addons.road asks the map. What goes back is minutes and kilometres: never the place, nor a road's name */
+async function wayNow(list,ctx,who){
+  const P=ctx.addons.plan,step="Looking at the road"+(who?" to "+clean(who,40)+"'s home":"");let s=null;
+  if(who){const f=A.matchByName(list,who,x=>x.name);if(f.status!=="one")return{result:{error:f.status==="many"?"More than one matches":"No student called that",students:(f.status==="many"?f.matches:list).slice(0,MAX_ENTRIES).map(x=>clean(x.name,40))},step};s=f.item}
+  const x=ctx.addons.road?await ctx.addons.road(s?s.id:"",{}):{code:"off",s},w=x.s&&P?P.way(list,P.HOME,x.s.id):null,old=w?{written_by_the_user:w.min+" min from home"}:{},nm=x.s?{student:clean(x.s.name,40)}:{};
+  if(x.code)return{step,result:Object.assign(nm,old,{error:{none:"No class is left today. Ask whose home.",off:"The map isn't on. The user can turn it on in Tuition: How long is the way now?",noplace:"MoTa doesn't know where this home is. The user can write it in Tuition, Schedule, Homes and the way."}[x.code]||x.text||"The map couldn't answer."})};
+  if(x.r.here)return{step,result:Object.assign(nm,{the_user_is_there_already:true})};
+  const hm1=n=>P?P.clock(n):"";
+  return{step,result:Object.assign(nm,{minutes_now:x.r.min,minutes_without_traffic:x.r.usual,km:x.r.km,heavy_traffic:!!x.heavy,there_if_leaving_now:hm1(x.c.there)},x.x?{class_at:hm1(x.x.a)}:{},x.x?x.c.late?{late_by_minutes:x.c.late}:{leave_by:hm1(x.c.leave)}:{},x.w&&x.w.about?{note:"The home is only known by its area, so this is about."}:{})};
+}
 function tuition(T,a,ctx,who){
   const{entries,today}=ctx,all=entries.filter(e=>e.type==="student"),m=/^\d{4}-(?:0[1-9]|1[0-2])$/.test(a.month||"")&&a.month<=today.slice(0,7)?a.month:today.slice(0,7),now=m===today.slice(0,7);
   const name=s=>clean(s.name,40),month=x=>T.monthName(x,today),step=who?"Checking "+clean(who,40):"Reading your students"+(now?"":", "+month(m));
   if(!all.length)return{result:"There are no students yet.",step};
+  if(a.way_now===true)return wayNow(all.filter(s=>!(s.till&&s.till<today)),ctx,who);
   const P2=ctx.addons.plan,now1=all.filter(s=>!(s.till&&s.till<today));
   if(P2&&/^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/.test(a.day||""))return{result:dayOf(P2,now1,a.day),step:"Checking the classes on "+(a.day===today?"today":A.shortDay(a.day))};
   const paid=x=>x.state==="paid"?"paid"+(x.paidOn?" on "+x.paidOn:""):x.state==="part"?"paid "+tk(x.gotP)+", "+tk(x.leftP)+" left":x.state==="free"?"no fee that month":x.state==="due"?x.m===today.slice(0,7)?"not paid yet":"not paid":"not taught then";
@@ -321,12 +332,13 @@ async function run({ask,text,history,waiting,entries,isLive,today,texts,apart,lo
     calls++;
     if(r.calls&&r.calls.length&&!final){
       ctx.turn++;
-      const results=r.calls.slice(0,8).map(c=>{let o;try{o=runTool(c.name,c.args,ctx)}catch(e){o={result:{error:"That couldn't be read."}}}
+      const results=[];
+      for(const c of r.calls.slice(0,8)){let o;try{o=await runTool(c.name,c.args,ctx)}catch(e){o={result:{error:"That couldn't be read."}}}
         const t=typeof o.result==="string"?o.result:JSON.stringify(o.result);
         // the guide's amounts are only examples: they can be said again, but an entry with one still asks how much
         if(o.plain)(A.normDigits(t).match(RX(NUM,"gu"))||[]).forEach(n=>nums.add(val(n)));else{take(t);datesIn(t).forEach(d=>ctx.dates.add(d))}
         if(o.step&&!steps.includes(o.step)){steps.push(o.step);if(onStep)onStep(o.step,calls)}
-        return{call:c,result:o.result}});
+        results.push({call:c,result:o.result})}
       r.calls.slice(8).forEach(c=>results.push({call:c,result:{error:"Too many at once. Ask for fewer."}}));
       turns.push({turn:r.turn},{results});continue;
     }

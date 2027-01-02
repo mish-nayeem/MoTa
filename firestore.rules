@@ -65,10 +65,11 @@ service cloud.firestore {
     }
     // Tuition: a student (name, monthly fee, class days, the dates taught), and a fee received: an earning that names
     // the student and the month. rounds: how many classes make one fee, when it isn't due every month. slots: the week's
-    // schedule; once: one day's own time, or a class that's off; place and ways: where the student lives, and how far from others
+    // schedule; once: one day's own time, or a class that's off; place, pin and ways: where the student lives (in words, and
+    // as a point on the map), and how far from others
     function validTuition(d) {
       return (d.type != 'student' || (d.name is string && d.name.size() > 0 && d.name.size() <= 60 && d.date is string && d.date.size() == 10))
-        && (!d.keys().hasAny(['days', 'classes', 'was', 'skip', 'till', 'rounds', 'slots', 'once', 'place', 'ways']) || (d.type == 'student'
+        && (!d.keys().hasAny(['days', 'classes', 'was', 'skip', 'till', 'rounds', 'slots', 'once', 'place', 'ways', 'pin']) || (d.type == 'student'
             && (!('days' in d) || (d.days is list && d.days.size() <= 7))
             && (!('classes' in d) || (d.classes is list && d.classes.size() <= 4000))
             && (!('was' in d) || (d.was is list && d.was.size() <= 100))
@@ -77,6 +78,8 @@ service cloud.firestore {
             && (!('once' in d) || (d.once is list && d.once.size() <= 200))
             && (!('place' in d) || (d.place is string && d.place.size() <= 80))
             && (!('ways' in d) || (d.ways is list && d.ways.size() <= 60))
+            && (!('pin' in d) || (d.pin is map && d.pin.keys().hasOnly(['lat', 'lng']) && d.pin.lat is number && d.pin.lng is number
+              && d.pin.lat >= -90 && d.pin.lat <= 90 && d.pin.lng >= -180 && d.pin.lng <= 180))
             && (!('skip' in d) || (d.skip is list && d.skip.size() <= 400))
             && (!('till' in d) || isDate(d.till))))
         && (!d.keys().hasAny(['studentId', 'forMonth']) || (d.type == 'earning' && isId(d.studentId) && isMonth(d.forMonth)));
@@ -133,7 +136,7 @@ service cloud.firestore {
           'settled', 'name', 'members', 'items', 'projectId', 'repayments', 'source', 'operationId', 'createdBy',
           'accountId', 'kind', 'opening', 'limit', 'billDay', 'dueDay', 'maturity', 'from', 'to', 'transferId', 'cardId', 'months',
           'split', 'payments', 'day', 'entryType', 'done', 'auto', 'cat', 'deposits',
-          'days', 'classes', 'was', 'skip', 'till', 'rounds', 'slots', 'once', 'place', 'ways', 'studentId', 'forMonth', 'claim', 'photo', 'shop'])
+          'days', 'classes', 'was', 'skip', 'till', 'rounds', 'slots', 'once', 'place', 'ways', 'pin', 'studentId', 'forMonth', 'claim', 'photo', 'shop'])
         && d.type in ['earning', 'micro', 'macro', 'loanIn', 'loanOut', 'project', 'account', 'transfer', 'emi', 'budget', 'recurring', 'goal', 'student']
         && (d.type in ['project', 'account'] || isAmount(d.amount))
         && (!('date' in d) || isDate(d.date))

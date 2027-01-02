@@ -479,7 +479,8 @@ const ABILITIES=[
     {t:"Class days and times",d:"Every week or one day only. It says when two clash, and which times are free.",ex:["Anika ke shoni shom budh bikal 5 tay porai, dedh ghonta","kal Mim er class 7 tay"],do:["set_class_time"]},
     {t:"How far their homes are",d:"In minutes or kilometres, from your home or from one student to another.",ex:["Anika theke Mim er basa 20 minute","amar basa theke Rafi 3 km"],do:["set_travel"]},
     {t:"Arrange a day",d:"Puts that day's classes in an order that fits, with the way in between and when to leave home.",ex:["ajker tuition gula time moto shajao","kal Anika, Mim ar Rafi ke porabo 4 ta theke rat 9 tar moddhe, time ta thik koro"],do:["plan_day"]},
-    {t:"Ask about your classes",d:"Who you teach on a day, how many classes someone has had, what clashes, and who owes a fee.",ex:["kal kar kar class ache?","Anika r koyta class hoise?","ei shoptah e kono clash ache?"],do:["classes"]}]},
+    {t:"Ask about your classes",d:"Who you teach on a day, how many classes someone has had, what clashes, and who owes a fee.",ex:["kal kar kar class ache?","Anika r koyta class hoise?","ei shoptah e kono clash ache?"],do:["classes"]},
+    {t:"How long the way takes now",d:"From where you are to a student's home, with the traffic, and when to leave. Turn on the map in Tuition first.",ex:["Mim er basay jete ekhn koto time lagbe?","ajke kokhon ber hobo?"],do:[]}]},
   {group:"Pages and files",key:"files",items:[
     {t:"How MoTa works",d:"Where something is, how to turn it on or off, and what it does.",ex:["settings kothay?","night glow off korbo kivabe?","budget kothay set korbo?"],do:["app_help"]},
     {t:"Open a page",d:"Any page, account, project, or History for a period.",ex:["bKash er page khulo","last month er expense dekhao"],do:["open_page"]},

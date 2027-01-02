@@ -118,3 +118,34 @@ test("agent mode: the timetable of a day, and a student's times, home and ways",
   assert.deepEqual(M.runTool("get_tuition",{},ctx).result.clashes_next_7_days,[TODAY+": Mim and Rafi"]);
   assert.ok(M.toolsFor({tuition:T,plan:P,shop:{}},{},{}).length<=13,"no room for more than 13");
 });
+test("agent: how long the way takes is a question for the map: to whom, from where, which day; and what's written when there's none",()=>{
+  const l=[anika({ways:[{to:"home",min:25},{to:"b",min:20}],place:"Mirpur 10"}),mim(),rafi()],ask=(text,person,more)=>say(text,Object.assign({action:"query",query_kind:"classes",person},more),l),road=r=>{assert.ok(r.apply&&r.apply.road,r.text);const{id,from,d}=r.apply.road;return[id,from,d]};
+  let r=ask("Anika r basay jete ekhn kotokkhon lagbe?","Anika");assert.deepEqual(road(r),["a","",""]);assert.equal(r.text,"You wrote 25 min from home to Anika's.");
+  assert.deepEqual(road(ask("আনিকার বাসায় যেতে কতক্ষণ লাগবে?","Anika")),["a","",""]);assert.deepEqual(road(ask("rastay jam kemon?",null)),["","",""]);assert.deepEqual(road(ask("ajke kokhon ber hobo?",null)),["","",""]);
+  assert.deepEqual(road(ask("Anika theke Mim er basay jete koto somoy lage?","Anika, Mim")),["b","a",""]);assert.deepEqual(road(ask("Mim er basa theke Anika r basa jete kotokhon lage?","Anika, Mim")),["a","b",""]);assert.deepEqual(road(ask("how long to get to Mim from Anika","Mim, Anika")),["b","a",""]);
+  assert.deepEqual(road(ask("kal Mim er basay jete kotokkhon lagbe?","Mim",{when:"kal"})),["b","",day(1)]);
+  for(const[t,p]of[["kal kar kar class ache?",null],["Anika r koyta class hoise?","Anika"],["kono clash ache?",null],["Anika ke koto taka baki?","Anika"]])assert.equal(ask(t,p).apply,undefined,t);
+  // read as something else by the model: put right only when it's plainly this
+  const w=(a,t)=>U.wayIntent(A.blankIntent(a),t);assert.equal(w({action:"set_travel",person:"Anika"},"Anika r basay jete kotokkhon lagbe?").query_kind,"classes");assert.equal(w({action:"unsupported"},"rastay jam kemon?").query_kind,"classes");
+  assert.equal(w({action:"set_travel",person:"Anika",when:"20 minute"},"Anika r basa jete 20 minute lage").action,"set_travel");assert.equal(w({action:"unsupported"},"ajke abohawa kemon?").action,"unsupported");
+});
+test("agent: the map's answer in words",()=>{
+  const s=anika({place:"Mirpur 10"}),W={id:"a",from:"",d:"",written:"You wrote 25 min from home to Anika's."},x=o=>Object.assign({s,w:{pin:{}},from:"here",mode:"DRIVE",heavy:true,r:{min:28,usual:18,km:6.2,via:"Mirpur Rd"},x:{a:17*60},c:{there:16*60+28,leave:16*60+32,late:0}},o),t=(o,w)=>U.roadText(x(o),Object.assign({},W,w),TODAY).text;
+  assert.equal(t(),"28 min to Anika's home now, the traffic is heavy.\nWithout traffic it's 18 min. 6.2 km, by Mirpur Rd.\nThe class is at 5:00 PM. Leave by 4:32 PM.");
+  assert.match(t({c:{there:17*60+13,leave:16*60+32,late:13}}),/Leave now: you'd be 13 min late\.$/);assert.match(t({x:null,c:{there:16*60+28,leave:null,late:0},heavy:false}),/^28 min to Anika's home now, with the traffic\.[^]*You'd be there by 4:28 PM\.$/);
+  assert.match(t({w:{area:"Mirpur 10",about:true}}),/I only know the area, Mirpur 10, so this is about\./);assert.match(t({from:"Mim",x:null,c:{there:0,leave:null,late:0}},{from:"b"}),/^28 min to Anika's home from Mim's now/);
+  assert.match(t({d:day(1),at:16*60+30,from:"home",c:{there:0,leave:16*60+32,late:0}}),/^About 28 min to Anika's home from your home tomorrow around 4:30 PM, the traffic is heavy\.[^]*The class is at 5:00 PM\. Leave by 4:32 PM\.$/);
+  assert.equal(t({r:{here:true}}),"You're at Anika's home already.");
+  const off=U.roadText({code:"off",s},W,TODAY);assert.match(off.text,/^You wrote 25 min from home to Anika's\. For the time with the traffic, turn on the map/);assert.equal(off.go.act,"tab:tuition");
+  assert.match(U.roadText({code:"noplace",s},Object.assign({},W,{written:""}),TODAY).text,/^I don't know where Anika lives\./);assert.match(U.roadText({code:"none"},W,TODAY).text,/No class is left today/);assert.match(U.roadText({code:"quota",s,text:"The key's free limit is used up for now. Try again later."},W,TODAY).text,/^You wrote 25 min.*free limit/);
+});
+test("agent mode: the way now goes to the model as minutes: no place, no road's name, no point",async()=>{
+  const asked=[],l=[anika({place:"Mirpur 10",pin:{lat:23.8069,lng:90.3687},ways:[{to:"home",min:25}]}),mim()],road=async(id,o)=>{asked.push(id);return{s:l[0],w:{pin:l[0].pin},x:{a:17*60},from:"here",mode:"DRIVE",heavy:true,r:{min:28,usual:18,km:6.2,via:"Mirpur Rd"},c:{there:16*60+28,leave:16*60+32,late:0}}};
+  const ctx=a=>({entries:l,today:TODAY,texts:["x"],seen:new Set(),dates:new Set(),addons:Object.assign({tuition:T,plan:P},a)});
+  let r=await M.runTool("get_tuition",{student:"Anika",way_now:true},ctx({road}));assert.deepEqual(asked,["a"]);assert.deepEqual([r.result.minutes_now,r.result.minutes_without_traffic,r.result.leave_by],[28,18,"4:32 PM"]);assert.equal(r.step,"Looking at the road to Anika's home");assert.doesNotMatch(JSON.stringify(r),/Mirpur|23\.8|90\.3/);
+  r=await M.runTool("get_tuition",{student:"Anika",way_now:true},ctx({}));assert.match(r.result.error,/map isn't on/);assert.equal(r.result.written_by_the_user,"25 min from home");
+  assert.doesNotMatch(JSON.stringify(M.runTool("get_tuition",{student:"Anika"},ctx({road})).result),/Mirpur|23\.8|90\.3/);assert.equal(asked.length,1,"only when it's asked");
+  // through the whole loop: the answer waits for the map
+  let n=0;const out=await M.run({ask:async q=>{n++;return n===1?{calls:[{name:"get_tuition",args:{student:"Anika",way_now:true}}],turn:{}}:{text:"Ekhn "+/"minutes_now":(\d+)/.exec(JSON.stringify(q.turns))[1]+" minute lagbe."}},text:"Anika r basay jete kotokkhon?",entries:l,today:TODAY,texts:["Anika r basay jete kotokkhon?"],addons:{tuition:T,plan:P,road}});
+  assert.equal(out.text,"Ekhn 28 minute lagbe.");assert.deepEqual(out.steps,["Looking at the road to Anika's home"]);
+});
