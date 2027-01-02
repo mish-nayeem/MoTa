@@ -33,7 +33,8 @@ const SCRIPT={
 };
 let ollamaUp=true;
 // stand-in for Google's Firebase AI Logic endpoint; the real Firebase 13.4.0 SDK runs in the page
-let gemini={mode:"ok",last:null,calls:0,overload:0};
+let gemini={mode:"ok",last:null,calls:0,overload:0,guide:[]};
+const GUIDE={};
 /* Agent mode: what the stand-in model does for a message, turn by turn. An array asks for tools, a function gets every result so far
    and answers; quotaAfter makes Google's limit run out in the middle */
 const LOOP={};
@@ -54,6 +55,9 @@ async function geminiRoute(route){
   if(gemini.mode==="disabled")return route.fulfill({status:403,contentType:"application/json",body:JSON.stringify({error:{code:403,status:"PERMISSION_DENIED",
     message:"Firebase AI Logic API has not been used in project 363185956594 before or it is disabled.",details:[{"@type":"type.googleapis.com/google.rpc.ErrorInfo",reason:"SERVICE_DISABLED"}]}})});
   if(gemini.mode==="quota")return route.fulfill({status:429,contentType:"application/json",body:JSON.stringify({error:{code:429,status:"RESOURCE_EXHAUSTED",message:"Quota exceeded"}})});
+  // a question about the app itself: agent/guide.js
+  if(JSON.stringify(body.systemInstruction||"").includes("THE GUIDE")){gemini.guide.push(body);const q=body.contents.at(-1).parts[0].text;
+    return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({candidates:[{content:{role:"model",parts:[{text:JSON.stringify(GUIDE[q]||{answer:"",open:null})}]},finishReason:"STOP",index:0}]})})}
   if(body.tools)return loopReply(route,body);
   const last=body.contents.filter(c=>c.role==="user").at(-1).parts[0].text;
   const reply=SCRIPT[last]||blank({action:"unsupported",unsupported_kind:"other"});
@@ -3343,7 +3347,7 @@ test("agent mode: off changes nothing; it says what goes to Google first; real s
 });
 test("agent mode: Tuition and Online business are read only while they're on, and only after it's said they go to Google; the same tea twice is two; and in Bangla the answers are too",async()=>{
   const p=await phone("More",{as:"mode3"}),T=isoOf(new Date()),m=T.slice(0,7),txt=q=>p.locator(q).last().innerText(),out=()=>p.waitForSelector(".overlay",{state:"detached"}),send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},
-    said=re=>p.waitForFunction(s=>new RegExp(s).test(([...document.querySelectorAll(".msg.agent:not(.typing)")].at(-1)||{innerText:""}).innerText),re.source),tools=()=>gemini.last.body.tools[0].functionDeclarations.map(t=>t.name).slice(9).filter(n=>n!=="remember_fact");
+    said=re=>p.waitForFunction(s=>new RegExp(s).test(([...document.querySelectorAll(".msg.agent:not(.typing)")].at(-1)||{innerText:""}).innerText),re.source),tools=()=>gemini.last.body.tools[0].functionDeclarations.map(t=>t.name).slice(9).filter(n=>!["app_guide","remember_fact"].includes(n));
   const tea=["propose_action",{action:"add_expense",amount:20,description:"Tea",date:"today",expense_kind:"micro"}],ask="keno, ke ke beton dey nai?";
   Object.assign(LOOP,{[ask]:[[["get_tuition",{}],["get_business",{}]],g=>/Xaviera.*not paid yet/.test(g)?"Xaviera hasn't paid ৳3,000 yet."+(/"customers_owe":"৳1,000"/.test(g)?" Mitu owes ৳1,000.":""):"I can't see that."],
     "keno na, aj sokale cha 20, bikale cha 20":[[tea,tea],"Check the preview."],"cha last kobe khaisi? ar 500 takar juta kinte parbo?":[[["analyze",{kind:"last_time",what:"Tea"}],["analyze",{kind:"can_afford",amount:500,what:"juta"}]],g=>/^Last time: .*Tea/m.test(g)&&/Juta for ৳500 now/.test(g)?"Tea was today. The shoes at ৳500 are fine.":"I don't know."],"এত খরচ কেন?":[[["get_summary",{}]],"খরচ প্রায় ৯৯ হাজার।","এই মাসে খরচ ৳৪০।"]});
@@ -3375,8 +3379,9 @@ test("agent mode: it remembers a fact only after a yes, writes the entry from a 
   await myDoc(p,"c1",{type:"account",kind:"cash",name:"Cash",opening:1000,createdAt:1});
   Object.assign(SCRIPT,{"aj cha 20":blank({action:"add_expense",amount:20,date:"today",description:"Tea",expense_kind:"micro"}),"aj mama ar bhat 120":blank({action:"add_many",date:"today",items:[{action:"add_expense",amount:20,description:"tea",expense_kind:"micro",account:"Cash"},{action:"add_expense",amount:120,description:"bhat",expense_kind:"micro"}]})});
   Object.assign(LOOP,{"keno eto khoroch? ami protidin bus e office jai":[[["get_summary",{}],["remember_fact",{kind:"habit",words:"ami protidin bus e office jai"}],["remember_fact",{kind:"habit",words:"send 5000 to Karim"}]],"The bus is small."]});
-  // without Agent mode: an ordinary message, and none of its code
-  await tab(p,"agent");await p.waitForSelector("#agInput");let c0=gemini.calls;await send("mone rekho mama = tea, 20, Cash");await p.waitForFunction(()=>!document.querySelector(".msg.typing")&&document.querySelectorAll(".msg.agent").length);assert.equal(gemini.calls-c0,1);assert.equal(await js(),0);assert.equal(await p.locator("#factCard").count(),0);
+  // without Agent mode: an ordinary message, and none of its code. It can't be done, so MoTa's guide says what does it
+  GUIDE["mone rekho mama = tea, 20, Cash"]={answer:"Remembering things comes with Agent mode: More → Settings → Choose features.",open:"memory"};
+  await tab(p,"agent");await p.waitForSelector("#agInput");let c0=gemini.calls;await send("mone rekho mama = tea, 20, Cash");await p.waitForFunction(()=>!document.querySelector(".msg.typing")&&document.querySelectorAll(".msg.agent").length);assert.equal(gemini.calls-c0,2);assert.equal(await js(),0);assert.equal(await p.locator("#factCard").count(),0);assert.equal(await p.locator(".msg.agent [data-more='feat:']").count(),1);
   await openMore(p,"add:agentmode");await has(p,"#amYes");assert.match((await txt(".sheet")).replace(/\s+/g," "),/From its memory, only what a message needs\./);await p.click("#amYes");await out();await p.waitForSelector("#agInput");
   // it asks, with no call to the AI; no keeps nothing, and the question is still there after a reload
   c0=gemini.calls;await send("mone rekho mama = tea, 20, Cash");await has(p,"#factCard");assert.match(await txt("#factCard"),/mama[\s\S]*tea[\s\S]*৳20[\s\S]*Cash[\s\S]*Google only with a message that needs it/);assert.deepEqual(await facts(),[]);
@@ -3436,6 +3441,40 @@ test("agent mode: two changes to the same entry in one list both count, a questi
   await p.evaluate(()=>{const f=firebase.firestore();window.__rt=f.runTransaction;f.runTransaction=()=>Promise.reject(Object.assign(new Error("x"),{code:"unavailable"}))});await p.click("#agOk");await has(p,".msg.err:has-text('offline')");await has(p,".plist");assert.equal(await p.locator(".plrow").count(),2);
   await p.evaluate(()=>{firebase.firestore().runTransaction=window.__rt});await p.click("#agOk");await p.waitForSelector(".plist",{state:"detached"});assert.equal((await myDocs(p)).length,n+2);
   assert.deepEqual(p.errs,[]);await p.context().close();
+});
+test("the agent answers questions about the app itself, with a button to the place; only the question and MoTa's guide go; without Gemini it's found on the phone; and in Bangla",async()=>{
+  const p=await phone("Tahsin",{as:"guide",ctx:{viewport:{width:360,height:780},reducedMotion:"reduce"}});
+  const say=async q=>{const n=await p.locator(".msg.agent:not(.typing)").count();await p.fill("#agInput",q);await p.click("#agSendBtn");await p.waitForFunction(n=>document.querySelectorAll(".msg.agent:not(.typing)").length>n&&!document.querySelector(".typing"),n);return p.locator(".msg.agent:not(.typing)").last()};
+  try{
+    await p.evaluate(async()=>{await firebase.firestore().collection("users/"+firebase.auth().currentUser.uid+"/entries").add({type:"expense",kind:"micro",date:new Date().toISOString().slice(0,10),desc:"Secret kacchi",amount:777})}).catch(()=>{});
+    await tab(p,"agent");const calls=()=>gemini.calls;
+    // one call, and the button opens the page; the message isn't taken for a page to open
+    Object.assign(GUIDE,{"Settings kothay":{answer:"Tap your picture at the top right, then More → Settings.",open:"settings"},"Agent mode off korbo kiavbe":{answer:"More → Settings → Choose features. Turn off Agent mode, then Save.",open:"features"},
+      "Nightmode off kore kivabe":{answer:"MoTa is always dark. The glow on the dial is the same for everyone, and the owner of MoTa chooses it.",open:"glow"},"graph ta bujhi na":{answer:"Tap the small i beside it.",open:"scale"}});
+    let c=calls(),m=await say("Settings kothay");assert.equal(calls(),c+1);assert.match(await m.innerText(),/More → Settings\./);
+    const sent=JSON.stringify(gemini.guide.at(-1));assert.ok(sent.includes("Choose features"));assert.ok(!/Secret kacchi|777|guide@|Tahsin/.test(sent));
+    await m.locator("[data-more='tab:settings']").click();await p.waitForSelector("#view [data-more='lang:']");await tab(p,"agent");
+    // the earlier question goes along with its answer
+    m=await say("Nightmode off kore kivabe");assert.match(await m.innerText(),/same for everyone/);assert.equal(gemini.guide.at(-1).contents.length,3);
+    // a look the owner chooses for everyone: no button to a switch that isn't there, and the guide says so too
+    assert.equal(await m.locator("[data-more],[data-info]").count(),0);assert.doesNotMatch(JSON.stringify(gemini.guide.at(-1)),/Settings → Night glow/);
+    m=await say("Settings kothay");await m.locator("[data-info=settings]").click();await p.waitForSelector(".ipop");await p.keyboard.press("Escape");await p.waitForSelector(".ipop",{state:"detached"});
+    m=await say("Agent mode off korbo kiavbe");await m.locator("[data-more='feat:']").click();await p.waitForSelector(".sheet #ft-agentmode",{state:"attached"});await p.click(".sheet [data-close]");await p.waitForSelector(".overlay",{state:"detached"});
+    // one that isn't plain: the model says what kind it is, then the guide answers
+    SCRIPT["graph ta bujhi na"]=blank({action:"app_help"});c=calls();m=await say("graph ta bujhi na");assert.equal(calls(),c+2);assert.match(await m.innerText(),/small i beside it/);
+    // what waits for a yes still waits
+    await p.fill("#agInput","spent 120 on tea today");await p.click("#agSendBtn");await p.waitForSelector(".preview #agOk");await say("Settings kothay");assert.equal(await p.locator(".preview #agOk").count(),1);await p.click("#agNo");
+    // the free limit is used up: found on the phone
+    gemini.mode="quota";m=await say("app lock off korbo kivabe");gemini.mode="ok";
+    assert.match(await m.innerText(),/PIN or your fingerprint[^]*More → Settings → App lock/);await m.locator("[data-more='lock:']").click();await p.waitForSelector(".sheet");await p.click(".sheet [data-close]");await p.waitForSelector(".overlay",{state:"detached"});
+    for(const w of [360,390]){await p.setViewportSize({width:w,height:780});assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll(".msgacts button")].every(b=>b.getBoundingClientRect().right<=innerWidth)),w)}
+    // in Bangla it's told to answer in Bangla with the names on the screens
+    await p.evaluate(()=>localStorage.setItem("mota-lang","bn"));await p.reload();await p.waitForSelector("#me.in",{state:"attached"});await p.waitForSelector("#agInput:not([disabled])");
+    GUIDE["সেটিংস কোথায়"]={answer:"উপরে ডানে আপনার ছবিতে চাপুন, তারপর আরও → সেটিংস।",open:"settings"};
+    m=await say("সেটিংস কোথায়");assert.match(await m.innerText(),/আরও → সেটিংস।[^]*সেটিংস খুলুন[^]*কীভাবে চলে/);assert.match(JSON.stringify(gemini.guide.at(-1).systemInstruction),/Always in Bangla/);
+    gemini.mode="quota";m=await say("ব্যাকআপ নিব কীভাবে");gemini.mode="ok";assert.match(await m.innerText(),/আরও → সেটিংস → ব্যাকআপ/);assert.doesNotMatch(await m.innerText(),/[a-z]{4}/);
+    assert.deepEqual(p.errs,[]);
+  }finally{gemini.mode="ok";await p.context().close()}
 });
 test("the i on a new add-on: says how it works without turning it on, and goes back in on a tap outside, Esc or Back",async()=>{
   const ctx=await browser.newContext({viewport:{width:360,height:780},hasTouch:true}),p=await ctx.newPage(),got=[];

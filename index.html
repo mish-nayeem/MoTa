@@ -735,7 +735,7 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
 .msg.agent{align-self:flex-start;background:var(--sheet);border:1px solid var(--line);border-bottom-left-radius:6px}
 .msg.err{border-color:color-mix(in srgb,var(--bad) 50%,transparent);color:var(--bad)}
 .msg .basis{display:block;margin-top:6px;font-size:12px;color:var(--muted)}
-.msg .msgacts{display:flex;gap:8px;margin-top:8px}
+.msg .msgacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.msg .msgacts .chip{white-space:nowrap}
 .msgspk{display:inline-grid;place-items:center;width:28px;height:28px;margin:-4px -6px -6px 6px;vertical-align:middle;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;transition:color .2s,background .2s}
 .msgspk svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .msgspk:hover,.msgspk.on{color:var(--blue);background:color-mix(in srgb,var(--blue) 14%,transparent)}
@@ -3109,10 +3109,12 @@ const vExtra=k=>{const U=extra(k);return U?U.page():`${banner()}<p class="muted"
 const exHome=()=>Object.keys(EXTRAS).map(k=>{const U=extra(k);return U?U.home():""}).join("");
 /* ---------- About the app: the flow chart and every feature in detail (lib/about.js, lib/about-ui.js), loaded when it's opened ---------- */
 let AB=null,abLoad=null;
+// not in MoTa for this person: the admin keeps it out, and nothing of theirs is in it
+function helpGone(k){const f=MoTaAbout.N[k].feat,r={glow:"glow:",light:"light:",theme:"theme:",lock:"lock:",notify:"notify:",sms:"sms:",wrapped:"wrap:"}[k];return f==="acct"?!anyAcct()&&!appHasAny("acct"):f?!featOn(f)&&!appHas(f):!!r&&!rowHere(r)}
 function vAbout(){
   if(AB)return AB.page();
   if(!abLoad)abLoad=infoJs().then(()=>{if(!window.MoTaInfo)throw new Error("load");return loadScript("lib/about.js")}).then(()=>loadScript("lib/about-ui.js")).then(()=>{
-    AB=MoTaAboutUI({esc:escA,st,render,featOn,gone:k=>{const f=MoTaAbout.N[k].feat,r={glow:"glow:",light:"light:",theme:"theme:",lock:"lock:",notify:"notify:",sms:"sms:",wrapped:"wrap:"}[k];return f==="acct"?!anyAcct()&&!appHasAny("acct"):f?!featOn(f)&&!appHas(f):!!r&&!rowHere(r)},anyAcct,motionOff,syncSegs,openFeatures,icons:Object.assign({},AC_ICON,{expense:ADD_IC.expense,earning:ADD_IC.earning,loan:ADD_IC.loan}),how:()=>MoTaInfo.HOW,
+    AB=MoTaAboutUI({esc:escA,st,render,featOn,gone:helpGone,anyAcct,motionOff,syncSegs,openFeatures,icons:Object.assign({},AC_ICON,{expense:ADD_IC.expense,earning:ADD_IC.earning,loan:ADD_IC.loan}),how:()=>MoTaInfo.HOW,
       now(){const m=today().slice(0,7),s=monthSums(m),lf=loanFlowOf(m);return{left:tk(s.earn-s.spent+(lf?lf.netP/100:0)),net:moreNet()}}});if(st.tab==="about")render()})
     .catch(()=>{abLoad=null;toast("Couldn't open About the app. Check your internet connection.",{err:true})});
   return`<h1>About the app</h1><p class="muted">Opening…</p>`;
@@ -6057,13 +6059,45 @@ function agMemory(){
   if(!memLoad)memLoad=loadScript("agent/memory.js").then(()=>loadScript("agent/memory-ui.js")).then(()=>memUI=MoTaMemoryUI({esc,escA,LT,ag,store,toast,showSheet,closeSheet,formHead,plural,lsGet,lsSet,today,entries:()=>entries,agSay,agSave,agPlan,agApply,renderAgent,dbNo})).catch(()=>{memLoad=null;return null});
   return memLoad.then(U=>U?U.ready().then(()=>U):null).catch(()=>null);
 }
+/* questions about the app itself ("settings kothay?"), answered from MoTa's own help: the "i" cards, About the app and the rows of
+   More and Settings (agent/guide.js). Nothing from the ledger goes along */
+let guideLoad=null;
+function guideJs(){
+  if(!guideLoad)guideLoad=Promise.all([infoJs(),window.MoTaAbout?0:loadScript("lib/about.js"),loadScript("agent/guide.js")]).then(()=>{if(!window.MoTaInfo)throw new Error("load");return MoTaGuide}).catch(()=>{guideLoad=null;return null});
+  return guideLoad;
+}
+function guideBook(){
+  const row=s=>t=>rowHere(t[2])&&!["tab:tasks"].includes(t[2])?[[t[1],t[2],t[3],s]]:[],set=SETTINGS().flatMap(([,l])=>l);
+  return MoTaGuide.book({HOW:MoTaInfo.HOW,N:MoTaAbout.N,W:MoTaAbout.W,names:Object.assign(Object.fromEntries(FEATS.map(f=>[f[0],f[1]])),INFO),feats:FEATS,gone:helpGone,fixed:["theme","glow","light"].filter(k=>!rowHere(k+":")),admin:adminOn,abilities:A.ABILITIES,
+    rows:set.flatMap(row(true)).concat(MORE().flatMap(([,l])=>l).filter(t=>!set.some(x=>x[2]===t[2])).flatMap(row(false)),MORE_TOP.slice(0,3).flatMap(t=>[[t[1],t[2],"",false]]))});
+}
+// the earlier ones with their answers, so "khuje pai na to" makes sense
+function agGuideTalk(before){
+  const out=[],now=Date.now();
+  for(let i=before-1;i>=0&&out.length<4;i--){const m=ag.msgs[i];if(m.role!=="user")continue;
+    if(!m.intent||m.intent.action!=="app_help"||!m.at||now-m.at>30*60e3)break;
+    const a=ag.msgs.slice(i+1,before).find(x=>x.role!=="user"&&x.guide);if(!a)break;out.unshift({user:m.text.slice(0,500)},{model:a.text.slice(0,900)})}
+  return out;
+}
+const agInGuide=text=>guideJs().then(K=>!!K&&K.find(text,guideBook()).length>0);
+async function agGuide(text,used){
+  const K=await guideJs();if(!K)throw new MoTaGemini.GeminiError("offline","Couldn't open MoTa's guide. Check your internet connection.");
+  const b=guideBook(),c=agConn(),near=K.find(text,b);let at=ag.msgs.length-1;while(at>0&&ag.msgs[at].role!=="user")at--;
+  let r=null,err=null;
+  if(c.engine==="gemini")try{r=await K.ask({getModel:await agGemini(),model:c.model,book:b,question:A.normNumbers(text).slice(0,1000),talk:agGuideTalk(at),lang:LANG?"bn":"en",say:LT});used+=r.calls;ag.status="ready"}
+    catch(e){err=e;used+=e.calls||0;if(!near.length)throw e}   // found on the phone instead, when it can be
+  agKeepIntent(text,{action:"app_help"});
+  const k=r&&r.text?r.open:near[0]||null,t=k&&b.topics[k],o=k&&K.open(k,b,featOn),act=o&&(o.act!=="lock:"||rowHere(o.act))?o:null,i=k&&!t.fix&&MoTaAbout.N[k]&&MoTaAbout.N[k].how;   // its card tells how to change it, which isn't for everyone
+  agSay(r&&r.text?r.text:k?K.card(k,b,LT):LT("I couldn't find that in MoTa's guide. About the app, in More, shows every feature."),
+    {free:true,guide:true,calls:agMode()?used:0,go:act||(k||r&&r.text||!rowHere("about:")?null:{act:"about:",n:"About the app"}),how:i||null});
+}
 const agFact=f=>agMemory().then(U=>{if(U)U[f]();else toast("Couldn't load that. Check your internet connection.",{err:true})});
 async function agLook(text,prev,used,mem){
-  const M=await agModeJs(),addons=await agAddons(),c=agConn(),list=prev?prev.list?prev.list.items.map(x=>x.intent):[prev.intent]:[],small=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!==null));
+  const M=await agModeJs(),K=await guideJs(),addons=await agAddons(),c=agConn(),list=prev?prev.list?prev.list.items.map(x=>x.intent):[prev.intent]:[],small=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!==null));
   let at=ag.msgs.length-1;while(at>0&&ag.msgs[at].role!=="user")at--;
   const texts=(prev?prev.list?prev.list.texts:prev.texts:[]).concat([text]);ag.steps=[];
   const r=await M.run({ask:M.gemini(await agGemini(),c.model),text:A.normNumbers(text).slice(0,2000),history:agModeTalk(at),waiting:list.map(small),entries,isLive:agRoomCopy(),
-    today:today(),texts,apart:apartIds,loansInTotal:loansIn,lang:LANG?"bn":"en",addons,memory:mem?mem.memory(text):null,used,onStep:s=>{ag.steps.push(s);renderAgent()}});
+    today:today(),texts,apart:apartIds,loansInTotal:loansIn,lang:LANG?"bn":"en",addons,memory:mem?mem.memory(text):null,guide:K?q=>K.look(q,guideBook(),LANG?"bn":"en",LT):null,used,onStep:s=>{ag.steps.push(s);renderAgent()}});
   ag.status="ready";agKeepIntent(text,{action:"look_up"});
   // "Check the preview." by itself says nothing the list below doesn't
   const words=r.items.length&&r.text.length<90&&/preview|confirm|প্রিভিউ/i.test(r.text)&&!/৳/.test(r.text)?"":r.text;
@@ -6099,7 +6133,7 @@ function agEarlier(before){
   for(let i=before-1;i>=0&&out.length<4;i--){
     const m=ag.msgs[i];if(m.role!=="user"||m.sms)continue;
     // only questions: a follow-up never turns into a second save of something already saved
-    if(!m.intent||!m.at||now-m.at>30*60e3||!["query","open_page","download"].concat(agMode()?["look_up"]:[]).includes(m.intent.action))break;
+    if(!m.intent||!m.at||now-m.at>30*60e3||!["query","open_page","download","app_help"].concat(agMode()?["look_up"]:[]).includes(m.intent.action))break;
     const t=A.normNumbers(m.text).slice(0,1000),j=JSON.stringify(m.intent);
     if(!t.trim()||j.length>1000)break;
     out.unshift({role:"user",content:t},{role:"assistant",content:j});
@@ -6132,6 +6166,8 @@ async function agSend(text,isRetry,spoken){
   try{
     const prev=ag.pending&&ag.pending.stage!=="saving"?ag.pending:null;
     const c=agConn(),mode=agMode();let used=0;
+    // plainly about the app itself: MoTa's own guide answers, and what was waiting stays
+    if(A.isAppQuestion(text)&&!(prev&&prev.stage==="ask"))return await agGuide(text,0);
     // Agent mode is on and the message is plainly more than one thing: straight to looking things up
     const known=mem?mem.facts(text):[],mixed=mem&&(mem.lib.read(text)||{}).do==="mixed";
     if(mode&&((await agModeJs()).surely(text)||mixed)&&!(prev&&prev.stage==="ask"))return await agLook(text,prev,0,mem);
@@ -6139,6 +6175,8 @@ async function agSend(text,isRetry,spoken){
     const intent=c.engine==="ollama"?(await agFetch("/parse",{body})).intent
       :c.engine==="claude"?(await agFetch("/parse",{claude:true,body:Object.assign({model:c.claudeModel},body)})).intent:await MoTaGemini.parseIntent(await agGemini(),body,c.model);
     ag.status="ready";
+    // about the app, or something it can't do that is near something the guide tells about
+    if(intent.action==="app_help"||intent.action==="unsupported"&&!["task","bulk"].includes(intent.unsupported_kind)&&await agInGuide(text))return await agGuide(text,mode?used:0);
     if(mode&&(intent.action==="look_up"||intent.action==="unsupported"&&["task","bulk"].includes(intent.unsupported_kind)))return await agLook(text,prev,used,mem);
     agKeepIntent(text,intent);
     const from=ag.msgs.length;agApply(intent,text,prev,mem?mem.lib.marks(known):null);
@@ -6779,7 +6817,7 @@ function renderAgent(){
   // the AI's own words are never put into Bangla piece by piece: only a Bangla line of them is tidied (its digits and dates)
   const escM=m=>m.role!=="agent"?esc(m.text):m.free?m.text.split("\n").map(l=>/[\u0980-\u09F1]|^\(Not a figure/.test(l)?escA(l):esc(l)).join("\n"):escA(m.text),okText=m=>isOk(m)?escM(m).replace("✓",OKC.replace("</svg></span>",'</svg><span class="vh">✓</span></span>')):escM(m);
   const lastAg=canSpeak()?ag.msgs.reduce((k,m,i)=>m.role!=="user"?i:k,-1):-1;
-  let html=ag.msgs.map((m,i)=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}${isOk(m)?" ok":""}">${okText(m)}${i===lastAg?`<button type="button" class="msgspk" data-speak="${i}" aria-pressed="false" aria-label="Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dt" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>`:""}${m.copy?`<span class="msgacts"><button class="chip" data-copy="${i}">Copy</button>${navigator.share?`<button class="chip" data-share="${i}">Share</button>`:""}</span>`:""}${m.basis?`<span class="basis">${escA(m.basis)}</span>`:""}${m.calls?agHow(m):""}</div>`).join("");
+  let html=ag.msgs.map((m,i)=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}${isOk(m)?" ok":""}">${okText(m)}${i===lastAg?`<button type="button" class="msgspk" data-speak="${i}" aria-pressed="false" aria-label="Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dt" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>`:""}${m.copy?`<span class="msgacts"><button class="chip" data-copy="${i}">Copy</button>${navigator.share?`<button class="chip" data-share="${i}">Share</button>`:""}</span>`:""}${m.go||m.how?`<span class="msgacts">${m.go?`<button type="button" class="chip" data-more="${escA(m.go.act)}">${"Open "+escA(m.go.n)}</button>`:""}${m.how?`<button type="button" class="chip" data-info="${escA(m.how)}">How it works</button>`:""}</span>`:""}${m.basis?`<span class="basis">${escA(m.basis)}</span>`:""}${m.calls?agHow(m):""}</div>`).join("");
   if(!ag.msgs.length)html=`<div class="ag-hello"><p class="ag-ask">What happened today?</p><p class="ag-mo">Bangla, Banglish or English${infoBtn("agent")}</p>${agMode()?`<p class="ag-mo">Agent mode is on${infoBtn("agentmode")}</p>`:""}
     <div class="examples">${[["aj lunch 250, rickshaw 60","add"],["Rahim ke 500 dilam","loan"],["e mashe khabare koto gelo?","ask"],["Food e mash e 5000 budget","budget"]].concat(agMode()?[["ei mashe eto khoroch keno holo?","look up"]]:[]).map(([x,k])=>[LT(x),k]).map(([x,k])=>`<button type="button" class="sug" data-example="${esc(x)}"><span>${esc(x)}</span><small>${k}</small></button>`).join("")}
     ${appShows("sms")?`<button type="button" class="sug" data-paste><span>Paste a bKash, Nagad or bank SMS</span><small>SMS</small></button>`:""}<button type="button" class="sug" data-abilities><span>See everything I can do</span><small aria-hidden="true">›</small></button></div></div>`;

@@ -195,7 +195,7 @@ const ACTIONS=["add_earning","add_expense","add_loan_given","add_loan_taken","lo
   "add_transfer","add_account","set_balance","add_emi","add_project","add_meals","add_payment","mess_next_month","edit_entry","delete_entry",
   "add_many","set_budget","add_recurring","bulk_edit","bulk_delete","set_account_total","open_page","split_expense","undo_last","repeat_entry","offset_loans","download",
   "add_goal","goal_deposit","plan_budgets","plan_salary","set_summary",
-  "query","cancel","help","unsupported"];
+  "query","cancel","help","app_help","unsupported"];
 const MORE_ACTIONS=["add_transfer","add_account","set_balance","add_emi","add_project","add_meals","add_payment","mess_next_month","edit_entry","delete_entry",
   "set_budget","add_recurring","bulk_edit","bulk_delete"];
 const PERIODS=["today","yesterday","this_week","last_week","this_month","last_month","last_3_months","last_6_months","this_year","all","custom"];
@@ -203,7 +203,7 @@ const UNSUPPORTED=["task","receivable","bulk","other"];
 const QUERY_KINDS=["summary","money_left","loans","project_profit","balances","emis","project_status","list","top_spending","compare","budget","upcoming","savings_plan",
   "how_counted","forecast","person","trend","income_sources","duplicates","regulars","by_account","reminder_text","month_report","can_afford","last_time","spending_pattern","save_tips","goals"];
 // pages the agent can open ("expense page khulo", "bKash er page dekhao")
-const PAGES=["home","earning","expense","loan","project","mess","accounts","history"];
+const PAGES=["home","earning","expense","loan","project","mess","accounts","history","settings","more"];
 const TARGET_KINDS=["earning","expense","loan","project_cost","transfer","emi","account","project","budget","recurring","goal","all"];
 // what one line of a message with several entries can be ("lunch 120, rickshaw 40, Rahim ke 1000 dhar")
 const ITEM_ACTIONS=["add_expense","add_earning","add_loan_given","add_loan_taken","loan_repayment","add_project_cost","add_project_income","add_transfer"];
@@ -471,6 +471,7 @@ const ABILITIES=[
     {t:"Plan your salary",d:"What has to be paid before the next one, your goals' share and what's left a day. Saving puts the goals' share aside.",ex:["salary 45000 pelam, kivabe vag korbo?"],do:["plan_salary"]},
     {t:"Where to spend less",d:"Small things that add up, eating out, subscriptions, weekends, with what each saves.",ex:["kivabe khoroch komabo?"],do:["save_tips"]}]},
   {group:"Pages and files",key:"files",items:[
+    {t:"How MoTa works",d:"Where something is, how to turn it on or off, and what it does.",ex:["settings kothay?","night glow off korbo kivabe?","budget kothay set korbo?"],do:["app_help"]},
     {t:"Open a page",d:"Any page, account, project, or History for a period.",ex:["bKash er page khulo","last month er expense dekhao"],do:["open_page"]},
     {t:"Download a statement",d:"Excel (CSV) or a PDF, for any period and type.",ex:["ei mash er hisab CSV file e dao","last month er PDF statement dao"],do:["download"]}]}];
 
@@ -495,6 +496,7 @@ const HELP_TEXT=["I can add, change and delete anything in MoTa. I always show a
   "• Where the month is heading: \"mash sheshe koto thakbe?\"",
   "• Everything with one person: \"Rahim er sathe sob hisab\"",
   "• Open a page: \"bKash er page khulo\", \"last month er expense dekhao\"",
+  "• Questions about the app itself: \"settings kothay?\", \"app lock off korbo kivabe?\"",
   "• Month by month: \"Food e protimash koto jay?\", \"6 mash er income\". Where money comes from: \"kar kach theke beshi income?\"",
   "• Checks: \"kono entry ki duibar likhsi?\", \"proti mash e ki ki khoroch hoy?\" (to set them as monthly repeats), \"kon account theke koto gelo?\"",
   "• Share a bill: \"Rahim ar ami lunch 600, ami dilam\". Take back the last save: \"last ta delete koro\". Ask for a loan back: \"Rahim ke taka chawar message likhe dao\"",
@@ -541,7 +543,7 @@ function planOne(intent,ctx){
   const{entries,today}=ctx,texts=ctx.texts||[];
   const a=intent.action;
   if(a==="cancel")return{kind:"cancel"};
-  if(a==="help")return{kind:"answer",text:HELP_TEXT};
+  if(a==="help"||a==="app_help")return{kind:"answer",text:HELP_TEXT};   // app_help is answered by agent/guide.js, in the app
   if(a==="unsupported")return{kind:"answer",text:UNSUPPORTED_TEXT[intent.unsupported_kind]||UNSUPPORTED_TEXT.other};
   if(a==="add_many")return planMany(intent,ctx);
   if(a==="set_account_total")return planApart(intent,ctx);
@@ -1502,7 +1504,14 @@ function lineOf(x,withDate,mem){
   return what+" · "+fmtTk(x.amount)+(mem&&x.mem?" · amount from memory":"")+(t==="transfer"?"":acct)+(withDate&&x.date?" · "+shortDay(x.date):"");
 }
 // something that ends in a preview to confirm, not a question or a setting
-const isEntryAction=i=>!["query","cancel","help","unsupported","open_page","download","set_summary","set_account_total"].includes(i.action);
+/* plainly about the app itself and not about money ("settings kothay", "night mode off kore kivabe"): answered from MoTa's own guide
+   (agent/guide.js), without asking the model first what kind of message it is. Anything less plain goes to the model, which says app_help */
+const APP_WORD=/sett?ings?\b|agent ?mode|night ?(?:mode|glow)|dark ?mode|light ?mode|moving ?light|app ?lock|choose features?|\bfeatures?\b|\btheme\b(?! ?park)|\blanguage\b|back ?up|\bwrapped\b|nightly summary|notification|sign ?out|log ?out|সেটিং|এজেন্ট ?মোড|নাইট ?(?:মোড|গ্লো)|ডার্ক ?মোড|লাইট ?মোড|অ্যাপ ?লক|ফিচার|থিম|ভাষা|ব্যাকআপ|নোটিফিকেশন|লগ ?আউট|সাইন ?আউট/u,
+  APP_SWITCH=/agent ?mode|night ?(?:mode|glow)|dark ?mode|light ?mode|moving ?light|app ?lock|এজেন্ট ?মোড|নাইট ?(?:মোড|গ্লো)|ডার্ক ?মোড|লাইট ?মোড|অ্যাপ ?লক/u,
+  APP_ASK=/\bkoth?a[yie]+\b|\bki+[abhv]{2,6}e\b|\bk(?:e|a)?mne\b|\bk(?:e)?no\b|\bki jinis|\bki kaj|\bki kore\b|khuje pa|\bpa(?:i|cchi) ?na|\bwhere\b|\bhow\b|\bwhy\b|what (?:is|does)|কোথায়|কোথায়|কিভাবে|কীভাবে|কেমনে|কেন|কী কাজ|কি কাজ|খুঁজে|পাই না|পাচ্ছি না/u,
+  APP_ONOFF=/\b(?:on|off|bondho|bondo|chalu)\b|বন্ধ|চালু|অন কর|অফ কর/u,APP_MONEY=/\d{2,}|[০-৯]{2,}|\bkoto\b|khoroch|\btaka\b|\btk\b|৳|spent|কত|খরচ|টাকা/u;
+const isAppQuestion=t=>{const s=String(t||"").normalize("NFC").toLowerCase();return s.length<200&&!APP_MONEY.test(s)&&APP_WORD.test(s)&&(APP_ASK.test(s)||APP_SWITCH.test(s)&&APP_ONOFF.test(s))};
+const isEntryAction=i=>!["query","cancel","help","app_help","unsupported","open_page","download","set_summary","set_account_total"].includes(i.action);
 // a few words for an action that isn't a draft yet
 const ACTION_WORD=i=>[i.action.replace(/^(add|loan)_/,"").replace(/_/g," "),i.description||i.person||i.target_text||i.category||i.account||"",i.amount!=null?fmtTk(toPoisha(i.amount)):""].filter(Boolean).join(" ");
 const TOTAL_GROUPS=[["Spent",["micro","macro"]],["Earned",["earning"]],["Lent",["loanOut"]],["Borrowed",["loanIn"]],["Paid back",["repayment"]],["Project costs",["projectItem"]],["Moved",["transfer"]]];
@@ -2568,11 +2577,11 @@ function personQuery(q,ctx){
   return{loans:[...gave,...took],text:L.join("\n"),basis:"Loans and earnings with "+andList(names.length?names:[name])+" as the person, expenses with “"+name+"” in the description, and projects they're in. Loan amounts are what's left after repayments; interest isn't tracked."};
 }
 /* ---------- opening a page ("expense page khulo", "bKash er page dekhao", "last month er history") ---------- */
-const PAGE_NAME={home:"Home",earning:"Earning",expense:"Expense",loan:"Loan",project:"Projects",mess:"Mess",accounts:"Accounts",history:"History"};
+const PAGE_NAME={home:"Home",earning:"Earning",expense:"Expense",loan:"Loan",project:"Projects",mess:"Mess",accounts:"Accounts",history:"History",settings:"Settings",more:"More"};
 function planOpen(intent,ctx){
   const{entries,today}=ctx;
   let page=intent.page||(intent.account||ctx.accountId?"accounts":intent.project||ctx.projectId?"project":null);
-  if(!page)return{kind:"answer",text:"Which page? Home, Earning, Expense, Loan, Projects, Mess, Accounts or History."};
+  if(!page)return{kind:"answer",text:"Which page? Home, Earning, Expense, Loan, Projects, Mess, Accounts, History or Settings."};
   const nav={tab:page};let what=PAGE_NAME[page];
   if(page==="accounts"&&(intent.account||ctx.accountId)){
     const accts=entries.filter(e=>e.type==="account");let acc=ctx.accountId?accts.find(a=>a.id===ctx.accountId)||null:null;
@@ -3200,5 +3209,5 @@ return{oddSpend,runOut,opSteps,MAX_POISHA,toPoisha,entryPoisha,sumPoisha,parseEx
   plan,lineOf,ACTION_WORD,isEntryAction,pairsIn,phonKey,soundsLike,validateDraft,describeDraft,doneText,newOperationId,draftToOp,commitOp,OpError,periodRange,runQuery,TYPE_LABEL,KIND_NAME,guessKind,resolveAccount,
   blankIntent,latinName,smsOpId,fromSms,smsFollowUp,ITEM_FIELDS,ITEM_ACTIONS,hashId,spendCat,budgetName,budgetHits,budgetStatus,budgetWhat,goalStatus,
   recurringDue,recurringNext,recurringDraft,upcomingList,occId,skipOp,ordinal,monthName,itemSig,knownCat,myKinds,kindName,kindIn,recall,consensus,weekInsight,SPEND_CATS,
-  PAGES,QUERY_KINDS,mainOnly,apartOf,monthTotals,loanFlow,ABILITIES,salaryOffer,isSalary};
+  PAGES,QUERY_KINDS,mainOnly,apartOf,monthTotals,loanFlow,ABILITIES,isAppQuestion,salaryOffer,isSalary};
 });
