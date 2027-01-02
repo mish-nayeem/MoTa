@@ -2325,6 +2325,21 @@ test("heads-ups and Wrapped: written twice with Delete, a day far above usual, t
     await p.screenshot({path:path.join(process.env.MOTA_SHOTS,"e2e-wrapped.png")})}
   await ctx.close();
 });
+test("Home's recent list: a day cut short still says how many entries it has and what they come to, and opens the rest",async()=>{
+  const ctx=await browser.newContext({viewport:{width:360,height:780}}),p=await ctx.newPage(),errs=[];p.on("pageerror",e=>errs.push(String(e)));await p.clock.setFixedTime(new Date("2027-01-02T12:00:00"));await routeGoogle(p);
+  let n=1;const E=[],add=(type,date,amount,desc)=>E.push({id:"d"+n,createdAt:++n,type,date,amount,desc});
+  add("micro","2027-01-01",45,"Tea");add("micro","2027-01-01",110,"Lunch");add("micro","2027-01-01",70,"Bus");add("earning","2027-01-01",350,"Money bag");add("micro","2027-01-02",80,"Dinner");add("micro","2027-01-02",30,"Rickshaw");add("earning","2027-01-02",370,"Books sold");
+  const open=async l=>{await p.evaluate(l=>{localStorage.setItem("hisab-local-v1",JSON.stringify(l));localStorage.setItem("mota-lp-skip","1")},l);await p.reload();await p.waitForSelector(".hcol .sday")},days=()=>p.locator(".hcol .sday").evaluateAll(l=>l.map(d=>[d.querySelector(".sh").innerText.replace(/\s+/g," "),d.querySelectorAll(".ent").length]));
+  await p.goto(origin+"/?emulators");
+  // seven: the last one of that day is shown too, and the day's total has all four
+  await open(E);assert.deepEqual(await days(),[["3 entries +৳260",3],["4 entries +৳125",4]]);assert.equal(await p.locator(".hcol .sday [data-hday]").count(),0);
+  // more than that: six lines, the whole day's count and total, and a tap for the others
+  add("micro","2027-01-01",20,"Water");E.at(-1).createdAt=0;add("micro","2027-01-01",5,"Sweets");E.at(-1).createdAt=0;
+  await open(E);assert.deepEqual(await days(),[["3 entries +৳260",3],["6 entries +৳100",3]]);const more=p.locator(".hcol .sday [data-hday]");assert.equal(await more.innerText(),"3 more ›");
+  await more.click();await p.waitForSelector(".sheet .ent");assert.equal(await p.locator(".sheet .ent").count(),6);assert.match((await p.locator(".sheet").innerText()).replace(/\s+/g," "),/6 entries/);
+  assert.deepEqual(await p.locator(".sheet-acts .btn").evaluateAll(l=>l.filter(b=>{const r=document.createRange();r.selectNodeContents(b);return r.getBoundingClientRect().right>b.getBoundingClientRect().right-12}).map(b=>b.textContent)),[],"the words stay inside their button");
+  assert.deepEqual(errs,[]);await ctx.close();
+});
 test("day scale and day PDF: a tap or a swipe on the scale shows that day; its PDF has spending, income and loans; Money by kind; a reminder",async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true}),p=await ctx.newPage();
   p.on("pageerror",e=>{throw e});
