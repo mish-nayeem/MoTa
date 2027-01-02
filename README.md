@@ -134,7 +134,7 @@ MoTa starts simple. **Earning, Expense, Loan, Projects and Split bill**, plus Hi
   - Your money (Accounts, Budgets, Goals, Pay card bill, EMI): with some saved, Budgets and Goals go to them on Home; with none, they start one;
   - With others (Projects, Mess and meals) and Look back (Wrapped, Full history);
   - This app: **About the app**, **Settings**, Paste an SMS, and **Admin** for the owner of the app only.
-  - **Settings** has what you choose once: *How it looks* (Language, Theme), *How it works* (Choose features, Nightly summary, Agent settings) and *Safety* (App lock, Backup and export). The search in More finds each of these too.
+  - **Settings** has what you choose once: *How it looks* (Language, Theme), *How it works* (Choose features, Nightly summary, **Agent mode** on or off in one tap, Agent settings) and *Safety* (App lock, Backup and export). The search in More finds each of these too.
 
   Add-ons that are off are listed under **Add to MoTa**
 - **Accounts** (add-ons, one per kind) – Cash, Mobile banking (bKash, Nagad, Rocket, Upay), Bank, Credit card and Savings/FDR/DPS, with **Net worth** (accounts + savings − card dues − EMI still to pay + money owed to you − money you owe)

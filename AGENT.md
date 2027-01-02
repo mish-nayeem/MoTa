@@ -43,7 +43,7 @@ MoTa in your browser ──► agent service on your PC (127.0.0.1:8787) ──�
 
 ## Agent mode
 
-An add-on, **off for everyone until they turn it on** (More → *Add to MoTa* → **Agent mode**, or *Choose features*). It works with the Gemini engine. While it's off the agent works exactly as described above, and none of its code (`agent/mode.js`) is loaded.
+An add-on, **off for everyone until they turn it on** (More → *Add to MoTa* → **Agent mode**, or *Choose features*). To turn it off or on again: **More → Settings → Agent mode**, or the switch at the top of Agent settings (the sliders button on the Agent page). Off works at once and has an Undo; on always says first what goes to Google. It works with the Gemini engine. While it's off the agent works exactly as described above, and none of its code (`agent/mode.js`) is loaded.
 
 Ordinarily the model turns one message into one action. With Agent mode on, a message that needs looking up or more than one step is worked out in steps:
 
@@ -124,7 +124,7 @@ The score hasn't been measured yet, because that needs a key.
 - **How a question is known.** A plain one ("Settings kothay") is noticed on the phone (`isAppQuestion` in `agent/core.js`) and takes one AI call. For any other the model says `app_help`, and the second call answers. In Agent mode, a message that also asks about money gets the same guide through the `app_guide` tool.
 - **What goes to Google:** the question, the last two of this kind with their answers, and the guide. Nothing from your ledger.
 - **Nothing made up.** A way like *More → Settings → Theme* in an answer is checked against the names on the screens. One that isn't there is asked again once, and never shown.
-- **The button under the answer** opens the page, the form or Choose features. It never changes a setting by itself. *How it works* opens the feature's *i* card.
+- **The button under the answer** opens the page, the form or Choose features. It never changes a setting by itself; for Agent mode the button is its switch and says so (*Turn off Agent mode*). *How it works* opens the feature's *i* card.
 - **Without the AI** (Claude or Ollama engine, no internet for Gemini, the free limit used up) the feature is found by its words, and its own help is shown.
 - **What the owner chose for everyone:** a feature the [Admin page](README.md#admin-what-everyone-gets) hides isn't told about, and for Night glow or Moving light without a switch in Settings it says so; the owner is sent to *More → Admin*.
 - **Tests:** `tests/guide.test.js`, and one in `tests/e2e.test.js`.

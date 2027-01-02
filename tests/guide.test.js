@@ -32,7 +32,7 @@ test("the feature a question is about is found on the phone",()=>{
 test("everything the app has is in the guide, with the way to it, and none of it breaks",()=>{
   for(const k of Object.keys(ABOUT.N))assert.ok(B.topics[k],k);
   const t=K.text(B);assert.ok(t.length>20000&&t.length<60000,t.length);assert.doesNotMatch(t,/undefined|\[object|<b>|NaN/);
-  for(const[k,p]of [["theme","More → Settings → Theme"],["glow","More → Settings → Night glow"],["lock","More → Settings → App lock"],["agentmode","More → Settings → Choose features → Agent mode"],["memory","More → Settings → Agent settings → What I remember"],["budget","More → Budgets"],["backup","More → Settings → Backup and export"],["lang","More → Settings → Language"],["settings","More → Settings"],["tuition","More → Tuition"],["transfer","More → Transfer"]])
+  for(const[k,p]of [["theme","More → Settings → Theme"],["glow","More → Settings → Night glow"],["lock","More → Settings → App lock"],["agentmode","More → Settings → Agent mode"],["memory","More → Settings → Agent settings → What I remember"],["budget","More → Budgets"],["backup","More → Settings → Backup and export"],["lang","More → Settings → Language"],["settings","More → Settings"],["tuition","More → Tuition"],["transfer","More → Transfer"]])
     assert.equal(B.topics[k].path.join(" → "),p,k);
   // what the general part says a page or a button is called is what it's called
   for(const l of K.GENERAL)assert.deepEqual(K.strange(l.replace(/^.*?(More →)/,"$1"),B.names),[],l);
@@ -51,9 +51,9 @@ test("a look the owner chose for everyone isn't told as a switch in Settings, an
 test("the button under an answer opens something the app knows how to open",()=>{
   const go=/function moreGo\(act\)\{[^]*?\n\}/.exec(app)[0],pages=new Function("return "+/const PAGE_ORDER=(\[[^\]]*\])/.exec(app)[1])();
   for(const k in B.topics){const o=K.open(k,B,on);if(!o)continue;const[a,v]=o.act.split(":");
-    assert.ok(a==="tab"?pages.includes(v):go.includes('"'+a+'"'),k+" "+o.act);assert.ok(o.n&&say("Open "+o.n)!=="Open "+o.n,"no Bangla: Open "+o.n);}
-  assert.equal(K.open("glow",B,on).act,"tab:settings");assert.equal(K.open("agentmode",B,on).act,"feat:");   // nothing is changed by opening
-  assert.deepEqual(K.open("tuition",B,()=>false),{act:"feat:",n:"Choose features"});assert.equal(K.open("nope",B,on),null);
+    assert.ok(a==="tab"?pages.includes(v):go.includes('"'+a+'"'),k+" "+o.act);if(a==="agmode")assert.ok(["Turn on Agent mode","Turn off Agent mode"].every(x=>app.includes('"'+x+'"')&&say(x)!==x));else assert.ok(o.n&&say("Open "+o.n)!=="Open "+o.n,"no Bangla: Open "+o.n);}
+  assert.equal(K.open("glow",B,on).act,"tab:settings");assert.equal(K.open("agentmode",B,on).act,"agmode:");assert.equal(K.open("memory",B,()=>false).act,"agmode:");   // its button is the switch, and says so
+  assert.deepEqual(K.open("tuition",B,()=>false),{act:"feat:tuition",n:"Choose features"});assert.equal(K.open("nope",B,on),null);
   assert.ok(!Object.values(K.ACT).some(a=>/^(theme|glow|light|add):/.test(a)));
 });
 test("without the AI, the answer is the feature's own words and the way to it, in the app's language",()=>{

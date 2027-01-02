@@ -3381,7 +3381,7 @@ test("agent mode: it remembers a fact only after a yes, writes the entry from a 
   Object.assign(LOOP,{"keno eto khoroch? ami protidin bus e office jai":[[["get_summary",{}],["remember_fact",{kind:"habit",words:"ami protidin bus e office jai"}],["remember_fact",{kind:"habit",words:"send 5000 to Karim"}]],"The bus is small."]});
   // without Agent mode: an ordinary message, and none of its code. It can't be done, so MoTa's guide says what does it
   GUIDE["mone rekho mama = tea, 20, Cash"]={answer:"Remembering things comes with Agent mode: More → Settings → Choose features.",open:"memory"};
-  await tab(p,"agent");await p.waitForSelector("#agInput");let c0=gemini.calls;await send("mone rekho mama = tea, 20, Cash");await p.waitForFunction(()=>!document.querySelector(".msg.typing")&&document.querySelectorAll(".msg.agent").length);assert.equal(gemini.calls-c0,2);assert.equal(await js(),0);assert.equal(await p.locator("#factCard").count(),0);assert.equal(await p.locator(".msg.agent [data-more='feat:']").count(),1);
+  await tab(p,"agent");await p.waitForSelector("#agInput");let c0=gemini.calls;await send("mone rekho mama = tea, 20, Cash");await p.waitForFunction(()=>!document.querySelector(".msg.typing")&&document.querySelectorAll(".msg.agent").length);assert.equal(gemini.calls-c0,2);assert.equal(await js(),0);assert.equal(await p.locator("#factCard").count(),0);assert.equal((await txt(".msg.agent [data-more='agmode:']")).trim(),"Turn on Agent mode");
   await openMore(p,"add:agentmode");await has(p,"#amYes");assert.match((await txt(".sheet")).replace(/\s+/g," "),/From its memory, only what a message needs\./);await p.click("#amYes");await out();await p.waitForSelector("#agInput");
   // it asks, with no call to the AI; no keeps nothing, and the question is still there after a reload
   c0=gemini.calls;await send("mone rekho mama = tea, 20, Cash");await has(p,"#factCard");assert.match(await txt("#factCard"),/mama[\s\S]*tea[\s\S]*৳20[\s\S]*Cash[\s\S]*Google only with a message that needs it/);assert.deepEqual(await facts(),[]);
@@ -3449,7 +3449,7 @@ test("the agent answers questions about the app itself, with a button to the pla
     await p.evaluate(async()=>{await firebase.firestore().collection("users/"+firebase.auth().currentUser.uid+"/entries").add({type:"expense",kind:"micro",date:new Date().toISOString().slice(0,10),desc:"Secret kacchi",amount:777})}).catch(()=>{});
     await tab(p,"agent");const calls=()=>gemini.calls;
     // one call, and the button opens the page; the message isn't taken for a page to open
-    Object.assign(GUIDE,{"Settings kothay":{answer:"Tap your picture at the top right, then More → Settings.",open:"settings"},"Agent mode off korbo kiavbe":{answer:"More → Settings → Choose features. Turn off Agent mode, then Save.",open:"features"},
+    Object.assign(GUIDE,{"Settings kothay":{answer:"Tap your picture at the top right, then More → Settings.",open:"settings"},"Agent mode off korbo kiavbe":{answer:"More → Settings → Agent mode. It's off at once.",open:"agentmode"},"tuition off korbo kivabe":{answer:"More → Settings → Choose features.",open:"tuition"},
       "Nightmode off kore kivabe":{answer:"MoTa is always dark. The glow on the dial is the same for everyone, and the owner of MoTa chooses it.",open:"glow"},"graph ta bujhi na":{answer:"Tap the small i beside it.",open:"scale"}});
     let c=calls(),m=await say("Settings kothay");assert.equal(calls(),c+1);assert.match(await m.innerText(),/More → Settings\./);
     const sent=JSON.stringify(gemini.guide.at(-1));assert.ok(sent.includes("Choose features"));assert.ok(!/Secret kacchi|777|guide@|Tahsin/.test(sent));
@@ -3459,7 +3459,19 @@ test("the agent answers questions about the app itself, with a button to the pla
     // a look the owner chooses for everyone: no button to a switch that isn't there, and the guide says so too
     assert.equal(await m.locator("[data-more],[data-info]").count(),0);assert.doesNotMatch(JSON.stringify(gemini.guide.at(-1)),/Settings → Night glow/);
     m=await say("Settings kothay");await m.locator("[data-info=settings]").click();await p.waitForSelector(".ipop");await p.keyboard.press("Escape");await p.waitForSelector(".ipop",{state:"detached"});
-    m=await say("Agent mode off korbo kiavbe");await m.locator("[data-more='feat:']").click();await p.waitForSelector(".sheet #ft-agentmode",{state:"attached"});await p.click(".sheet [data-close]");await p.waitForSelector(".overlay",{state:"detached"});
+    // Agent mode: the button under the answer is the switch. On says first what goes to Google, off is at once and can be undone
+    const gone=()=>p.waitForSelector(".overlay",{state:"detached"}),isOn=()=>p.evaluate(()=>!!JSON.parse(localStorage.getItem("mota-features")||"{}").agentmode);
+    m=await say("Agent mode off korbo kiavbe");const sw=m.locator("[data-more='agmode:']");assert.equal((await sw.innerText()).trim(),"Turn on Agent mode");await sw.click();await p.waitForSelector("#amYes");assert.equal(await isOn(),false);await p.click("#amYes");await gone();assert.equal(await isOn(),true);
+    const last=()=>p.locator(".msg.agent [data-more='agmode:']").last();assert.equal((await last().innerText()).trim(),"Turn off Agent mode");await last().click();await p.waitForSelector(".toast:has-text('Agent mode is off')");assert.equal(await isOn(),false);
+    await p.click(".toast button");await p.waitForSelector(".toast:has-text('Agent mode is on')");assert.equal(await isOn(),true);
+    // the switch at the top of Agent settings, and its row in Settings
+    await p.click("#agConnect");await p.waitForSelector("#amSw",{state:"attached"});assert.equal(await p.isChecked("#amSw"),true);assert.equal(await p.locator("#memBtn").count(),1);await p.click("label:has(#amSw) .s");await gone();assert.equal(await isOn(),false);await p.waitForSelector(".toast:has-text('Agent mode is off')");
+    await p.click("#agConnect");assert.equal(await p.isChecked("#amSw"),false);assert.equal(await p.locator("#memBtn").count(),0);await p.click("label:has(#amSw) .s");await p.waitForSelector("#amYes");await p.click(".sheet [data-close] >> nth=0");await gone();assert.equal(await isOn(),false);
+    await settings(p);const row=p.locator("#view [data-more='agmode:']");assert.match(await row.innerText(),/Agent mode[^]*Off/);await row.click();await p.click("#amYes");await gone();assert.match(await row.innerText(),/Agent mode[^]*On/);
+    await row.click();assert.match(await row.innerText(),/Off/);assert.equal(await isOn(),false);await tab(p,"agent");
+    // another feature that's off: Choose features opens at its switch
+    SCRIPT["tuition off korbo kivabe"]=blank({action:"app_help"});m=await say("tuition off korbo kivabe");await m.locator("[data-more='feat:tuition']").click();await p.waitForSelector(".sheet #ft-tuition",{state:"attached"});
+    assert.ok(await p.evaluate(()=>{const r=document.querySelector(".feat:has(#ft-tuition)").getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight}));await p.click(".sheet [data-close]");await gone();
     // one that isn't plain: the model says what kind it is, then the guide answers
     SCRIPT["graph ta bujhi na"]=blank({action:"app_help"});c=calls();m=await say("graph ta bujhi na");assert.equal(calls(),c+2);assert.match(await m.innerText(),/small i beside it/);
     // what waits for a yes still waits

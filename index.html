@@ -4673,13 +4673,13 @@ const MORE=()=>[
 const SETTINGS=()=>[
   ["How it looks",[["lang","Language","lang:","language bangla bengali english bhasha ভাষা বাংলা ইংরেজি",0,()=>LANG?"বাংলা":"English"],["theme","Theme","theme:","olive plum orange purple black white dark light colour color",0,themeSwitch],["moon","Night glow","glow:","night dark lume watch evening sunset dial green",0,glowWord],["light","Moving light","light:","light shine metal tilt phone motion move gyroscope sensor 3d",0,lightWord]]],
   ["How it works",[["features","Choose features","feat:","add remove turn on off features settings customize simple basic accounts bkash bank card emi mess agent",0,()=>FEATS.filter(f=>featOn(f[0])).length+" on"],["bell","Nightly summary","notify:","notification notify summary reminder night daily 10 pm alert push",0,notifyWord],
-    ["agent","Agent settings","agset:","agent settings voice speak read aloud chat history clear ai","agent"]]],
+    ["agentmode","Agent mode","agmode:",FEAT_KW.agentmode+" turn off on","agent",()=>featOn("agentmode")?"On":"Off"],["agent","Agent settings","agset:","agent settings voice speak read aloud chat history clear ai","agent"]]],
   ["Safety",[["lock","App lock","lock:","pin fingerprint face lock password security privacy",0,lockWord],["backup","Backup and export","bk:","backup export excel csv sheet drive google cloud restore download json"]]]];
 // is this row here for this person? What someone already uses stays, so nobody is locked in or out of something they set up
 function rowHere(act){
   const i=act.indexOf(":"),k=act.slice(0,i);
   return k==="theme"||k==="glow"||k==="light"?canLook(k):k==="lock"?!!lockCfg||appShows("lock"):k==="notify"?pushOn()||appShows("notify"):k==="about"||k==="sms"?appShows(k):k==="wrap"?appShows("wrapped")
-    :act==="tab:tasks"?appShows("tasks"):act==="tab:admin"?adminOn:k==="agset"?agentReady():true;
+    :act==="tab:tasks"?appShows("tasks"):act==="tab:admin"?adminOn:k==="agset"?agentReady():k==="agmode"?appHas("agentmode"):true;
 }
 const moreNet=()=>tk(acctSum().netP/100+sumOpen(ofType("loanOut"))-sumOpen(ofType("loanIn")));
 function moreBudget(){const l=ofType("budget").map(b=>A.budgetStatus(b,mainEntries(),today())).sort((a,b)=>b.pct-a.pct),b=l[0];
@@ -4689,7 +4689,8 @@ function moreGoal(){const g=ofType("goal").map(g=>A.goalStatus(g,today())).sort(
 const MORE_TOP=[["transfer","Transfer","tr:","acct"],["cashout","Cash out","tr:cashout","mfs"],["split","Split bill","split:"],["live","Join a room","room:join","live"],["budget","Budgets","bud:"],["goal","Goals","goal:"],["history","History","hist:"]];
 function moreSections(){
   const on=f=>!f||(f==="acct"?anyAcct():featOn(f));
-  const out=MORE().map(([h,items])=>[h,items.filter(t=>on(t[4])&&rowHere(t[2]))]).filter(([,items])=>items.length);
+  const out=MORE().map(([h,items])=>[h,items.filter(t=>on(t[4])&&rowHere(t[2])&&(t[2]!=="agmode:"||featOn("agentmode")))]   // while it's off, its row in Add to MoTa is the one to find
+    ).filter(([,items])=>items.length);
   const off=FEATS.filter(([k])=>!featOn(k)&&appHas(k));
   if(off.length)out.push(["Add to MoTa",off.map(([k,l,d,ic])=>[ic,l,"add:"+k,FEAT_KW[k]+" "+d.toLowerCase()])]);
   return out;
@@ -4742,16 +4743,25 @@ function moreGo(act){
   else if(k==="wrap")openWrapPick();
   else if(k==="notify")openNotify();
   else if(k==="agset")agConnect();
+  else if(k==="agmode")agModeSet(!featOn("agentmode"));
   else if(k==="split"){goPage("project");if(!st.readOnly)openForm("project",null,v?{split:v}:null)}
   else if(k==="add"&&v==="agentmode")askAgentMode(()=>{setFeat(v,true);goPage("agent");toast("Agent mode is on",{ok:true})});
   else if(k==="add"){const was=featsOn(),sheet=FEAT_GO[v].startsWith("room:");setFeat(v,true);render();const came=featCame(v,was);if(!sheet||came)toast(FEATS.find(f=>f[0]===v)[1]+" added. "+(came||"Change it in More → Settings → Choose features"),{up:sheet});moreGo(FEAT_GO[v])}   // rooms open a sheet that says what they are
   else if(k==="room"){if(v==="home"||v==="workhome")goPage("project");if(v==="messhome")goPage("mess");roomAct(v)}
-  else if(k==="feat")openFeatures();
+  else if(k==="feat")openFeatures(v);
   else if(k==="about"){if(st.about)st.about.on="";goPage("about")}
   else if(k==="sms"){goPage("agent");if(agentReady())agPasteSms()}
 }
 // More → Settings → Choose features: a switch for each feature beyond the basics
-function openFeatures(){
+/* Agent mode's own switch: in Settings, in Agent settings and under the agent's answer about it. Off at once, with Undo; on says
+   first what goes to Google */
+function agModeSet(on,done){
+  const set=(x,msg,o)=>{setFeat("agentmode",x);render();if(done)done();toast(msg,o)};
+  if(on)askAgentMode(()=>set(true,"Agent mode is on",{ok:true}));
+  else set(false,"Agent mode is off. Only your message goes to the AI",{label:"Undo",run:()=>set(true,"Agent mode is on",{ok:true})});
+}
+// to: the switch someone came for, brought into view
+function openFeatures(to){
   if(!featPref.seen){setFeat("seen",true);render()}
   const row=([k,l,d,ic])=>`<label class="item feat" for="ft-${k}"><span class="ai" aria-hidden="true"><svg viewBox="0 0 24 24">${AC_ICON[ic]}</svg></span>
     <span class="main"><span class="t">${l}${infoBtn(k)}</span><span class="s">${d}<b class="use"></b></span></span>
@@ -4782,7 +4792,7 @@ function openFeatures(){
       // this one sends entries to Google, so it says so first and turns on from there
       if(k==="agentmode"&&x.checked){x.checked=false;return askAgentMode(()=>{const was=featsOn();setFeat(k,true);render();toast("Agent mode is on. "+featCame(k,was),{ok:true})})}
       const was=featsOn();setFeat(k,x.checked);paint();render();const came=x.checked&&featCame(k,was);if(came)toast(name(k)+" is on. "+came,{up:true})});
-    paint();
+    paint();const at=to&&sh.querySelector("#ft-"+to);if(at){at.closest(".feat").classList.add("new");at.closest(".feat").scrollIntoView({block:"center"})}
   },{noFocus:true});
 }
 /* Agent mode changes what leaves the phone, so what goes, to whom and what stays is said plainly before it turns on.
@@ -4794,7 +4804,7 @@ function askAgentMode(yes,more){
     <dl class="amode"><dt>Goes to Google</dt><dd>The names, amounts and notes your question needs. With Tuition or Online business: also your students, fees, classes, sales, couriers and customers who owe. From its memory, only what a message needs. On Gemini's free tier, Google may use them to improve its products.</dd>
       <dt>Never goes</dt><dd>Entries from live rooms, and the text of an SMS.</dd>
       ${more?"":`<dt>Stays the same</dt><dd>A simple message like "lunch 250". And nothing is saved until you confirm.</dd>`}</dl>
-    <p class="phelp" style="margin:0">${more?"Keep it out and the rest of Agent mode works as before. To be asked again, turn Agent mode off and on.":"It works with the Gemini engine. You can turn it off any time in More → Settings → Choose features."}</p>
+    <p class="phelp" style="margin:0">${more?"Keep it out and the rest of Agent mode works as before. To be asked again, turn Agent mode off and on.":"It works with the Gemini engine. You can turn it off any time in Agent settings (the button at the top of the Agent page) or in More → Settings."}</p>
     <div class="row sheet-acts" style="gap:10px;flex-wrap:nowrap"><button type="button" class="btn ghost" style="flex:1" data-close>${more?"Keep it out":"Not now"}</button><button type="button" class="btn" style="flex:1" id="amYes">${more?"Let it read":"Turn on"}</button></div>`,sh=>{
     sh.querySelector("#amYes").onclick=()=>{lsSet(AG_MORE,"1");closeSheet();yes()}},{noFocus:true});
 }
@@ -6539,7 +6549,8 @@ function agConnect(){
       <option value="claude" ${c.engine==="claude"?"selected":""}>Claude (paid, phone + PC)</option>
       <option value="ollama" ${c.engine==="ollama"?"selected":""}>Ollama (this computer only)</option></select></div>`:""}
     <div id="gemBox" style="display:flex;flex-direction:column;gap:12px">
-      <p class="muted" style="margin:0;font-size:13.5px">${full?"Uses Google's Gemini through your Firebase project's free tier.":"The agent uses Google's Gemini."} ${featOn("agentmode")?"Agent mode is on: besides your message, the names, amounts and notes a question needs are sent to Google, which may use them to improve its products on the free tier."+(agMore().length?" That includes "+agMore().map(k=>FEATS.find(f=>f[0]===k)[1]).join(" and ")+".":"")+" What you asked it to remember goes only with a message that needs it. Turn it off in More → Settings → Choose features.":"Only the message you type is sent to Google, never your ledger."}${full?" Turn on <b>AI Logic</b> in the Firebase console first.":""}</p>
+      ${appHas("agentmode")?`<div class="list"><label class="item feat apartsw" for="amSw"><span class="main"><span class="t">Agent mode${infoBtn("agentmode")}</span><span class="s">It reads your entries to answer bigger questions. Off: only your message goes to the AI.</span></span><input type="checkbox" class="sw" role="switch" id="amSw" aria-label="Agent mode" ${featOn("agentmode")?"checked":""}></label></div>`:""}
+      <p class="muted" style="margin:0;font-size:13.5px">${full?"Uses Google's Gemini through your Firebase project's free tier.":"The agent uses Google's Gemini."} ${featOn("agentmode")?"Agent mode is on: besides your message, the names, amounts and notes a question needs are sent to Google, which may use them to improve its products on the free tier."+(agMore().length?" That includes "+agMore().map(k=>FEATS.find(f=>f[0]===k)[1]).join(" and ")+".":"")+" What you asked it to remember goes only with a message that needs it.":"Only the message you type is sent to Google, never your ledger."}${full?" Turn on <b>AI Logic</b> in the Firebase console first.":""}</p>
       ${!full?"":appCfg.model?`<p class="muted" style="margin:0;font-size:13.5px">Gemini model: ${esc(appCfg.model)}, chosen in Admin for everyone.</p>`:fieldHtml(["model","Gemini model","text",MoTaGemini.DEFAULT_MODEL],set.model)}
       ${appCheckOn()?`<p class="muted" style="margin:0;font-size:12px">Gemini requests are protected by reCAPTCHA; Google's <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Terms of Service</a> apply.</p>`:""}
     </div>
@@ -6562,6 +6573,7 @@ function agConnect(){
     const eng=sh.querySelector("#f-engine"),show=()=>{for(const[id,v]of[["gemBox","gemini"],["clBox","claude"],["olBox","ollama"]])sh.querySelector("#"+id).hidden=eng.value!==v};
     if(eng){eng.onchange=show;show()}
     const spk=sh.querySelector("#f-speak");if(spk)spk.onchange=()=>{try{localStorage.setItem(SPEAK_KEY,spk.value)}catch(e){}if(spk.value==="off")hush()};
+    const am=sh.querySelector("#amSw");if(am)am.onchange=()=>{const on=am.checked;if(on)am.checked=false;else closeSheet();agModeSet(on)};
     const mb=sh.querySelector("#memBtn");if(mb)mb.onclick=()=>agFact("page");
     sh.querySelector("#clrBtn").onclick=()=>{ag.msgs=[];ag.pending=null;ag.retry=null;agSave();closeSheet();if(st.tab==="agent")renderAgent();toast("Chat history cleared")};
     sh.querySelector("#frm").onsubmit=async e=>{
@@ -6817,7 +6829,7 @@ function renderAgent(){
   // the AI's own words are never put into Bangla piece by piece: only a Bangla line of them is tidied (its digits and dates)
   const escM=m=>m.role!=="agent"?esc(m.text):m.free?m.text.split("\n").map(l=>/[\u0980-\u09F1]|^\(Not a figure/.test(l)?escA(l):esc(l)).join("\n"):escA(m.text),okText=m=>isOk(m)?escM(m).replace("✓",OKC.replace("</svg></span>",'</svg><span class="vh">✓</span></span>')):escM(m);
   const lastAg=canSpeak()?ag.msgs.reduce((k,m,i)=>m.role!=="user"?i:k,-1):-1;
-  let html=ag.msgs.map((m,i)=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}${isOk(m)?" ok":""}">${okText(m)}${i===lastAg?`<button type="button" class="msgspk" data-speak="${i}" aria-pressed="false" aria-label="Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dt" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>`:""}${m.copy?`<span class="msgacts"><button class="chip" data-copy="${i}">Copy</button>${navigator.share?`<button class="chip" data-share="${i}">Share</button>`:""}</span>`:""}${m.go||m.how?`<span class="msgacts">${m.go?`<button type="button" class="chip" data-more="${escA(m.go.act)}">${"Open "+escA(m.go.n)}</button>`:""}${m.how?`<button type="button" class="chip" data-info="${escA(m.how)}">How it works</button>`:""}</span>`:""}${m.basis?`<span class="basis">${escA(m.basis)}</span>`:""}${m.calls?agHow(m):""}</div>`).join("");
+  let html=ag.msgs.map((m,i)=>`<div class="msg ${m.role==="user"?"user":"agent"}${m.err?" err":""}${isOk(m)?" ok":""}">${okText(m)}${i===lastAg?`<button type="button" class="msgspk" data-speak="${i}" aria-pressed="false" aria-label="Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dt" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>`:""}${m.copy?`<span class="msgacts"><button class="chip" data-copy="${i}">Copy</button>${navigator.share?`<button class="chip" data-share="${i}">Share</button>`:""}</span>`:""}${m.go||m.how?`<span class="msgacts">${m.go?`<button type="button" class="chip" data-more="${escA(m.go.act)}">${m.go.act==="agmode:"?featOn("agentmode")?"Turn off Agent mode":"Turn on Agent mode":"Open "+escA(m.go.n)}</button>`:""}${m.how?`<button type="button" class="chip" data-info="${escA(m.how)}">How it works</button>`:""}</span>`:""}${m.basis?`<span class="basis">${escA(m.basis)}</span>`:""}${m.calls?agHow(m):""}</div>`).join("");
   if(!ag.msgs.length)html=`<div class="ag-hello"><p class="ag-ask">What happened today?</p><p class="ag-mo">Bangla, Banglish or English${infoBtn("agent")}</p>${agMode()?`<p class="ag-mo">Agent mode is on${infoBtn("agentmode")}</p>`:""}
     <div class="examples">${[["aj lunch 250, rickshaw 60","add"],["Rahim ke 500 dilam","loan"],["e mashe khabare koto gelo?","ask"],["Food e mash e 5000 budget","budget"]].concat(agMode()?[["ei mashe eto khoroch keno holo?","look up"]]:[]).map(([x,k])=>[LT(x),k]).map(([x,k])=>`<button type="button" class="sug" data-example="${esc(x)}"><span>${esc(x)}</span><small>${k}</small></button>`).join("")}
     ${appShows("sms")?`<button type="button" class="sug" data-paste><span>Paste a bKash, Nagad or bank SMS</span><small>SMS</small></button>`:""}<button type="button" class="sug" data-abilities><span>See everything I can do</span><small aria-hidden="true">›</small></button></div></div>`;
