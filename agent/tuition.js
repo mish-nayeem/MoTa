@@ -61,6 +61,13 @@ const NOT=has("(?:hoy|hoi|koi|kori|korai|porai|nei|ney|jai|gelam|gesi|hoye|ashe|
 const WONT=has("(?:porabo|nibo|nebo|korabo|hobe|jabo|porbe|ashbe)\\s*na|cancel(?:led)?|won'?t|(?:পড়াবো|পড়াব|নেবো|নেব|নিবো|নিব|করাবো|হবে|যাবো|যাব|পড়বে)\\s*না|ক্যান্সেল|ক্যানসেল|ক্যান্সাল|বাতিল");
 const EACH=has("sob|shob|sobai|shobai|sobgula|sobgulo|shobgula|all|everyone|everybody|সব|সবাই|সবাইকে|সবগুলা|সবগুলো");
 const MOVE=has("shift|move|moved|instead|bodle|bodol|bodle|poriborte|jaygay|niye\\s*(?:jao|jabo|nao|aso)|sor(?:ao|iye)|বদলে|বদল|পরিবর্তে|জায়গায়|সরাও|সরিয়ে|নিয়ে\\s*(?:যাও|নাও|আসো)");
+// "ajker class kal 4 tay nibo", "shonibar er class robibar 5 tay": the day before "class" gives way to the one after it. null when
+// it's two days with a class each
+const CLASSES=re("class(?:\\s*(?:ta|ti))?|ক্লাস(?:টা|টি)?","giu"),BOTH=has("ar|o|and|ebong|আর|ও|এবং"),OF=/(?:er|r|'s|এর|ের|র)\s*$/iu;
+function shift(text,t){
+  const p=flat(text).split(CLASSES);if(p.length!==2||!OF.test(p[0])||BOTH(p[1]))return null;
+  const a=read(p[0],t).dates,b=read(p[1],t).dates;return a.length===1&&b.length===1&&a[0]!==b[0]?{from:a[0],to:b[0]}:null;
+}
 const HOME=has("amar|ammar|nijer|my|amader|home|আমার|নিজের|আমাদের"),CLASH=has("clash(?:es)?|overlap|conflict|eki\\s*(?:time|shomoy)e?|somossa|ক্ল্যাশ|ক্লাশ|একই\\s*(?:সময়|টাইম)ে?|সমস্যা"),
   MONEY=has("payment|beton|fee|fees|salary|taka|baki|bokeya|due|paona|পেমেন্ট|বেতন|টাকা|বাকি|ফি|স্যালারি|পাওনা|বকেয়া"),COUNT=has("koy(?:ta|di?n)|koto(?:\\s*din|\\s*class|\\s*ta|gula)?|how many|count|কয়টা|কয়দিন|কতদিন|কতগুলা|কত"),
   WEEKS=has("week|weekly|shoptah(?:e|er)?|soptah(?:e|er)?|routine|schedule|সপ্তাহ(?:ে|ের)?|রুটিন|শিডিউল"),NEXT=has("next|porer|kobe|কবে|পরের"),FEE=has("tuition|tution|beton|fee|fees|salary|payment|class(?:er)?|poran[oi]r?|টিউশন(?:ের|ির)?|টিউশনি(?:র)?|বেতন|ফি|স্যালারি|পেমেন্ট|ক্লাস(?:ের)?|পড়ানোর");
@@ -183,11 +190,13 @@ function time(intent,ctx,base,h){
     if(!(s0.days||[]).length)return h.ask(intent,"change",{question:"Which days? Like \u201cshoni, shom, budh\u201d, or one date. (কোন কোন দিন?)",choices:[]});
     wk=T.WEEK.filter(d=>s0.days.includes(d));
   }
-  const move=MOVE(full)&&who1.length===1&&(wk.length+once.length===2);let from=null,to=null;
-  if(move){const seq=r.dates.length===2?r.dates.slice():[];if(seq.length===2){const a=seq.find(d=>T.planOn(s0,d)),b=seq.find(d=>d!==a);if(a&&b){from=a;to=b}}}
+  const sh=who1.length===1&&(ctx.inList?[src]:said(ctx)).map(x=>shift(x,t)).find(x=>x&&T.planOn(s0,x.from))||null;
+  const move=!!sh||MOVE(full)&&who1.length===1&&(wk.length+once.length===2);let from=null,to=null;
+  if(sh){from=sh.from;to=sh.to}
+  else if(move){const seq=r.dates.length===2?r.dates.slice():[];if(seq.length===2){const a=seq.find(d=>T.planOn(s0,d)),b=seq.find(d=>d!==a);if(a&&b){from=a;to=b}}}
   // one weekday by itself: every week, or only the next one?
   const weekly=daily||r.every==="week"||wk.length>1&&!move||WEEKS(full);
-  let scope=once.length&&!wk.length?"once":weekly?"week":ctx.scope;
+  let scope=once.length&&(!wk.length||sh)?"once":weekly?"week":ctx.scope;
   if(!scope&&wk.length===1&&!move&&!(s0.days||[]).includes(wk[0])&&!(s0.days||[]).length)scope="week";
   if(!scope){const d=from||r.dates.find(x=>wk.includes(T.weekday(x)))||r.dates[0]||t;
     return h.ask(intent,"scope",{question:"Every week, or only this time? (প্রতি সপ্তাহে, নাকি শুধু এবার?)",choices:[{label:from?"Every week":"Every "+NOW[T.weekday(d)],value:"week"},{label:"Only "+dayT(d,t),value:"once"}]})}
@@ -205,7 +214,7 @@ function time(intent,ctx,base,h){
   }
   if(!steps.length)return{kind:"answer",text:names(who1)+": that's how the schedule is already."};
   const now=going(Object.assign({},ctx,{entries:after(ctx.entries,steps)})),bad=troubles(now,ds,ids,t);bad.slice(0,3).forEach(x=>w.push("Clash. "+x.text));
-  if(bad.length&&who1.length===1&&c.t){const f=P.free(now,now.find(s=>s.id===s0.id),ds.find(d=>bad.some(x=>x.d===d)),m0(s0),P.mins(c.t));if(f.length)w.push("Free then: "+f.map(clk).join(", ")+".")}
+  if(bad.length&&who1.length===1&&c.t){const f=P.free(now,now.find(s=>s.id===s0.id),ds.find(d=>bad.some(x=>x.d===d)),m0(s0),P.mins(c.t),ds.includes(t)&&ctx.now?{after:P.mins(ctx.now)}:null);if(f.length)w.push("Free then: "+f.map(clk).join(", ")+".")}
   if(c.guess&&c.t)w.push("I took it as "+clk(c.t)+". Say \u201csokal\u201d or \u201crat\u201d if it isn't.");
   return make(base,ctx,h,{title:"Class time",steps,rows,warnings:w,line:"Class time: "+line,said:"Saved ✓ "+line+"."+(bad.length?" It clashes: "+bad[0].text:"")});
 }
