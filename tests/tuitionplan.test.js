@@ -52,5 +52,6 @@ test("schedule: a day put in order: set times move as little as they have to, an
 test("schedule: where another class fits without touching the others",()=>{
   const l=[A(),B({days:[],slots:[]}),C()];   // 5:00 to 6:30, and 8:30 to 9:30
   assert.deepEqual(P.free(l,l[1],MON,60,18*60+30).map(P.hhmm),["15:30","19:00","19:15"],"20 minutes from Anika's, 10 to Rafi's");
+  assert.deepEqual(P.free(l,l[1],MON,60,18*60+30,{after:17*60+10}).map(P.hhmm),["19:00","19:15"],"today, a time that has passed isn't free");
   for(const a of P.free(l,l[1],MON,60,18*60+30,{n:40})){const d=P.day([l[0],Object.assign({},l[1],P.setOnce(l[1],MON,{t:P.hhmm(a),m:60},TODAY)),l[2]],MON);assert.equal(d.clashes.length,0,P.hhmm(a))}
 });

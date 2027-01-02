@@ -66,6 +66,16 @@ test("agent: class days and times: every week or one day, with the clash and the
   // moved to another day, this time or for good
   const mv={action:"set_class_time",person:"Mim",when:"shombar er class mongolbar e 4 tay"},tx="Mim er shombar er class mongolbar e niye jao 4 tay";
   assert.equal(say(tx,mv).kind,"ask");assert.deepEqual(set(say(tx,mv,null,{scope:"once"})).once,[{on:day(2),off:true},{on:day(3),t:"16:00",m:60}]);assert.deepEqual(set(say(tx,mv,null,{scope:"week"})),{days:[2,6],slots:[{d:6,t:"18:00",m:60},{d:2,t:"16:00",m:60}]});
+  // the same said without "move": the day before "class" gives way to the one after it. Two days with a class each stay two
+  const mv1=(tx,when,more)=>say(tx,{action:"set_class_time",person:"Mim",when},null,more);
+  r=mv1("Mim er ajker class kal 4 tay nibo","ajker class kal 4 tay");assert.deepEqual(set(r).once,[{on:TODAY,off:true},{on:day(1),t:"16:00",m:60}]);assert.equal(R(r.draft).Day,"Today → Tomorrow");
+  assert.deepEqual(set(mv1("মিমের আজকের ক্লাস কালকে ৪ টায় নিবো","আজকের ক্লাস কালকে ৪ টায়")).once,[{on:TODAY,off:true},{on:day(1),t:"16:00",m:60}]);
+  assert.deepEqual(set(mv1("Mim er ajker class mongolbar 4 tay","ajker class mongolbar 4 tay")).once,[{on:TODAY,off:true},{on:day(3),t:"16:00",m:60}],"today's class: this time only, no question");
+  assert.deepEqual(mv1("Mim er shombar er class mongolbar 4 tay nibo","shombar er class mongolbar 4 tay").choices.map(c=>c.value),["week","once"]);
+  assert.deepEqual(set(mv1("Mim er class aj ar kal 4 tay","aj ar kal 4 tay")).once,[{on:TODAY,t:"16:00",m:60},{on:day(1),t:"16:00",m:60}]);
+  assert.deepEqual(set(mv1("Mim er ajker class rat 9 tay","ajker class rat 9 tay")).once,[{on:TODAY,t:"21:00",m:60}]);
+  // a free time offered for today is still to come
+  r=say("ajke Mim 7 tay porbe",{action:"set_class_time",person:"Mim",when:"ajke 7 tay"},null,{now:"18:40"});assert.match(r.draft.warnings.join(" "),/Free then: 8:30 PM, 8:45 PM, 9:00 PM\./);
   assert.match(say("rat 8 tay Anika ke shonibar porai",{action:"set_class_time",person:"Anika",when:"rat 8 tay shonibar"}).draft.warnings.join(" "),/^Clash/);
   assert.ok(say("Anika ke robi shom 9 tay porai",{action:"set_class_time",person:"Anika",when:"robi shom 9 tay"}).draft.warnings.some(x=>/I took it as 9:00 PM/.test(x)));
   assert.match(say("Anika r class time set koro",{action:"set_class_time",person:"Anika"}).question,/Which days and what time for Anika/);
