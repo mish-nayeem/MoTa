@@ -3130,6 +3130,96 @@ test("office claims: an expense the office pays back isn't your spending; its ph
   assert.deepEqual(p.errs,[]);await p.context().close();
 });
 
+/* ---------- tasks ---------- */
+const dayOf=n=>{const d=new Date();return isoOf(new Date(d.getFullYear(),d.getMonth(),d.getDate()+n))};
+test("tasks: off it isn't there; a line becomes a task with its day, time and cost; ticked, undone, moved, repeated; what it cost goes in as an expense; on Home on its day",async()=>{
+  const p=await phone("Tasker",{as:"tasks1"}),out=()=>p.waitForSelector(".overlay",{state:"detached"}),tasks=async()=>(await myDocs(p)).filter(e=>e.type==="task"),by=async n=>(await tasks()).find(t=>t.name===n),row=n=>`#view .tkr:has-text('${n}')`,T=dayOf(0);
+  assert.deepEqual(await extraFiles(p),[]);assert.equal(await p.locator("#tasksHome").count(),0);
+  await tab(p,"more");await p.click("[data-more='add:tasks']");await has(p,"#tkIn");assert.match(await p.innerText("#view"),/No tasks yet/);
+  // what it read is said before it's added
+  await p.fill("#tkIn","kal bikal 5 tay doctor 800 taka");await has(p,"#tkHint:has-text('Tomorrow, 5:00 PM, ৳800')");await p.press("#tkIn","Enter");await has(p,row("Doctor"));
+  let d=await by("Doctor");assert.deepEqual([d.date,d.time,d.cost,d.state],[dayOf(1),"17:00",800,"todo"]);assert.equal(await p.inputValue("#tkIn"),"");
+  await p.fill("#tkIn","Call Rahim today");await p.click("#tkForm button");await has(p,row("Call Rahim"));
+  // the form: a repeat, a person, steps and a note
+  await p.click("#view [data-x='tasks:new:']");await p.fill("#f-name","Water the plants");await p.click("[data-tke=day]");await p.click(".tkmore summary");await p.fill("#f-party","Rafi");await p.fill("#f-steps","Roof\nBalcony");await p.fill("#f-note","Not at noon");await p.click("#frm button[type=submit]");await out();await has(p,row("Water the plants"));
+  d=await by("Water the plants");assert.deepEqual([d.date,d.every,d.party,d.steps,d.desc],[T,"day","Rafi",[{t:"Roof"},{t:"Balcony"}],"Not at noon"]);
+  // a time without a day is asked about
+  await p.click("#view [data-x='tasks:new:']");await p.fill("#f-name","X");await p.click("[data-tkd='']");await p.fill("#f-time","10:00");await p.click("#frm button[type=submit]");assert.match(await p.innerText("#ferr"),/Pick the day for that time/);await p.click(".sheet [data-close]");await out();
+  // Home, on its day: today's only; ticked there, and Undo
+  await tab(p,"home");await has(p,"#tasksHome");assert.match(await p.innerText("#tasksHome"),/Call Rahim[\s\S]*Water the plants/);assert.doesNotMatch(await p.innerText("#tasksHome"),/Doctor/);
+  await p.click("#tasksHome .tkr:has-text('Call Rahim') .tkc");await p.waitForSelector("#tasksHome .tkr:has-text('Call Rahim')",{state:"detached"});d=await by("Call Rahim");assert.deepEqual([d.state,d.doneOn],["done",T]);
+  await p.click(".toast button:has-text('Undo')");await has(p,"#tasksHome .tkr:has-text('Call Rahim')");d=await by("Call Rahim");assert.deepEqual([d.state,d.doneOn],["todo",undefined]);
+  // one that repeats moves to its next day by itself
+  await p.click("#tasksHome .tkr:has-text('Water the plants') .tkc");await has(p,".toast:has-text('Next: Tomorrow')");d=await by("Water the plants");assert.deepEqual([d.state,d.date,d.did],["todo",dayOf(1),[T]]);
+  // steps are ticked in the open task; Start, then another day
+  await p.click("#tasksHome [data-page=tasks]");await has(p,"#tkIn");await p.click(row("Water the plants")+" .tkm");await p.click("[data-tks='0']");await p.waitForFunction(()=>document.querySelector("[data-tks='0']").getAttribute("aria-pressed")==="true");await p.click("[data-tk=start]");await out();
+  await has(p,row("1 of 2 steps"));assert.equal((await by("Water the plants")).state,"doing");await p.click("[data-x='tasks:seg:doing']");assert.equal(await p.locator("#view .tkr").count(),1);await p.click("[data-x='tasks:seg:open']");
+  await p.click(row("Doctor")+" .tkm");await p.click(`[data-tkmv='${T}']`);await out();await has(p,".toast:has-text('Moved to Today')");assert.equal((await by("Doctor")).date,T);
+  // done, and what it cost: the expense form, filled in
+  await p.click(row("Doctor")+" .tkc");await p.click(".toast button:has-text('Add expense')");await has(p,"#f-expr");assert.equal(await p.inputValue("#f-expr"),"800");assert.equal(await p.inputValue("#f-desc"),"Doctor");await p.click("#frm button[type=submit]");await out();
+  assert.deepEqual((await myDocs(p)).filter(e=>e.type==="micro").map(e=>[e.desc,e.amount]),[["Doctor",800]]);assert.equal((await by("Doctor")).state,"done");
+  // who does it, and a message for them
+  await p.click("[data-x='tasks:who:Rafi']");assert.equal(await p.locator("#view .tkr").count(),1);await p.click("#view .tkr .tkm");await p.click("[data-tk=send]");await has(p,"textarea");assert.match(await p.locator(".sheet textarea").inputValue(),/^Rafi, ei kaj ta ektu kore dio: Water the plants/);await p.click(".sheet [data-close]");await out();await p.click("[data-x='tasks:who:']");
+  // late ones together to today; the done ones go with one tap, and come back with Undo
+  await myDoc(p,"old",{type:"task",name:"Pay the wifi bill",date:dayOf(-3),state:"todo",createdAt:1});await has(p,row("3 days late"));await p.click("[data-x='tasks:today:']");await has(p,".toast:has-text('1 task moved to today')");assert.equal((await by("Pay the wifi bill")).date,T);
+  await p.click("[data-x='tasks:seg:done']");await p.click("[data-x='tasks:clear:']");await p.waitForFunction(()=>!document.querySelector("#view .tkr"));await p.click(".toast button:has-text('Undo')");await has(p,row("Doctor"));
+  // the numbers of the month never come from a task
+  await tab(p,"home");assert.match((await p.innerText("#view")).replace(/\s+/g," "),/SPENT SO FAR ৳800|Spent so far ৳800/i);
+  await openMore(p,"feat:");assert.equal(await p.isDisabled("[data-feat=tasks]"),true);assert.match(await p.innerText(".feat:has([data-feat=tasks])"),/In use: 3 open tasks/);
+  assert.deepEqual(p.errs,[]);await p.context().close();
+});
+test("tasks: a project's own are on its page; in a live room everyone sees who does what, and ticks only what's theirs; refused by old rules, the room still works",async()=>{
+  const rules=fs.readFileSync(path.join(__dirname,"..","firestore.rules"),"utf8"),publish=async t=>assert.equal((await fetch(`http://127.0.0.1:8080/emulator/v1/projects/${PID}:securityRules`,{method:"PUT",body:JSON.stringify({rules:{files:[{name:"firestore.rules",content:t}]}})})).status,200);
+  const at=rules.indexOf("match /tasks/"),old=rules.slice(0,at)+rules.slice(at).replace("match /tasks/","match /tasks_not_yet/");assert.ok(at>0);
+  const N=await phone("Nayeem",{as:"tkN"}),R=await phone("Rafi",{as:"tkR"}),out=p=>p.waitForSelector(".overlay",{state:"detached"}),row=n=>`#view .tkr:has-text('${n}')`;await myDoc(N,"p1",BBQ);
+  const addIn=async(p,what,who)=>{await p.click("#roomTasks [data-room$='||new']");await p.fill("#f-what",what);assert.equal(await p.locator(`[data-tkw]:text-is('${who}')`).count(),1);await p.click(`[data-tkw]:text-is('${who}')`);await p.click("#frm button[type=submit]");await out(p)};
+  for(const p of[N,R]){await openMore(p,"add:tasks");await has(p,"#tkIn")}
+  // an ordinary project: its tasks are between its people and its bill, and the cost goes into that bill
+  await goTab(N,"project");await N.click(":is(.pjc,.item):has-text('BBQ')");await N.click("[data-x='tasks:new:p1']");await N.fill("#f-name","Buy the ice");await N.fill("#f-cost","150");await N.click("#frm button[type=submit]");await out(N);await has(N,row("Buy the ice"));assert.match(await N.innerText("#view"),/0 of 1 done/);
+  await N.click(row("Buy the ice")+" .tkc");await N.click(".toast button:has-text('Add expense')");await has(N,"#frm #f-label");assert.equal(await N.inputValue("#f-label"),"Buy the ice");assert.equal(await N.inputValue("#f-amount"),"150");await N.click("#frm [data-close]");await out(N);
+  try{
+    // the new rules aren't out yet: the room opens and takes costs as before
+    await publish(old);
+    await openMore(N,"add:live");await has(N,"h1:has-text('Live rooms')");await N.click(".chip:has-text('BBQ')");await has(N,"h1:has-text('Invite friends')");await N.click("#frm button[type=submit]");
+    const code=(await(await has(N,"#lrCode")).innerText()).replace(/\s/g,"");await N.click(".sheet [data-close]");await has(N,"#view .lroom");await cost(N,"Drinks",400);await save(N);await has(N,".rl:has-text('Drinks')");assert.equal(await N.locator("#roomTasks").count(),0);
+    await publish(rules);await N.reload();await N.waitForSelector("#me.in",{state:"attached"});
+    // written for Rafi while Rafi is only a name here: it's Rafi's once they join, and the name isn't there twice
+    await goTab(N,"project");await N.click(":is(.pjc,.item):has(.pill.live)");await addIn(N,"Book the tent","Rafi");await has(N,row("Book the tent"));
+    await openMore(R,"add:live");await has(R,"h1:has-text('Live rooms')");await R.click("[data-h=join]");await R.fill("#f-code",code);await R.click("#frm button[type=submit]");await has(R,"#frm h1:has-text('Join “')");await save(R);
+    await goTab(N,"project");await has(N,".lreq:has-text('Rafi wants to join')");await N.click(".lreq [data-room^=allow]");await has(N,"h1:has-text('Is Rafi one of these?')");await save(N);
+    for(const p of[N,R]){await goTab(p,"project");await p.click(":is(.pjc,.item):has(.pill.live)");await has(p,"#roomTasks")}
+  }finally{await publish(rules)}
+  await addIn(N,"Bring the speaker","Anyone");await addIn(N,"Call the driver","Me");await N.click("#roomTasks [data-room$='||new']");assert.deepEqual((await N.locator("[data-tkw]").allInnerTexts()).sort(),["Anyone","Joy","Me","Rafi","Sabbir"]);await N.click(".sheet [data-close]");await out(N);
+  for(const n of["Book the tent","Bring the speaker","Call the driver"])await has(R,row(n));assert.match(await R.innerText(row("Book the tent")),/you/);
+  // Nayeem's isn't Rafi's to tick; what's for anyone is, and it's Rafi's from then on
+  assert.equal(await R.isDisabled(row("Call the driver")+" .tkc"),true);await R.click(row("Bring the speaker")+" .tkm");await R.click("[data-tk=take]");await out(R);await has(N,row("Bring the speaker")+":has-text('Rafi')");
+  // on the other's own pages too, with the room's name
+  await goTab(R,"home");await has(R,"#tasksHome .tkr:has-text('Book the tent')");assert.doesNotMatch(await R.innerText("#tasksHome"),/Call the driver/);await R.click("#tasksHome .tkr:has-text('Book the tent') .tkc");
+  await has(N,"#roomTasks .note:has-text('1 of 3 done')");await N.click("#roomTasks [data-room$='||done']");await N.click(row("Book the tent")+" .tkm");assert.match((await N.innerText(".sheet")).replace(/\s+/g," "),/Done Today, by Rafi/);await N.click(".sheet [data-close]");await out(N);
+  // the writer changes it and deletes it
+  await N.click(row("Call the driver")+" .tkm");await N.click("[data-tk=edit]");await N.fill("#f-what","Call the bus driver");await N.click("#frm button[type=submit]");await out(N);await goTab(R,"project");await R.click(":is(.pjc,.item):has(.pill.live)");await has(R,row("Call the bus driver"));
+  await N.click(row("Call the bus driver")+" .tkm");await N.click("[data-tk=edit]");await N.click("#delBtn");await N.click("#delBtn");await out(N);await R.waitForSelector(row("Call the bus driver"),{state:"detached"});
+  for(const p of[N,R]){assert.deepEqual(p.errs.filter(e=>!/permission/i.test(e)),[]);await p.context().close()}
+});
+test("tasks with the agent: written, finished with its money, moved and asked about; off, it says so; in Agent mode the model reads them, never a room's",async()=>{
+  const p=await phone("Helper",{as:"tasks2"}),send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},last=()=>p.locator(".msg.agent").last().innerText(),tasks=async()=>(await myDocs(p)).filter(e=>e.type==="task"),idle=()=>p.waitForFunction(()=>!document.querySelector(".msg.typing")),ok=async()=>{await has(p,"#agOk");await p.click("#agOk");await has(p,".msg.ok >> nth=-1");await p.waitForSelector("#agOk",{state:"detached"})};
+  Object.assign(SCRIPT,{"kal bikal 5 tay doctor, 800 taka lagbe":blank({action:"add_task",description:"Doctor",when:"kal bikal 5 tay",amount:800}),"aj bazar: chal, dal ar porshu wifi bill":blank({action:"add_many",items:[{action:"add_task",description:"Bazar: chal, dal",when:"aj"},{action:"add_task",description:"Wi-Fi bill",when:"porshu"}]}),
+    "ajke ki ki kaj ache?":blank({action:"query",query_kind:"tasks",when:"ajke"}),"bazar 650 dilam, kaj ta done":blank({action:"finish_task",target_text:"bazar",amount:650,expense_kind:"micro"}),"doctor er task ta porshu koro":blank({action:"edit_entry",target_type:"task",target_text:"doctor",when:"porshu"}),"amar sob kaj ki ki, ar kon ta late keno?":{action:"look_up"}});
+  Object.assign(LOOP,{"amar sob kaj ki ki, ar kon ta late keno?":[[["search_entries",{type:"task"}]],g=>"Open: "+(/"open":(\d+)/.exec(g)||[])[1]+"."]});
+  await tab(p,"agent");await has(p,"#agInput");await send("kal bikal 5 tay doctor, 800 taka lagbe");await has(p,".msg.agent:has-text('Tasks is turned off')");assert.equal(await p.locator("#agOk").count(),0);assert.equal(await p.locator("script[src='agent/tasks.js']").count(),1);
+  await p.click(".msg.agent button:has-text('Choose features')");await p.click("label:has([data-feat=tasks])");await p.click(".sheet [data-close]");await p.waitForSelector(".overlay",{state:"detached"});
+  await send("kal bikal 5 tay doctor, 800 taka lagbe");await has(p,"#agOk");assert.match((await p.locator(".preview").innerText()).replace(/\s+/g," "),/New task.*Doctor.*Tomorrow, 5:00 PM.*৳800/);await ok();
+  let t=(await tasks())[0];assert.deepEqual([t.name,t.date,t.time,t.cost,t.source],["Doctor",dayOf(1),"17:00",800,"ai_agent"]);
+  await send("aj bazar: chal, dal ar porshu wifi bill");await ok();assert.deepEqual((await tasks()).map(x=>x.name).sort(),["Bazar","Doctor","Wi-Fi bill"]);assert.deepEqual((await tasks()).find(x=>x.name==="Bazar").steps,[{t:"Chal"},{t:"Dal"}]);
+  await send("ajke ki ki kaj ache?");await idle();assert.match(await last(),/1 open task for today:\s+• Bazar · 0 of 2 steps/);
+  await send("bazar 650 dilam, kaj ta done");await ok();t=await myDocs(p);assert.equal(t.find(x=>x.name==="Bazar").state,"done");assert.deepEqual(t.filter(x=>x.type==="micro").map(x=>x.amount),[650]);
+  await send("doctor er task ta porshu koro");await ok();t=(await tasks()).find(x=>x.name==="Doctor");assert.deepEqual([t.date,t.time],[dayOf(2),"17:00"]);
+  // Agent mode: the model asks for them and gets them, with the day it's late
+  await myDoc(p,"late1",{type:"task",name:"Renew the trade licence",date:dayOf(-4),state:"todo",createdAt:1});await p.evaluate(()=>localStorage.setItem("mota-features",JSON.stringify(Object.assign(JSON.parse(localStorage.getItem("mota-features")||"{}"),{agentmode:true}))));await p.reload();await p.waitForSelector("#me.in",{state:"attached"});
+  await has(p,"#agInput");await send("amar sob kaj ki ki, ar kon ta late keno?");await has(p,".msg.agent:has-text('Open: 3.')");assert.match(JSON.stringify(gemini.last.body),/Renew the trade licence/);
+  assert.deepEqual(p.errs,[]);await p.context().close();
+});
+
 test("your own kinds: Other takes any word in a budget, an expense and a business cost; it's a button next time and counts in Money and its budget",async()=>{
   const p=await phone("Owner",{as:"ownkind1"}),T=isoOf(new Date()),out=()=>p.waitForSelector(".overlay",{state:"detached"}),docs=async t=>(await myDocs(p)).filter(e=>e.type===t),txt=q=>p.locator(q).innerText(),on=q=>p.getAttribute(q,"aria-pressed");
   // a budget for something that isn't in the list

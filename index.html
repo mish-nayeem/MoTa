@@ -3105,7 +3105,8 @@ function extra(k){
 const exRun=(k,fn)=>{const U=extra(k);if(U)fn(U);else if(exLoad[k])exLoad[k].then(()=>{if(exUI[k])fn(exUI[k])})};
 const EX=()=>({infoBtn,esc,escA,escT,tk,tk2,shortD,today,st,store,toast,showSheet,closeSheet,formHead,delBtnHtml,armed,safe,go,goPage,navUp,render,plural,openForm,openEntry,openMessage,deleteWithUndo,steelCoin,pjRing,pjMetal,PJ_BACK,figSize,parseAmt,ofType,entries:()=>entries,banner,emptyBox,acctNameOr,impact,motionOff,featOn,loadScript,openItem,roomOf,roomTasks,roomList:()=>featOn("live")&&LR?LR.taskRooms():[],roomTask:(rid,pre)=>LR&&LR.addTask(rid,pre),catOf:e=>A?A.spendCat(Object.assign({},e,{type:"micro"})):"",claimIc:e=>kindIc(A?A.spendCat(Object.assign({},e,{type:"micro"})):"Other")});
 // Tasks: the ones in live rooms that are mine or nobody's yet. The rooms are only asked for when there are some
-function roomTasks(){if(!featOn("live")||!store.user||!roomsSeen().n)return[];if(!LR||!rmUser||rmUser!==store.user.uid){rmUser=store.user.uid;roomsSync();return[]}return LR.tasks()}
+function roomTasks(){if(!featOn("live")||!store.user||!roomsSeen().n)return[];
+  if(rmUser!==store.user.uid){const u=rmUser=store.user.uid;roomsSync().then(l=>{if(!l)rmUser="";else if(rmUser===u&&["home","tasks"].includes(st.tab))render()});return[]}return LR?LR.tasks():[]}
 let rmUser="";
 const vExtra=k=>{const U=extra(k);return U?U.page():`${banner()}<p class="muted">Opening…</p>`};
 const exHome=()=>Object.keys(EXTRAS).map(k=>{const U=extra(k);return U?U.home():""}).join("");
