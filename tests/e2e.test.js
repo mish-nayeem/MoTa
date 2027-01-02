@@ -3172,7 +3172,10 @@ test("office claims: an expense the office pays back isn't your spending; its ph
   await p.click("#toast button, .toast button");await has(p,".clcard:has-text('50')");assert.equal((await myDocs(p)).filter(e=>e.type==="micro").length,0);
   // a deleted claim takes its photo along, once Undo has passed
   const ph=()=>p.evaluate(()=>firebase.firestore().collection("users/"+firebase.auth().currentUser.uid+"/photos").get().then(q=>q.size));assert.equal(await ph(),1);
-  await p.click(".xlist .item:has-text('Taxi')");await p.click("#delBtn");await p.click("#delBtn");await out();await p.waitForSelector(".xlist .item:has-text('Taxi')",{state:"detached"});assert.equal(await ph(),1,"still there for Undo");
+  // 20 seconds after MoTa is opened it looks for photos left from before: a claim deleted just before that keeps its own time
+  await p.reload();await openMore(p,"tab:claims");await has(p,".xlist .item:has-text('Taxi')");
+  const look=20000+await p.evaluate(()=>{const e=performance.getEntriesByType("resource").find(x=>/claims-ui\.js/.test(x.name));return performance.timeOrigin+e.responseEnd}),until=t=>p.waitForTimeout(Math.max(0,t-Date.now()));
+  await p.click(".xlist .item:has-text('Taxi')");await p.click("#delBtn");await until(look-4000);await p.click("#delBtn");await out();await p.waitForSelector(".xlist .item:has-text('Taxi')",{state:"detached"});await until(look+3000);assert.equal(await ph(),1,"still there for Undo");
   for(let i=0;i<50&&await ph();i++)await p.waitForTimeout(400);assert.equal(await ph(),0);
   // in use, so it stays on
   await openMore(p,"feat:");assert.equal(await p.isDisabled("[data-feat=claims]"),true);assert.match(await p.innerText(".feat:has([data-feat=claims])"),/In use: 1 claim/);await p.click(".sheet [data-close]");await out();
