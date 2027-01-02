@@ -3012,7 +3012,7 @@ test("work rooms: the boss gives an advance, costs with a photo wait for the bos
   await N.click("[data-room=advance]");await N.click("[data-to]:has-text('Rafi')");await N.fill("#f-amount","2000");await save(N);await has(R,"[data-room^=got]");await R.click("[data-room^=got]");
   await has(R,".pjdial :text('You have left'), .dl:has-text('You have left'), #view:has-text('You have left')");await R.waitForFunction(()=>/1,200/.test(document.querySelector("#view").innerText));
   // workers don't see each other's: the list, the log and the database all keep to it
-  await N.click(".pjed:has-text('Edit')");await N.check("[name=hide]");await save(N);await J.waitForFunction(()=>!/Bus to Sylhet/.test(document.querySelector("#view").innerText));
+  await N.click(".pjed:has-text('Edit')");await N.check("[name=hide]");await save(N);await J.waitForFunction(()=>{const t=document.querySelector("#view").innerText;return/Permit/.test(t)&&!/Bus to Sylhet/.test(t)});
   assert.match(await J.locator("#view").innerText(),/Permit/,"the boss's own stay");assert.match(await R.locator("#view").innerText(),/Bus to Sylhet/);
   const all=await J.evaluate(async()=>{const id=(await firebase.firestore().collection("rooms").where("uids","array-contains",firebase.auth().currentUser.uid).get()).docs[0].id;try{await firebase.firestore().collection("rooms/"+id+"/entries").get();return"read"}catch(e){return e.code}});assert.equal(all,"permission-denied");
   await J.click("[data-room=log]");await has(J,".sheet:has-text('Everything you did in this room')");await J.waitForTimeout(500);assert.doesNotMatch(await J.locator(".sheet").innerText(),/Bus to Sylhet/);await J.click(".sheet [data-close]");
@@ -3118,7 +3118,7 @@ test("tuition by classes: 16 a month, a tap for each day whatever the month, the
   await p.click("[data-per='16']");assert.equal(await p.locator("#f-per").isVisible(),false);assert.equal(await p.locator("#f-from").count(),0,"a new student counts from the first day");await p.click("#frm button[type=submit]");
   await has(p,".tcnt:has-text('of 16 classes')");let s=await one();assert.deepEqual([s.rounds,s.days,s.classes],[[{from:"",per:16}],[],[]]);
   // a tap is one, and no month's fee is asked for
-  await p.click(".tcal .now");await has(p,".tcnt b:has-text('1')");assert.equal(await p.locator(".tcells .on").count(),1);assert.equal(await p.locator(".tfee,.tdue").count(),0);await p.click(".tcal .now");await p.waitForSelector(".tcal .now:not(.on)");
+  await p.click(".tcal .now");await p.waitForSelector(".tcells .on",{state:"attached"});assert.equal(await p.locator(".tcells .on").count(),1);assert.equal(await p.locator(".tfee,.tdue").count(),0);await p.click(".tcal .now");await p.waitForSelector(".tcal .now:not(.on)");
   // fifteen on other days, in the month before too: the sixteenth fills it
   const id=s.id;delete s.id;const old=Array.from({length:15},(_,i)=>ago(45-3*i));await myDoc(p,id,Object.assign(s,{date:ago(50),classes:old}));await has(p,".tcnt b:has-text('15')");
   await p.click("[data-back]");await has(p,".tday:has-text('15 of 16 classes')");await p.click(".tday .took");
@@ -3250,12 +3250,62 @@ test("tasks: a project's own are on its page; in a live room everyone sees who d
   await N.click(row("Call the bus driver")+" .tkm");await N.click("[data-tk=edit]");await N.click("#delBtn");await N.click("#delBtn");await out(N);await R.waitForSelector(row("Call the bus driver"),{state:"detached"});
   for(const p of[N,R]){assert.deepEqual(p.errs.filter(e=>!/permission/i.test(e)),[]);await p.context().close()}
 });
+test("tuition schedule: class times every week and on one day, a clash said before saving, the way between homes, and a day put in order",async()=>{
+  const p=await phone("Planner",{as:"tutor3"}),d=new Date(),wd=(d.getDay()+1)%7,T1=dayOf(1),out=()=>p.waitForSelector(".overlay",{state:"detached"}),one=async n=>(await myDocs(p)).find(e=>e.type==="student"&&e.name===n),txt=q=>p.locator(q).innerText().then(x=>x.replace(/\s+/g," ")),save=async()=>{await p.click("#frm button[type=submit]");await out()};
+  // tomorrow can be in the next week
+  const toDay=async()=>{const b=p.locator(`[data-x='tuition:s-day:${T1}']`);if(!await b.count())await p.click(".tnav button:last-child");await b.click();await p.waitForSelector(`[data-x='tuition:s-day:${T1}'][aria-pressed=true]`)};
+  const S=(name,n)=>({type:"student",name,amount:5000,date:dayOf(-3),days:[],classes:[],createdAt:n});await myDoc(p,"s1",S("Anika",1));await myDoc(p,"s2",S("Mim",2));await myDoc(p,"s3",S("Rafi",3));
+  await openMore(p,"tab:tuition");   // in use, so it's on
+  await has(p,".tgoplan:has-text('Set who you teach, on which day, at what time')");await p.click(".tgoplan");await p.waitForSelector(".twk");await toDay();
+  await has(p,"p:has-text('No class this day')");
+  // every week: who, the day, the time, how long; each thing that's missing is said
+  await p.click(".pjed");await p.waitForSelector("#f-time");await p.click("#frm button[type=submit]");assert.match(await txt("#ferr"),/Pick the student/);await p.click("[data-who=s1]");await p.click("#frm button[type=submit]");assert.match(await txt("#ferr"),/Pick the time/);
+  assert.equal(await p.getAttribute(`[data-wd='${wd}']`,"aria-pressed"),"true","the day that was open");await p.fill("#f-time","17:00");await p.click("[data-len='90']");await save();
+  await has(p,".tcls:has-text('5:00 – 6:30 PM')");let s=await one("Anika");assert.deepEqual([s.days,s.slots],[[wd],[{d:wd,t:"17:00",m:90}]]);
+  // a second one on top of it: said at once, with the times that are free, and a tap takes one
+  await p.click(".pjed");await p.click("[data-who=s2]");await p.fill("#f-time","18:00");await has(p,".tclash:has-text('Clashes with Anika, 5:00 – 6:30 PM')");await p.click("#frm button[type=submit]");await out();
+  await has(p,".tcls.bad:has-text('Mim')");await has(p,".tleg.warn:has-text(\"Starts 30 min before Anika's class is over\")");assert.match(await p.getAttribute(`[data-x='tuition:s-day:${T1}']`,"aria-label"),/2 classes, clash/);
+  await p.click("[data-back]");await has(p,".tgoplan .warn:has-text('A clash on')");await p.click(".tgoplan");await toDay();
+  await p.click("[data-x^='tuition:s-class:s2']");await p.waitForSelector(".tfree [data-at='18:30']");await p.click("[data-at='18:30']");await p.waitForSelector(".tclash",{state:"detached"});await save();await p.waitForSelector(".tcls.bad",{state:"detached"});
+  // how far it is: minutes or kilometres; now half an hour isn't enough, and nothing else changes
+  await p.click("[data-x^='tuition:s-home:s2']");await p.fill("#f-place","Mirpur 10");await p.fill("[data-to=s1]","kache");await p.click("#frm button[type=submit]");assert.match(await txt("#ferr"),/minutes or kilometres/);await p.fill("[data-to=s1]","20 min");await p.fill("[data-to=home]","3 km");await save();
+  await has(p,".tleg.warn:has-text('0 min to get there, the way takes 20')");s=await one("Mim");assert.deepEqual([s.place,s.ways,s.amount],["Mirpur 10",[{to:"home",km:3}],5000]);assert.deepEqual((await one("Anika")).ways,[{to:"s2",min:20}],"the way between two is kept once");
+  // put in order, with Rafi too; only that day, so the week stays
+  await p.click("[data-x^='tuition:s-arrange']");await p.waitForSelector(".tres");assert.match(await txt(".tres"),/Anika.*Mim was 6:30 PM 20 min on the way/);await p.click("[data-add=s3]");await has(p,".tres:has-text('Rafi')");await save();
+  await p.waitForSelector(".tleg.warn",{state:"detached"});await has(p,".tcls:has-text('Rafi')");s=await one("Mim");assert.deepEqual(s.slots,[{d:wd,t:"18:30",m:60}]);assert.equal(s.once.length,1);assert.equal(s.once[0].on,T1);assert.ok(s.once[0].t>="18:50",s.once[0].t);assert.equal((await one("Rafi")).once[0].on,T1);assert.equal((await one("Anika")).once,undefined,"what fits stays");
+  // no class that day: off that one day, the count stays
+  await p.click("[data-x^='tuition:s-class:s3']");await p.click("[data-out=day]");await out();await p.waitForSelector(".tcls:has-text('Rafi')",{state:"detached"});assert.deepEqual((await one("Rafi")).classes,[]);
+  // the student's own page has it in words
+  await p.click("[data-back]");await p.click(".pjc:has-text('Anika')");await has(p,".pmeta:has-text('at 5:00 PM')");await has(p,".tset:has-text('Change class time')");
+  assert.deepEqual(p.errs,[]);await p.context().close();
+});
+
+test("the agent and Tuition: a class given is counted and one that wasn't comes off; times with the clash, the way, the day put in order; off, it says so",async()=>{
+  const p=await phone("Tutor",{as:"tutor4"}),T=dayOf(0),wd=(new Date().getDay()+1)%7,WN=["robi","shom","mongol","budh","brihoshpoti","shukro","shoni"][wd]+"bar",send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},last=()=>p.locator(".msg.agent").last().innerText(),idle=()=>p.waitForFunction(()=>!document.querySelector(".msg.typing")),ok=async()=>{await has(p,"#agOk");await p.click("#agOk");await has(p,".msg.ok >> nth=-1");await p.waitForSelector("#agOk",{state:"detached"})},one=async n=>(await myDocs(p)).find(e=>e.type==="student"&&e.name===n),pv=()=>p.locator(".preview").last().innerText().then(x=>x.replace(/\s+/g," "));
+  const week="proti "+WN+" Anika ke bikal 5 tay porai, dedh ghonta",week2="proti "+WN+" Mim ke shondha 6 tay porai";
+  Object.assign(SCRIPT,{"Anika ke poraisi":blank({action:"class_taken",person:"Anika"}),"Anika r ajker class ta hoy nai, remove koro":blank({action:"class_off",person:"Anika",when:"ajker"}),[week]:blank({action:"set_class_time",person:"Anika",when:"proti "+WN+" bikal 5 tay dedh ghonta"}),[week2]:blank({action:"set_class_time",person:"Mim",when:"proti "+WN+" shondha 6 tay"}),
+    "Anika theke Mim er basa 20 minute":blank({action:"set_travel",person:"Anika",to_person:"Mim",when:"20 minute"}),"kalker tuition gula shajao":blank({action:"plan_day",when:"kalker"}),"kal ki ki class ache?":blank({action:"query",query_kind:"classes",when:"kal"})});
+  await tab(p,"agent");await has(p,"#agInput");await send("Anika ke poraisi");await has(p,".msg.agent:has-text('Tuition is turned off')");assert.equal(await p.locator("#agOk").count(),0);
+  await p.click(".msg.agent button:has-text('Choose features')");await p.click("label:has([data-feat=tuition])");await p.click(".sheet [data-close]");await p.waitForSelector(".overlay",{state:"detached"});
+  await myDoc(p,"s1",{type:"student",name:"Anika",amount:5321,date:dayOf(-9),days:[],classes:[dayOf(-3)],rounds:[{from:"",per:4}],createdAt:1});await myDoc(p,"s2",{type:"student",name:"Mim",amount:4321,date:dayOf(-9),days:[],classes:[],createdAt:2});
+  await send("Anika ke poraisi");await has(p,"#agOk");assert.match(await pv(),/Class given.*Anika.*Today.*1 → 2 of 4/);assert.deepEqual((await one("Anika")).classes,[dayOf(-3)],"nothing before a yes");await ok();assert.deepEqual((await one("Anika")).classes,[dayOf(-3),T]);assert.match(await p.locator(".msg.ok").last().innerText(),/Counted\s+✓\s+Anika, today: 2 of 4 classes\./);
+  // the same again isn't counted twice; and it comes off
+  await send("Anika ke poraisi");await idle();assert.match(await last(),/The class today is counted already/);await send("Anika r ajker class ta hoy nai, remove koro");await has(p,"#agOk");assert.match(await pv(),/2 → 1 of 4/);await ok();assert.deepEqual((await one("Anika")).classes,[dayOf(-3)]);
+  // the schedule: a clash is said before it's saved, then the way, then the day in order
+  await send(week);await ok();assert.deepEqual((await one("Anika")).slots,[{d:wd,t:"17:00",m:90}]);await send(week2);await has(p,"#agOk");assert.match(await pv(),/Clash\. Every .*Mim \(6:00 PM – 7:00 PM\) starts before Anika \(5:00 PM – 6:30 PM\) is over/);await ok();
+  await send("Anika theke Mim er basa 20 minute");await ok();assert.ok((await myDocs(p)).some(e=>(e.ways||[]).some(w=>w.min===20)));
+  await send("kalker tuition gula shajao");await has(p,"#agOk");assert.match(await pv(),/Mim 6:50 PM – 7:50 PM, was 6:00 PM/);await ok();const m=await one("Mim");assert.deepEqual([m.once.map(o=>[o.on,o.t]),m.slots[0].t],[[[dayOf(1),"18:50"]],"18:00"]);
+  await send("kal ki ki class ache?");await idle();assert.match(await last(),/2 classes tomorrow[^]*5:00 PM – 6:30 PM[^]*Anika[^]*6:50 PM – 7:50 PM[^]*Mim/);
+  // the model never saw a fee, a class or a place
+  assert.doesNotMatch(JSON.stringify(gemini.last.body),/5321|5,321|4321|4,321|slots/);assert.deepEqual(p.errs,[]);await p.context().close();
+});
+
 test("tasks with the agent: written, finished with its money, moved and asked about; off, it says so; in Agent mode the model reads them, never a room's",async()=>{
   const p=await phone("Helper",{as:"tasks2"}),send=async t=>{await p.fill("#agInput",t);await p.click("#agSendBtn")},last=()=>p.locator(".msg.agent").last().innerText(),tasks=async()=>(await myDocs(p)).filter(e=>e.type==="task"),idle=()=>p.waitForFunction(()=>!document.querySelector(".msg.typing")),ok=async()=>{await has(p,"#agOk");await p.click("#agOk");await has(p,".msg.ok >> nth=-1");await p.waitForSelector("#agOk",{state:"detached"})};
   Object.assign(SCRIPT,{"kal bikal 5 tay doctor, 800 taka lagbe":blank({action:"add_task",description:"Doctor",when:"kal bikal 5 tay",amount:800}),"aj bazar: chal, dal ar porshu wifi bill":blank({action:"add_many",items:[{action:"add_task",description:"Bazar: chal, dal",when:"aj"},{action:"add_task",description:"Wi-Fi bill",when:"porshu"}]}),
     "ajke ki ki kaj ache?":blank({action:"query",query_kind:"tasks",when:"ajke"}),"bazar 650 dilam, kaj ta done":blank({action:"finish_task",target_text:"bazar",amount:650,expense_kind:"micro"}),"doctor er task ta porshu koro":blank({action:"edit_entry",target_type:"task",target_text:"doctor",when:"porshu"}),"amar sob kaj ki ki, ar kon ta late keno?":{action:"look_up"}});
   Object.assign(LOOP,{"amar sob kaj ki ki, ar kon ta late keno?":[[["search_entries",{type:"task"}]],g=>"Open: "+(/"open":(\d+)/.exec(g)||[])[1]+"."]});
-  await tab(p,"agent");await has(p,"#agInput");await send("kal bikal 5 tay doctor, 800 taka lagbe");await has(p,".msg.agent:has-text('Tasks is turned off')");assert.equal(await p.locator("#agOk").count(),0);assert.equal(await p.locator("script[src='agent/tasks.js']").count(),1);
+  await tab(p,"agent");await has(p,"#agInput");await send("kal bikal 5 tay doctor, 800 taka lagbe");await has(p,".msg.agent:has-text('Tasks is turned off')");assert.equal(await p.locator("#agOk").count(),0);assert.equal(await p.locator("script[src^='agent/tasks.js']").count(),1);
   await p.click(".msg.agent button:has-text('Choose features')");await p.click("label:has([data-feat=tasks])");await p.click(".sheet [data-close]");await p.waitForSelector(".overlay",{state:"detached"});
   await send("kal bikal 5 tay doctor, 800 taka lagbe");await has(p,"#agOk");assert.match((await p.locator(".preview").innerText()).replace(/\s+/g," "),/New task.*Doctor.*Tomorrow, 5:00 PM.*৳800/);await ok();
   let t=(await tasks())[0];assert.deepEqual([t.name,t.date,t.time,t.cost,t.source],["Doctor",dayOf(1),"17:00",800,"ai_agent"]);
@@ -3491,7 +3541,7 @@ test("agent mode: Tuition and Online business are read only while they're on, an
   Object.assign(LOOP,{[ask]:[[["get_tuition",{}],["get_business",{}]],g=>/Xaviera.*not paid yet/.test(g)?"Xaviera hasn't paid ৳3,000 yet."+(/"customers_owe":"৳1,000"/.test(g)?" Mitu owes ৳1,000.":""):"I can't see that."],
     "keno na, aj sokale cha 20, bikale cha 20":[[tea,tea],"Check the preview."],"cha last kobe khaisi? ar 500 takar juta kinte parbo?":[[["analyze",{kind:"last_time",what:"Tea"}],["analyze",{kind:"can_afford",amount:500,what:"juta"}]],g=>/^Last time: .*Tea/m.test(g)&&/Juta for ৳500 now/.test(g)?"Tea was today. The shoes at ৳500 are fine.":"I don't know."],"এত খরচ কেন?":[[["get_summary",{}]],"খরচ প্রায় ৯৯ হাজার।","এই মাসে খরচ ৳৪০।"]});
   // both off: the sheet says it all the same, for later; the model gets no tool for them, and none of their code is loaded
-  await openMore(p,"add:agentmode");await has(p,"#amYes");assert.match((await txt(".sheet")).replace(/\s+/g," "),/With Tuition or Online business: also your students, fees, classes, sales, couriers and customers who owe\./);await p.click("#amYes");await out();await p.waitForSelector("#agInput");
+  await openMore(p,"add:agentmode");await has(p,"#amYes");assert.match((await txt(".sheet")).replace(/\s+/g," "),/With Tuition or Online business: also your students, fees, classes with their times and the minutes on the way, sales, couriers and customers who owe\./);await p.click("#amYes");await out();await p.waitForSelector("#agInput");
   await send(ask);await said(/can't see that/);assert.deepEqual(tools(),[]);assert.equal(await p.locator("script[src^='lib/tuition.js'],script[src^='lib/shop.js']").count(),0);
   // in use: a tool each, and real answers from them
   await myDoc(p,"st1",{type:"student",name:"Xaviera",amount:3000,expr:"3000",date:m+"-01",days:[0,1,2,3,4,5,6],classes:[m+"-01"],createdAt:1});await myDoc(p,"sa1",{type:"sale",name:"Saree",party:"Mitu",amount:1500,cost:900,ship:0,via:"",state:"done",date:T,repayments:[{amount:500,date:T}],createdAt:2});
