@@ -3335,7 +3335,7 @@ test("admin check: …/?admin says what's missing for this account, copies the a
     assert.equal(await p.evaluate(()=>/admin/.test(location.search)),false,"a reload doesn't ask again");
     await p.click("#acR");await has(p,".toast:has-text('Rules copied')");assert.equal(await clip(),rules);
     // newer, but still without the last thing MoTa learned to save. A browser that won't copy gets them in a box, already selected
-    const before=rules.replace("match /users/{uid}/memory/{slot} {","match /users/{uid}/memoryNotYet/{slot} {");assert.notEqual(before,rules);
+    const before=rules.replace("match /app/rules-tasks {","match /app/rules-before {");assert.notEqual(before,rules);
     await publish(before);await p.click("#acA");await p.waitForFunction(()=>/Not found/.test(document.querySelector(".sheet").innerText));await head("The new rules aren't published yet");assert.deepEqual(await facts(),["ada7@example.com","Old ones","Not found"]);
     await p.evaluate(()=>{navigator.clipboard.writeText=()=>Promise.reject(new Error("no"))});await p.click("#acR");await has(p,"#acT");assert.ok((await p.locator("#acT").boundingBox()).height>=100);assert.equal(await p.inputValue("#acT"),rules);assert.equal(await p.evaluate(()=>getSelection().toString().length||document.activeElement.selectionEnd),rules.length);await p.evaluate(()=>{delete navigator.clipboard.writeText});
     // published, but no document with this address

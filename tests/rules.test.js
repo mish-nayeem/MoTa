@@ -638,6 +638,10 @@ test("the agent's memory: only the owner, only whole facts, and never more than 
   const bob=dbFor("bob"),anon=env.unauthenticatedContext().firestore();
   for(const d of [bob,anon]){await assertFails(d.doc("users/alice/memory/1").get());await assertFails(d.collection("users/alice/memory").get());await assertFails(d.doc("users/alice/memory/2").set(F));await assertFails(d.doc("users/alice/memory/1").delete())}
 });
+test("which rules are these: whoever is signed in may look at the newest rules' own place, nobody may write there",async()=>{
+  const src=require("fs").readFileSync(require("path").join(__dirname,"..","lib","admin-check.js"),"utf8"),at=/NEWEST="([^"]+)"/.exec(src)[1],db=dbFor("alice");
+  await assertSucceeds(db.doc(at).get());await assertFails(db.doc(at+"-next").get());await assertFails(db.doc(at).set({x:1}));await assertFails(env.unauthenticatedContext().firestore().doc(at).get());
+});
 test("tasks: your own, in their own shape; the agent signs its own; the rest of the entries are as before",async()=>{
   const db=dbFor("alice"),c=col(db,"alice"),T=(id,x)=>c.doc(id).set(Object.assign({type:"task",createdAt:1,name:"Bazar",date:"2027-01-05",state:"todo"},x));
   await assertSucceeds(T("a"));await assertSucceeds(T("b",{date:""}));
